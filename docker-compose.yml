@@ -1,0 +1,26 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: realm-postgres-local
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5432:5432"
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-realm}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-realm_local_dev_only}
+      POSTGRES_DB: ${POSTGRES_DB:-realm_dev}
+    volumes:
+      - realm_pg_data:/var/lib/postgresql/data
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U ${POSTGRES_USER:-realm} -d ${POSTGRES_DB:-realm_dev}",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  realm_pg_data:
