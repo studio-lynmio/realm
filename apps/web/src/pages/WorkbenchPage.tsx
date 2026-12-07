@@ -76,6 +76,7 @@ import {
   type KanbanColumnDef,
   KanbanView,
 } from "../ui/KanbanView";
+import type { SchedulePatch } from "../ui/SchedulePopover";
 import { StatusIcon } from "../ui/StatusTag";
 import { StatusGlyph } from "../ui/status-glyph";
 import { TaskOutlinerTable } from "../ui/TaskOutlinerTable";
@@ -582,16 +583,39 @@ export function WorkbenchPage({
       entity: RealmEntity;
       name?: string;
       priority?: TaskPriority;
-    }) =>
-      client.updateEntity(
+      schedulePatch?: SchedulePatch;
+    }) => {
+      const sp = vars.schedulePatch;
+      return client.updateEntity(
         {
           id: vars.entity.id,
           entityKind: vars.entity.entityKind,
           ...(vars.name !== undefined ? { name: vars.name } : {}),
           ...(vars.priority !== undefined ? { priority: vars.priority } : {}),
+          ...(sp?.deferUntil !== undefined
+            ? sp.deferUntil === null
+              ? { clearDeferUntil: true }
+              : { deferUntil: sp.deferUntil }
+            : {}),
+          ...(sp?.plannedAt !== undefined
+            ? sp.plannedAt === null
+              ? { clearPlannedAt: true }
+              : { plannedAt: sp.plannedAt }
+            : {}),
+          ...(sp?.dueAt !== undefined
+            ? sp.dueAt === null
+              ? { clearDueAt: true }
+              : { dueAt: sp.dueAt }
+            : {}),
+          ...(sp?.estimatedHours !== undefined
+            ? sp.estimatedHours === null
+              ? { clearEstimatedHours: true }
+              : { estimatedHours: sp.estimatedHours }
+            : {}),
         },
         auth,
-      ),
+      );
+    },
     onMutate: async (vars) => {
       setErrorMsg(null);
       await queryClient.cancelQueries({ queryKey });
@@ -601,11 +625,26 @@ export function WorkbenchPage({
           if (item.id !== vars.entity.id) {
             return item;
           }
+          const sp = vars.schedulePatch;
           return {
             ...item,
             ...(vars.name !== undefined ? { name: vars.name } : {}),
             ...(vars.priority !== undefined && item.entityKind === "task"
               ? { priority: vars.priority }
+              : {}),
+            ...(sp && item.entityKind === "task"
+              ? {
+                  ...(sp.deferUntil !== undefined
+                    ? { deferUntil: sp.deferUntil }
+                    : {}),
+                  ...(sp.plannedAt !== undefined
+                    ? { plannedAt: sp.plannedAt }
+                    : {}),
+                  ...(sp.dueAt !== undefined ? { dueAt: sp.dueAt } : {}),
+                  ...(sp.estimatedHours !== undefined
+                    ? { estimatedHours: sp.estimatedHours }
+                    : {}),
+                }
               : {}),
           } as RealmEntity;
         }),
@@ -1328,6 +1367,12 @@ export function WorkbenchPage({
                 updateEntityMutation.mutate({
                   entity: task,
                   priority: priority as TaskPriority,
+                });
+              }}
+              onUpdateSchedule={(task, patch) => {
+                updateEntityMutation.mutate({
+                  entity: task,
+                  schedulePatch: patch,
                 });
               }}
               onMoveTask={handleMoveTask}

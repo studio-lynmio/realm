@@ -56,6 +56,11 @@ import {
   IconTrash,
   IconWaitingOn,
 } from "./icons";
+import {
+  formatScheduleSummary,
+  type SchedulePatch,
+  SchedulePopover,
+} from "./SchedulePopover";
 import { PriorityTag, StatusIcon, StatusTag } from "./StatusTag";
 import { StatusGlyph } from "./status-glyph";
 import {
@@ -75,6 +80,9 @@ export interface OutlinerTaskItem {
   sortOrder?: number;
   archivedAt?: string | null;
   deferUntil?: string | null;
+  plannedAt?: string | null;
+  dueAt?: string | null;
+  estimatedHours?: number | null;
 }
 
 export interface OutlinerTreeNode<
@@ -141,6 +149,10 @@ export interface TaskOutlinerTableProps<
   ) => Promise<void> | void;
   onTransitionStatus: (task: TTask, toStatus: string) => Promise<void> | void;
   onChangePriority: (task: TTask, priority: string) => Promise<void> | void;
+  onUpdateSchedule?: (
+    task: TTask,
+    patch: SchedulePatch,
+  ) => Promise<void> | void;
   onMoveTask?: (
     taskId: string,
     newParentTaskId: string | null,
@@ -355,10 +367,12 @@ function OutlinerRow<TTask extends OutlinerTaskItem>({
           }}
         >
           {row.getVisibleCells().map((cell) => {
-            const isStatusOrPriority =
-              cell.column.id === "status" || cell.column.id === "priority";
+            const isStatusDatesOrPriority =
+              cell.column.id === "status" ||
+              cell.column.id === "dates" ||
+              cell.column.id === "priority";
             const isNameCell = cell.column.id === "name";
-            const tdPadding = isStatusOrPriority
+            const tdPadding = isStatusDatesOrPriority
               ? compact
                 ? "2px 0"
                 : "3px 0"
@@ -414,7 +428,7 @@ function OutlinerRow<TTask extends OutlinerTaskItem>({
               }}
             >
               <td
-                colSpan={3}
+                colSpan={4}
                 style={{
                   padding: compact ? "4px 6px" : "6px 10px",
                   paddingLeft: subtaskComposerPadLeft,
@@ -662,6 +676,7 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
   onCreateSubtask,
   onTransitionStatus,
   onChangePriority,
+  onUpdateSchedule,
   onMoveTask,
   subtasksDisplayMode = "expanded",
 }: {
@@ -704,6 +719,9 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
   ) => Promise<void> | void;
   onTransitionStatus: (task: TTask, toStatus: string) => Promise<void> | void;
   onChangePriority: (task: TTask, priority: string) => Promise<void> | void;
+  onUpdateSchedule?:
+    | ((task: TTask, patch: SchedulePatch) => Promise<void> | void)
+    | undefined;
   onMoveTask?:
     | ((
         taskId: string,
@@ -1406,6 +1424,56 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
         },
       },
       {
+        id: "dates",
+        header: "Dates",
+        cell: ({ row }) => {
+          const task = row.original.task;
+          const scheduleVal = {
+            deferUntil: task.deferUntil ?? null,
+            plannedAt: task.plannedAt ?? null,
+            dueAt: task.dueAt ?? null,
+            estimatedHours: task.estimatedHours ?? null,
+          };
+          const summary = formatScheduleSummary(scheduleVal);
+          const trigger = (
+            <button
+              type="button"
+              aria-label={`Schedule ${task.code}`}
+              className="realm-cell-trigger"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {summary.text ? (
+                <span
+                  style={{
+                    fontSize: "var(--fs-meta)",
+                    color: summary.overdue ? "#f87171" : "var(--text-2)",
+                    whiteSpace: "nowrap",
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                  }}
+                >
+                  {summary.text}
+                </span>
+              ) : (
+                <FIELD_ICONS.dates size={14} color="var(--text-5)" />
+              )}
+            </button>
+          );
+          if (!onUpdateSchedule) {
+            return trigger;
+          }
+          return (
+            <SchedulePopover
+              value={scheduleVal}
+              placement="bottomRight"
+              onChange={(patch) => onUpdateSchedule(task, patch)}
+            >
+              {trigger}
+            </SchedulePopover>
+          );
+        },
+      },
+      {
         id: "priority",
         header: "Priority",
         cell: ({ row }) => {
@@ -1491,6 +1559,7 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
       onRenameTask,
       onTransitionStatus,
       onChangePriority,
+      onUpdateSchedule,
       selectedTaskIds,
       onToggleSelectTask,
     ],
@@ -1524,6 +1593,7 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
       <colgroup>
         <col />
         <col style={{ width: compact ? 125 : 160 }} />
+        <col style={{ width: compact ? 115 : 150 }} />
         <col style={{ width: compact ? 90 : 110 }} />
       </colgroup>
       <tbody>
@@ -1643,6 +1713,7 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
   onCreateTaskInGroup,
   onTransitionStatus,
   onChangePriority,
+  onUpdateSchedule,
   onMoveTask,
   subtasksDisplayMode = "expanded",
 }: TaskOutlinerTableProps<TTask>) {
@@ -1923,6 +1994,7 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
             <colgroup>
               <col />
               <col style={{ width: compact ? 125 : 160 }} />
+              <col style={{ width: compact ? 115 : 150 }} />
               <col style={{ width: compact ? 90 : 110 }} />
             </colgroup>
             <thead>
@@ -1954,6 +2026,14 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
                   }}
                 >
                   Status
+                </th>
+                <th
+                  style={{
+                    padding: compact ? "6px 8px" : "8px 8px",
+                    fontWeight: 500,
+                  }}
+                >
+                  Dates
                 </th>
                 <th
                   style={{
@@ -2039,6 +2119,7 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
                     onCreateSubtask={onCreateSubtask}
                     onTransitionStatus={onTransitionStatus}
                     onChangePriority={onChangePriority}
+                    onUpdateSchedule={onUpdateSchedule}
                     onMoveTask={onMoveTask}
                   />
                   {onCreateTaskInGroup && showGroupHeaders && (

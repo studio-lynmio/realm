@@ -14,6 +14,7 @@ import {
   type ContextType,
   type DccSoftware,
   type DistributionChannel,
+  type EntityExternalLink,
   type EntityKind,
   getEntitySubtype,
   type NeighborhoodGraph,
@@ -179,6 +180,11 @@ export interface RealmDataClient {
   setEntityArchived(
     entityId: string,
     archived: boolean,
+    auth: AuthSessionContext,
+  ): Promise<RealmEntity>;
+  setEntityExternalLinks(
+    entityId: string,
+    links: readonly EntityExternalLink[],
     auth: AuthSessionContext,
   ): Promise<RealmEntity>;
   deleteEntity(entityId: string, auth: AuthSessionContext): Promise<boolean>;
@@ -734,6 +740,40 @@ export class MockRealmClient implements RealmDataClient {
     return structuredClone(updated);
   }
 
+  async setEntityExternalLinks(
+    entityId: string,
+    links: readonly EntityExternalLink[],
+    auth: AuthSessionContext,
+  ): Promise<RealmEntity> {
+    const existing = this.entities.get(entityId);
+    if (!existing || existing.deletedAt) {
+      throw new Error(`Entity not found: ${entityId}`);
+    }
+    if (
+      !canEditEntity({
+        role: auth.role,
+        sub: auth.sub,
+        actorId: auth.actorId,
+        entity: existing,
+      })
+    ) {
+      throw new Error(
+        `Permission denied: caller cannot update external links for ${existing.entityKind} ${entityId}`,
+      );
+    }
+    const now = new Date().toISOString();
+    const updated: RealmEntity = {
+      ...existing,
+      externalLinks: links.map((l) => ({ ...l })),
+      updatedAt: now,
+    } as RealmEntity;
+    this.entities.set(entityId, updated);
+    this.recordProv("update", entityId, auth, {
+      external_links_count: links.length,
+    });
+    return structuredClone(updated);
+  }
+
   async deleteEntity(
     entityId: string,
     auth: AuthSessionContext,
@@ -1143,6 +1183,7 @@ const ASSET_FIELDS = `
   byteSize
   checksumSha256
   contextId
+  externalLinks
 `;
 
 const TASK_FIELDS = `
@@ -1160,6 +1201,7 @@ const TASK_FIELDS = `
   frameRange
   sortOrder
   taskKind
+  externalLinks
 `;
 
 const CONTEXT_FIELDS = `
@@ -1169,6 +1211,7 @@ const CONTEXT_FIELDS = `
   frameStart
   frameEnd
   fps
+  externalLinks
 `;
 
 const PARTICIPANT_FIELDS = `
@@ -1622,6 +1665,38 @@ export class GraphqlRealmClient implements RealmDataClient {
     const refreshed = await this.getEntityById(entityId, auth);
     if (!refreshed) {
       throw new Error(`Entity not found after archive toggle: ${entityId}`);
+    }
+    return refreshed;
+  }
+
+  async setEntityExternalLinks(
+    entityId: string,
+    links: readonly EntityExternalLink[],
+    auth: AuthSessionContext,
+  ): Promise<RealmEntity> {
+    await this.execute<{
+      setEntityExternalLinks: {
+        result: { id: string; externalLinks: EntityExternalLink[] };
+      };
+    }>(
+      `mutation SetEntityExternalLinks($input: SetEntityExternalLinksInput!) {
+        setEntityExternalLinks(input: $input) {
+          result { id: rowId externalLinks }
+        }
+      }`,
+      {
+        input: {
+          pEntityId: entityId,
+          pLinks: links,
+        },
+      },
+      auth,
+    );
+    const refreshed = await this.getEntityById(entityId, auth);
+    if (!refreshed) {
+      throw new Error(
+        `Entity not found after external links update: ${entityId}`,
+      );
     }
     return refreshed;
   }

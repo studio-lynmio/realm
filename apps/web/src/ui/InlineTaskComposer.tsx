@@ -1,24 +1,19 @@
 import {
   Button,
   Checkbox,
-  DatePicker,
   Dropdown,
   Input,
-  InputNumber,
   type InputRef,
   Popover,
   Tooltip,
 } from "antd";
-import dayjs from "dayjs";
 import { useRef, useState } from "react";
 import { FIELD_ICONS, IconGear, KIND_ICONS, PriorityFlagIcon } from "./icons";
+import { type SchedulePatch, SchedulePopover } from "./SchedulePopover";
 import { StatusGlyph } from "./status-glyph";
 import {
-  ESTIMATE_DAY_PRESETS,
   formatHoursAsDays,
   formatPriorityLabel,
-  HOURS_PER_WORKDAY,
-  hoursToDays,
   PRIORITY_FLAG_COLORS,
 } from "./theme";
 
@@ -59,11 +54,6 @@ const TASK_KIND_OPTIONS: ReadonlyArray<{
   { value: "milestone", label: "Milestone" },
   { value: "service_task", label: "Service Task" },
 ];
-
-function formatShortDate(iso: string): string {
-  const d = dayjs(iso);
-  return d.isValid() ? d.format("MMM D") : iso.slice(0, 10);
-}
 
 function formatSlotLabel(raw: string): string {
   return raw
@@ -146,151 +136,21 @@ export function InlineTaskComposer({
   };
 
   const hasAnyDate = Boolean(deferUntil || plannedAt || dueAt);
+  const scheduleValue = { deferUntil, plannedAt, dueAt, estimatedHours };
+  const handleScheduleChange = (patch: SchedulePatch) => {
+    if (patch.deferUntil !== undefined) setDeferUntil(patch.deferUntil);
+    if (patch.plannedAt !== undefined) setPlannedAt(patch.plannedAt);
+    if (patch.dueAt !== undefined) setDueAt(patch.dueAt);
+    if (patch.estimatedHours !== undefined)
+      setEstimatedHours(patch.estimatedHours);
+  };
   const dateSummary = plannedAt
-    ? `Plan · ${formatShortDate(plannedAt)}`
+    ? `Plan · ${plannedAt.slice(5, 10)}`
     : dueAt
-      ? `Due · ${formatShortDate(dueAt)}`
+      ? `Due · ${dueAt.slice(5, 10)}`
       : deferUntil
-        ? `Defer · ${formatShortDate(deferUntil)}`
+        ? `Defer · ${deferUntil.slice(5, 10)}`
         : "Dates";
-
-  const datesPopoverContent = (
-    <div
-      style={{
-        display: "flex",
-        flexDirection: "column",
-        gap: 10,
-        minWidth: 280,
-      }}
-    >
-      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-        <span
-          style={{
-            width: 74,
-            fontSize: "var(--fs-meta)",
-            color: "var(--text-3)",
-          }}
-        >
-          Defer until
-        </span>
-        <DatePicker
-          size="small"
-          showTime={{ format: "HH:mm" }}
-          needConfirm={false}
-          allowClear={false}
-          value={deferUntil ? dayjs(deferUntil) : null}
-          onChange={(d) => setDeferUntil(d ? d.toISOString() : null)}
-          style={{ flex: 1 }}
-        />
-        {deferUntil && (
-          <Button size="small" type="text" onClick={() => setDeferUntil(null)}>
-            Clear
-          </Button>
-        )}
-      </div>
-
-      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-        <span
-          style={{
-            width: 74,
-            fontSize: "var(--fs-meta)",
-            color: "var(--text-3)",
-          }}
-        >
-          Planned
-        </span>
-        <DatePicker
-          size="small"
-          showTime={{ format: "HH:mm" }}
-          needConfirm={false}
-          allowClear={false}
-          value={plannedAt ? dayjs(plannedAt) : null}
-          onChange={(d) => setPlannedAt(d ? d.toISOString() : null)}
-          style={{ flex: 1 }}
-        />
-        {plannedAt && (
-          <Button size="small" type="text" onClick={() => setPlannedAt(null)}>
-            Clear
-          </Button>
-        )}
-      </div>
-
-      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-        <span
-          style={{
-            width: 74,
-            fontSize: "var(--fs-meta)",
-            color: "var(--text-3)",
-          }}
-        >
-          Due
-        </span>
-        <DatePicker
-          size="small"
-          showTime={{ format: "HH:mm" }}
-          needConfirm={false}
-          allowClear={false}
-          value={dueAt ? dayjs(dueAt) : null}
-          onChange={(d) => setDueAt(d ? d.toISOString() : null)}
-          style={{ flex: 1 }}
-        />
-        {dueAt && (
-          <Button size="small" type="text" onClick={() => setDueAt(null)}>
-            Clear
-          </Button>
-        )}
-      </div>
-    </div>
-  );
-
-  const estimatePopoverContent = (
-    <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
-        {ESTIMATE_DAY_PRESETS.map((days) => {
-          const isActive =
-            estimatedHours !== null && hoursToDays(estimatedHours) === days;
-          return (
-            <Button
-              key={days}
-              size="small"
-              type={isActive ? "primary" : "default"}
-              onClick={() => setEstimatedHours(days * HOURS_PER_WORKDAY)}
-            >
-              {`${days}d`}
-            </Button>
-          );
-        })}
-      </div>
-      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-        <InputNumber
-          size="small"
-          min={0.5}
-          max={100}
-          step={0.5}
-          placeholder="Days"
-          value={estimatedHours !== null ? hoursToDays(estimatedHours) : null}
-          onChange={(val) =>
-            setEstimatedHours(
-              typeof val === "number" ? val * HOURS_PER_WORKDAY : null,
-            )
-          }
-          style={{ width: 92 }}
-        />
-        <span style={{ fontSize: "var(--fs-meta)", color: "var(--text-3)" }}>
-          days
-        </span>
-        {estimatedHours !== null && (
-          <Button
-            size="small"
-            type="text"
-            onClick={() => setEstimatedHours(null)}
-          >
-            Clear
-          </Button>
-        )}
-      </div>
-    </div>
-  );
 
   const fieldsPopoverContent = (
     <div
@@ -368,11 +228,11 @@ export function InlineTaskComposer({
       {visibleFields.map((fieldKey) => {
         if (fieldKey === "dates") {
           return (
-            <Popover
+            <SchedulePopover
               key="dates"
-              trigger="click"
               placement="bottomRight"
-              content={datesPopoverContent}
+              value={scheduleValue}
+              onChange={handleScheduleChange}
             >
               <button
                 type="button"
@@ -389,7 +249,7 @@ export function InlineTaskComposer({
                 <FIELD_ICONS.dates size={13} />
                 <span>{dateSummary}</span>
               </button>
-            </Popover>
+            </SchedulePopover>
           );
         }
 
@@ -441,11 +301,11 @@ export function InlineTaskComposer({
 
         if (fieldKey === "estimate") {
           return (
-            <Popover
+            <SchedulePopover
               key="estimate"
-              trigger="click"
               placement="bottomRight"
-              content={estimatePopoverContent}
+              value={scheduleValue}
+              onChange={handleScheduleChange}
             >
               <button
                 type="button"
@@ -466,7 +326,7 @@ export function InlineTaskComposer({
                     : "Estimate"}
                 </span>
               </button>
-            </Popover>
+            </SchedulePopover>
           );
         }
 

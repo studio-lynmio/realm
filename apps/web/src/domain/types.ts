@@ -245,6 +245,12 @@ export type EntityStatus =
 
 export type CustomAttrsValue = Record<string, unknown>;
 
+export interface EntityExternalLink {
+  id: string;
+  url: string;
+  label?: string;
+}
+
 export interface BaseEntity {
   id: string;
   entityKind: EntityKind;
@@ -258,6 +264,7 @@ export interface BaseEntity {
   updatedAt: string;
   deletedAt: string | null;
   archivedAt?: string | null;
+  externalLinks?: EntityExternalLink[];
 }
 
 export interface Asset extends BaseEntity {

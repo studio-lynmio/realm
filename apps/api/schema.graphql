@@ -724,6 +724,12 @@ type Mutation {
     """
     input: SetEntityArchivedInput!
   ): SetEntityArchivedPayload
+  setEntityExternalLinks(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: SetEntityExternalLinksInput!
+  ): SetEntityExternalLinksPayload
   softDeleteEntity(
     """
     The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
@@ -1442,6 +1448,38 @@ type SetEntityArchivedPayload {
   ): V1EntityEdge
 }
 
+"""All input for the `setEntityExternalLinks` mutation."""
+input SetEntityExternalLinksInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  pEntityId: UUID
+  pLinks: JSON
+}
+
+"""The output of our `setEntityExternalLinks` mutation."""
+type SetEntityExternalLinksPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+  result: V1Entity
+
+  """An edge for our `V1Entity`. May be used by Relay 1."""
+  v1EntityEdge(
+    """The method to use when ordering `V1Entity`."""
+    orderBy: [V1EntityOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): V1EntityEdge
+}
+
 """All input for the `softDeleteEntity` mutation."""
 input SoftDeleteEntityInput {
   """
@@ -1899,6 +1937,7 @@ type V1Asset implements Node {
   deletedAt: Datetime
   description: String
   entityKind: String
+  externalLinks: JSON
 
   """
   A globally unique identifier. Can be used in various places throughout the system to identify this single value.
@@ -2062,6 +2101,7 @@ type V1Context implements Node {
   deletedAt: Datetime
   description: String
   entityKind: String
+  externalLinks: JSON
   fps: BigFloat
   frameEnd: Int
   frameStart: Int
@@ -2497,6 +2537,7 @@ type V1Entity implements Node {
   deletedAt: Datetime
   description: String
   entityKind: String
+  externalLinks: JSON
 
   """
   A globally unique identifier. Can be used in various places throughout the system to identify this single value.
@@ -2721,6 +2762,7 @@ input V1EntityInput {
   deletedAt: Datetime
   description: String
   entityKind: String
+  externalLinks: JSON
   name: String
   rowId: UUID!
   status: String
@@ -2768,6 +2810,7 @@ input V1EntityPatch {
   deletedAt: Datetime
   description: String
   entityKind: String
+  externalLinks: JSON
   name: String
   rowId: UUID
   status: String
@@ -3431,6 +3474,7 @@ type V1Task implements Node {
   dueAt: Datetime
   entityKind: String
   estimatedHours: BigFloat
+  externalLinks: JSON
   frameRange: String
 
   """

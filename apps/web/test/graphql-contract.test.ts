@@ -61,6 +61,7 @@ describe("GraphqlRealmClient <-> PostGraphile schema.graphql contract", () => {
               updateContext: { result: {} },
               moveTask: { result: {} },
               setEntityArchived: { result: {} },
+              setEntityExternalLinks: { result: {} },
               softDeleteEntity: { result: true },
               transitionEntityStatus: { result: {} },
               linkEntities: { result: {} },
@@ -128,6 +129,11 @@ describe("GraphqlRealmClient <-> PostGraphile schema.graphql contract", () => {
     );
     await client.moveTask(dummyId, dummyId, 500, TEST_AUTH);
     await client.setEntityArchived(dummyId, true, TEST_AUTH);
+    await client.setEntityExternalLinks(
+      dummyId,
+      [{ id: "ext-1", url: "https://notion.so/test", label: "Notion" }],
+      TEST_AUTH,
+    );
     await client.deleteEntity(dummyId, TEST_AUTH);
     await client.transitionEntityStatus(
       dummyId,

@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(25);
+SELECT plan(26);
 
 -- Seed test entities as superuser (realm)
 INSERT INTO omc_core.entities (id, entity_kind, code, name, status, created_by)
@@ -261,6 +261,15 @@ SELECT is(
   )).priority),
   'none',
   'update_task can set priority back to none'
+);
+
+SELECT is(
+  (SELECT jsonb_array_length((api.set_entity_external_links(
+    (SELECT id FROM api.v1_tasks WHERE code = 'TSK-OMNI-1'),
+    '[{"id":"ext-1","url":"https://notion.so/test","label":"Notion"}]'::jsonb
+  )).external_links)),
+  1,
+  'set_entity_external_links persists external_links jsonb array'
 );
 
 RESET ROLE;
