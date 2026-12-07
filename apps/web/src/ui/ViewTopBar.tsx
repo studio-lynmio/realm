@@ -1,6 +1,5 @@
 import { Button, Dropdown } from "antd";
 import {
-  IconArchive,
   IconCalendar,
   IconCheck,
   IconFilter,
@@ -210,7 +209,6 @@ export function ViewTopBar({
                   { type: "divider" as const },
                   {
                     key: "toggle-archived",
-                    icon: <IconArchive size={14} />,
                     label: (
                       <span
                         style={{
@@ -315,7 +313,6 @@ export function ViewTopBar({
                   },
                   {
                     key: "toggle-archived",
-                    icon: <IconArchive size={14} />,
                     label: (
                       <span
                         style={{
