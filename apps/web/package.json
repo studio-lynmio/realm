@@ -4,6 +4,47 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "test": "vitest run",
+    "check:layers": "node --experimental-strip-types scripts/check-layers.ts",
+    "codegen": "graphql-codegen --config codegen.ts"
+  },
+  "dependencies": {
+    "@svar-ui/react-calendar": "^2.7.1",
+    "@svar-ui/react-core": "^2.6.4",
+    "@svar-ui/react-gantt": "^2.8.5",
+    "@svar-ui/react-grid": "^2.7.9",
+    "@svar-ui/react-kanban": "^2.7.0",
+    "@tanstack/react-query": "^5.108.6",
+    "@xyflow/react": "^13.0.3",
+    "antd": "^6.7.2",
+    "cmdk": "^1.1.1",
+    "dayjs": "^1.11.23",
+    "elkjs": "^0.12.2",
+    "graphql": "^16.15.0",
+    "oidc-client-ts": "^3.5.0",
+    "react": "^19.3.1",
+    "react-datasheet-grid": "^4.11.6",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@graphql-codegen/cli": "^8.0.0",
+    "@graphql-codegen/client-preset": "^7.0.1",
+    "@graphql-codegen/typescript": "^7.0.1",
+    "@graphql-codegen/typescript-operations": "^7.0.4",
+    "@graphql-typed-document-node/core": "3.2.0",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/jest-dom": "^8.0.0",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.14",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "jsdom": "^31.0.1",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
   }
 }

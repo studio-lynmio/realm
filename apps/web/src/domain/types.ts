@@ -1,0 +1,431 @@
+export type RoleTier =
+  | "studio_anon"
+  | "studio_artist"
+  | "studio_director"
+  | "studio_admin";
+
+export type EntityKind =
+  | "asset"
+  | "task"
+  | "context"
+  | "participant"
+  | "distribution_channel";
+
+export const ENTITY_KINDS: readonly EntityKind[] = [
+  "asset",
+  "task",
+  "context",
+  "participant",
+  "distribution_channel",
+] as const;
+
+export type AssetType =
+  | "character"
+  | "prop"
+  | "environment"
+  | "rig"
+  | "lookdev"
+  | "texture"
+  | "groom"
+  | "animation_clip"
+  | "camera_rig"
+  | "fx_cache"
+  | "render_output"
+  | "audio_stem"
+  | "distribution_package";
+
+export const ASSET_TYPES: readonly AssetType[] = [
+  "character",
+  "prop",
+  "environment",
+  "rig",
+  "lookdev",
+  "texture",
+  "groom",
+  "animation_clip",
+  "camera_rig",
+  "fx_cache",
+  "render_output",
+  "audio_stem",
+  "distribution_package",
+] as const;
+
+export type DccSoftware =
+  | "blender"
+  | "maya"
+  | "houdini"
+  | "unreal"
+  | "substance"
+  | "nuke"
+  | "zbrush"
+  | "marvelous"
+  | "other";
+
+export const DCC_SOFTWARES: readonly DccSoftware[] = [
+  "blender",
+  "maya",
+  "houdini",
+  "unreal",
+  "substance",
+  "nuke",
+  "zbrush",
+  "marvelous",
+  "other",
+] as const;
+
+export type TaskType =
+  | "modeling"
+  | "rigging"
+  | "lookdev"
+  | "layout"
+  | "animation"
+  | "mocap_cleanup"
+  | "lighting"
+  | "fx"
+  | "rendering"
+  | "compositing"
+  | "review"
+  | "distribution";
+
+export const TASK_TYPES: readonly TaskType[] = [
+  "modeling",
+  "rigging",
+  "lookdev",
+  "layout",
+  "animation",
+  "mocap_cleanup",
+  "lighting",
+  "fx",
+  "rendering",
+  "compositing",
+  "review",
+  "distribution",
+] as const;
+
+export type TaskPriority = "low" | "medium" | "high" | "urgent";
+
+export const TASK_PRIORITIES: readonly TaskPriority[] = [
+  "low",
+  "medium",
+  "high",
+  "urgent",
+] as const;
+
+export type ContextType =
+  | "project"
+  | "episode"
+  | "sequence"
+  | "shot"
+  | "virtual_stage";
+
+export const CONTEXT_TYPES: readonly ContextType[] = [
+  "project",
+  "episode",
+  "sequence",
+  "shot",
+  "virtual_stage",
+] as const;
+
+export type ParticipantType =
+  | "artist"
+  | "director"
+  | "td"
+  | "admin"
+  | "pipeline_tool";
+
+export const PARTICIPANT_TYPES: readonly ParticipantType[] = [
+  "artist",
+  "director",
+  "td",
+  "admin",
+  "pipeline_tool",
+] as const;
+
+export type ChannelType =
+  | "app_store"
+  | "web_portal"
+  | "streaming_platform"
+  | "social_video"
+  | "internal_review"
+  | "package_registry"
+  | "other";
+
+export const CHANNEL_TYPES: readonly ChannelType[] = [
+  "app_store",
+  "web_portal",
+  "streaming_platform",
+  "social_video",
+  "internal_review",
+  "package_registry",
+  "other",
+] as const;
+
+export type RelationshipType =
+  | "DEPENDS_ON"
+  | "PART_OF"
+  | "INSTANCE_OF"
+  | "DERIVED_FROM"
+  | "INPUT_TO"
+  | "OUTPUT_OF"
+  | "ASSIGNED_TO"
+  | "IN_CONTEXT"
+  | "DELIVERED_TO";
+
+export const RELATIONSHIP_TYPES: readonly RelationshipType[] = [
+  "DEPENDS_ON",
+  "PART_OF",
+  "INSTANCE_OF",
+  "DERIVED_FROM",
+  "INPUT_TO",
+  "OUTPUT_OF",
+  "ASSIGNED_TO",
+  "IN_CONTEXT",
+  "DELIVERED_TO",
+] as const;
+
+export type ProvActivityType =
+  | "create"
+  | "update"
+  | "status_transition"
+  | "clone"
+  | "attach_media"
+  | "relationship_link"
+  | "relationship_unlink"
+  | "legacy_import"
+  | "archive";
+
+export type AssetStatus =
+  | "draft"
+  | "in_progress"
+  | "in_review"
+  | "approved"
+  | "published"
+  | "archived";
+
+export type TaskStatus =
+  | "todo"
+  | "in_progress"
+  | "blocked"
+  | "in_review"
+  | "done"
+  | "cancelled";
+
+export type ContextStatus =
+  | "planned"
+  | "active"
+  | "locked"
+  | "completed"
+  | "archived";
+
+export type DistributionStatus =
+  | "planned"
+  | "submitted"
+  | "live"
+  | "deprecated"
+  | "archived";
+
+export type ParticipantStatus = "active" | "inactive" | "archived";
+
+export type EntityStatus =
+  | AssetStatus
+  | TaskStatus
+  | ContextStatus
+  | DistributionStatus
+  | ParticipantStatus;
+
+export type CustomAttrsValue = Record<string, unknown>;
+
+export interface BaseEntity {
+  id: string;
+  entityKind: EntityKind;
+  code: string;
+  name: string;
+  description: string;
+  status: string;
+  customAttrs: CustomAttrsValue;
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+  deletedAt: string | null;
+}
+
+export interface Asset extends BaseEntity {
+  entityKind: "asset";
+  status: AssetStatus;
+  assetType: AssetType;
+  versionLabel: string;
+  dccSoftware: DccSoftware | null;
+  usdPath: string | null;
+  r2ObjectKey: string | null;
+  mimeType: string | null;
+  byteSize: number | null;
+  checksumSha256: string | null;
+  contextId: string | null;
+}
+
+export interface Task extends BaseEntity {
+  entityKind: "task";
+  status: TaskStatus;
+  taskType: TaskType;
+  priority: TaskPriority;
+  assigneeId: string | null;
+  contextId: string | null;
+  startAt: string | null;
+  dueAt: string | null;
+  estimatedHours: number | null;
+  actualHours: number | null;
+  frameRange: string | null;
+}
+
+export interface Context extends BaseEntity {
+  entityKind: "context";
+  status: ContextStatus;
+  contextType: ContextType;
+  parentContextId: string | null;
+  frameStart: number | null;
+  frameEnd: number | null;
+  fps: number | null;
+}
+
+export interface Participant extends BaseEntity {
+  entityKind: "participant";
+  status: ParticipantStatus;
+  participantType: ParticipantType;
+  roleTier: RoleTier;
+  department: string | null;
+  isActive: boolean;
+  email: string | null;
+}
+
+export interface DistributionChannel extends BaseEntity {
+  entityKind: "distribution_channel";
+  status: DistributionStatus;
+  channelType: ChannelType;
+  platform: string;
+  channelUrl: string | null;
+  targetRegion: string | null;
+  ownerId: string | null;
+}
+
+export type RealmEntity =
+  | Asset
+  | Task
+  | Context
+  | Participant
+  | DistributionChannel;
+
+export interface Relationship {
+  id: string;
+  sourceId: string;
+  targetId: string;
+  relationshipType: RelationshipType;
+  metadata: Record<string, unknown>;
+  createdBy: string;
+  createdAt: string;
+}
+
+export interface ProvActivity {
+  id: string;
+  activityType: ProvActivityType;
+  entityId: string | null;
+  actorId: string | null;
+  actorSub: string;
+  usedEntityIds: string[];
+  generatedEntityIds: string[];
+  payload: Record<string, unknown>;
+  startedAt: string;
+  endedAt: string;
+}
+
+export type ViewMode = "grid" | "datasheet" | "gantt" | "calendar" | "kanban";
+
+export const VIEW_MODES: readonly ViewMode[] = [
+  "grid",
+  "datasheet",
+  "gantt",
+  "calendar",
+  "kanban",
+] as const;
+
+export interface SavedViewState {
+  viewMode: ViewMode;
+  targetKind: EntityKind;
+  search: string;
+  filters: Record<string, string[]>;
+  sortBy?: string;
+  sortDir?: "asc" | "desc";
+  visibleColumns?: string[];
+}
+
+export interface SavedView {
+  id: string;
+  name: string;
+  targetKind: EntityKind;
+  ownerSub: string;
+  isShared: boolean;
+  viewState: SavedViewState;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface NeighborhoodRow {
+  nodeId: string;
+  entityKind: EntityKind;
+  code: string;
+  name: string;
+  status: string;
+  hop: number;
+  edgeId: string | null;
+  sourceId: string | null;
+  targetId: string | null;
+  relationshipType: RelationshipType | null;
+}
+
+export interface NeighborhoodGraph {
+  rootId: string;
+  nodes: Array<{
+    id: string;
+    entityKind: EntityKind;
+    code: string;
+    name: string;
+    status: string;
+    hop: number;
+  }>;
+  edges: Array<{
+    id: string;
+    sourceId: string;
+    targetId: string;
+    relationshipType: RelationshipType;
+  }>;
+}
+
+export interface PresignUploadRequest {
+  assetId: string;
+  filename: string;
+  contentType: string;
+  byteSize: number;
+}
+
+export interface PresignUploadResponse {
+  uploadUrl: string;
+  objectKey: string;
+  expiresInSeconds: number;
+  requiredHeaders: {
+    "Content-Type": string;
+  };
+}
+
+export function getEntitySubtype(entity: RealmEntity): string {
+  switch (entity.entityKind) {
+    case "asset":
+      return entity.assetType;
+    case "task":
+      return entity.taskType;
+    case "context":
+      return entity.contextType;
+    case "participant":
+      return entity.participantType;
+    case "distribution_channel":
+      return entity.channelType;
+  }
+}
