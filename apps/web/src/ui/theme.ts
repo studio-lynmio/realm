@@ -125,3 +125,31 @@ export const PRIORITY_COLOR_MAP: Record<string, string> = {
   high: "orange",
   urgent: "red",
 };
+
+export const PRIORITY_FLAG_COLORS: Record<string, string> = {
+  urgent: "#ef4444",
+  high: "#f59e0b",
+  medium: "#38bdf8",
+  low: "#71717a",
+};
+
+export const STATUS_SOLID_STYLES: Record<string, { bg: string; fg: string }> = {
+  todo: { bg: "#52525b", fg: "#ffffff" },
+  draft: { bg: "#52525b", fg: "#ffffff" },
+  planned: { bg: "#52525b", fg: "#ffffff" },
+  in_progress: { bg: "#2563eb", fg: "#ffffff" },
+  active: { bg: "#2563eb", fg: "#ffffff" },
+  submitted: { bg: "#2563eb", fg: "#ffffff" },
+  in_review: { bg: "#ffef75", fg: "#1c1c1c" },
+  locked: { bg: "#ffef75", fg: "#1c1c1c" },
+  blocked: { bg: "#dc2626", fg: "#ffffff" },
+  done: { bg: "#16a34a", fg: "#ffffff" },
+  approved: { bg: "#16a34a", fg: "#ffffff" },
+  published: { bg: "#16a34a", fg: "#ffffff" },
+  completed: { bg: "#16a34a", fg: "#ffffff" },
+  live: { bg: "#16a34a", fg: "#ffffff" },
+  cancelled: { bg: "#3f3f46", fg: "#d4d4d8" },
+  archived: { bg: "#3f3f46", fg: "#d4d4d8" },
+  deprecated: { bg: "#3f3f46", fg: "#d4d4d8" },
+  inactive: { bg: "#3f3f46", fg: "#d4d4d8" },
+};

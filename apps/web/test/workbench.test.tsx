@@ -50,7 +50,7 @@ describe("Realm Workbench ClickUp-style Outliner + Detail View", () => {
       throw new Error("Expected at least one fixture task");
     }
     await waitFor(() => {
-      expect(screen.getByText(firstTask.code)).toBeInTheDocument();
+      expect(screen.getByText(firstTask.name)).toBeInTheDocument();
       expect(window.location.search).toContain("kind=task");
       expect(window.location.search).toContain("view=outliner");
     });
@@ -148,23 +148,28 @@ describe("Realm Workbench ClickUp-style Outliner + Detail View", () => {
     expect(await screen.findByLabelText("实体名称")).toHaveValue(
       firstAsset.name,
     );
+    expect(screen.getByTestId("entity-activity-rail")).toBeInTheDocument();
+    expect(screen.getByText("Activity")).toBeInTheDocument();
+
     // Toggle Modal -> Drawer
     fireEvent.click(screen.getByText("Modal ⇄ Drawer"));
     expect(await screen.findByText("Drawer ⇄ Modal")).toBeInTheDocument();
 
-    const transitionBtn = screen.getAllByRole("button", { name: /^→ / })[0];
-    expect(transitionBtn).toBeDefined();
-    if (!transitionBtn) {
-      throw new Error("Expected at least one status transition button");
+    fireEvent.click(screen.getByLabelText("变更状态"));
+    const menuItems = await screen.findAllByRole("menuitem");
+    const firstTransitionItem = menuItems[0];
+    expect(firstTransitionItem).toBeDefined();
+    if (!firstTransitionItem) {
+      throw new Error("Expected at least one status transition menu item");
     }
-    fireEvent.click(transitionBtn);
+    fireEvent.click(firstTransitionItem);
 
     expect(
       await screen.findByText("Permission denied: mocked rollback"),
     ).toBeInTheDocument();
   });
 
-  it("opens ClickUp-style context menu on task row right-click and supports Open to the side (Drawer)", async () => {
+  it("opens ClickUp-style context menu on task row right-click, copies Markdown link, and supports Open to the side (Drawer)", async () => {
     const client = new MockRealmClient();
     const auth = {
       role: "studio_director" as const,
@@ -178,6 +183,12 @@ describe("Realm Workbench ClickUp-style Outliner + Detail View", () => {
     if (!firstTask) {
       throw new Error("Expected at least one fixture task");
     }
+
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText },
+      configurable: true,
+    });
 
     window.history.replaceState(null, "", "/?kind=task&view=outliner");
 
@@ -196,7 +207,8 @@ describe("Realm Workbench ClickUp-style Outliner + Detail View", () => {
     fireEvent.contextMenu(row);
 
     expect(await screen.findByText("Copy link")).toBeInTheDocument();
-    expect(screen.getByText("Copy Code")).toBeInTheDocument();
+    expect(screen.getByText("Copy Markdown link")).toBeInTheDocument();
+    expect(screen.getByText("Copy ID")).toBeInTheDocument();
     expect(screen.getByText("Open in new tab")).toBeInTheDocument();
     expect(screen.getByText("Rename")).toBeInTheDocument();
     expect(screen.getByText("Add subtask")).toBeInTheDocument();
@@ -204,7 +216,13 @@ describe("Realm Workbench ClickUp-style Outliner + Detail View", () => {
     expect(screen.getByText("Open to the side (Drawer)")).toBeInTheDocument();
     expect(screen.getByText("Archive")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByText("Open to the side (Drawer)"));
+    fireEvent.click(screen.getByText("Copy Markdown link"));
+    expect(writeText).toHaveBeenCalledWith(
+      expect.stringContaining(`[${firstTask.name}](`),
+    );
+
+    fireEvent.contextMenu(row);
+    fireEvent.click(await screen.findByText("Open to the side (Drawer)"));
 
     expect(await screen.findByText("Drawer ⇄ Modal")).toBeInTheDocument();
     expect(await screen.findByLabelText("实体名称")).toHaveValue(

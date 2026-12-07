@@ -1,22 +1,82 @@
+import {
+  CheckCircle,
+  CircleDashed,
+  Clock,
+  Eye,
+  Flag,
+  Lock,
+  Prohibit,
+  WarningCircle,
+} from "@phosphor-icons/react";
 import { Tag } from "antd";
 import type { CSSProperties, ReactNode } from "react";
 import {
   KIND_COLOR_MAP,
   KIND_LABELS,
-  PRIORITY_COLOR_MAP,
+  PRIORITY_FLAG_COLORS,
   REALM_PALETTE,
-  STATUS_COLOR_MAP,
   STATUS_LABELS,
+  STATUS_SOLID_STYLES,
 } from "./theme";
 
 export interface StatusTagProps {
   status: string;
 }
 
+function renderStatusIcon(status: string): ReactNode {
+  switch (status) {
+    case "in_progress":
+    case "active":
+    case "submitted":
+      return <Clock size={11} weight="fill" />;
+    case "in_review":
+      return <Eye size={11} weight="fill" />;
+    case "locked":
+      return <Lock size={11} weight="fill" />;
+    case "blocked":
+      return <WarningCircle size={11} weight="fill" />;
+    case "done":
+    case "approved":
+    case "published":
+    case "completed":
+    case "live":
+      return <CheckCircle size={11} weight="fill" />;
+    case "cancelled":
+    case "archived":
+    case "deprecated":
+    case "inactive":
+      return <Prohibit size={11} weight="fill" />;
+    default:
+      return <CircleDashed size={11} weight="fill" />;
+  }
+}
+
 export function StatusTag({ status }: StatusTagProps) {
-  const color = STATUS_COLOR_MAP[status] ?? "default";
+  const palette = STATUS_SOLID_STYLES[status] ?? {
+    bg: "#52525b",
+    fg: "#ffffff",
+  };
   const label = STATUS_LABELS[status] ?? status;
-  return <Tag color={color}>{label}</Tag>;
+  return (
+    <span
+      style={{
+        display: "inline-flex",
+        alignItems: "center",
+        gap: 5,
+        padding: "2px 8px",
+        borderRadius: 5,
+        fontSize: 11,
+        fontWeight: 700,
+        lineHeight: "18px",
+        whiteSpace: "nowrap",
+        backgroundColor: palette.bg,
+        color: palette.fg,
+      }}
+    >
+      {renderStatusIcon(status)}
+      <span>{label}</span>
+    </span>
+  );
 }
 
 export interface KindBadgeProps {
@@ -34,8 +94,24 @@ export interface PriorityTagProps {
 }
 
 export function PriorityTag({ priority }: PriorityTagProps) {
-  const color = PRIORITY_COLOR_MAP[priority] ?? "default";
-  return <Tag color={color}>{priority.toUpperCase()}</Tag>;
+  const normalized = priority.toLowerCase();
+  const color = PRIORITY_FLAG_COLORS[normalized] ?? "#71717a";
+  return (
+    <span
+      style={{
+        display: "inline-flex",
+        alignItems: "center",
+        gap: 5,
+        fontSize: 12,
+        fontWeight: 500,
+        color,
+        whiteSpace: "nowrap",
+      }}
+    >
+      <Flag size={13} weight="fill" color={color} />
+      <span>{priority.toUpperCase()}</span>
+    </span>
+  );
 }
 
 export interface PanelSurfaceProps {

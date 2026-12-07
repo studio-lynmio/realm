@@ -15,6 +15,7 @@ import {
 import {
   CaretRight,
   DotsSixVertical,
+  GitBranch,
   Link,
   PencilSimple,
   Plus,
@@ -32,7 +33,6 @@ import {
   Dropdown,
   Input,
   type MenuProps,
-  Space,
   Tag,
   Tooltip,
   Typography,
@@ -83,12 +83,17 @@ export interface TaskOutlinerTableProps<
   onOpenDetail: (task: TTask) => void;
   onFocusTask: (task: TTask) => void;
   onCopyLink?: (task: TTask) => void;
+  onCopyMarkdownLink?: (task: TTask) => void;
   onCopyCode?: (task: TTask) => void;
   onOpenInNewTab?: (task: TTask) => void;
   onOpenInDrawer?: (task: TTask) => void;
   onToggleArchive?: (task: TTask) => Promise<void> | void;
   onRenameTask: (task: TTask, nextName: string) => Promise<void> | void;
   onCreateSubtask: (parentTask: TTask, title: string) => Promise<void> | void;
+  onCreateTaskInGroup?: (
+    groupKey: string,
+    title: string,
+  ) => Promise<void> | void;
   onTransitionStatus: (task: TTask, toStatus: string) => Promise<void> | void;
   onChangePriority: (task: TTask, priority: string) => Promise<void> | void;
   onMoveTask?: (
@@ -208,7 +213,7 @@ function DragHandleButton({
         touchAction: "none",
       }}
     >
-      <DotsSixVertical size={14} weight="bold" />
+      <DotsSixVertical size={14} weight="fill" />
     </button>
   );
 }
@@ -267,7 +272,7 @@ function OutlinerRow<TTask extends OutlinerTaskItem>({
           onMouseEnter={onMouseEnter}
           onMouseLeave={onMouseLeave}
           style={{
-            borderBottom: `1px solid ${REALM_PALETTE.border}`,
+            borderBottom: "1px solid rgba(255, 255, 255, 0.06)",
             backgroundColor:
               dropZone === "inside"
                 ? REALM_PALETTE.accentSubtle
@@ -288,7 +293,7 @@ function OutlinerRow<TTask extends OutlinerTaskItem>({
       {addingUnderId === task.id && (
         <tr
           style={{
-            borderBottom: `1px solid ${REALM_PALETTE.border}`,
+            borderBottom: "1px solid rgba(255, 255, 255, 0.06)",
             backgroundColor: REALM_PALETTE.bgBase,
           }}
         >
@@ -324,17 +329,22 @@ function OutlinerRow<TTask extends OutlinerTaskItem>({
 
 function OutlinerGroupHeader<TTask extends OutlinerTaskItem>({
   group,
+  groupByMode,
   isCollapsed,
   droppableEnabled,
   isOver,
   onToggleCollapse,
+  onStartAddTask,
 }: {
   group: OutlinerGroup<TTask>;
+  groupByMode: "status" | "stage" | "priority" | "none";
   isCollapsed: boolean;
   droppableEnabled: boolean;
   isOver: boolean;
   onToggleCollapse: () => void;
+  onStartAddTask?: () => void;
 }) {
+  const [hovered, setHovered] = useState(false);
   const { setNodeRef } = useDroppable({
     id: `group:${group.key}`,
     disabled: !droppableEnabled,
@@ -344,32 +354,40 @@ function OutlinerGroupHeader<TTask extends OutlinerTaskItem>({
   const groupLabel = STATUS_LABELS[group.key] ?? group.label;
 
   return (
-    <button
+    <section
       ref={setNodeRef}
-      type="button"
-      onClick={onToggleCollapse}
+      aria-label={groupLabel}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
       style={{
         width: "100%",
         display: "flex",
         alignItems: "center",
-        justifyContent: "space-between",
-        padding: "8px 12px",
-        border: "none",
-        borderBottom: isCollapsed
-          ? "none"
-          : `1px solid ${REALM_PALETTE.border}`,
-        backgroundColor: isOver
-          ? REALM_PALETTE.accentSubtle
-          : REALM_PALETTE.bgBase,
+        justifyContent: "flex-start",
+        gap: 8,
+        padding: "6px 4px",
+        borderRadius: 6,
+        backgroundColor: isOver ? REALM_PALETTE.accentSubtle : "transparent",
         boxShadow: isOver
           ? `inset 0 0 0 2px ${REALM_PALETTE.accent}`
           : undefined,
-        color: REALM_PALETTE.textPrimary,
-        cursor: "pointer",
-        textAlign: "left",
       }}
     >
-      <Space size={8}>
+      <button
+        type="button"
+        onClick={onToggleCollapse}
+        style={{
+          display: "inline-flex",
+          alignItems: "center",
+          gap: 8,
+          border: "none",
+          background: "transparent",
+          padding: 0,
+          color: REALM_PALETTE.textPrimary,
+          cursor: "pointer",
+          textAlign: "left",
+        }}
+      >
         <CaretRight
           size={12}
           weight="fill"
@@ -379,14 +397,51 @@ function OutlinerGroupHeader<TTask extends OutlinerTaskItem>({
             transition: "transform 0.15s ease",
           }}
         />
-        <Tag color={pillColor} style={{ margin: 0 }}>
-          {groupLabel}
-        </Tag>
-        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+        {groupByMode === "status" ? (
+          <StatusTag status={group.key} />
+        ) : groupByMode === "priority" ? (
+          <PriorityTag priority={group.key} />
+        ) : (
+          <Tag color={pillColor} style={{ margin: 0 }}>
+            {groupLabel}
+          </Tag>
+        )}
+        <Typography.Text
+          style={{ fontSize: 12, color: REALM_PALETTE.textTertiary }}
+        >
           {group.nodes.length}
         </Typography.Text>
-      </Space>
-    </button>
+      </button>
+      {onStartAddTask && (
+        <Tooltip title="Add Task">
+          <button
+            type="button"
+            aria-label={`Add task to ${group.key}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              onStartAddTask();
+            }}
+            style={{
+              width: 22,
+              height: 22,
+              borderRadius: 4,
+              border: "none",
+              background: "transparent",
+              color: REALM_PALETTE.textSecondary,
+              cursor: "pointer",
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
+              opacity: hovered ? 1 : 0,
+              transition: "opacity 0.12s ease",
+              padding: 0,
+            }}
+          >
+            <Plus size={13} weight="fill" />
+          </button>
+        </Tooltip>
+      )}
+    </section>
   );
 }
 
@@ -434,6 +489,7 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
   onOpenDetail,
   onFocusTask,
   onCopyLink,
+  onCopyMarkdownLink,
   onCopyCode,
   onOpenInNewTab,
   onOpenInDrawer,
@@ -455,6 +511,7 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
   onOpenDetail: (task: TTask) => void;
   onFocusTask: (task: TTask) => void;
   onCopyLink?: ((task: TTask) => void) | undefined;
+  onCopyMarkdownLink?: ((task: TTask) => void) | undefined;
   onCopyCode?: ((task: TTask) => void) | undefined;
   onOpenInNewTab?: ((task: TTask) => void) | undefined;
   onOpenInDrawer?: ((task: TTask) => void) | undefined;
@@ -501,10 +558,20 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
             },
           });
         }
+        if (onCopyMarkdownLink) {
+          topItems.push({
+            key: "copy-md-link",
+            label: "Copy Markdown link",
+            onClick: ({ domEvent }) => {
+              domEvent.stopPropagation();
+              onCopyMarkdownLink(task);
+            },
+          });
+        }
         if (onCopyCode) {
           topItems.push({
             key: "copy-code",
-            label: "Copy Code",
+            label: "Copy ID",
             onClick: ({ domEvent }) => {
               domEvent.stopPropagation();
               onCopyCode(task);
@@ -634,6 +701,7 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
       onChangePriority,
       onCopyCode,
       onCopyLink,
+      onCopyMarkdownLink,
       onFocusTask,
       onMoveTask,
       onOpenInDrawer,
@@ -737,20 +805,6 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
                 }}
               />
 
-              {!compact && (
-                <Typography.Text
-                  code
-                  style={{
-                    fontSize: 11,
-                    fontFamily: "var(--font-mono)",
-                    color: REALM_PALETTE.textSecondary,
-                    flexShrink: 0,
-                  }}
-                >
-                  {task.code}
-                </Typography.Text>
-              )}
-
               {isEditing ? (
                 <Input
                   size="small"
@@ -803,17 +857,21 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
               )}
 
               {node.totalDescendants > 0 && (
-                <Tag
+                <span
                   style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 3,
                     fontSize: 11,
-                    lineHeight: "16px",
-                    padding: "0 6px",
-                    margin: 0,
+                    color: REALM_PALETTE.textTertiary,
                     flexShrink: 0,
                   }}
                 >
-                  {node.doneDescendants}/{node.totalDescendants}
-                </Tag>
+                  <GitBranch size={12} weight="fill" />
+                  <span>
+                    {node.doneDescendants}/{node.totalDescendants}
+                  </span>
+                </span>
               )}
 
               {isHovered && !isEditing && (
@@ -845,7 +903,7 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
                       }}
                       style={actionBtnStyle}
                     >
-                      <Plus size={14} weight="bold" />
+                      <Plus size={14} weight="fill" />
                     </button>
                   </Tooltip>
                   <Tooltip title="Rename">
@@ -859,7 +917,7 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
                       }}
                       style={actionBtnStyle}
                     >
-                      <PencilSimple size={14} weight="bold" />
+                      <PencilSimple size={14} weight="fill" />
                     </button>
                   </Tooltip>
                   {onCopyLink && (
@@ -873,7 +931,7 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
                         }}
                         style={actionBtnStyle}
                       >
-                        <Link size={14} weight="bold" />
+                        <Link size={14} weight="fill" />
                       </button>
                     </Tooltip>
                   )}
@@ -1110,12 +1168,14 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
   onOpenDetail,
   onFocusTask,
   onCopyLink,
+  onCopyMarkdownLink,
   onCopyCode,
   onOpenInNewTab,
   onOpenInDrawer,
   onToggleArchive,
   onRenameTask,
   onCreateSubtask,
+  onCreateTaskInGroup,
   onTransitionStatus,
   onChangePriority,
   onMoveTask,
@@ -1123,6 +1183,9 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
   const [collapsedGroups, setCollapsedGroups] = useState<
     Record<string, boolean>
   >({});
+  const [addingGroupKey, setAddingGroupKey] = useState<string | null>(null);
+  const [newGroupTaskTitle, setNewGroupTaskTitle] = useState("");
+  const [submittingGroupTask, setSubmittingGroupTask] = useState(false);
   const [activeTaskId, setActiveTaskId] = useState<string | null>(null);
   const [dropIndicator, setDropIndicator] = useState<DropIndicator | null>(
     null,
@@ -1374,24 +1437,33 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
         style={{
           display: "flex",
           flexDirection: "column",
-          gap: compact ? 8 : 16,
+          gap: compact ? 12 : 20,
         }}
       >
         {groups.map((group) => {
           const isCollapsed = Boolean(collapsedGroups[group.key]);
+          const submitGroupTask = async () => {
+            const trimmed = newGroupTaskTitle.trim();
+            if (!trimmed || submittingGroupTask || !onCreateTaskInGroup) {
+              setAddingGroupKey(null);
+              return;
+            }
+            setSubmittingGroupTask(true);
+            try {
+              await onCreateTaskInGroup(group.key, trimmed);
+              setAddingGroupKey(null);
+              setNewGroupTaskTitle("");
+            } finally {
+              setSubmittingGroupTask(false);
+            }
+          };
+
           return (
-            <div
-              key={group.key}
-              style={{
-                border: `1px solid ${REALM_PALETTE.border}`,
-                borderRadius: 8,
-                overflow: "hidden",
-                backgroundColor: REALM_PALETTE.bgElevated,
-              }}
-            >
+            <div key={group.key}>
               {showGroupHeaders && (
                 <OutlinerGroupHeader
                   group={group}
+                  groupByMode={groupByMode}
                   isCollapsed={isCollapsed}
                   droppableEnabled={groupByMode === "status"}
                   isOver={overGroupKey === group.key}
@@ -1401,29 +1473,94 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
                       [group.key]: !prev[group.key],
                     }))
                   }
+                  {...(onCreateTaskInGroup
+                    ? {
+                        onStartAddTask: () => {
+                          setCollapsedGroups((prev) => ({
+                            ...prev,
+                            [group.key]: false,
+                          }));
+                          setAddingGroupKey(group.key);
+                          setNewGroupTaskTitle("");
+                        },
+                      }
+                    : {})}
                 />
               )}
               {!isCollapsed && (
-                <OutlinerGroupTable
-                  nodes={group.nodes}
-                  compact={compact}
-                  dndEnabled={Boolean(onMoveTask)}
-                  dropIndicator={dropIndicator}
-                  getAllowedNextStatuses={getAllowedNextStatuses}
-                  getStatusStage={getStatusStage}
-                  onOpenDetail={onOpenDetail}
-                  onFocusTask={onFocusTask}
-                  onCopyLink={onCopyLink}
-                  onCopyCode={onCopyCode}
-                  onOpenInNewTab={onOpenInNewTab}
-                  onOpenInDrawer={onOpenInDrawer}
-                  onToggleArchive={onToggleArchive}
-                  onRenameTask={onRenameTask}
-                  onCreateSubtask={onCreateSubtask}
-                  onTransitionStatus={onTransitionStatus}
-                  onChangePriority={onChangePriority}
-                  onMoveTask={onMoveTask}
-                />
+                <>
+                  <OutlinerGroupTable
+                    nodes={group.nodes}
+                    compact={compact}
+                    dndEnabled={Boolean(onMoveTask)}
+                    dropIndicator={dropIndicator}
+                    getAllowedNextStatuses={getAllowedNextStatuses}
+                    getStatusStage={getStatusStage}
+                    onOpenDetail={onOpenDetail}
+                    onFocusTask={onFocusTask}
+                    onCopyLink={onCopyLink}
+                    onCopyMarkdownLink={onCopyMarkdownLink}
+                    onCopyCode={onCopyCode}
+                    onOpenInNewTab={onOpenInNewTab}
+                    onOpenInDrawer={onOpenInDrawer}
+                    onToggleArchive={onToggleArchive}
+                    onRenameTask={onRenameTask}
+                    onCreateSubtask={onCreateSubtask}
+                    onTransitionStatus={onTransitionStatus}
+                    onChangePriority={onChangePriority}
+                    onMoveTask={onMoveTask}
+                  />
+                  {onCreateTaskInGroup && showGroupHeaders && (
+                    <div
+                      style={{
+                        padding: "6px 10px",
+                        borderBottom: "1px solid rgba(255, 255, 255, 0.04)",
+                      }}
+                    >
+                      {addingGroupKey === group.key ? (
+                        <Input
+                          size="small"
+                          autoFocus
+                          disabled={submittingGroupTask}
+                          placeholder="新任务标题（Enter 创建，Esc 取消）"
+                          value={newGroupTaskTitle}
+                          onChange={(e) => setNewGroupTaskTitle(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                              void submitGroupTask();
+                            } else if (e.key === "Escape") {
+                              setAddingGroupKey(null);
+                              setNewGroupTaskTitle("");
+                            }
+                          }}
+                          style={{ maxWidth: 420 }}
+                        />
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAddingGroupKey(group.key);
+                            setNewGroupTaskTitle("");
+                          }}
+                          style={{
+                            border: "none",
+                            background: "transparent",
+                            color: REALM_PALETTE.textMuted,
+                            cursor: "pointer",
+                            padding: "2px 4px",
+                            fontSize: 12,
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: 6,
+                          }}
+                        >
+                          <Plus size={12} weight="fill" />
+                          <span>Add Task</span>
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </>
               )}
             </div>
           );

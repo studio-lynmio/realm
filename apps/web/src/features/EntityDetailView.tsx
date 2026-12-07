@@ -1,16 +1,18 @@
+import { CopySimple, Plus } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
 import {
   Alert,
   Breadcrumb,
   Button,
-  Descriptions,
-  Divider,
   Drawer,
+  Dropdown,
   Input,
+  type MenuProps,
   Modal,
-  Select,
+  message,
   Space,
   Tag,
+  Tooltip,
   Typography,
 } from "antd";
 import { useEffect, useMemo, useState } from "react";
@@ -38,7 +40,7 @@ import {
 } from "../domain/types";
 import { KindBadge, PriorityTag, StatusTag } from "../ui/StatusTag";
 import { TaskOutlinerTable } from "../ui/TaskOutlinerTable";
-import { STATUS_LABELS } from "../ui/theme";
+import { REALM_PALETTE, STATUS_LABELS } from "../ui/theme";
 
 export type DetailContainerMode = "modal" | "drawer";
 
@@ -56,6 +58,55 @@ export function readStoredDetailMode(): DetailContainerMode {
   }
 }
 
+function formatProvActivity(act: ProvActivity): string {
+  const actor = act.actorSub || "system";
+  const payload = act.payload;
+  const fromStatus =
+    typeof payload.from_status === "string"
+      ? payload.from_status
+      : typeof payload.fromStatus === "string"
+        ? payload.fromStatus
+        : null;
+  const toStatus =
+    typeof payload.to_status === "string"
+      ? payload.to_status
+      : typeof payload.toStatus === "string"
+        ? payload.toStatus
+        : null;
+
+  switch (act.activityType) {
+    case "create":
+      return `${actor} 创建了此项`;
+    case "status_transition":
+      if (fromStatus && toStatus) {
+        return `${actor} 将状态从 ${fromStatus} 改为 ${toStatus}`;
+      }
+      if (toStatus) {
+        return `${actor} 将状态改为 ${toStatus}`;
+      }
+      return `${actor} 更新了状态`;
+    case "archive":
+      return `${actor} 归档了此项`;
+    case "update":
+      if (payload.archived === true) {
+        return `${actor} 归档了此项`;
+      }
+      if (payload.archived === false) {
+        return `${actor} 取消归档了此项`;
+      }
+      if (
+        payload.action === "move_task" ||
+        "parent_task_id" in payload ||
+        "sort_order" in payload
+      ) {
+        return `${actor} 调整了任务层级/顺序`;
+      }
+      return `${actor} 更新了字段详情`;
+    default:
+      return `${actor} 执行了 ${act.activityType}`;
+  }
+}
+
 export interface EntityDetailViewProps {
   entity: RealmEntity | null;
   client: RealmDataClient;
@@ -69,6 +120,7 @@ export interface EntityDetailViewProps {
   onSelectEntityId?: (id: string) => void;
   onFocusTask?: (taskId: string) => void;
   onCopyLink?: (entity: RealmEntity) => void;
+  onCopyMarkdownLink?: (entity: RealmEntity) => void;
   onCopyCode?: (entity: RealmEntity) => void;
   onOpenInNewTab?: (entity: RealmEntity) => void;
   onOpenInDrawer?: (task: Task) => void;
@@ -100,6 +152,7 @@ export function EntityDetailView({
   onSelectEntityId,
   onFocusTask,
   onCopyLink,
+  onCopyMarkdownLink,
   onCopyCode,
   onOpenInNewTab,
   onOpenInDrawer,
@@ -180,8 +233,6 @@ export function EntityDetailView({
   };
   const editable = canEditEntity(transitionCtx);
   const nextStatuses = getAllowedNextStatuses(transitionCtx);
-  const closeTarget =
-    nextStatuses.find((s) => s === "cancelled" || s === "archived") ?? null;
 
   const groupedNextStatuses = STATUS_CATEGORY_ORDER.map((category) => ({
     category,
@@ -191,7 +242,12 @@ export function EntityDetailView({
     ),
   })).filter((g) => g.statuses.length > 0);
 
-  const handleSave = async () => {
+  const handleAutoSaveName = async () => {
+    const trimmed = name.trim();
+    if (!editable || !trimmed || trimmed === entity.name) {
+      setName(entity.name);
+      return;
+    }
     setSaving(true);
     setErrorMsg(null);
     try {
@@ -199,7 +255,29 @@ export function EntityDetailView({
         {
           id: entity.id,
           entityKind: entity.entityKind,
-          name: name.trim() || entity.name,
+          name: trimmed,
+        },
+        auth,
+      );
+      onUpdated(updated);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : String(err));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleAutoSaveDescription = async () => {
+    if (!editable || description === entity.description) {
+      return;
+    }
+    setSaving(true);
+    setErrorMsg(null);
+    try {
+      const updated = await client.updateEntity(
+        {
+          id: entity.id,
+          entityKind: entity.entityKind,
           description,
         },
         auth,
@@ -270,6 +348,17 @@ export function EntityDetailView({
     }
   };
 
+  const handleCopyId = () => {
+    if (onCopyCode) {
+      onCopyCode(entity);
+      return;
+    }
+    if (typeof window !== "undefined" && navigator.clipboard?.writeText) {
+      void navigator.clipboard.writeText(entity.code);
+    }
+    void message.success("已复制编号");
+  };
+
   const submitRootSubtask = async () => {
     if (entity.entityKind !== "task" || !onCreateSubtask) {
       return;
@@ -288,6 +377,37 @@ export function EntityDetailView({
       setSubmittingRootSubtask(false);
     }
   };
+
+  const statusMenuItems: NonNullable<MenuProps["items"]> =
+    groupedNextStatuses.map((group) => ({
+      type: "group" as const,
+      key: group.category,
+      label: group.label,
+      children: group.statuses.map((status) => ({
+        key: status,
+        label: STATUS_LABELS[status] ?? status,
+        onClick: () => void handleTransition(status),
+      })),
+    }));
+
+  const priorityMenuItems: NonNullable<MenuProps["items"]> =
+    TASK_PRIORITIES.map((p) => ({
+      key: p,
+      label: p.toUpperCase(),
+      disabled: entity.entityKind === "task" && p === entity.priority,
+      onClick: () => void handlePriorityChange(p),
+    }));
+
+  const subtaskGroups =
+    entity.entityKind === "task" && taskSubtree?.subRows
+      ? [
+          {
+            key: "subtasks",
+            label: "Subtasks",
+            nodes: taskSubtree.subRows,
+          },
+        ]
+      : [];
 
   const headerTitle = (
     <div style={{ paddingRight: 28 }}>
@@ -318,16 +438,42 @@ export function EntityDetailView({
           flexWrap: "wrap",
         }}
       >
-        <Space>
-          <span>{entity.code}</span>
+        <Space size={8}>
           <KindBadge kind={entity.entityKind} />
-          <StatusTag status={entity.status} />
+          <Tooltip title={`Copy ID: ${entity.code}`}>
+            <button
+              type="button"
+              aria-label={`Copy ID ${entity.code}`}
+              onClick={handleCopyId}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 4,
+                padding: "2px 7px",
+                borderRadius: 4,
+                border: `1px solid ${REALM_PALETTE.border}`,
+                backgroundColor: "transparent",
+                color: REALM_PALETTE.textTertiary,
+                fontSize: 11,
+                fontFamily: "var(--font-mono)",
+                cursor: "pointer",
+              }}
+            >
+              <CopySimple size={12} weight="fill" />
+              <span>ID</span>
+            </button>
+          </Tooltip>
           {entity.archivedAt && <Tag color="default">Archived</Tag>}
         </Space>
         <Space size={6}>
           {onCopyLink && (
             <Button size="small" onClick={() => onCopyLink(entity)}>
               复制链接
+            </Button>
+          )}
+          {onCopyMarkdownLink && (
+            <Button size="small" onClick={() => onCopyMarkdownLink(entity)}>
+              复制 MD
             </Button>
           )}
           {editable && (
@@ -339,16 +485,6 @@ export function EntityDetailView({
               {entity.archivedAt ? "Unarchive" : "Archive"}
             </Button>
           )}
-          {closeTarget && (
-            <Button
-              size="small"
-              danger
-              loading={saving}
-              onClick={() => void handleTransition(closeTarget)}
-            >
-              {closeTarget === "cancelled" ? "取消任务" : "封板归档"}
-            </Button>
-          )}
           <Button size="small" onClick={toggleContainerMode}>
             {containerMode === "modal" ? "Modal ⇄ Drawer" : "Drawer ⇄ Modal"}
           </Button>
@@ -356,17 +492,6 @@ export function EntityDetailView({
       </div>
     </div>
   );
-
-  const subtaskGroups =
-    taskSubtree?.subRows && taskSubtree.subRows.length > 0
-      ? [
-          {
-            key: entity.id,
-            label: "Subtasks",
-            nodes: taskSubtree.subRows,
-          },
-        ]
-      : [];
 
   const detailContent = (
     <div>
@@ -384,49 +509,140 @@ export function EntityDetailView({
           display: "grid",
           gridTemplateColumns:
             containerMode === "modal"
-              ? "minmax(0, 1.6fr) minmax(0, 1fr)"
+              ? "minmax(0, 1.55fr) minmax(260px, 0.9fr)"
               : "1fr",
-          gap: 20,
+          gap: 24,
+          alignItems: "start",
         }}
       >
-        <div>
-          <Space orientation="vertical" style={{ width: "100%" }} size="middle">
+        {/* Left Workspace */}
+        <div style={{ minWidth: 0 }}>
+          <Input
+            aria-label="实体名称"
+            variant="borderless"
+            value={name}
+            disabled={!editable || saving}
+            onChange={(e) => setName(e.target.value)}
+            onBlur={() => void handleAutoSaveName()}
+            onPressEnter={() => void handleAutoSaveName()}
+            style={{
+              fontSize: 20,
+              fontWeight: 700,
+              color: REALM_PALETTE.textPrimary,
+              padding: "2px 0",
+              marginBottom: 14,
+            }}
+          />
+
+          {/* Compact 2-column property grid */}
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "84px minmax(0, 1fr) 84px minmax(0, 1fr)",
+              gap: "10px 14px",
+              alignItems: "center",
+              padding: "10px 0",
+              borderTop: `1px solid ${REALM_PALETTE.border}`,
+              borderBottom: `1px solid ${REALM_PALETTE.border}`,
+              marginBottom: 16,
+              fontSize: 12,
+            }}
+          >
+            <span style={{ color: REALM_PALETTE.textTertiary }}>Status</span>
             <div>
-              <Typography.Text strong>名称</Typography.Text>
-              <Input
-                aria-label="实体名称"
-                value={name}
-                disabled={!editable || saving}
-                onChange={(e) => setName(e.target.value)}
-                style={{ marginTop: 4 }}
-              />
+              {statusMenuItems.length > 0 ? (
+                <Dropdown
+                  trigger={["click"]}
+                  menu={{ items: statusMenuItems }}
+                  disabled={saving}
+                >
+                  <button
+                    type="button"
+                    aria-label="变更状态"
+                    style={{
+                      border: "none",
+                      background: "transparent",
+                      padding: 0,
+                      cursor: "pointer",
+                    }}
+                  >
+                    <StatusTag status={entity.status} />
+                  </button>
+                </Dropdown>
+              ) : (
+                <StatusTag status={entity.status} />
+              )}
             </div>
 
+            <span style={{ color: REALM_PALETTE.textTertiary }}>Priority</span>
             <div>
-              <Typography.Text strong>描述</Typography.Text>
-              <Input.TextArea
-                aria-label="实体描述"
-                rows={3}
-                value={description}
-                disabled={!editable || saving}
-                onChange={(e) => setDescription(e.target.value)}
-                style={{ marginTop: 4 }}
-              />
+              {entity.entityKind === "task" ? (
+                editable ? (
+                  <Dropdown
+                    trigger={["click"]}
+                    menu={{ items: priorityMenuItems }}
+                    disabled={saving}
+                  >
+                    <button
+                      type="button"
+                      aria-label="变更优先级"
+                      style={{
+                        border: "none",
+                        background: "transparent",
+                        padding: 0,
+                        cursor: "pointer",
+                      }}
+                    >
+                      <PriorityTag priority={entity.priority} />
+                    </button>
+                  </Dropdown>
+                ) : (
+                  <PriorityTag priority={entity.priority} />
+                )
+              ) : (
+                <Typography.Text type="secondary">—</Typography.Text>
+              )}
             </div>
 
-            <Button
-              type="primary"
-              disabled={!editable}
-              loading={saving}
-              onClick={() => void handleSave()}
-            >
-              保存基础字段
-            </Button>
-          </Space>
+            <span style={{ color: REALM_PALETTE.textTertiary }}>Subtype</span>
+            <Typography.Text style={{ fontSize: 12 }}>
+              {getEntitySubtype(entity)}
+            </Typography.Text>
+
+            <span style={{ color: REALM_PALETTE.textTertiary }}>
+              Created By
+            </span>
+            <Typography.Text style={{ fontSize: 12 }}>
+              {entity.createdBy}
+            </Typography.Text>
+          </div>
+
+          {/* Description */}
+          <div style={{ marginBottom: 16 }}>
+            <Input.TextArea
+              aria-label="实体描述"
+              variant="borderless"
+              autoSize={{ minRows: 2, maxRows: 8 }}
+              placeholder="添加描述（失焦自动保存）..."
+              value={description}
+              disabled={!editable || saving}
+              onChange={(e) => setDescription(e.target.value)}
+              onBlur={() => void handleAutoSaveDescription()}
+              style={{
+                padding: "4px 0",
+                color: REALM_PALETTE.textBody,
+                fontSize: 13,
+              }}
+            />
+          </div>
 
           {entity.entityKind === "task" && (
-            <>
-              <Divider />
+            <div
+              style={{
+                borderTop: `1px solid ${REALM_PALETTE.border}`,
+                paddingTop: 14,
+              }}
+            >
               <div
                 style={{
                   display: "flex",
@@ -435,11 +651,11 @@ export function EntityDetailView({
                   marginBottom: 8,
                 }}
               >
-                <Typography.Text strong>
+                <Typography.Text strong style={{ fontSize: 13 }}>
                   Subtasks ({taskSubtree?.doneDescendants ?? 0}/
                   {taskSubtree?.totalDescendants ?? 0})
                 </Typography.Text>
-                <Space size={4}>
+                <Space size={6}>
                   {onFocusTask && (
                     <Button
                       size="small"
@@ -455,12 +671,13 @@ export function EntityDetailView({
                     <Button
                       size="small"
                       type="primary"
+                      icon={<Plus size={12} weight="fill" />}
                       onClick={() => {
                         setAddingRootSubtask(true);
                         setRootSubtaskTitle("");
                       }}
                     >
-                      + Subtask
+                      Subtask
                     </Button>
                   )}
                 </Space>
@@ -513,6 +730,7 @@ export function EntityDetailView({
                   onClose();
                 }}
                 {...(onCopyLink ? { onCopyLink } : {})}
+                {...(onCopyMarkdownLink ? { onCopyMarkdownLink } : {})}
                 {...(onCopyCode ? { onCopyCode } : {})}
                 {...(onOpenInNewTab ? { onOpenInNewTab } : {})}
                 {...(onOpenInDrawer ? { onOpenInDrawer } : {})}
@@ -539,130 +757,99 @@ export function EntityDetailView({
                 }}
                 {...(onMoveTask ? { onMoveTask } : {})}
               />
-            </>
+            </div>
           )}
         </div>
 
-        <div>
-          <Typography.Text strong>状态流转</Typography.Text>
-          <div style={{ marginTop: 8 }}>
-            {groupedNextStatuses.length === 0 ? (
-              <Typography.Text type="secondary">
-                当前角色无可用状态流转
-              </Typography.Text>
-            ) : (
-              <Space orientation="vertical" size={8} style={{ width: "100%" }}>
-                {groupedNextStatuses.map((group) => (
-                  <div key={group.category}>
-                    <Typography.Text
-                      type="secondary"
-                      style={{
-                        fontSize: 11,
-                        display: "block",
-                        marginBottom: 4,
-                      }}
-                    >
-                      {group.label}
-                    </Typography.Text>
-                    <Space wrap>
-                      {group.statuses.map((status) => (
-                        <Button
-                          key={status}
-                          size="small"
-                          loading={saving}
-                          onClick={() => void handleTransition(status)}
-                        >
-                          → {STATUS_LABELS[status] ?? status}
-                        </Button>
-                      ))}
-                    </Space>
-                  </div>
-                ))}
-              </Space>
-            )}
-          </div>
-
-          {entity.entityKind === "task" && (
-            <>
-              <Divider />
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                }}
-              >
-                <Typography.Text strong>优先级</Typography.Text>
-                {editable ? (
-                  <Select<TaskPriority>
-                    size="small"
-                    value={entity.priority}
-                    disabled={saving}
-                    options={TASK_PRIORITIES.map((p) => ({
-                      label: p.toUpperCase(),
-                      value: p,
-                    }))}
-                    onChange={(val) => void handlePriorityChange(val)}
-                    style={{ width: 120 }}
-                  />
-                ) : (
-                  <PriorityTag priority={entity.priority} />
-                )}
-              </div>
-            </>
-          )}
-
-          <Divider />
-
-          <Descriptions column={1} size="small" bordered>
-            <Descriptions.Item label="ID">{entity.id}</Descriptions.Item>
-            <Descriptions.Item label="Subtype">
-              {getEntitySubtype(entity)}
-            </Descriptions.Item>
-            <Descriptions.Item label="Created By">
-              {entity.createdBy}
-            </Descriptions.Item>
-            <Descriptions.Item label="Updated At">
-              {entity.updatedAt}
-            </Descriptions.Item>
-          </Descriptions>
-
-          <Divider />
-
-          <Typography.Text strong>PROV-O 活动记录</Typography.Text>
+        {/* Right Activity Rail */}
+        <div
+          data-testid="entity-activity-rail"
+          style={
+            containerMode === "modal"
+              ? {
+                  borderLeft: `1px solid ${REALM_PALETTE.border}`,
+                  paddingLeft: 20,
+                  minHeight: 320,
+                }
+              : {
+                  borderTop: `1px solid ${REALM_PALETTE.border}`,
+                  paddingTop: 16,
+                }
+          }
+        >
           <div
             style={{
-              marginTop: 8,
-              maxHeight: 180,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              marginBottom: 14,
+            }}
+          >
+            <Typography.Text strong style={{ fontSize: 13 }}>
+              Activity
+            </Typography.Text>
+            <Typography.Text
+              style={{ fontSize: 11, color: REALM_PALETTE.textTertiary }}
+            >
+              创建于 {entity.createdAt.slice(0, 10)}
+            </Typography.Text>
+          </div>
+
+          <div
+            style={{
+              maxHeight: 420,
               overflowY: "auto",
               display: "flex",
               flexDirection: "column",
-              gap: 6,
+              gap: 12,
             }}
           >
             {provActivities.length === 0 ? (
-              <Typography.Text type="secondary">暂无审计记录</Typography.Text>
+              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                暂无审计记录
+              </Typography.Text>
             ) : (
-              provActivities.slice(0, 10).map((act) => (
+              provActivities.slice(0, 20).map((act) => (
                 <div
                   key={act.id}
                   style={{
-                    fontSize: 12,
                     display: "flex",
-                    alignItems: "center",
-                    justifyContent: "space-between",
+                    alignItems: "flex-start",
                     gap: 8,
+                    fontSize: 12,
                   }}
                 >
-                  <Space size={4}>
-                    <Tag style={{ margin: 0 }}>{act.activityType}</Tag>
-                    <Typography.Text type="secondary">
-                      {act.actorSub}
-                    </Typography.Text>
-                  </Space>
-                  <Typography.Text type="secondary" style={{ fontSize: 11 }}>
-                    {act.startedAt.slice(0, 19).replace("T", " ")}
-                  </Typography.Text>
+                  <span
+                    aria-hidden="true"
+                    style={{
+                      width: 6,
+                      height: 6,
+                      borderRadius: "50%",
+                      backgroundColor: REALM_PALETTE.accent,
+                      marginTop: 6,
+                      flexShrink: 0,
+                    }}
+                  />
+                  <div style={{ minWidth: 0, flex: 1 }}>
+                    <div
+                      style={{
+                        color: REALM_PALETTE.textBody,
+                        lineHeight: 1.45,
+                        wordBreak: "break-word",
+                      }}
+                    >
+                      {formatProvActivity(act)}
+                    </div>
+                    <div
+                      style={{
+                        fontSize: 11,
+                        color: REALM_PALETTE.textMuted,
+                        marginTop: 2,
+                      }}
+                    >
+                      {act.startedAt.slice(0, 19).replace("T", " ")}
+                    </div>
+                  </div>
                 </div>
               ))
             )}
@@ -689,7 +876,7 @@ export function EntityDetailView({
   return (
     <Modal
       open
-      width={1020}
+      width={1060}
       footer={null}
       onCancel={onClose}
       title={headerTitle}

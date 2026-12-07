@@ -52,7 +52,6 @@ import {
   type KanbanColumnDef,
   KanbanView,
 } from "../ui/KanbanView";
-import { PanelSurface } from "../ui/StatusTag";
 import { TaskOutlinerTable } from "../ui/TaskOutlinerTable";
 import { REALM_PALETTE, STATUS_LABELS } from "../ui/theme";
 
@@ -627,6 +626,62 @@ export function WorkbenchPage({
     [buildEntityUrl],
   );
 
+  const handleCopyMarkdownLink = useCallback(
+    (entity: { id: string; entityKind: string; name: string }) => {
+      if (typeof window === "undefined") {
+        return;
+      }
+      const targetUrl = buildEntityUrl(entity);
+      if (navigator.clipboard?.writeText) {
+        void navigator.clipboard.writeText(`[${entity.name}](${targetUrl})`);
+      }
+      void message.success("已复制 Markdown 链接");
+    },
+    [buildEntityUrl],
+  );
+
+  const handleQuickCreateTaskInGroup = useCallback(
+    async (groupKey: string, title: string) => {
+      setErrorMsg(null);
+      const suffix = Date.now().toString(36).toUpperCase().slice(-5);
+      try {
+        const created = await client.createTask(
+          {
+            code: `TSK-${suffix}`,
+            name: title,
+            taskType: "animation",
+            priority:
+              groupBy === "priority" ? (groupKey as TaskPriority) : "medium",
+          },
+          auth,
+        );
+        if (groupBy === "status" && groupKey !== "todo") {
+          try {
+            await client.transitionEntityStatus(
+              created.id,
+              groupKey,
+              `Quick create in ${groupKey}`,
+              auth,
+            );
+          } catch {
+            void message.info(
+              "任务已创建在 todo（状态机不允许直接流转至该状态）",
+            );
+          }
+        }
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: ["entities"] }),
+          queryClient.invalidateQueries({ queryKey: ["relationships"] }),
+        ]);
+      } catch (err) {
+        setErrorMsg(
+          `创建任务失败：${err instanceof Error ? err.message : String(err)}`,
+        );
+      }
+    },
+    [auth, client, groupBy, queryClient],
+  );
+
   const handleCopyEntityCode = useCallback((entity: { code: string }) => {
     if (typeof window === "undefined") {
       return;
@@ -767,204 +822,200 @@ export function WorkbenchPage({
       </Layout.Header>
 
       <Layout.Content style={{ padding: 24 }}>
-        <PanelSurface>
-          <Space
-            wrap
-            style={{
-              width: "100%",
-              justifyContent: "space-between",
-              marginBottom: 16,
-            }}
-          >
-            <Space wrap>
-              <Segmented<CoreKind>
-                value={activeKind}
-                options={[
-                  { label: "Assets", value: "asset" },
-                  { label: "Tasks", value: "task" },
-                  { label: "Contexts", value: "context" },
-                ]}
-                onChange={(val) => {
-                  setSelectedEntityId(null);
-                  setErrorMsg(null);
-                  setFocusedTaskId(null);
-                  setActiveKind(val);
-                  if (val === "task") {
-                    setViewMode("outliner");
-                  } else if (viewMode === "outliner") {
-                    setViewMode("grid");
-                  }
-                }}
-              />
-              <Segmented<ViewMode>
-                value={viewMode}
-                options={viewOptions}
-                onChange={setViewMode}
-              />
-              {activeKind === "task" && viewMode === "outliner" && (
-                <Select<TaskGroupBy>
-                  aria-label="Group by"
-                  size="small"
-                  value={groupBy}
-                  options={GROUP_BY_OPTIONS}
-                  onChange={setGroupBy}
-                  style={{ width: 135 }}
-                />
-              )}
-              <Space size={6}>
-                <Switch
-                  size="small"
-                  aria-label="Show Closed"
-                  checked={showClosed}
-                  onChange={setShowClosed}
-                />
-                <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                  Show Closed
-                </Typography.Text>
-              </Space>
-              <Space size={6}>
-                <Switch
-                  size="small"
-                  aria-label="Show Archived"
-                  checked={showArchived}
-                  onChange={setShowArchived}
-                />
-                <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                  Show Archived
-                </Typography.Text>
-              </Space>
-            </Space>
-
-            <Button
-              type="primary"
-              onClick={() => {
-                setCreateParentTask(null);
-                setCreateOpen(true);
+        <Space
+          wrap
+          style={{
+            width: "100%",
+            justifyContent: "space-between",
+            marginBottom: 16,
+          }}
+        >
+          <Space wrap>
+            <Segmented<CoreKind>
+              value={activeKind}
+              options={[
+                { label: "Assets", value: "asset" },
+                { label: "Tasks", value: "task" },
+                { label: "Contexts", value: "context" },
+              ]}
+              onChange={(val) => {
+                setSelectedEntityId(null);
+                setErrorMsg(null);
+                setFocusedTaskId(null);
+                setActiveKind(val);
+                if (val === "task") {
+                  setViewMode("outliner");
+                } else if (viewMode === "outliner") {
+                  setViewMode("grid");
+                }
               }}
-            >
-              新建
-            </Button>
+            />
+            <Segmented<ViewMode>
+              value={viewMode}
+              options={viewOptions}
+              onChange={setViewMode}
+            />
+            {activeKind === "task" && viewMode === "outliner" && (
+              <Select<TaskGroupBy>
+                aria-label="Group by"
+                size="small"
+                value={groupBy}
+                options={GROUP_BY_OPTIONS}
+                onChange={setGroupBy}
+                style={{ width: 135 }}
+              />
+            )}
+            <Space size={6}>
+              <Switch
+                size="small"
+                aria-label="Show Closed"
+                checked={showClosed}
+                onChange={setShowClosed}
+              />
+              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                Show Closed
+              </Typography.Text>
+            </Space>
+            <Space size={6}>
+              <Switch
+                size="small"
+                aria-label="Show Archived"
+                checked={showArchived}
+                onChange={setShowArchived}
+              />
+              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                Show Archived
+              </Typography.Text>
+            </Space>
           </Space>
 
-          {activeKind === "task" &&
-            viewMode === "outliner" &&
-            focusedTaskId && (
-              <div style={{ marginBottom: 12 }}>
-                <Breadcrumb
-                  items={[
-                    {
-                      title: (
-                        <Button
-                          type="link"
-                          size="small"
-                          style={{ padding: 0, height: "auto" }}
-                          onClick={() => setFocusedTaskId(null)}
-                        >
-                          All Tasks
-                        </Button>
-                      ),
-                    },
-                    ...taskBreadcrumbs.map((crumb) => ({
-                      title: (
-                        <Button
-                          type="link"
-                          size="small"
-                          style={{ padding: 0, height: "auto" }}
-                          onClick={() => setFocusedTaskId(crumb.id)}
-                        >
-                          {crumb.code} · {crumb.name}
-                        </Button>
-                      ),
-                    })),
-                  ]}
-                />
-              </div>
-            )}
+          <Button
+            type="primary"
+            onClick={() => {
+              setCreateParentTask(null);
+              setCreateOpen(true);
+            }}
+          >
+            新建
+          </Button>
+        </Space>
 
-          {displayError && (
-            <Alert
-              type="error"
-              showIcon
-              closable
-              onClose={() => setErrorMsg(null)}
-              title={displayError}
-              style={{ marginBottom: 16 }}
+        {activeKind === "task" && viewMode === "outliner" && focusedTaskId && (
+          <div style={{ marginBottom: 12 }}>
+            <Breadcrumb
+              items={[
+                {
+                  title: (
+                    <Button
+                      type="link"
+                      size="small"
+                      style={{ padding: 0, height: "auto" }}
+                      onClick={() => setFocusedTaskId(null)}
+                    >
+                      All Tasks
+                    </Button>
+                  ),
+                },
+                ...taskBreadcrumbs.map((crumb) => ({
+                  title: (
+                    <Button
+                      type="link"
+                      size="small"
+                      style={{ padding: 0, height: "auto" }}
+                      onClick={() => setFocusedTaskId(crumb.id)}
+                    >
+                      {crumb.code} · {crumb.name}
+                    </Button>
+                  ),
+                })),
+              ]}
+            />
+          </div>
+        )}
+
+        {displayError && (
+          <Alert
+            type="error"
+            showIcon
+            closable
+            onClose={() => setErrorMsg(null)}
+            title={displayError}
+            style={{ marginBottom: 16 }}
+          />
+        )}
+
+        <Spin
+          spinning={
+            isPending || isFetching || (activeKind === "task" && isFetchingRels)
+          }
+        >
+          {activeKind === "task" && viewMode === "outliner" ? (
+            <TaskOutlinerTable<Task>
+              groups={taskTreeGroups}
+              showGroupHeaders={groupBy !== "none"}
+              groupByMode={groupBy}
+              rootTaskId={focusedTaskId}
+              getAllowedNextStatuses={(task) =>
+                getAllowedNextStatuses({
+                  role: auth.role,
+                  sub: auth.sub,
+                  actorId: auth.actorId,
+                  entity: task,
+                })
+              }
+              getStatusStage={(status) => {
+                const cat = getStatusCategory("task", status);
+                return { key: cat, label: STATUS_CATEGORY_LABELS[cat] };
+              }}
+              isDescendant={(ancestorId, candidateId) =>
+                isDescendantTask(ancestorId, candidateId, relationships)
+              }
+              onOpenDetail={(task) => setSelectedEntityId(task.id)}
+              onFocusTask={(task) => handleFocusTask(task.id)}
+              onCopyLink={handleCopyEntityLink}
+              onCopyMarkdownLink={handleCopyMarkdownLink}
+              onCopyCode={handleCopyEntityCode}
+              onOpenInNewTab={handleOpenInNewTab}
+              onOpenInDrawer={handleOpenInDrawer}
+              onToggleArchive={handleToggleArchive}
+              onRenameTask={(task, nextName) => {
+                updateEntityMutation.mutate({ entity: task, name: nextName });
+              }}
+              onCreateSubtask={handleQuickCreateSubtask}
+              onCreateTaskInGroup={handleQuickCreateTaskInGroup}
+              onTransitionStatus={(task, toStatus) => {
+                transitionMutation.mutate({ entity: task, toStatus });
+              }}
+              onChangePriority={(task, priority) => {
+                updateEntityMutation.mutate({
+                  entity: task,
+                  priority: priority as TaskPriority,
+                });
+              }}
+              onMoveTask={handleMoveTask}
+            />
+          ) : viewMode === "grid" ? (
+            <GridView
+              rows={gridRows}
+              columns={GRID_COLUMNS}
+              onRowClick={(row) => {
+                setSelectedEntityId(String(row.id));
+              }}
+              onCellUpdate={handleCellUpdate}
+            />
+          ) : (
+            <KanbanView
+              key={`${activeKind}-${boardRevision}-${showClosed}`}
+              columns={kanbanColumns}
+              cards={kanbanCards}
+              resetKey={`${activeKind}-${boardRevision}-${showClosed}`}
+              onMoveCard={handleMoveCard}
+              onSelectCard={(cardId) => {
+                setSelectedEntityId(cardId);
+              }}
             />
           )}
-
-          <Spin
-            spinning={
-              isPending ||
-              isFetching ||
-              (activeKind === "task" && isFetchingRels)
-            }
-          >
-            {activeKind === "task" && viewMode === "outliner" ? (
-              <TaskOutlinerTable<Task>
-                groups={taskTreeGroups}
-                showGroupHeaders={groupBy !== "none"}
-                groupByMode={groupBy}
-                rootTaskId={focusedTaskId}
-                getAllowedNextStatuses={(task) =>
-                  getAllowedNextStatuses({
-                    role: auth.role,
-                    sub: auth.sub,
-                    actorId: auth.actorId,
-                    entity: task,
-                  })
-                }
-                getStatusStage={(status) => {
-                  const cat = getStatusCategory("task", status);
-                  return { key: cat, label: STATUS_CATEGORY_LABELS[cat] };
-                }}
-                isDescendant={(ancestorId, candidateId) =>
-                  isDescendantTask(ancestorId, candidateId, relationships)
-                }
-                onOpenDetail={(task) => setSelectedEntityId(task.id)}
-                onFocusTask={(task) => handleFocusTask(task.id)}
-                onCopyLink={handleCopyEntityLink}
-                onCopyCode={handleCopyEntityCode}
-                onOpenInNewTab={handleOpenInNewTab}
-                onOpenInDrawer={handleOpenInDrawer}
-                onToggleArchive={handleToggleArchive}
-                onRenameTask={(task, nextName) => {
-                  updateEntityMutation.mutate({ entity: task, name: nextName });
-                }}
-                onCreateSubtask={handleQuickCreateSubtask}
-                onTransitionStatus={(task, toStatus) => {
-                  transitionMutation.mutate({ entity: task, toStatus });
-                }}
-                onChangePriority={(task, priority) => {
-                  updateEntityMutation.mutate({
-                    entity: task,
-                    priority: priority as TaskPriority,
-                  });
-                }}
-                onMoveTask={handleMoveTask}
-              />
-            ) : viewMode === "grid" ? (
-              <GridView
-                rows={gridRows}
-                columns={GRID_COLUMNS}
-                onRowClick={(row) => {
-                  setSelectedEntityId(String(row.id));
-                }}
-                onCellUpdate={handleCellUpdate}
-              />
-            ) : (
-              <KanbanView
-                key={`${activeKind}-${boardRevision}-${showClosed}`}
-                columns={kanbanColumns}
-                cards={kanbanCards}
-                resetKey={`${activeKind}-${boardRevision}-${showClosed}`}
-                onMoveCard={handleMoveCard}
-                onSelectCard={(cardId) => {
-                  setSelectedEntityId(cardId);
-                }}
-              />
-            )}
-          </Spin>
-        </PanelSurface>
+        </Spin>
       </Layout.Content>
 
       <EntityDetailView
@@ -980,6 +1031,7 @@ export function WorkbenchPage({
         onSelectEntityId={setSelectedEntityId}
         onFocusTask={handleFocusTask}
         onCopyLink={handleCopyEntityLink}
+        onCopyMarkdownLink={handleCopyMarkdownLink}
         onCopyCode={handleCopyEntityCode}
         onOpenInNewTab={handleOpenInNewTab}
         onOpenInDrawer={handleOpenInDrawer}

@@ -60,19 +60,44 @@ async function ensureEntity(
   );
 
   const insertedRow = inserted.rows[0];
+  let entityId: string;
+  let wasInserted = false;
   if (insertedRow) {
-    return { id: insertedRow.id, inserted: true };
+    entityId = insertedRow.id;
+    wasInserted = true;
+  } else {
+    const existing = await client.query<{ id: string }>(
+      `SELECT id FROM omc_core.entities WHERE code = $1 LIMIT 1`,
+      [params.code],
+    );
+    const existingRow = existing.rows[0];
+    if (!existingRow) {
+      throw new Error(`Failed to resolve entity id for code=${params.code}`);
+    }
+    entityId = existingRow.id;
   }
 
-  const existing = await client.query<{ id: string }>(
-    `SELECT id FROM omc_core.entities WHERE code = $1 LIMIT 1`,
-    [params.code],
+  await client.query(
+    `
+      INSERT INTO omc_core.prov_activities (
+        activity_type, entity_id, actor_sub, generated_entity_ids, payload
+      )
+      SELECT
+        'create',
+        $1::uuid,
+        $2::text,
+        ARRAY[$1::uuid],
+        jsonb_build_object('entity_kind', $3::text, 'code', $4::text, 'seeded', true)
+      WHERE NOT EXISTS (
+        SELECT 1
+        FROM omc_core.prov_activities
+        WHERE entity_id = $1::uuid AND activity_type = 'create'
+      )
+    `,
+    [entityId, params.createdBy, params.entityKind, params.code],
   );
-  const existingRow = existing.rows[0];
-  if (!existingRow) {
-    throw new Error(`Failed to resolve entity id for code=${params.code}`);
-  }
-  return { id: existingRow.id, inserted: false };
+
+  return { id: entityId, inserted: wasInserted };
 }
 
 async function ensureRelationship(
