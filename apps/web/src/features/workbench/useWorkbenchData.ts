@@ -13,6 +13,7 @@ import {
   buildContextTree,
   buildTaskTree,
   type ContextTreeNode,
+  getContextBreadcrumbs,
   getTaskBreadcrumbs,
   groupTaskTreeNodes,
   type TaskGroupBy,
@@ -450,6 +451,29 @@ export function useWorkbenchData(params: {
     return getTaskBreadcrumbs(focusedTaskId, allTaskEntities, relationships);
   }, [activeKind, focusedTaskId, allTaskEntities, relationships]);
 
+  const selectedContextBreadcrumbs = useMemo<Context[]>(() => {
+    const focusedContextId =
+      focusedTaskId && !selectedContextId
+        ? (allTaskEntities.find((t) => t.id === focusedTaskId)?.contextId ??
+          null)
+        : null;
+    const targetContextId = selectedContextId ?? focusedContextId;
+    if (!targetContextId) {
+      return [];
+    }
+    return getContextBreadcrumbs(
+      targetContextId,
+      contextEntities,
+      relationships,
+    );
+  }, [
+    selectedContextId,
+    focusedTaskId,
+    allTaskEntities,
+    contextEntities,
+    relationships,
+  ]);
+
   const gridRows = useMemo(
     () =>
       visibleEntities.map((entity) => ({
@@ -671,6 +695,7 @@ export function useWorkbenchData(params: {
     allTaskEntities,
     taskTreeGroups,
     taskBreadcrumbs,
+    selectedContextBreadcrumbs,
     contextTreeNodes,
     taskCountsByContextId,
     sidebarTaskTree,

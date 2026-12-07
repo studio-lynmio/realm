@@ -1,43 +1,92 @@
 import { Tooltip } from "antd";
-import type { Task } from "../../domain/types";
+import type { Context, Task } from "../../domain/types";
 import { IconPopOut, KIND_ICONS } from "../../ui/icons";
 import { StatusGlyph } from "../../ui/status-glyph";
 
 export interface WorkbenchBreadcrumbProps {
-  focusedTaskId: string;
+  contextBreadcrumbs: readonly Context[];
   taskBreadcrumbs: readonly Task[];
+  activeDetailId: string | null;
+  onClearScope: () => void;
+  onSelectContext: (contextId: string) => void;
   onSelectTaskId: (taskId: string | null) => void;
-  onOpenDetails: (taskId: string) => void;
+  onOpenDetails: (entityId: string) => void;
 }
 
+const SEPARATOR_STYLE = {
+  color: "var(--text-5)",
+  opacity: 0.6,
+  fontSize: "var(--fs-control)",
+  padding: "0 2px",
+} as const;
+
 export function WorkbenchBreadcrumb({
-  focusedTaskId,
+  contextBreadcrumbs,
   taskBreadcrumbs,
+  activeDetailId,
+  onClearScope,
+  onSelectContext,
   onSelectTaskId,
   onOpenDetails,
 }: WorkbenchBreadcrumbProps) {
+  const hasTasks = taskBreadcrumbs.length > 0;
+
   return (
     <nav
       aria-label="Breadcrumb"
       style={{
+        padding: "10px 0 2px",
+        minHeight: 34,
         display: "flex",
         alignItems: "center",
         flexWrap: "wrap",
-        gap: 4,
-        padding: "6px 0 10px",
-        marginBottom: 14,
-        borderBottom: "1px solid rgba(255, 255, 255, 0.06)",
+        gap: 2,
       }}
     >
-      <button
-        type="button"
-        className="realm-breadcrumb-item"
-        style={{ fontSize: "var(--fs-body)" }}
-        onClick={() => onSelectTaskId(null)}
-      >
-        <KIND_ICONS.task size={16} />
-        <span>All Tasks</span>
-      </button>
+      {contextBreadcrumbs.length === 0 && (
+        <button
+          type="button"
+          className="realm-breadcrumb-item"
+          style={{ fontSize: "var(--fs-control)" }}
+          onClick={onClearScope}
+        >
+          <KIND_ICONS.task size={15} />
+          <span>All Tasks</span>
+        </button>
+      )}
+
+      {contextBreadcrumbs.map((ctx, idx) => {
+        const isLast = !hasTasks && idx === contextBreadcrumbs.length - 1;
+        return (
+          <span
+            key={ctx.id}
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 2,
+            }}
+          >
+            {idx > 0 && (
+              <span aria-hidden="true" style={SEPARATOR_STYLE}>
+                /
+              </span>
+            )}
+            <button
+              type="button"
+              className="realm-breadcrumb-item"
+              style={{
+                fontSize: "var(--fs-control)",
+                ...(isLast ? { color: "var(--text-1)", fontWeight: 600 } : {}),
+              }}
+              onClick={() => onSelectContext(ctx.id)}
+            >
+              <KIND_ICONS.context size={15} />
+              <span>{ctx.name}</span>
+            </button>
+          </span>
+        );
+      })}
+
       {taskBreadcrumbs.map((crumb, idx) => {
         const isLast = idx === taskBreadcrumbs.length - 1;
         return (
@@ -46,45 +95,40 @@ export function WorkbenchBreadcrumb({
             style={{
               display: "inline-flex",
               alignItems: "center",
-              gap: 4,
+              gap: 2,
             }}
           >
-            <span
-              aria-hidden="true"
-              style={{
-                color: "var(--text-5)",
-                opacity: 0.6,
-                fontSize: "var(--fs-body)",
-                padding: "0 2px",
-              }}
-            >
+            <span aria-hidden="true" style={SEPARATOR_STYLE}>
               /
             </span>
             <button
               type="button"
               className="realm-breadcrumb-item"
               style={{
-                fontSize: "var(--fs-body)",
+                fontSize: "var(--fs-control)",
                 ...(isLast ? { color: "var(--text-1)", fontWeight: 600 } : {}),
               }}
               onClick={() => onSelectTaskId(crumb.id)}
             >
-              <StatusGlyph status={crumb.status} size={15} />
+              <StatusGlyph status={crumb.status} size={14} />
               <span>{crumb.name}</span>
             </button>
           </span>
         );
       })}
-      <Tooltip title="Open details" placement="top">
-        <button
-          type="button"
-          aria-label="Open details"
-          className="realm-icon-btn"
-          onClick={() => onOpenDetails(focusedTaskId)}
-        >
-          <IconPopOut size={15} />
-        </button>
-      </Tooltip>
+
+      {activeDetailId && (
+        <Tooltip title="Open details" placement="top">
+          <button
+            type="button"
+            aria-label="Open details"
+            className="realm-icon-btn"
+            onClick={() => onOpenDetails(activeDetailId)}
+          >
+            <IconPopOut size={15} />
+          </button>
+        </Tooltip>
+      )}
     </nav>
   );
 }

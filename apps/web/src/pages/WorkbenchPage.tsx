@@ -170,6 +170,7 @@ export function WorkbenchPage({
     allTaskEntities,
     taskTreeGroups,
     taskBreadcrumbs,
+    selectedContextBreadcrumbs,
     contextTreeNodes,
     taskCountsByContextId,
     sidebarContextTree,
@@ -654,6 +655,27 @@ export function WorkbenchPage({
           </div>
         ) : (
           <>
+            {(selectedContextBreadcrumbs.length > 0 ||
+              (activeKind === "task" && focusedTaskId)) && (
+              <WorkbenchBreadcrumb
+                contextBreadcrumbs={selectedContextBreadcrumbs}
+                taskBreadcrumbs={
+                  activeKind === "task" && focusedTaskId ? taskBreadcrumbs : []
+                }
+                activeDetailId={
+                  (activeKind === "task" ? focusedTaskId : null) ??
+                  selectedContextId
+                }
+                onClearScope={() => {
+                  setFocusedTaskId(null);
+                  selectContext(null);
+                }}
+                onSelectContext={selectContext}
+                onSelectTaskId={setFocusedTaskId}
+                onOpenDetails={setSelectedEntityId}
+              />
+            )}
+
             <ViewTopBar
               viewMode={viewMode}
               viewOptions={viewOptions}
@@ -696,17 +718,6 @@ export function WorkbenchPage({
                 setCreateOpen(true);
               }}
             />
-
-            {activeKind === "task" &&
-              viewMode === "outliner" &&
-              focusedTaskId && (
-                <WorkbenchBreadcrumb
-                  focusedTaskId={focusedTaskId}
-                  taskBreadcrumbs={taskBreadcrumbs}
-                  onSelectTaskId={setFocusedTaskId}
-                  onOpenDetails={setSelectedEntityId}
-                />
-              )}
 
             {displayError && (
               <Alert
