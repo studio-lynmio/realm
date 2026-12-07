@@ -31,6 +31,11 @@ import type {
   WorkDomainId,
 } from "../../domain/workbenchLenses";
 import type { SidebarTreeNode } from "../../ui/AppSidebar";
+import type {
+  ContextDisciplineSlot,
+  ContextDisciplineSlotStatus,
+  ContextTaskCount,
+} from "../../ui/ContextOutlinerTable";
 import type { KanbanCardItem, KanbanColumnDef } from "../../ui/KanbanView";
 import { STATUS_LABELS } from "../../ui/theme";
 import type { CoreKind } from "../CreateEntityModal";
@@ -415,13 +420,28 @@ export function useWorkbenchData(params: {
     [entities],
   );
 
+  const contextNameById = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const ctx of contextEntities) {
+      map.set(ctx.id, ctx.name);
+    }
+    return map;
+  }, [contextEntities]);
+
   const taskTreeGroups = useMemo(() => {
     if (activeKind !== "task") {
       return [];
     }
     const tree = buildTaskTree(taskEntities, relationships, focusedTaskId);
-    return groupTaskTreeNodes(tree, groupBy);
-  }, [activeKind, taskEntities, relationships, focusedTaskId, groupBy]);
+    return groupTaskTreeNodes(tree, groupBy, contextNameById);
+  }, [
+    activeKind,
+    taskEntities,
+    relationships,
+    focusedTaskId,
+    groupBy,
+    contextNameById,
+  ]);
 
   const taskBreadcrumbs = useMemo<Task[]>(() => {
     if (activeKind !== "task" || !focusedTaskId) {
@@ -481,7 +501,18 @@ export function useWorkbenchData(params: {
   }, [activeDomain, allTaskEntities, relationships]);
 
   const { taskCountsByContextId, remainingCountsByContextId } = useMemo(() => {
-    const counts = new Map<string, { total: number; done: number }>();
+    const counts = new Map<string, ContextTaskCount>();
+    const rawCounts = new Map<
+      string,
+      {
+        total: number;
+        done: number;
+        byType: Map<
+          string,
+          { total: number; done: number; statuses: Set<string> }
+        >;
+      }
+    >();
     const remaining = new Map<string, number>();
     const parentByContext = new Map<string, string>();
     for (const ctx of contextEntities) {
@@ -529,15 +560,65 @@ export function useWorkbenchData(params: {
         }
       }
       for (const cid of ancestorIds) {
-        const cur = counts.get(cid) ?? { total: 0, done: 0 };
+        const cur = rawCounts.get(cid) ?? {
+          total: 0,
+          done: 0,
+          byType: new Map(),
+        };
         cur.total += 1;
         if (isDone) cur.done += 1;
-        counts.set(cid, cur);
+        const tType = task.taskType || "general";
+        const typeEntry = cur.byType.get(tType) ?? {
+          total: 0,
+          done: 0,
+          statuses: new Set<string>(),
+        };
+        typeEntry.total += 1;
+        if (isDone) typeEntry.done += 1;
+        if (!isFinished) {
+          typeEntry.statuses.add(task.status);
+        }
+        cur.byType.set(tType, typeEntry);
+        rawCounts.set(cid, cur);
         if (!isFinished) {
           remaining.set(cid, (remaining.get(cid) ?? 0) + 1);
         }
       }
     }
+
+    const resolveSlotStatus = (
+      total: number,
+      done: number,
+      statuses: Set<string>,
+    ): ContextDisciplineSlotStatus => {
+      if (total > 0 && done === total && statuses.size === 0) {
+        return "done";
+      }
+      if (statuses.has("blocked")) return "blocked";
+      if (statuses.has("paused")) return "paused";
+      if (statuses.has("in_review")) return "in_review";
+      if (statuses.has("in_progress")) return "in_progress";
+      return "todo";
+    };
+
+    for (const [cid, entry] of rawCounts.entries()) {
+      const disciplines: ContextDisciplineSlot[] = Array.from(
+        entry.byType.entries(),
+      )
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([taskType, info]) => ({
+          taskType,
+          total: info.total,
+          done: info.done,
+          status: resolveSlotStatus(info.total, info.done, info.statuses),
+        }));
+      counts.set(cid, {
+        total: entry.total,
+        done: entry.done,
+        disciplines,
+      });
+    }
+
     return {
       taskCountsByContextId: counts,
       remainingCountsByContextId: remaining,

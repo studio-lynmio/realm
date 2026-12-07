@@ -2,6 +2,7 @@ import { useDroppable } from "@dnd-kit/core";
 import { CaretRight, Plus } from "@phosphor-icons/react";
 import { Tag, Tooltip, Typography } from "antd";
 import { useState } from "react";
+import { KIND_ICONS } from "../icons";
 import { PriorityTag, StatusTag } from "../StatusTag";
 import { REALM_PALETTE, STATUS_COLOR_MAP, STATUS_LABELS } from "../theme";
 import {
@@ -20,7 +21,7 @@ export function OutlinerGroupHeader<TTask extends OutlinerTaskItem>({
   onStartAddTask,
 }: {
   group: OutlinerGroup<TTask>;
-  groupByMode: "status" | "stage" | "priority" | "none";
+  groupByMode: "status" | "stage" | "priority" | "context" | "none";
   isCollapsed: boolean;
   droppableEnabled: boolean;
   isOver: boolean;
@@ -94,6 +95,18 @@ export function OutlinerGroupHeader<TTask extends OutlinerTaskItem>({
           <StatusTag status={group.key} />
         ) : groupByMode === "priority" ? (
           <PriorityTag priority={group.key} showEmptyLabel />
+        ) : groupByMode === "context" ? (
+          <Tag
+            icon={<KIND_ICONS.context size={12} />}
+            style={{
+              margin: 0,
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 5,
+            }}
+          >
+            {group.label}
+          </Tag>
         ) : (
           <Tag color={pillColor} style={{ margin: 0 }}>
             {groupLabel}

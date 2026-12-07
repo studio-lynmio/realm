@@ -82,3 +82,10 @@
 ### UI 呈现约定
 
 - 在实体详情页的 `Open…` 下拉菜单中按三层清晰分组展示：`Own`（可增删、可切 `Inherit`） / `Inherited`（标明来源、只读可跳父级） / `SOP Docs`（按工序自动注入、只读）。
+
+### 3.1 Subject Stage × Kitsu Discipline Slots 呈现法则
+
+- **Tasks Outliner 保持纯粹执行态**：Task 行仅展示 `Task.status`（`todo` / `in_progress` / `paused` / `blocked` / `in_review` / `done` / `cancelled`），不把 Subject Stage 混入任务状态；当任务按 Context 向上聚合时，通过 `Group: Context` 或行内弱化 `📁 ChildContext` 徽标保留直接归属语境。
+- **Asset / Context / Shot 列表展示 Subject Stage + Per-Discipline Slots**：
+  - 主体自身状态列展示宏观生命周期 Stage（如 Context 的 `planned` / `active` / `locked` / `completed` / `archived`）。
+  - `Tasks` 汇总列在 `done/total` 旁渲染 **Kitsu 风格迷你工序槽位点阵（Discipline Slots）**，按子任务 `taskType` 聚合各工序的最严重/活跃状态（`blocked` > `paused` > `in_review` > `in_progress` > `todo` > `done`），悬停显示各工序精确计数（如 `Modeling · In Progress (1/2)`），一眼识别并行非线性进度。

@@ -46,7 +46,7 @@ export interface TaskOutlinerTableProps<
 > {
   groups: readonly OutlinerGroup<TTask>[];
   showGroupHeaders?: boolean;
-  groupByMode?: "status" | "stage" | "priority" | "none";
+  groupByMode?: "status" | "stage" | "priority" | "context" | "none";
   compact?: boolean;
   rootTaskId?: string | null;
   getAllowedNextStatuses?: (task: TTask) => readonly string[];
@@ -58,6 +58,7 @@ export interface TaskOutlinerTableProps<
     waitingOn: string[];
     blocking: string[];
   };
+  getTaskContextLabel?: (task: TTask) => string | null;
   isDescendant?: (ancestorId: string, candidateId: string) => boolean;
   composerVisibleFields?: readonly string[];
   composerFieldOptions?: ReadonlyArray<{ key: string; label: string }>;

@@ -9,7 +9,12 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { Input, Tooltip } from "antd";
 import dayjs from "dayjs";
 import type { CSSProperties } from "react";
-import { IconBlocking, IconMarkdown, IconWaitingOn } from "../icons";
+import {
+  IconBlocking,
+  IconMarkdown,
+  IconWaitingOn,
+  KIND_ICONS,
+} from "../icons";
 import { StatusGlyph } from "../status-glyph";
 import { REALM_PALETTE } from "../theme";
 import { DragHandleButton } from "./OutlinerRow";
@@ -116,6 +121,8 @@ export interface BuildOutlinerNameColumnParams<TTask extends OutlinerTaskItem> {
   getTaskDependencies?:
     | ((task: TTask) => { waitingOn: string[]; blocking: string[] })
     | undefined;
+  groupByMode?: "status" | "stage" | "priority" | "context" | "none";
+  getTaskContextLabel?: ((task: TTask) => string | null) | undefined;
   dimUnavailable: boolean;
   selectedTaskIds?: ReadonlySet<string> | undefined;
   onToggleSelectTask?: ((task: TTask) => void) | undefined;
@@ -148,6 +155,8 @@ export function buildOutlinerNameColumn<TTask extends OutlinerTaskItem>(
     onUpdateDescription,
     getTaskAvailability,
     getTaskDependencies,
+    groupByMode = "status",
+    getTaskContextLabel,
     dimUnavailable,
     selectedTaskIds,
     onToggleSelectTask,
@@ -461,6 +470,36 @@ export function buildOutlinerNameColumn<TTask extends OutlinerTaskItem>(
                       </Tooltip>
                     )}
                   </>
+                );
+              })()}
+
+              {(() => {
+                if (groupByMode === "context") {
+                  return null;
+                }
+                const ctxLabel = getTaskContextLabel?.(task);
+                if (!ctxLabel) {
+                  return null;
+                }
+                return (
+                  <span
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 4,
+                      padding: "1px 6px",
+                      borderRadius: 4,
+                      backgroundColor: "rgba(255, 255, 255, 0.04)",
+                      border: "1px solid rgba(255, 255, 255, 0.08)",
+                      fontSize: "var(--fs-meta)",
+                      color: "var(--text-4)",
+                      flexShrink: 0,
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    <KIND_ICONS.context size={12} />
+                    <span>{ctxLabel}</span>
+                  </span>
                 );
               })()}
 

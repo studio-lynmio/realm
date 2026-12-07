@@ -52,6 +52,7 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
   getStatusStage,
   getTaskAvailability,
   getTaskDependencies,
+  getTaskContextLabel,
   isDescendant,
   composerVisibleFields = ["dates", "priority", "estimate"],
   composerFieldOptions = [
@@ -599,6 +600,8 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
                     getStatusStage={getStatusStage}
                     getTaskAvailability={getTaskAvailability}
                     getTaskDependencies={getTaskDependencies}
+                    groupByMode={groupByMode}
+                    getTaskContextLabel={getTaskContextLabel}
                     composerVisibleFields={composerVisibleFields}
                     composerFieldOptions={composerFieldOptions}
                     onChangeComposerFields={onChangeComposerFields}

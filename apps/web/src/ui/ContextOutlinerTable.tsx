@@ -49,7 +49,7 @@ import {
 import { buildStatusMenuItems } from "./outliner/OutlinerMenus";
 import { OUTLINER_CARET_WIDTH } from "./outliner/outlinerTypes";
 import { StatusTag } from "./StatusTag";
-import { REALM_PALETTE, STATUS_LABELS } from "./theme";
+import { REALM_PALETTE, STATUS_ICON_COLORS, STATUS_LABELS } from "./theme";
 
 const actionBtnStyle: CSSProperties = {
   width: 24,
@@ -87,9 +87,25 @@ export interface ContextOutlinerNode<
   subRows?: ContextOutlinerNode<TContext>[];
 }
 
+export type ContextDisciplineSlotStatus =
+  | "done"
+  | "in_progress"
+  | "blocked"
+  | "paused"
+  | "in_review"
+  | "todo";
+
+export interface ContextDisciplineSlot {
+  taskType: string;
+  total: number;
+  done: number;
+  status: ContextDisciplineSlotStatus;
+}
+
 export interface ContextTaskCount {
   total: number;
   done: number;
+  disciplines?: readonly ContextDisciplineSlot[];
 }
 
 export interface ContextOutlinerTableProps<
@@ -388,7 +404,7 @@ export function ContextOutlinerTable<TContext extends ContextOutlinerItem>({
     return {
       type: 100,
       status: Math.min(138, Math.max(104, Math.round(maxStatusLen * 7.5 + 48))),
-      tasks: 96,
+      tasks: 136,
       source: 156,
     };
   }, [nodes]);
@@ -702,7 +718,44 @@ export function ContextOutlinerTable<TContext extends ContextOutlinerItem>({
               </span>
             );
           }
-          return (
+          const disciplines = count.disciplines ?? [];
+          const tooltipTitle =
+            disciplines.length > 0 ? (
+              <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
+                {disciplines.map((d) => {
+                  const typeLabel =
+                    d.taskType.charAt(0).toUpperCase() + d.taskType.slice(1);
+                  const statusLabel = STATUS_LABELS[d.status] ?? d.status;
+                  return (
+                    <div
+                      key={d.taskType}
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 6,
+                        fontSize: "var(--fs-meta)",
+                      }}
+                    >
+                      <span
+                        style={{
+                          width: 7,
+                          height: 7,
+                          borderRadius: 2,
+                          backgroundColor:
+                            STATUS_ICON_COLORS[d.status] ?? "#8e8e8e",
+                          flexShrink: 0,
+                        }}
+                      />
+                      <span>
+                        {typeLabel} · {statusLabel} ({d.done}/{d.total})
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : null;
+
+          const triggerBtn = (
             <button
               type="button"
               className="realm-cell-trigger"
@@ -711,10 +764,45 @@ export function ContextOutlinerTable<TContext extends ContextOutlinerItem>({
                 color: "var(--text-3)",
                 fontSize: "var(--fs-pill)",
                 fontVariantNumeric: "tabular-nums",
+                gap: 8,
               }}
             >
-              {count.done}/{count.total}
+              <span>
+                {count.done}/{count.total}
+              </span>
+              {disciplines.length > 0 && (
+                <span
+                  aria-hidden="true"
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 3,
+                  }}
+                >
+                  {disciplines.map((d) => (
+                    <span
+                      key={d.taskType}
+                      style={{
+                        width: 8,
+                        height: 8,
+                        borderRadius: 2,
+                        backgroundColor:
+                          STATUS_ICON_COLORS[d.status] ?? "#8e8e8e",
+                        flexShrink: 0,
+                      }}
+                    />
+                  ))}
+                </span>
+              )}
             </button>
+          );
+
+          return tooltipTitle ? (
+            <Tooltip title={tooltipTitle} placement="top">
+              {triggerBtn}
+            </Tooltip>
+          ) : (
+            triggerBtn
           );
         },
       },

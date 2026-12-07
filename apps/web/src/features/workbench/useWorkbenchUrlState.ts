@@ -112,6 +112,7 @@ function readInitialUrlState(): {
     rawGroupBy === "status" ||
     rawGroupBy === "stage" ||
     rawGroupBy === "priority" ||
+    rawGroupBy === "context" ||
     rawGroupBy === "none"
       ? rawGroupBy
       : "status";

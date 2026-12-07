@@ -63,6 +63,7 @@ const GROUP_BY_OPTIONS: Array<{ label: string; value: TaskGroupBy }> = [
   { label: "Status", value: "status" },
   { label: "Stage", value: "stage" },
   { label: "Priority", value: "priority" },
+  { label: "Context", value: "context" },
   { label: "None", value: "none" },
 ];
 
@@ -533,6 +534,19 @@ export function WorkbenchPage({
     ],
   );
 
+  const getTaskContextLabel = useCallback(
+    (task: Task): string | null => {
+      if (!task.contextId) {
+        return null;
+      }
+      if (selectedContextId && task.contextId === selectedContextId) {
+        return null;
+      }
+      return contextById.get(task.contextId)?.name ?? null;
+    },
+    [contextById, selectedContextId],
+  );
+
   const effectivePerspectiveId =
     ((activeDomain === "opm" || activeDomain === "shots") &&
       selectedContextId) ||
@@ -723,6 +737,7 @@ export function WorkbenchPage({
               boardRevision={boardRevision}
               taskTreeGroups={taskTreeGroups}
               allTaskEntities={allTaskEntities}
+              getTaskContextLabel={getTaskContextLabel}
               relationships={relationships}
               composerFields={composerFields}
               onChangeComposerFields={updateComposerFields}

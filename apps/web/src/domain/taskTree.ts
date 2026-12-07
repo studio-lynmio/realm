@@ -12,7 +12,7 @@ import {
   type TaskPriority,
 } from "./types";
 
-export type TaskGroupBy = "status" | "stage" | "priority" | "none";
+export type TaskGroupBy = "status" | "stage" | "priority" | "context" | "none";
 
 export interface TaskTreeNode {
   task: Task;
@@ -218,9 +218,34 @@ const PRIORITY_ORDER: readonly TaskPriority[] = TASK_PRIORITIES;
 export function groupTaskTreeNodes(
   nodes: readonly TaskTreeNode[],
   groupBy: TaskGroupBy,
+  contextNameById?: ReadonlyMap<string, string>,
 ): TaskTreeGroup[] {
   if (groupBy === "none") {
     return [{ key: "all", label: "All Tasks", nodes: [...nodes] }];
+  }
+
+  if (groupBy === "context") {
+    const buckets = new Map<string, TaskTreeNode[]>();
+    for (const node of nodes) {
+      const key = node.task.contextId ?? "__no_context__";
+      const list = buckets.get(key) ?? [];
+      list.push(node);
+      buckets.set(key, list);
+    }
+    return Array.from(buckets.entries())
+      .map(([key, groupNodes]) => ({
+        key,
+        label:
+          key === "__no_context__"
+            ? "No Context"
+            : (contextNameById?.get(key) ?? "Context"),
+        nodes: groupNodes,
+      }))
+      .sort((a, b) => {
+        if (a.key === "__no_context__") return 1;
+        if (b.key === "__no_context__") return -1;
+        return a.label.localeCompare(b.label);
+      });
   }
 
   if (groupBy === "status") {
