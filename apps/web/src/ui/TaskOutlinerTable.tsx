@@ -254,7 +254,7 @@ function OutlinerRow<TTask extends OutlinerTaskItem>({
           ? `inset 3px 0 0 0 ${REALM_PALETTE.accent}, inset 0 0 0 1px ${REALM_PALETTE.accent}`
           : undefined;
 
-  const cellPadding = compact ? "2px 6px" : "4px 10px";
+  const cellPadding = compact ? "2px 4px" : "3px 8px";
   const indentPx = compact ? 16 : 20;
 
   return (
@@ -848,7 +848,7 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
                 position: "relative",
                 display: "flex",
                 alignItems: "center",
-                minHeight: compact ? 28 : 32,
+                minHeight: compact ? 32 : 36,
               }}
             >
               {gutterWidth > 0 && (
@@ -1034,7 +1034,7 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
                       cursor: "pointer",
                       padding: 0,
                       textAlign: "left",
-                      fontSize: 14,
+                      fontSize: 15,
                       fontWeight: 500,
                       overflow: "hidden",
                       textOverflow: "ellipsis",
@@ -1051,7 +1051,7 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
                       display: "inline-flex",
                       alignItems: "center",
                       gap: 3,
-                      fontSize: 11,
+                      fontSize: 12,
                       color: "var(--text-4)",
                       flexShrink: 0,
                     }}
@@ -1302,7 +1302,7 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
             style={{
               borderBottom: `1px solid ${REALM_PALETTE.border}`,
               color: REALM_PALETTE.textTertiary,
-              fontSize: 12,
+              fontSize: 13,
               fontWeight: 500,
               textAlign: "left",
             }}
@@ -1311,7 +1311,7 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
               <th
                 key={header.id}
                 style={{
-                  padding: compact ? "6px 6px" : "8px 10px",
+                  padding: compact ? "6px 4px" : "8px 8px",
                   paddingLeft:
                     header.id === "name" && (dndEnabled || onToggleSelectTask)
                       ? 44 + (compact ? 6 : 10)

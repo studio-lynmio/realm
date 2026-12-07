@@ -30,7 +30,7 @@ export const REALM_PALETTE = {
 export const REALM_ANTD_THEME: ThemeConfig = {
   algorithm: [theme.darkAlgorithm],
   token: {
-    fontSize: 14,
+    fontSize: 15,
     colorBgBase: "#0c0c0c",
     colorBgContainer: "#181818",
     colorBgElevated: "#222222",

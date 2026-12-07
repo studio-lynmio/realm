@@ -843,7 +843,7 @@ export function EntityDetailView({
               minWidth: 0,
               height: "100%",
               overflowY: "auto",
-              padding: "20px 12px 20px 28px",
+              padding: "16px 12px 16px 20px",
               display: "flex",
               alignItems: "flex-start",
               gap: 12,
@@ -892,11 +892,11 @@ export function EntityDetailView({
           onBlur={() => void handleAutoSaveName()}
           onPressEnter={() => void handleAutoSaveName()}
           style={{
-            fontSize: 24,
+            fontSize: 26,
             fontWeight: 700,
             color: REALM_PALETTE.textPrimary,
             padding: "2px 0",
-            marginBottom: 12,
+            marginBottom: 10,
           }}
         />
 
@@ -904,14 +904,14 @@ export function EntityDetailView({
         <div
           style={{
             display: "grid",
-            gridTemplateColumns: "72px minmax(0, 1fr) 72px minmax(0, 1fr)",
-            gap: "8px 16px",
+            gridTemplateColumns: "80px minmax(0, 1fr) 80px minmax(0, 1fr)",
+            gap: "8px 12px",
             alignItems: "center",
-            padding: "10px 0",
+            padding: "8px 0",
             borderTop: `1px solid ${REALM_PALETTE.border}`,
             borderBottom: `1px solid ${REALM_PALETTE.border}`,
-            marginBottom: 14,
-            fontSize: 13.5,
+            marginBottom: 12,
+            fontSize: 14.5,
           }}
         >
           <span style={{ color: REALM_PALETTE.textTertiary }}>Status</span>
@@ -963,13 +963,13 @@ export function EntityDetailView({
           </div>
 
           <span style={{ color: REALM_PALETTE.textTertiary }}>Subtype</span>
-          <Typography.Text style={{ fontSize: 13.5 }}>
+          <Typography.Text style={{ fontSize: 14.5 }}>
             {getEntitySubtype(entity)}
           </Typography.Text>
         </div>
 
         {/* Description */}
-        <div style={{ marginBottom: 16 }}>
+        <div style={{ marginBottom: 14 }}>
           <Input.TextArea
             aria-label="Entity description"
             variant="borderless"
@@ -982,7 +982,7 @@ export function EntityDetailView({
             style={{
               padding: "4px 0",
               color: REALM_PALETTE.textBody,
-              fontSize: 14,
+              fontSize: 15,
             }}
           />
         </div>
@@ -991,7 +991,7 @@ export function EntityDetailView({
           <div
             style={{
               borderTop: `1px solid ${REALM_PALETTE.border}`,
-              paddingTop: 14,
+              paddingTop: 12,
             }}
           >
             <div
@@ -1002,7 +1002,7 @@ export function EntityDetailView({
                 marginBottom: 8,
               }}
             >
-              <Typography.Text strong style={{ fontSize: 13 }}>
+              <Typography.Text strong style={{ fontSize: 15 }}>
                 {subtasksHeading}
               </Typography.Text>
               <Space size={6}>
@@ -1126,19 +1126,19 @@ export function EntityDetailView({
             marginBottom: 14,
           }}
         >
-          <Typography.Text strong style={{ fontSize: 13 }}>
+          <Typography.Text strong style={{ fontSize: 14 }}>
             Activity
           </Typography.Text>
           <Typography.Text
-            style={{ fontSize: 11, color: REALM_PALETTE.textTertiary }}
+            style={{ fontSize: 12, color: REALM_PALETTE.textTertiary }}
           >
             Created {entity.createdAt.slice(0, 10)}
           </Typography.Text>
         </div>
 
-        <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
           {provActivities.length === 0 ? (
-            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+            <Typography.Text type="secondary" style={{ fontSize: 13 }}>
               No activity yet
             </Typography.Text>
           ) : (
@@ -1149,7 +1149,7 @@ export function EntityDetailView({
                   display: "flex",
                   alignItems: "flex-start",
                   gap: 8,
-                  fontSize: 12,
+                  fontSize: 13.5,
                 }}
               >
                 <span

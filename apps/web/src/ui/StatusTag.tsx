@@ -38,12 +38,12 @@ export function StatusTag({ status }: StatusTagProps) {
         display: "inline-flex",
         alignItems: "center",
         gap: 6,
-        height: 24,
-        padding: "0 9px",
+        height: 26,
+        padding: "0 10px",
         borderRadius: 4,
-        fontSize: 12.5,
+        fontSize: 13.5,
         fontWeight: 600,
-        lineHeight: "24px",
+        lineHeight: "26px",
         whiteSpace: "nowrap",
         backgroundColor: palette.bg,
         color: palette.fg,
@@ -66,12 +66,12 @@ export function KindBadge({ kind }: KindBadgeProps) {
       style={{
         display: "inline-flex",
         alignItems: "center",
-        padding: "2px 8px",
+        padding: "3px 9px",
         borderRadius: 4,
         backgroundColor: "rgba(255, 255, 255, 0.06)",
         border: "1px solid rgba(255, 255, 255, 0.12)",
         color: "var(--text-2)",
-        fontSize: 12,
+        fontSize: 13,
         fontWeight: 500,
         lineHeight: "18px",
         whiteSpace: "nowrap",
@@ -96,13 +96,13 @@ export function PriorityTag({ priority }: PriorityTagProps) {
         display: "inline-flex",
         alignItems: "center",
         gap: 6,
-        fontSize: 13,
+        fontSize: 14,
         fontWeight: 500,
         color: textColor,
         whiteSpace: "nowrap",
       }}
     >
-      <Flag size={14} weight="fill" color={flagColor} />
+      <Flag size={15} weight="fill" color={flagColor} />
       <span>{formatPriorityLabel(priority)}</span>
     </span>
   );

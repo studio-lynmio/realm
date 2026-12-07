@@ -44,7 +44,7 @@
   width: 100%;
   display: flex;
   align-items: center;
-  padding: 3px 6px;
+  padding: 2px 4px;
   border-radius: var(--radius-sm);
   border: none;
   background: transparent;
@@ -82,12 +82,12 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 2px 8px;
+  padding: 3px 9px;
   border-radius: var(--radius-badge);
   border: 1px solid rgba(255, 255, 255, 0.1);
   background-color: rgba(255, 255, 255, 0.04);
   color: var(--text-3);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
   line-height: 18px;
   font-family: var(--font-mono);
@@ -175,9 +175,9 @@
 .ant-tooltip .ant-tooltip-inner {
   border: 1px solid rgba(255, 255, 255, 0.12);
   font-family: var(--font-sans);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
-  padding: 4px 8px;
+  padding: 5px 9px;
 }
 
 .ant-dropdown .ant-dropdown-menu,
@@ -191,10 +191,10 @@
 
 .ant-dropdown .ant-dropdown-menu .ant-dropdown-menu-item,
 .ant-dropdown .ant-dropdown-menu .ant-dropdown-menu-submenu-title {
-  min-height: 28px;
+  min-height: 32px;
   border-radius: var(--radius-sm);
-  padding: 4px 10px;
-  font-size: 12.5px;
+  padding: 5px 10px;
+  font-size: 14px;
   color: #dddcdc;
   display: flex;
   align-items: center;
@@ -211,7 +211,7 @@
 }
 
 .ant-dropdown .ant-dropdown-menu .ant-dropdown-menu-item-group-title {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
   color: #808080;
   padding: 6px 10px 4px;
