@@ -34,7 +34,8 @@ describe("Realm Workbench ClickUp-style Outliner + Detail View", () => {
       await screen.findByTestId("task-outliner-table"),
     ).toBeInTheDocument();
     expect(screen.getByLabelText("Group by")).toBeInTheDocument();
-    expect(screen.getByLabelText("Show Closed")).toBeInTheDocument();
+    expect(screen.getByText("Available")).toBeInTheDocument();
+    expect(screen.getByText("Remaining")).toBeInTheDocument();
 
     const tasks = await client.listEntities("task", {
       role: "studio_director",

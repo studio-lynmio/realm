@@ -240,4 +240,25 @@ describe("calendarProjection domain engine", () => {
     });
     expect(parseProjectedEventId("invalid-id")).toBeNull();
   });
+
+  it("does not emit forecast_planned for todo->blocked tasks without plannedAt/deferUntil or working intervals", () => {
+    const blockedTask = makeTask({
+      id: "task-blocked-no-plan",
+      status: "blocked",
+      plannedAt: null,
+      deferUntil: null,
+    });
+    const transitions = [
+      makeTransition("b1", blockedTask.id, "blocked", "2026-12-07T02:00:00Z"),
+    ];
+
+    const events = projectTaskToCalendarEvents(
+      blockedTask,
+      transitions,
+      CONFIG_SH,
+      new Date("2026-12-08T02:00:00Z"),
+    );
+
+    expect(events.some((e) => e.kind === "forecast_planned")).toBe(false);
+  });
 });

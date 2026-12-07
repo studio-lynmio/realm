@@ -22,6 +22,17 @@ import {
   STATUS_OPTIONS_BY_KIND,
 } from "../domain/stateMachine";
 import {
+  filterTasksByVisibility,
+  getTaskAvailability,
+  type TaskVisibilityFilter,
+} from "../domain/taskAvailability";
+import {
+  loadQuickTaskFields,
+  QUICK_TASK_FIELD_REGISTRY,
+  type QuickTaskFieldKey,
+  saveQuickTaskFields,
+} from "../domain/taskFieldConfig";
+import {
   buildTaskTree,
   getTaskBreadcrumbs,
   groupTaskTreeNodes,
@@ -34,6 +45,7 @@ import {
   type Relationship,
   type RoleTier,
   TASK_PRIORITIES,
+  TASK_TYPES,
   type Task,
   type TaskPriority,
 } from "../domain/types";
@@ -49,6 +61,7 @@ import {
 } from "../features/EntityDetailView";
 import { AppSidebar, type SidebarRoleOption } from "../ui/AppSidebar";
 import { type GridColumnDef, GridView } from "../ui/GridView";
+import type { InlineTaskDraft } from "../ui/InlineTaskComposer";
 import { IconPopOut, KIND_ICONS } from "../ui/icons";
 import {
   type KanbanCardItem,
@@ -106,6 +119,7 @@ function readInitialUrlState(): {
   view: ViewMode;
   focus: string | null;
   groupBy: TaskGroupBy;
+  visibility: TaskVisibilityFilter;
   showClosed: boolean;
   showArchived: boolean;
   detail: string | null;
@@ -116,6 +130,7 @@ function readInitialUrlState(): {
       view: "grid",
       focus: null,
       groupBy: "status",
+      visibility: "remaining",
       showClosed: false,
       showArchived: false,
       detail: null,
@@ -126,6 +141,7 @@ function readInitialUrlState(): {
   const rawView = params.get("view");
   const rawFocus = params.get("focus");
   const rawGroupBy = params.get("groupBy");
+  const rawVisibility = params.get("visibility");
   const rawShowClosed = params.get("showClosed");
   const rawShowArchived = params.get("showArchived");
   const rawDetail = params.get("detail");
@@ -151,10 +167,23 @@ function readInitialUrlState(): {
     rawGroupBy === "none"
       ? rawGroupBy
       : "status";
+  const visibility: TaskVisibilityFilter =
+    rawVisibility === "available" || rawVisibility === "all"
+      ? rawVisibility
+      : "remaining";
   const showClosed = rawShowClosed === "1" || rawShowClosed === "true";
   const showArchived = rawShowArchived === "1" || rawShowArchived === "true";
   const detail = rawDetail || null;
-  return { kind, view, focus, groupBy, showClosed, showArchived, detail };
+  return {
+    kind,
+    view,
+    focus,
+    groupBy,
+    visibility,
+    showClosed,
+    showArchived,
+    detail,
+  };
 }
 
 export interface WorkbenchPageProps {
@@ -176,11 +205,17 @@ export function WorkbenchPage({
     initialUrlState.focus,
   );
   const [groupBy, setGroupBy] = useState<TaskGroupBy>(initialUrlState.groupBy);
+  const [visibility, setVisibility] = useState<TaskVisibilityFilter>(
+    initialUrlState.visibility,
+  );
   const [showClosed, setShowClosed] = useState<boolean>(
     initialUrlState.showClosed,
   );
   const [showArchived, setShowArchived] = useState<boolean>(
     initialUrlState.showArchived,
+  );
+  const [composerFields, setComposerFields] = useState<QuickTaskFieldKey[]>(
+    () => loadQuickTaskFields(),
   );
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [selectedEntityId, setSelectedEntityId] = useState<string | null>(
@@ -239,7 +274,12 @@ export function WorkbenchPage({
     } else {
       url.searchParams.delete("groupBy");
     }
-    if (showClosed) {
+    if (activeKind === "task" && visibility !== "remaining") {
+      url.searchParams.set("visibility", visibility);
+    } else {
+      url.searchParams.delete("visibility");
+    }
+    if (activeKind !== "task" && showClosed) {
       url.searchParams.set("showClosed", "1");
     } else {
       url.searchParams.delete("showClosed");
@@ -264,6 +304,7 @@ export function WorkbenchPage({
     viewMode,
     focusedTaskId,
     groupBy,
+    visibility,
     showClosed,
     showArchived,
     selectedEntityId,
@@ -288,7 +329,7 @@ export function WorkbenchPage({
   });
 
   const visibleEntities = useMemo(() => {
-    return entities.filter((entity) => {
+    const base = entities.filter((entity) => {
       if (entity.deletedAt) {
         return false;
       }
@@ -296,6 +337,7 @@ export function WorkbenchPage({
         return false;
       }
       if (
+        activeKind !== "task" &&
         !showClosed &&
         getStatusCategory(entity.entityKind, entity.status) === "closed"
       ) {
@@ -303,7 +345,22 @@ export function WorkbenchPage({
       }
       return true;
     });
-  }, [entities, showClosed, showArchived]);
+    if (activeKind === "task") {
+      return filterTasksByVisibility(
+        base.filter((e): e is Task => e.entityKind === "task"),
+        relationships,
+        visibility,
+      );
+    }
+    return base;
+  }, [
+    entities,
+    activeKind,
+    relationships,
+    visibility,
+    showClosed,
+    showArchived,
+  ]);
 
   const entityById = useMemo(() => {
     const map = new Map<string, RealmEntity>();
@@ -595,7 +652,7 @@ export function WorkbenchPage({
   );
 
   const handleQuickCreateSubtask = useCallback(
-    async (parentTask: Task, title: string) => {
+    async (parentTask: Task, title: string, draft?: InlineTaskDraft) => {
       setErrorMsg(null);
       const suffix = Date.now().toString(36).toUpperCase().slice(-4);
       try {
@@ -603,10 +660,16 @@ export function WorkbenchPage({
           {
             code: `${parentTask.code}-${suffix}`,
             name: title,
-            taskType: parentTask.taskType,
-            priority: parentTask.priority,
+            taskType:
+              (draft?.taskType as Task["taskType"]) ?? parentTask.taskType,
+            priority: (draft?.priority as TaskPriority) ?? parentTask.priority,
             contextId: parentTask.contextId,
             parentTaskId: parentTask.id,
+            deferUntil: draft?.deferUntil ?? null,
+            plannedAt: draft?.plannedAt ?? null,
+            dueAt: draft?.dueAt ?? null,
+            estimatedHours: draft?.estimatedHours ?? null,
+            taskKind: draft?.taskKind ?? "task",
           },
           auth,
         );
@@ -668,7 +731,7 @@ export function WorkbenchPage({
   );
 
   const handleQuickCreateTaskInGroup = useCallback(
-    async (groupKey: string, title: string) => {
+    async (groupKey: string, title: string, draft?: InlineTaskDraft) => {
       setErrorMsg(null);
       const suffix = Date.now().toString(36).toUpperCase().slice(-5);
       try {
@@ -676,9 +739,16 @@ export function WorkbenchPage({
           {
             code: `TSK-${suffix}`,
             name: title,
-            taskType: "animation",
+            taskType: (draft?.taskType as Task["taskType"]) ?? "animation",
             priority:
-              groupBy === "priority" ? (groupKey as TaskPriority) : "medium",
+              groupBy === "priority"
+                ? (groupKey as TaskPriority)
+                : ((draft?.priority as TaskPriority) ?? "medium"),
+            deferUntil: draft?.deferUntil ?? null,
+            plannedAt: draft?.plannedAt ?? null,
+            dueAt: draft?.dueAt ?? null,
+            estimatedHours: draft?.estimatedHours ?? null,
+            taskKind: draft?.taskKind ?? "task",
           },
           auth,
         );
@@ -920,20 +990,33 @@ export function WorkbenchPage({
                 style={{ width: 135 }}
               />
             )}
-            <Space size={6}>
-              <Switch
-                size="small"
-                aria-label="Show Closed"
-                checked={showClosed}
-                onChange={setShowClosed}
+            {activeKind === "task" ? (
+              <Segmented<TaskVisibilityFilter>
+                aria-label="Task visibility"
+                value={visibility}
+                options={[
+                  { label: "Available", value: "available" },
+                  { label: "Remaining", value: "remaining" },
+                  { label: "All", value: "all" },
+                ]}
+                onChange={setVisibility}
               />
-              <Typography.Text
-                type="secondary"
-                style={{ fontSize: "var(--fs-pill)" }}
-              >
-                Show Closed
-              </Typography.Text>
-            </Space>
+            ) : (
+              <Space size={6}>
+                <Switch
+                  size="small"
+                  aria-label="Show Closed"
+                  checked={showClosed}
+                  onChange={setShowClosed}
+                />
+                <Typography.Text
+                  type="secondary"
+                  style={{ fontSize: "var(--fs-pill)" }}
+                >
+                  Show Closed
+                </Typography.Text>
+              </Space>
+            )}
             <Space size={6}>
               <Switch
                 size="small"
@@ -1069,6 +1152,17 @@ export function WorkbenchPage({
                 const cat = getStatusCategory("task", status);
                 return { key: cat, label: STATUS_CATEGORY_LABELS[cat] };
               }}
+              getTaskAvailability={(task) =>
+                getTaskAvailability(task, allTaskEntities, relationships)
+              }
+              composerVisibleFields={composerFields}
+              composerFieldOptions={QUICK_TASK_FIELD_REGISTRY}
+              onChangeComposerFields={(keys) => {
+                const typed = keys as QuickTaskFieldKey[];
+                setComposerFields(typed);
+                saveQuickTaskFields(typed);
+              }}
+              taskTypeOptions={TASK_TYPES}
               isDescendant={(ancestorId, candidateId) =>
                 isDescendantTask(ancestorId, candidateId, relationships)
               }
@@ -1156,6 +1250,14 @@ export function WorkbenchPage({
           });
         }}
         onMoveTask={handleMoveTask}
+        composerVisibleFields={composerFields}
+        composerFieldOptions={QUICK_TASK_FIELD_REGISTRY}
+        onChangeComposerFields={(keys) => {
+          const typed = keys as QuickTaskFieldKey[];
+          setComposerFields(typed);
+          saveQuickTaskFields(typed);
+        }}
+        taskTypeOptions={TASK_TYPES}
       />
 
       <CreateEntityModal

@@ -569,7 +569,14 @@ export function projectTaskToCalendarEvents(
     if (!isClosed) {
       const totalEstimate = task.estimatedHours ?? config.defaultEstimateHours;
       const remaining = totalEstimate - elapsedWorkingHours;
-      if (remaining > 0 && task.taskKind !== "milestone") {
+      if (
+        remaining > 0 &&
+        task.taskKind !== "milestone" &&
+        (activeStartMs !== null ||
+          mergedClosed.length > 0 ||
+          Boolean(task.plannedAt) ||
+          Boolean(task.deferUntil))
+      ) {
         const candidates = [nowMs];
         if (activeStartMs === null) {
           if (task.plannedAt)

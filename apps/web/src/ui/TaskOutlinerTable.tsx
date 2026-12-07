@@ -40,7 +40,9 @@ import {
   Tooltip,
   Typography,
 } from "antd";
+import dayjs from "dayjs";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { InlineTaskComposer, type InlineTaskDraft } from "./InlineTaskComposer";
 import { PriorityTag, StatusIcon, StatusTag } from "./StatusTag";
 import { StatusGlyph } from "./status-glyph";
 import {
@@ -59,6 +61,7 @@ export interface OutlinerTaskItem {
   priority: string;
   sortOrder?: number;
   archivedAt?: string | null;
+  deferUntil?: string | null;
 }
 
 export interface OutlinerTreeNode<
@@ -89,7 +92,14 @@ export interface TaskOutlinerTableProps<
   rootTaskId?: string | null;
   getAllowedNextStatuses?: (task: TTask) => readonly string[];
   getStatusStage?: (status: string) => { key: string; label: string };
+  getTaskAvailability?: (
+    task: TTask,
+  ) => "available" | "deferred" | "blocked" | "paused" | "closed";
   isDescendant?: (ancestorId: string, candidateId: string) => boolean;
+  composerVisibleFields?: readonly string[];
+  composerFieldOptions?: ReadonlyArray<{ key: string; label: string }>;
+  onChangeComposerFields?: (keys: string[]) => void;
+  taskTypeOptions?: readonly string[];
   onOpenDetail: (task: TTask) => void;
   onFocusTask: (task: TTask) => void;
   onCopyLink?: (task: TTask) => void;
@@ -102,10 +112,15 @@ export interface TaskOutlinerTableProps<
   selectedTaskIds?: ReadonlySet<string>;
   onToggleSelectTask?: (task: TTask) => void;
   onRenameTask: (task: TTask, nextName: string) => Promise<void> | void;
-  onCreateSubtask: (parentTask: TTask, title: string) => Promise<void> | void;
+  onCreateSubtask: (
+    parentTask: TTask,
+    title: string,
+    draft?: InlineTaskDraft,
+  ) => Promise<void> | void;
   onCreateTaskInGroup?: (
     groupKey: string,
     title: string,
+    draft?: InlineTaskDraft,
   ) => Promise<void> | void;
   onTransitionStatus: (task: TTask, toStatus: string) => Promise<void> | void;
   onChangePriority: (task: TTask, priority: string) => Promise<void> | void;
@@ -217,12 +232,13 @@ function OutlinerRow<TTask extends OutlinerTaskItem>({
   isHovered,
   dropZone,
   addingUnderId,
-  newSubtaskTitle,
-  submittingSubtask,
+  composerVisibleFields,
+  composerFieldOptions,
+  onChangeComposerFields,
+  taskTypeOptions,
   contextMenu,
   onMouseEnter,
   onMouseLeave,
-  onChangeNewSubtaskTitle,
   onSubmitQuickSubtask,
   onCancelQuickSubtask,
 }: {
@@ -231,13 +247,14 @@ function OutlinerRow<TTask extends OutlinerTaskItem>({
   isHovered: boolean;
   dropZone: DropZone | null;
   addingUnderId: string | null;
-  newSubtaskTitle: string;
-  submittingSubtask: boolean;
+  composerVisibleFields: readonly string[];
+  composerFieldOptions: ReadonlyArray<{ key: string; label: string }>;
+  onChangeComposerFields?: ((keys: string[]) => void) | undefined;
+  taskTypeOptions?: readonly string[] | undefined;
   contextMenu: MenuProps;
   onMouseEnter: () => void;
   onMouseLeave: () => void;
-  onChangeNewSubtaskTitle: (val: string) => void;
-  onSubmitQuickSubtask: (task: TTask) => Promise<void>;
+  onSubmitQuickSubtask: (task: TTask, draft: InlineTaskDraft) => Promise<void>;
   onCancelQuickSubtask: () => void;
 }) {
   const task = row.original.task;
@@ -297,21 +314,15 @@ function OutlinerRow<TTask extends OutlinerTaskItem>({
               paddingLeft: (row.depth + 1) * indentPx + 36,
             }}
           >
-            <Input
-              size="small"
-              autoFocus
-              disabled={submittingSubtask}
-              placeholder={`Add subtask under ${task.code} (Enter to create, Esc to cancel)`}
-              value={newSubtaskTitle}
-              onChange={(e) => onChangeNewSubtaskTitle(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  void onSubmitQuickSubtask(task);
-                } else if (e.key === "Escape") {
-                  onCancelQuickSubtask();
-                }
-              }}
-              style={{ maxWidth: 420 }}
+            <InlineTaskComposer
+              keepOpenOnSubmit
+              visibleFields={composerVisibleFields}
+              fieldOptions={composerFieldOptions}
+              onChangeVisibleFields={onChangeComposerFields}
+              {...(taskTypeOptions ? { taskTypeOptions } : {})}
+              placeholder={`Add subtask under ${task.code} (Enter to save, Esc to cancel)`}
+              onSubmit={(draft) => onSubmitQuickSubtask(task, draft)}
+              onCancel={onCancelQuickSubtask}
             />
           </td>
         </tr>
@@ -381,15 +392,25 @@ function OutlinerGroupHeader<TTask extends OutlinerTaskItem>({
           textAlign: "left",
         }}
       >
-        <CaretRight
-          size={12}
-          weight="bold"
+        <span
           style={{
-            color: REALM_PALETTE.textTertiary,
-            transform: isCollapsed ? "rotate(0deg)" : "rotate(90deg)",
-            transition: "transform 0.15s ease",
+            width: 22,
+            height: 22,
+            display: "inline-flex",
+            alignItems: "center",
+            justifyContent: "center",
+            color: "var(--text-3)",
           }}
-        />
+        >
+          <CaretRight
+            size={13}
+            weight="fill"
+            style={{
+              transform: isCollapsed ? "rotate(0deg)" : "rotate(90deg)",
+              transition: "transform 0.15s ease",
+            }}
+          />
+        </span>
         {groupByMode === "status" ? (
           <StatusTag status={group.key} />
         ) : groupByMode === "priority" ? (
@@ -513,6 +534,11 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
   dropIndicator,
   getAllowedNextStatuses,
   getStatusStage,
+  getTaskAvailability,
+  composerVisibleFields,
+  composerFieldOptions,
+  onChangeComposerFields,
+  taskTypeOptions,
   onOpenDetail,
   onFocusTask,
   onCopyLink,
@@ -538,6 +564,15 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
   getStatusStage?:
     | ((status: string) => { key: string; label: string })
     | undefined;
+  getTaskAvailability?:
+    | ((
+        task: TTask,
+      ) => "available" | "deferred" | "blocked" | "paused" | "closed")
+    | undefined;
+  composerVisibleFields: readonly string[];
+  composerFieldOptions: ReadonlyArray<{ key: string; label: string }>;
+  onChangeComposerFields?: ((keys: string[]) => void) | undefined;
+  taskTypeOptions?: readonly string[] | undefined;
   onOpenDetail: (task: TTask) => void;
   onFocusTask: (task: TTask) => void;
   onCopyLink?: ((task: TTask) => void) | undefined;
@@ -550,7 +585,11 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
   selectedTaskIds?: ReadonlySet<string> | undefined;
   onToggleSelectTask?: ((task: TTask) => void) | undefined;
   onRenameTask: (task: TTask, nextName: string) => Promise<void> | void;
-  onCreateSubtask: (parentTask: TTask, title: string) => Promise<void> | void;
+  onCreateSubtask: (
+    parentTask: TTask,
+    title: string,
+    draft?: InlineTaskDraft,
+  ) => Promise<void> | void;
   onTransitionStatus: (task: TTask, toStatus: string) => Promise<void> | void;
   onChangePriority: (task: TTask, priority: string) => Promise<void> | void;
   onMoveTask?:
@@ -567,8 +606,6 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
   const [editingRowId, setEditingRowId] = useState<string | null>(null);
   const [editingName, setEditingName] = useState("");
   const [addingUnderId, setAddingUnderId] = useState<string | null>(null);
-  const [newSubtaskTitle, setNewSubtaskTitle] = useState("");
-  const [submittingSubtask, setSubmittingSubtask] = useState(false);
 
   const data = useMemo(() => [...nodes], [nodes]);
   const indentPx = compact ? 16 : 20;
@@ -639,7 +676,6 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
             onClick: ({ domEvent }) => {
               domEvent.stopPropagation();
               setAddingUnderId(task.id);
-              setNewSubtaskTitle("");
               if (!row.getIsExpanded() && row.getCanExpand()) {
                 row.toggleExpanded(true);
               }
@@ -910,7 +946,7 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
                           left:
                             gutterWidth +
                             depthLevel * indentPx +
-                            18 +
+                            22 +
                             (compact ? 6 : 8) +
                             10,
                           top: -4,
@@ -926,33 +962,64 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
                 <button
                   type="button"
                   aria-label={
-                    row.getIsExpanded() ? "Collapse row" : "Expand row"
+                    row.getCanExpand()
+                      ? row.getIsExpanded()
+                        ? "Collapse row"
+                        : "Expand row"
+                      : `Add subtask under ${task.code}`
                   }
                   onClick={(e) => {
                     e.stopPropagation();
-                    row.toggleExpanded();
+                    if (row.getCanExpand()) {
+                      row.toggleExpanded();
+                    } else {
+                      setAddingUnderId((prev) =>
+                        prev === task.id ? null : task.id,
+                      );
+                    }
                   }}
                   style={{
-                    width: 18,
-                    height: 18,
+                    width: 22,
+                    height: 22,
                     border: "none",
                     background: "transparent",
-                    color: "var(--text-4)",
-                    cursor: row.getCanExpand() ? "pointer" : "default",
-                    visibility: row.getCanExpand() ? "visible" : "hidden",
+                    color: "var(--text-3)",
+                    cursor: "pointer",
+                    opacity:
+                      row.getCanExpand() ||
+                      isHovered ||
+                      addingUnderId === task.id
+                        ? 1
+                        : 0,
+                    pointerEvents:
+                      row.getCanExpand() ||
+                      isHovered ||
+                      addingUnderId === task.id
+                        ? "auto"
+                        : "none",
                     padding: 0,
                     display: "inline-flex",
                     alignItems: "center",
                     justifyContent: "center",
-                    fontSize: "var(--fs-meta)",
                     flexShrink: 0,
+                    transition: "opacity 0.12s ease, color 0.12s ease",
+                  }}
+                  onMouseEnter={(e) => {
+                    e.currentTarget.style.color = "var(--text-1)";
+                  }}
+                  onMouseLeave={(e) => {
+                    e.currentTarget.style.color = "var(--text-3)";
                   }}
                 >
                   <CaretRight
-                    size={12}
-                    weight="bold"
+                    size={13}
+                    weight="fill"
                     style={{
-                      transform: row.getIsExpanded()
+                      transform: (
+                        row.getCanExpand()
+                          ? row.getIsExpanded()
+                          : addingUnderId === task.id
+                      )
                         ? "rotate(90deg)"
                         : "rotate(0deg)",
                       transition: "transform 0.15s ease",
@@ -1003,29 +1070,43 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
                     style={{ maxWidth: 320 }}
                   />
                 ) : (
-                  <button
-                    type="button"
-                    title={`${task.code} · ${task.name}`}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onOpenDetail(task);
-                    }}
-                    style={{
-                      border: "none",
-                      background: "transparent",
-                      color: "var(--text-2)",
-                      cursor: "pointer",
-                      padding: 0,
-                      textAlign: "left",
-                      fontSize: "var(--fs-body)",
-                      fontWeight: 500,
-                      overflow: "hidden",
-                      textOverflow: "ellipsis",
-                      whiteSpace: "nowrap",
-                    }}
-                  >
-                    {task.name}
-                  </button>
+                  (() => {
+                    const availability = getTaskAvailability?.(task);
+                    const isUnavailable =
+                      availability === "deferred" ||
+                      availability === "blocked" ||
+                      availability === "paused";
+                    const isClosed = availability === "closed";
+                    return (
+                      <button
+                        type="button"
+                        title={`${task.code} · ${task.name}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onOpenDetail(task);
+                        }}
+                        style={{
+                          border: "none",
+                          background: "transparent",
+                          color:
+                            isUnavailable || isClosed
+                              ? "var(--text-5)"
+                              : "var(--text-2)",
+                          textDecoration: isClosed ? "line-through" : undefined,
+                          cursor: "pointer",
+                          padding: 0,
+                          textAlign: "left",
+                          fontSize: "var(--fs-body)",
+                          fontWeight: 500,
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                          whiteSpace: "nowrap",
+                        }}
+                      >
+                        {task.name}
+                      </button>
+                    );
+                  })()
                 )}
 
                 {node.totalDescendants > 0 && (
@@ -1043,6 +1124,20 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
                     <span>{node.totalDescendants}</span>
                   </span>
                 )}
+
+                {getTaskAvailability?.(task) === "deferred" &&
+                  task.deferUntil && (
+                    <span
+                      style={{
+                        fontSize: "var(--fs-meta)",
+                        color: "var(--text-5)",
+                        flexShrink: 0,
+                        whiteSpace: "nowrap",
+                      }}
+                    >
+                      Defer · {dayjs(task.deferUntil).format("MMM D")}
+                    </span>
+                  )}
 
                 {!isEditing && (
                   <button
@@ -1084,7 +1179,6 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
                       onClick={(e) => {
                         e.stopPropagation();
                         setAddingUnderId(task.id);
-                        setNewSubtaskTitle("");
                         if (!row.getIsExpanded() && row.getCanExpand()) {
                           row.toggleExpanded(true);
                         }
@@ -1230,10 +1324,12 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
       indentPx,
       dndEnabled,
       hoveredRowId,
+      addingUnderId,
       editingRowId,
       editingName,
       getAllowedNextStatuses,
       getStatusStage,
+      getTaskAvailability,
       onOpenDetail,
       onFocusTask,
       onCopyLink,
@@ -1255,20 +1351,11 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
     getExpandedRowModel: getExpandedRowModel(),
   });
 
-  const submitQuickSubtask = async (parentTask: TTask) => {
-    const trimmed = newSubtaskTitle.trim();
-    if (!trimmed || submittingSubtask) {
-      setAddingUnderId(null);
-      return;
-    }
-    setSubmittingSubtask(true);
-    try {
-      await onCreateSubtask(parentTask, trimmed);
-      setAddingUnderId(null);
-      setNewSubtaskTitle("");
-    } finally {
-      setSubmittingSubtask(false);
-    }
+  const submitQuickSubtask = async (
+    parentTask: TTask,
+    draft: InlineTaskDraft,
+  ) => {
+    await onCreateSubtask(parentTask, draft.title, draft);
   };
 
   return (
@@ -1335,19 +1422,17 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
               isHovered={hoveredRowId === task.id}
               dropZone={dropZone}
               addingUnderId={addingUnderId}
-              newSubtaskTitle={newSubtaskTitle}
-              submittingSubtask={submittingSubtask}
+              composerVisibleFields={composerVisibleFields}
+              composerFieldOptions={composerFieldOptions}
+              onChangeComposerFields={onChangeComposerFields}
+              taskTypeOptions={taskTypeOptions}
               contextMenu={buildTaskMenu(row)}
               onMouseEnter={() => setHoveredRowId(task.id)}
               onMouseLeave={() =>
                 setHoveredRowId((prev) => (prev === task.id ? null : prev))
               }
-              onChangeNewSubtaskTitle={setNewSubtaskTitle}
               onSubmitQuickSubtask={submitQuickSubtask}
-              onCancelQuickSubtask={() => {
-                setAddingUnderId(null);
-                setNewSubtaskTitle("");
-              }}
+              onCancelQuickSubtask={() => setAddingUnderId(null)}
             />
           );
         })}
@@ -1380,7 +1465,18 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
   rootTaskId = null,
   getAllowedNextStatuses,
   getStatusStage,
+  getTaskAvailability,
   isDescendant,
+  composerVisibleFields = ["dates", "priority", "estimate"],
+  composerFieldOptions = [
+    { key: "dates", label: "Dates" },
+    { key: "priority", label: "Priority" },
+    { key: "estimate", label: "Estimate" },
+    { key: "taskType", label: "Task Type" },
+    { key: "taskKind", label: "Task Kind" },
+  ],
+  onChangeComposerFields,
+  taskTypeOptions,
   onOpenDetail,
   onFocusTask,
   onCopyLink,
@@ -1403,8 +1499,6 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
     Record<string, boolean>
   >({});
   const [addingGroupKey, setAddingGroupKey] = useState<string | null>(null);
-  const [newGroupTaskTitle, setNewGroupTaskTitle] = useState("");
-  const [submittingGroupTask, setSubmittingGroupTask] = useState(false);
   const [activeTaskId, setActiveTaskId] = useState<string | null>(null);
   const [dropIndicator, setDropIndicator] = useState<DropIndicator | null>(
     null,
@@ -1661,24 +1755,19 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
       >
         {groups.map((group) => {
           const isCollapsed = Boolean(collapsedGroups[group.key]);
-          const submitGroupTask = async () => {
-            const trimmed = newGroupTaskTitle.trim();
-            if (!trimmed || submittingGroupTask || !onCreateTaskInGroup) {
+          const submitGroupTask = async (draft: InlineTaskDraft) => {
+            if (!onCreateTaskInGroup) {
               setAddingGroupKey(null);
               return;
             }
-            setSubmittingGroupTask(true);
-            try {
-              await onCreateTaskInGroup(group.key, trimmed);
-              setAddingGroupKey(null);
-              setNewGroupTaskTitle("");
-            } finally {
-              setSubmittingGroupTask(false);
-            }
+            await onCreateTaskInGroup(group.key, draft.title, draft);
+            setAddingGroupKey(null);
           };
 
+          const gutterWidth = onMoveTask || onToggleSelectTask ? 44 : 0;
+
           return (
-            <div key={group.key}>
+            <div key={group.key} className="realm-outliner-group">
               {showGroupHeaders && (
                 <OutlinerGroupHeader
                   group={group}
@@ -1700,7 +1789,6 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
                             [group.key]: false,
                           }));
                           setAddingGroupKey(group.key);
-                          setNewGroupTaskTitle("");
                         },
                       }
                     : {})}
@@ -1715,6 +1803,11 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
                     dropIndicator={dropIndicator}
                     getAllowedNextStatuses={getAllowedNextStatuses}
                     getStatusStage={getStatusStage}
+                    getTaskAvailability={getTaskAvailability}
+                    composerVisibleFields={composerVisibleFields}
+                    composerFieldOptions={composerFieldOptions}
+                    onChangeComposerFields={onChangeComposerFields}
+                    taskTypeOptions={taskTypeOptions}
                     onOpenDetail={onOpenDetail}
                     onFocusTask={onFocusTask}
                     onCopyLink={onCopyLink}
@@ -1736,35 +1829,31 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
                     <div
                       style={{
                         padding: "6px 10px",
+                        paddingLeft: gutterWidth + 8 + 22 + 6,
                         borderBottom: "1px solid rgba(255, 255, 255, 0.04)",
                       }}
                     >
                       {addingGroupKey === group.key ? (
-                        <Input
-                          size="small"
-                          autoFocus
-                          disabled={submittingGroupTask}
-                          placeholder="Task name..."
-                          value={newGroupTaskTitle}
-                          onChange={(e) => setNewGroupTaskTitle(e.target.value)}
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter") {
-                              void submitGroupTask();
-                            } else if (e.key === "Escape") {
-                              setAddingGroupKey(null);
-                              setNewGroupTaskTitle("");
-                            }
-                          }}
-                          style={{ maxWidth: 420 }}
+                        <InlineTaskComposer
+                          defaultStatus={
+                            groupByMode === "status" ? group.key : "todo"
+                          }
+                          defaultPriority={
+                            groupByMode === "priority" ? group.key : "medium"
+                          }
+                          visibleFields={composerVisibleFields}
+                          fieldOptions={composerFieldOptions}
+                          onChangeVisibleFields={onChangeComposerFields}
+                          {...(taskTypeOptions ? { taskTypeOptions } : {})}
+                          placeholder="Task name... (Enter to save, Esc to cancel)"
+                          onSubmit={submitGroupTask}
+                          onCancel={() => setAddingGroupKey(null)}
                         />
                       ) : (
                         <button
                           type="button"
                           className="realm-add-task-btn"
-                          onClick={() => {
-                            setAddingGroupKey(group.key);
-                            setNewGroupTaskTitle("");
-                          }}
+                          onClick={() => setAddingGroupKey(group.key)}
                         >
                           <Plus size={12} weight="bold" />
                           <span>Add Task</span>

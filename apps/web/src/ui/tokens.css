@@ -217,6 +217,18 @@
   color: var(--text-1);
 }
 
+.realm-outliner-group .realm-add-task-btn {
+  opacity: 0;
+  transition:
+    opacity 0.12s ease,
+    color 0.12s ease;
+}
+
+.realm-outliner-group:hover .realm-add-task-btn,
+.realm-outliner-group:focus-within .realm-add-task-btn {
+  opacity: 1;
+}
+
 .realm-subtle-icon-btn {
   width: 26px;
   height: 26px;

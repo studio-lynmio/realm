@@ -9,6 +9,7 @@ import {
   DotsThree,
   Flag,
   Folders,
+  GearSix,
   GitBranch,
   Hourglass,
   Link,
@@ -91,3 +92,4 @@ export const IconPopOut = makeBoldIcon(ArrowSquareOut, 16);
 export const IconClose = makeBoldIcon(X, 16);
 export const IconDrag = makeBoldIcon(DotsSixVertical, 14);
 export const IconSubtasks = makeBoldIcon(GitBranch, 12);
+export const IconGear = makeBoldIcon(GearSix, 14);

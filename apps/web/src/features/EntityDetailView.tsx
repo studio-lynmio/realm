@@ -18,16 +18,20 @@ import {
   Alert,
   App as AntdApp,
   Button,
+  DatePicker,
   Drawer,
   Dropdown,
   Input,
+  InputNumber,
   type MenuProps,
   Modal,
+  Popover,
   Space,
   Tag,
   Tooltip,
   Typography,
 } from "antd";
+import dayjs from "dayjs";
 import { useEffect, useMemo, useState } from "react";
 import type { AuthSessionContext, RealmDataClient } from "../domain/client";
 import {
@@ -51,6 +55,10 @@ import {
   type Task,
   type TaskPriority,
 } from "../domain/types";
+import {
+  InlineTaskComposer,
+  type InlineTaskDraft,
+} from "../ui/InlineTaskComposer";
 import { FIELD_ICONS, IconAdd, IconSubtasks, KIND_ICONS } from "../ui/icons";
 import { KindBadge, PriorityTag, StatusIcon, StatusTag } from "../ui/StatusTag";
 import { StatusGlyph } from "../ui/status-glyph";
@@ -168,7 +176,15 @@ export interface EntityDetailViewProps {
   onToggleArchive?: (entity: RealmEntity) => Promise<void> | void;
   onDeleteEntity?: (entity: RealmEntity) => Promise<void> | void;
   onRenameTask?: (task: Task, nextName: string) => Promise<void> | void;
-  onCreateSubtask?: (parentTask: Task, title: string) => Promise<void> | void;
+  onCreateSubtask?: (
+    parentTask: Task,
+    title: string,
+    draft?: InlineTaskDraft,
+  ) => Promise<void> | void;
+  composerVisibleFields?: readonly string[];
+  composerFieldOptions?: ReadonlyArray<{ key: string; label: string }>;
+  onChangeComposerFields?: (keys: string[]) => void;
+  taskTypeOptions?: readonly string[];
   onTransitionTaskStatus?: (
     task: Task,
     toStatus: string,
@@ -205,6 +221,16 @@ export function EntityDetailView({
   onTransitionTaskStatus,
   onChangeTaskPriority,
   onMoveTask,
+  composerVisibleFields = ["dates", "priority", "estimate"],
+  composerFieldOptions = [
+    { key: "dates", label: "Dates" },
+    { key: "priority", label: "Priority" },
+    { key: "estimate", label: "Estimate" },
+    { key: "taskType", label: "Task Type" },
+    { key: "taskKind", label: "Task Kind" },
+  ],
+  onChangeComposerFields,
+  taskTypeOptions,
 }: EntityDetailViewProps) {
   const { modal, message } = AntdApp.useApp();
   const [internalContainerMode, setInternalContainerMode] =
@@ -986,7 +1012,16 @@ export function EntityDetailView({
           : { minWidth: 0 }
       }
     >
-      <div style={{ flex: 1, minWidth: 0 }}>
+      <div
+        style={{
+          flex: 1,
+          minWidth: 0,
+          maxWidth: 860,
+          width: "100%",
+          margin: "0 auto",
+          padding: "8px 24px 24px",
+        }}
+      >
         {errorMsg && (
           <Alert
             type="error"
@@ -1144,6 +1179,392 @@ export function EntityDetailView({
               {getEntitySubtype(entity)}
             </Typography.Text>
           </div>
+
+          {entity.entityKind === "task" && (
+            <>
+              <span
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 7,
+                  color: "var(--text-3)",
+                }}
+              >
+                <FIELD_ICONS.dates size={15} />
+                <span>Dates</span>
+              </span>
+              <div>
+                {(() => {
+                  const parts: string[] = [];
+                  if (entity.deferUntil) {
+                    parts.push(
+                      `Defer · ${dayjs(entity.deferUntil).format("MMM D")}`,
+                    );
+                  }
+                  if (entity.plannedAt) {
+                    parts.push(
+                      `Plan · ${dayjs(entity.plannedAt).format("MMM D")}`,
+                    );
+                  }
+                  if (entity.dueAt) {
+                    parts.push(`Due · ${dayjs(entity.dueAt).format("MMM D")}`);
+                  }
+                  const summary =
+                    parts.length > 0 ? parts.join(" · ") : "Empty";
+                  const updateTaskDates = async (patch: {
+                    deferUntil?: string | null;
+                    plannedAt?: string | null;
+                    dueAt?: string | null;
+                    clearDeferUntil?: boolean;
+                    clearPlannedAt?: boolean;
+                    clearDueAt?: boolean;
+                  }) => {
+                    setSaving(true);
+                    setErrorMsg(null);
+                    try {
+                      const updated = await client.updateEntity(
+                        {
+                          id: entity.id,
+                          entityKind: "task",
+                          ...patch,
+                        },
+                        auth,
+                      );
+                      onUpdated(updated);
+                    } catch (err) {
+                      setErrorMsg(
+                        err instanceof Error ? err.message : String(err),
+                      );
+                    } finally {
+                      setSaving(false);
+                    }
+                  };
+                  return editable ? (
+                    <Popover
+                      trigger="click"
+                      placement="bottomLeft"
+                      content={
+                        <div
+                          style={{
+                            display: "flex",
+                            flexDirection: "column",
+                            gap: 10,
+                            minWidth: 280,
+                          }}
+                        >
+                          <div
+                            style={{
+                              display: "flex",
+                              alignItems: "center",
+                              gap: 8,
+                            }}
+                          >
+                            <span
+                              style={{
+                                width: 74,
+                                fontSize: "var(--fs-meta)",
+                                color: "var(--text-3)",
+                              }}
+                            >
+                              Defer until
+                            </span>
+                            <DatePicker
+                              size="small"
+                              showTime={{ format: "HH:mm" }}
+                              needConfirm={false}
+                              allowClear={false}
+                              value={
+                                entity.deferUntil
+                                  ? dayjs(entity.deferUntil)
+                                  : null
+                              }
+                              onChange={(d) =>
+                                void updateTaskDates(
+                                  d
+                                    ? { deferUntil: d.toISOString() }
+                                    : { clearDeferUntil: true },
+                                )
+                              }
+                              style={{ flex: 1 }}
+                            />
+                            {entity.deferUntil && (
+                              <Button
+                                size="small"
+                                type="text"
+                                onClick={() =>
+                                  void updateTaskDates({
+                                    clearDeferUntil: true,
+                                  })
+                                }
+                              >
+                                Clear
+                              </Button>
+                            )}
+                          </div>
+                          <div
+                            style={{
+                              display: "flex",
+                              alignItems: "center",
+                              gap: 8,
+                            }}
+                          >
+                            <span
+                              style={{
+                                width: 74,
+                                fontSize: "var(--fs-meta)",
+                                color: "var(--text-3)",
+                              }}
+                            >
+                              Planned
+                            </span>
+                            <DatePicker
+                              size="small"
+                              showTime={{ format: "HH:mm" }}
+                              needConfirm={false}
+                              allowClear={false}
+                              value={
+                                entity.plannedAt
+                                  ? dayjs(entity.plannedAt)
+                                  : null
+                              }
+                              onChange={(d) =>
+                                void updateTaskDates(
+                                  d
+                                    ? { plannedAt: d.toISOString() }
+                                    : { clearPlannedAt: true },
+                                )
+                              }
+                              style={{ flex: 1 }}
+                            />
+                            {entity.plannedAt && (
+                              <Button
+                                size="small"
+                                type="text"
+                                onClick={() =>
+                                  void updateTaskDates({
+                                    clearPlannedAt: true,
+                                  })
+                                }
+                              >
+                                Clear
+                              </Button>
+                            )}
+                          </div>
+                          <div
+                            style={{
+                              display: "flex",
+                              alignItems: "center",
+                              gap: 8,
+                            }}
+                          >
+                            <span
+                              style={{
+                                width: 74,
+                                fontSize: "var(--fs-meta)",
+                                color: "var(--text-3)",
+                              }}
+                            >
+                              Due
+                            </span>
+                            <DatePicker
+                              size="small"
+                              showTime={{ format: "HH:mm" }}
+                              needConfirm={false}
+                              allowClear={false}
+                              value={entity.dueAt ? dayjs(entity.dueAt) : null}
+                              onChange={(d) =>
+                                void updateTaskDates(
+                                  d
+                                    ? { dueAt: d.toISOString() }
+                                    : { clearDueAt: true },
+                                )
+                              }
+                              style={{ flex: 1 }}
+                            />
+                            {entity.dueAt && (
+                              <Button
+                                size="small"
+                                type="text"
+                                onClick={() =>
+                                  void updateTaskDates({ clearDueAt: true })
+                                }
+                              >
+                                Clear
+                              </Button>
+                            )}
+                          </div>
+                        </div>
+                      }
+                    >
+                      <button
+                        type="button"
+                        aria-label="Edit dates"
+                        className="realm-cell-trigger"
+                        style={{
+                          color:
+                            parts.length > 0
+                              ? "var(--text-2)"
+                              : "var(--text-5)",
+                          fontSize: "var(--fs-control)",
+                        }}
+                      >
+                        {summary}
+                      </button>
+                    </Popover>
+                  ) : (
+                    <span
+                      style={{
+                        padding: "4px 8px",
+                        color:
+                          parts.length > 0 ? "var(--text-2)" : "var(--text-5)",
+                        fontSize: "var(--fs-control)",
+                      }}
+                    >
+                      {summary}
+                    </span>
+                  );
+                })()}
+              </div>
+
+              <span
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 7,
+                  color: "var(--text-3)",
+                }}
+              >
+                <FIELD_ICONS.estimate size={15} />
+                <span>Estimate</span>
+              </span>
+              <div>
+                {editable ? (
+                  <Popover
+                    trigger="click"
+                    placement="bottomLeft"
+                    content={
+                      <div
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: 8,
+                        }}
+                      >
+                        <InputNumber
+                          size="small"
+                          min={0}
+                          max={999}
+                          step={0.5}
+                          value={entity.estimatedHours}
+                          onChange={async (val) => {
+                            setSaving(true);
+                            setErrorMsg(null);
+                            try {
+                              const updated = await client.updateEntity(
+                                typeof val === "number"
+                                  ? {
+                                      id: entity.id,
+                                      entityKind: "task",
+                                      estimatedHours: val,
+                                    }
+                                  : {
+                                      id: entity.id,
+                                      entityKind: "task",
+                                      clearEstimatedHours: true,
+                                    },
+                                auth,
+                              );
+                              onUpdated(updated);
+                            } catch (err) {
+                              setErrorMsg(
+                                err instanceof Error
+                                  ? err.message
+                                  : String(err),
+                              );
+                            } finally {
+                              setSaving(false);
+                            }
+                          }}
+                          style={{ width: 100 }}
+                        />
+                        <span
+                          style={{
+                            fontSize: "var(--fs-meta)",
+                            color: "var(--text-3)",
+                          }}
+                        >
+                          hours
+                        </span>
+                        {entity.estimatedHours !== null && (
+                          <Button
+                            size="small"
+                            type="text"
+                            onClick={async () => {
+                              setSaving(true);
+                              setErrorMsg(null);
+                              try {
+                                const updated = await client.updateEntity(
+                                  {
+                                    id: entity.id,
+                                    entityKind: "task",
+                                    clearEstimatedHours: true,
+                                  },
+                                  auth,
+                                );
+                                onUpdated(updated);
+                              } catch (err) {
+                                setErrorMsg(
+                                  err instanceof Error
+                                    ? err.message
+                                    : String(err),
+                                );
+                              } finally {
+                                setSaving(false);
+                              }
+                            }}
+                          >
+                            Clear
+                          </Button>
+                        )}
+                      </div>
+                    }
+                  >
+                    <button
+                      type="button"
+                      aria-label="Edit estimate"
+                      className="realm-cell-trigger"
+                      style={{
+                        color:
+                          entity.estimatedHours !== null
+                            ? "var(--text-2)"
+                            : "var(--text-5)",
+                        fontSize: "var(--fs-control)",
+                      }}
+                    >
+                      {entity.estimatedHours !== null
+                        ? `${entity.estimatedHours}h`
+                        : "Empty"}
+                    </button>
+                  </Popover>
+                ) : (
+                  <span
+                    style={{
+                      padding: "4px 8px",
+                      color:
+                        entity.estimatedHours !== null
+                          ? "var(--text-2)"
+                          : "var(--text-5)",
+                      fontSize: "var(--fs-control)",
+                    }}
+                  >
+                    {entity.estimatedHours !== null
+                      ? `${entity.estimatedHours}h`
+                      : "Empty"}
+                  </span>
+                )}
+              </div>
+            </>
+          )}
         </div>
 
         {/* Description */}
@@ -1230,22 +1651,21 @@ export function EntityDetailView({
                 </div>
               )}
 
-              {addingRootSubtask && (
+              {addingRootSubtask && onCreateSubtask && (
                 <div style={{ marginBottom: 8 }}>
-                  <Input
-                    size="small"
-                    autoFocus
-                    disabled={submittingRootSubtask}
-                    placeholder={`Add subtask under ${entity.code} (Enter to create, Esc to cancel)`}
-                    value={rootSubtaskTitle}
-                    onChange={(e) => setRootSubtaskTitle(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") {
-                        void submitRootSubtask();
-                      } else if (e.key === "Escape") {
-                        setAddingRootSubtask(false);
-                        setRootSubtaskTitle("");
-                      }
+                  <InlineTaskComposer
+                    keepOpenOnSubmit
+                    visibleFields={composerVisibleFields}
+                    fieldOptions={composerFieldOptions}
+                    onChangeVisibleFields={onChangeComposerFields}
+                    {...(taskTypeOptions ? { taskTypeOptions } : {})}
+                    placeholder={`Add subtask under ${entity.code} (Enter to save, Esc to cancel)`}
+                    onSubmit={async (draft) => {
+                      await onCreateSubtask(entity, draft.title, draft);
+                    }}
+                    onCancel={() => {
+                      setAddingRootSubtask(false);
+                      setRootSubtaskTitle("");
                     }}
                   />
                 </div>
@@ -1557,7 +1977,7 @@ export function EntityDetailView({
     <Modal
       open
       centered
-      width="min(1600px, calc(100vw - 48px))"
+      width="min(1440px, calc(100vw - 80px))"
       closable={false}
       footer={null}
       onCancel={onClose}
