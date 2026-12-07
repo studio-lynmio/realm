@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(32);
+SELECT plan(33);
 
 -- Seed test entities as superuser (realm)
 INSERT INTO omc_core.entities (id, entity_kind, code, name, status, created_by)
@@ -328,6 +328,18 @@ SELECT is(
   )).notes),
   E'# Heading\n- [x] Done',
   'set_entity_notes persists markdown notes text'
+);
+
+SELECT is(
+  (SELECT (payload->'changes'->'priority'->>'to')
+   FROM omc_core.prov_activities
+   WHERE entity_id = (SELECT id FROM api.v1_tasks WHERE code = 'TSK-OMNI-1')
+     AND activity_type = 'update'
+     AND payload->'changes' ? 'priority'
+   ORDER BY started_at DESC
+   LIMIT 1),
+  'none',
+  'update_task records field-level priority diff in prov_activities.payload.changes'
 );
 
 RESET ROLE;

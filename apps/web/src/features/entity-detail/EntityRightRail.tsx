@@ -5,70 +5,458 @@ import {
   Pulse,
 } from "@phosphor-icons/react";
 import { Tag, Tooltip, Typography } from "antd";
+import dayjs from "dayjs";
+import type { ReactNode } from "react";
 import type {
   ProvActivity,
   RealmEntity,
   Relationship,
   Task,
 } from "../../domain/types";
-import { REALM_PALETTE, STATUS_LABELS } from "../../ui/theme";
+import { KIND_ICONS, PriorityFlagIcon } from "../../ui/icons";
+import { StatusGlyph } from "../../ui/status-glyph";
+import {
+  formatHoursAsDays,
+  formatPriorityLabel,
+  PRIORITY_FLAG_COLORS,
+  REALM_PALETTE,
+  STATUS_LABELS,
+} from "../../ui/theme";
 
 export type RightPanelTab = "activity" | "relationships";
 
-function formatProvActivity(act: ProvActivity): string {
+interface ActivityEntry {
+  key: string;
+  actor: string;
+  startedAt: string;
+  content: ReactNode;
+}
+
+function asString(val: unknown): string | null {
+  return typeof val === "string" ? val : null;
+}
+
+function asRecord(val: unknown): Record<string, unknown> | null {
+  return val && typeof val === "object" && !Array.isArray(val)
+    ? (val as Record<string, unknown>)
+    : null;
+}
+
+function formatDateLabel(raw: unknown): string {
+  if (typeof raw !== "string" || !raw) {
+    return "";
+  }
+  const parsed = dayjs(raw);
+  return parsed.isValid() ? parsed.format("MMM D") : raw;
+}
+
+function inlineChip(children: ReactNode): ReactNode {
+  return (
+    <span
+      style={{
+        display: "inline-flex",
+        alignItems: "center",
+        gap: 4,
+        verticalAlign: "middle",
+      }}
+    >
+      {children}
+    </span>
+  );
+}
+
+const DATE_FIELD_LABELS: Record<string, string> = {
+  defer_until: "Defer",
+  planned_at: "Planned",
+  due_at: "Due",
+};
+
+const SIMPLE_FIELD_LABELS: Record<string, string> = {
+  task_type: "Type",
+  task_kind: "Kind",
+  dcc_software: "DCC",
+  usd_path: "USD Path",
+  frame_start: "Start Frame",
+  frame_end: "End Frame",
+  fps: "FPS",
+};
+
+function renderFieldDiff(field: string, rawDiff: unknown): ReactNode | null {
+  const diff = asRecord(rawDiff);
+  if (!diff) {
+    return null;
+  }
+  const fromVal = diff.from;
+  const toVal = diff.to;
+
+  if (field === "name") {
+    const oldName = asString(fromVal) ?? "";
+    const newName = asString(toVal) ?? "";
+    return (
+      <>
+        changed name:{" "}
+        {oldName && (
+          <>
+            <del style={{ color: "var(--text-4)" }}>{oldName}</del>{" "}
+          </>
+        )}
+        <span style={{ color: "var(--text-1)" }}>{newName}</span>
+      </>
+    );
+  }
+
+  if (field === "priority") {
+    const toPriority = asString(toVal) ?? "none";
+    const flagColor =
+      PRIORITY_FLAG_COLORS[toPriority] ??
+      PRIORITY_FLAG_COLORS.none ??
+      "#52525b";
+    return (
+      <>
+        changed priority to{" "}
+        {inlineChip(
+          <>
+            <PriorityFlagIcon size={12} color={flagColor} />
+            <span style={{ color: "var(--text-1)" }}>
+              {formatPriorityLabel(toPriority)}
+            </span>
+          </>,
+        )}
+      </>
+    );
+  }
+
+  if (field === "context_id" || field === "parent_context_id") {
+    const label = field === "parent_context_id" ? "Parent Context" : "Context";
+    const fromName = asString(diff.from_name);
+    const toName = asString(diff.to_name);
+    if (fromName && toName) {
+      return (
+        <>
+          changed {label} from{" "}
+          {inlineChip(
+            <>
+              <KIND_ICONS.context size={12} />
+              <span>{fromName}</span>
+            </>,
+          )}{" "}
+          to{" "}
+          {inlineChip(
+            <>
+              <KIND_ICONS.context size={12} />
+              <span style={{ color: "var(--text-1)" }}>{toName}</span>
+            </>,
+          )}
+        </>
+      );
+    }
+    if (toName) {
+      return (
+        <>
+          set {label} to{" "}
+          {inlineChip(
+            <>
+              <KIND_ICONS.context size={12} />
+              <span style={{ color: "var(--text-1)" }}>{toName}</span>
+            </>,
+          )}
+        </>
+      );
+    }
+    return <>cleared {label}</>;
+  }
+
+  if (field in DATE_FIELD_LABELS) {
+    const label = DATE_FIELD_LABELS[field] ?? field;
+    const formatted = formatDateLabel(toVal);
+    if (formatted) {
+      return (
+        <>
+          set {label} to{" "}
+          <span style={{ color: "var(--text-1)" }}>{formatted}</span>
+        </>
+      );
+    }
+    return <>cleared {label}</>;
+  }
+
+  if (field === "estimated_hours") {
+    if (
+      toVal !== null &&
+      toVal !== undefined &&
+      Number.isFinite(Number(toVal))
+    ) {
+      return (
+        <>
+          set Estimate to{" "}
+          <span style={{ color: "var(--text-1)" }}>
+            {formatHoursAsDays(Number(toVal))}
+          </span>
+        </>
+      );
+    }
+    return <>cleared Estimate</>;
+  }
+
+  if (field === "description") {
+    const nextDesc = (asString(toVal) ?? "").trim();
+    if (!nextDesc) {
+      return <>cleared description</>;
+    }
+    const snippet =
+      nextDesc.length > 60 ? `${nextDesc.slice(0, 60)}…` : nextDesc;
+    return (
+      <>
+        updated description:{" "}
+        <span style={{ color: "var(--text-2)" }}>&ldquo;{snippet}&rdquo;</span>
+      </>
+    );
+  }
+
+  const simpleLabel = SIMPLE_FIELD_LABELS[field] ?? field;
+  if (toVal !== null && toVal !== undefined && String(toVal) !== "") {
+    return (
+      <>
+        set {simpleLabel} to{" "}
+        <span style={{ color: "var(--text-1)" }}>{String(toVal)}</span>
+      </>
+    );
+  }
+  return <>cleared {simpleLabel}</>;
+}
+
+function buildActivityEntries(act: ProvActivity): ActivityEntry[] {
   const actor = act.actorSub || "system";
   const payload = act.payload;
   const fromStatus =
-    typeof payload.from_status === "string"
-      ? payload.from_status
-      : typeof payload.fromStatus === "string"
-        ? payload.fromStatus
-        : null;
-  const toStatus =
-    typeof payload.to_status === "string"
-      ? payload.to_status
-      : typeof payload.toStatus === "string"
-        ? payload.toStatus
-        : null;
+    asString(payload.from_status) ?? asString(payload.fromStatus);
+  const toStatus = asString(payload.to_status) ?? asString(payload.toStatus);
 
   switch (act.activityType) {
     case "create":
-      return `${actor} created this item`;
+      return [
+        {
+          key: act.id,
+          actor,
+          startedAt: act.startedAt,
+          content: "created this item",
+        },
+      ];
     case "status_transition":
       if (fromStatus && toStatus) {
-        const fromLabel = STATUS_LABELS[fromStatus] ?? fromStatus;
-        const toLabel = STATUS_LABELS[toStatus] ?? toStatus;
-        return `${actor} changed status from ${fromLabel} to ${toLabel}`;
+        return [
+          {
+            key: act.id,
+            actor,
+            startedAt: act.startedAt,
+            content: (
+              <>
+                changed status from{" "}
+                {inlineChip(
+                  <>
+                    <StatusGlyph status={fromStatus} size={12} />
+                    <span style={{ color: "var(--text-1)" }}>
+                      {STATUS_LABELS[fromStatus] ?? fromStatus}
+                    </span>
+                  </>,
+                )}{" "}
+                to{" "}
+                {inlineChip(
+                  <>
+                    <StatusGlyph status={toStatus} size={12} />
+                    <span style={{ color: "var(--text-1)" }}>
+                      {STATUS_LABELS[toStatus] ?? toStatus}
+                    </span>
+                  </>,
+                )}
+              </>
+            ),
+          },
+        ];
       }
       if (toStatus) {
-        const toLabel = STATUS_LABELS[toStatus] ?? toStatus;
-        return `${actor} changed status to ${toLabel}`;
+        return [
+          {
+            key: act.id,
+            actor,
+            startedAt: act.startedAt,
+            content: (
+              <>
+                changed status to{" "}
+                {inlineChip(
+                  <>
+                    <StatusGlyph status={toStatus} size={12} />
+                    <span style={{ color: "var(--text-1)" }}>
+                      {STATUS_LABELS[toStatus] ?? toStatus}
+                    </span>
+                  </>,
+                )}
+              </>
+            ),
+          },
+        ];
       }
-      return `${actor} updated status`;
+      return [
+        {
+          key: act.id,
+          actor,
+          startedAt: act.startedAt,
+          content: "updated status",
+        },
+      ];
     case "archive":
-      if (payload.action === "soft_delete") {
-        return `${actor} deleted this item`;
-      }
-      return payload.archived === false
-        ? `${actor} unarchived this item`
-        : `${actor} archived this item`;
-    case "update":
+      return [
+        {
+          key: act.id,
+          actor,
+          startedAt: act.startedAt,
+          content:
+            payload.action === "soft_delete"
+              ? "deleted this item"
+              : payload.archived === false
+                ? "unarchived this item"
+                : "archived this item",
+        },
+      ];
+    case "update": {
       if (payload.archived === true) {
-        return `${actor} archived this item`;
+        return [
+          {
+            key: act.id,
+            actor,
+            startedAt: act.startedAt,
+            content: "archived this item",
+          },
+        ];
       }
       if (payload.archived === false) {
-        return `${actor} unarchived this item`;
+        return [
+          {
+            key: act.id,
+            actor,
+            startedAt: act.startedAt,
+            content: "unarchived this item",
+          },
+        ];
+      }
+      if (payload.action === "set_entity_notes") {
+        return [
+          {
+            key: act.id,
+            actor,
+            startedAt: act.startedAt,
+            content: "updated notes",
+          },
+        ];
+      }
+      if (payload.action === "move_context") {
+        return [
+          {
+            key: act.id,
+            actor,
+            startedAt: act.startedAt,
+            content: "reordered context",
+          },
+        ];
       }
       if (
         payload.action === "move_task" ||
         "parent_task_id" in payload ||
         "sort_order" in payload
       ) {
-        return `${actor} moved this task`;
+        return [
+          {
+            key: act.id,
+            actor,
+            startedAt: act.startedAt,
+            content: "moved this task",
+          },
+        ];
       }
-      return `${actor} updated details`;
+      if (
+        payload.action === "external_links" ||
+        Array.isArray(payload.added_urls) ||
+        Array.isArray(payload.removed_urls)
+      ) {
+        const linkEntries: ActivityEntry[] = [];
+        const added = Array.isArray(payload.added_urls)
+          ? payload.added_urls
+          : [];
+        const removed = Array.isArray(payload.removed_urls)
+          ? payload.removed_urls
+          : [];
+        added.forEach((url, idx) => {
+          if (typeof url === "string") {
+            linkEntries.push({
+              key: `${act.id}-add-${idx}`,
+              actor,
+              startedAt: act.startedAt,
+              content: (
+                <>
+                  added source{" "}
+                  <span style={{ color: "var(--text-2)" }}>{url}</span>
+                </>
+              ),
+            });
+          }
+        });
+        removed.forEach((url, idx) => {
+          if (typeof url === "string") {
+            linkEntries.push({
+              key: `${act.id}-rem-${idx}`,
+              actor,
+              startedAt: act.startedAt,
+              content: (
+                <>
+                  removed source{" "}
+                  <span style={{ color: "var(--text-4)" }}>{url}</span>
+                </>
+              ),
+            });
+          }
+        });
+        if (linkEntries.length > 0) {
+          return linkEntries;
+        }
+      }
+
+      const changes = asRecord(payload.changes);
+      if (changes) {
+        const entries: ActivityEntry[] = [];
+        for (const [field, diff] of Object.entries(changes)) {
+          const rendered = renderFieldDiff(field, diff);
+          if (rendered) {
+            entries.push({
+              key: `${act.id}-${field}`,
+              actor,
+              startedAt: act.startedAt,
+              content: rendered,
+            });
+          }
+        }
+        if (entries.length > 0) {
+          return entries;
+        }
+      }
+
+      return [
+        {
+          key: act.id,
+          actor,
+          startedAt: act.startedAt,
+          content: "updated details",
+        },
+      ];
+    }
     default:
-      return `${actor} performed ${act.activityType}`;
+      return [
+        {
+          key: act.id,
+          actor,
+          startedAt: act.startedAt,
+          content: `performed ${act.activityType}`,
+        },
+      ];
   }
 }
 
@@ -196,14 +584,23 @@ export function EntityRightPanelContent({
   onSelectEntityId,
 }: EntityRightPanelContentProps) {
   if (rightTab === "activity") {
+    const entries = provActivities.slice(0, 50).flatMap(buildActivityEntries);
     return (
-      <div data-testid="entity-activity-rail">
+      <div
+        data-testid="entity-activity-rail"
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          maxHeight: "100%",
+        }}
+      >
         <div
           style={{
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
             marginBottom: 14,
+            flexShrink: 0,
           }}
         >
           <Typography.Text
@@ -226,8 +623,16 @@ export function EntityRightPanelContent({
           </Typography.Text>
         </div>
 
-        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-          {provActivities.length === 0 ? (
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            gap: 10,
+            overflowY: "auto",
+            paddingRight: 2,
+          }}
+        >
+          {entries.length === 0 ? (
             <Typography.Text
               type="secondary"
               style={{ fontSize: "var(--fs-pill)" }}
@@ -235,47 +640,42 @@ export function EntityRightPanelContent({
               No activity yet
             </Typography.Text>
           ) : (
-            provActivities.slice(0, 20).map((act) => (
+            entries.map((entry) => (
               <div
-                key={act.id}
+                key={entry.key}
                 style={{
                   display: "flex",
                   alignItems: "flex-start",
-                  gap: 8,
+                  justifyContent: "space-between",
+                  gap: 10,
                   fontSize: "var(--fs-pill)",
                 }}
               >
-                <span
-                  aria-hidden="true"
+                <div
                   style={{
-                    width: 6,
-                    height: 6,
-                    borderRadius: "50%",
-                    backgroundColor: REALM_PALETTE.accent,
-                    marginTop: 6,
-                    flexShrink: 0,
+                    minWidth: 0,
+                    flex: 1,
+                    color: "var(--text-3)",
+                    lineHeight: 1.45,
+                    wordBreak: "break-word",
                   }}
-                />
-                <div style={{ minWidth: 0, flex: 1 }}>
-                  <div
-                    style={{
-                      color: REALM_PALETTE.textBody,
-                      lineHeight: 1.45,
-                      wordBreak: "break-word",
-                    }}
-                  >
-                    {formatProvActivity(act)}
-                  </div>
-                  <div
-                    style={{
-                      fontSize: "var(--fs-meta)",
-                      color: REALM_PALETTE.textMuted,
-                      marginTop: 2,
-                    }}
-                  >
-                    {act.startedAt.slice(0, 19).replace("T", " ")}
-                  </div>
+                >
+                  <span style={{ fontWeight: 600, color: "var(--text-1)" }}>
+                    {entry.actor}
+                  </span>{" "}
+                  {entry.content}
                 </div>
+                <span
+                  style={{
+                    fontSize: "var(--fs-meta)",
+                    color: "var(--text-5)",
+                    flexShrink: 0,
+                    whiteSpace: "nowrap",
+                    marginTop: 2,
+                  }}
+                >
+                  {dayjs(entry.startedAt).format("MMM D, h:mm a")}
+                </span>
               </div>
             ))
           )}

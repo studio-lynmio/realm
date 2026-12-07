@@ -346,6 +346,7 @@ export class MockRealmClient implements RealmDataClient {
       if (input.taskType !== undefined) updated.taskType = input.taskType;
       if (input.priority !== undefined) updated.priority = input.priority;
       if (input.assigneeId !== undefined) updated.assigneeId = input.assigneeId;
+      if (input.contextId !== undefined) updated.contextId = input.contextId;
       if (input.startAt !== undefined) updated.startAt = input.startAt;
       if (input.clearDeferUntil) {
         updated.deferUntil = null;
@@ -401,9 +402,131 @@ export class MockRealmClient implements RealmDataClient {
     }
 
     this.entities.set(updated.id, updated);
-    this.recordProv("update", updated.id, auth, {
-      updatedFields: Object.keys(input),
-    });
+
+    const changes: Record<string, Record<string, unknown>> = {};
+    if (updated.name !== existing.name) {
+      changes.name = { from: existing.name, to: updated.name };
+    }
+    if (updated.description !== existing.description) {
+      changes.description = {
+        from: existing.description,
+        to: updated.description,
+      };
+    }
+    if (updated.entityKind === "task" && existing.entityKind === "task") {
+      if (updated.priority !== existing.priority) {
+        changes.priority = { from: existing.priority, to: updated.priority };
+      }
+      if (updated.taskType !== existing.taskType) {
+        changes.task_type = { from: existing.taskType, to: updated.taskType };
+      }
+      if (updated.taskKind !== existing.taskKind) {
+        changes.task_kind = { from: existing.taskKind, to: updated.taskKind };
+      }
+      if ((updated.deferUntil ?? null) !== (existing.deferUntil ?? null)) {
+        changes.defer_until = {
+          from: existing.deferUntil ?? null,
+          to: updated.deferUntil ?? null,
+        };
+      }
+      if ((updated.plannedAt ?? null) !== (existing.plannedAt ?? null)) {
+        changes.planned_at = {
+          from: existing.plannedAt ?? null,
+          to: updated.plannedAt ?? null,
+        };
+      }
+      if ((updated.dueAt ?? null) !== (existing.dueAt ?? null)) {
+        changes.due_at = {
+          from: existing.dueAt ?? null,
+          to: updated.dueAt ?? null,
+        };
+      }
+      if (
+        (updated.estimatedHours ?? null) !== (existing.estimatedHours ?? null)
+      ) {
+        changes.estimated_hours = {
+          from: existing.estimatedHours ?? null,
+          to: updated.estimatedHours ?? null,
+        };
+      }
+      if ((updated.contextId ?? null) !== (existing.contextId ?? null)) {
+        const fromId = existing.contextId ?? null;
+        const toId = updated.contextId ?? null;
+        changes.context_id = {
+          from: fromId,
+          to: toId,
+          from_name: fromId ? (this.entities.get(fromId)?.name ?? null) : null,
+          to_name: toId ? (this.entities.get(toId)?.name ?? null) : null,
+        };
+      }
+    } else if (
+      updated.entityKind === "asset" &&
+      existing.entityKind === "asset"
+    ) {
+      if ((updated.dccSoftware ?? null) !== (existing.dccSoftware ?? null)) {
+        changes.dcc_software = {
+          from: existing.dccSoftware ?? null,
+          to: updated.dccSoftware ?? null,
+        };
+      }
+      if ((updated.usdPath ?? null) !== (existing.usdPath ?? null)) {
+        changes.usd_path = {
+          from: existing.usdPath ?? null,
+          to: updated.usdPath ?? null,
+        };
+      }
+      if ((updated.contextId ?? null) !== (existing.contextId ?? null)) {
+        const fromId = existing.contextId ?? null;
+        const toId = updated.contextId ?? null;
+        changes.context_id = {
+          from: fromId,
+          to: toId,
+          from_name: fromId ? (this.entities.get(fromId)?.name ?? null) : null,
+          to_name: toId ? (this.entities.get(toId)?.name ?? null) : null,
+        };
+      }
+    } else if (
+      updated.entityKind === "context" &&
+      existing.entityKind === "context"
+    ) {
+      if (
+        (updated.parentContextId ?? null) !== (existing.parentContextId ?? null)
+      ) {
+        const fromId = existing.parentContextId ?? null;
+        const toId = updated.parentContextId ?? null;
+        changes.parent_context_id = {
+          from: fromId,
+          to: toId,
+          from_name: fromId ? (this.entities.get(fromId)?.name ?? null) : null,
+          to_name: toId ? (this.entities.get(toId)?.name ?? null) : null,
+        };
+      }
+      if ((updated.frameStart ?? null) !== (existing.frameStart ?? null)) {
+        changes.frame_start = {
+          from: existing.frameStart ?? null,
+          to: updated.frameStart ?? null,
+        };
+      }
+      if ((updated.frameEnd ?? null) !== (existing.frameEnd ?? null)) {
+        changes.frame_end = {
+          from: existing.frameEnd ?? null,
+          to: updated.frameEnd ?? null,
+        };
+      }
+      if ((updated.fps ?? null) !== (existing.fps ?? null)) {
+        changes.fps = {
+          from: existing.fps ?? null,
+          to: updated.fps ?? null,
+        };
+      }
+    }
+
+    if (Object.keys(changes).length > 0) {
+      this.recordProv("update", updated.id, auth, {
+        entity_kind: updated.entityKind,
+        changes,
+      });
+    }
     return structuredClone(updated);
   }
 
@@ -658,6 +781,13 @@ export class MockRealmClient implements RealmDataClient {
         `Permission denied: caller cannot update external links for ${existing.entityKind} ${entityId}`,
       );
     }
+    const oldUrls = new Set((existing.externalLinks ?? []).map((l) => l.url));
+    const newUrls = new Set(links.map((l) => l.url));
+    const addedUrls = links.map((l) => l.url).filter((u) => !oldUrls.has(u));
+    const removedUrls = (existing.externalLinks ?? [])
+      .map((l) => l.url)
+      .filter((u) => !newUrls.has(u));
+
     const now = new Date().toISOString();
     const updated: RealmEntity = {
       ...existing,
@@ -665,9 +795,15 @@ export class MockRealmClient implements RealmDataClient {
       updatedAt: now,
     } as RealmEntity;
     this.entities.set(entityId, updated);
-    this.recordProv("update", entityId, auth, {
-      external_links_count: links.length,
-    });
+    if (addedUrls.length > 0 || removedUrls.length > 0) {
+      this.recordProv("update", entityId, auth, {
+        entity_kind: existing.entityKind,
+        action: "external_links",
+        external_links_count: links.length,
+        added_urls: addedUrls,
+        removed_urls: removedUrls,
+      });
+    }
     return structuredClone(updated);
   }
 
