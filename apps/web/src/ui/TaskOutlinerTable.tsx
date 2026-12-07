@@ -244,6 +244,7 @@ function OutlinerRow<TTask extends OutlinerTaskItem>({
   isHovered,
   dropZone,
   addingUnderId,
+  isEditing,
   composerVisibleFields,
   composerFieldOptions,
   onChangeComposerFields,
@@ -251,6 +252,7 @@ function OutlinerRow<TTask extends OutlinerTaskItem>({
   gutterWidth,
   contextMenu,
   contextTopActions,
+  onOpenDetail,
   onMouseEnter,
   onMouseLeave,
   onSubmitQuickSubtask,
@@ -261,6 +263,7 @@ function OutlinerRow<TTask extends OutlinerTaskItem>({
   isHovered: boolean;
   dropZone: DropZone | null;
   addingUnderId: string | null;
+  isEditing: boolean;
   composerVisibleFields: readonly string[];
   composerFieldOptions: ReadonlyArray<{ key: string; label: string }>;
   onChangeComposerFields?: ((keys: string[]) => void) | undefined;
@@ -272,6 +275,7 @@ function OutlinerRow<TTask extends OutlinerTaskItem>({
     label: string;
     onClick: () => void;
   }>;
+  onOpenDetail: (task: TTask) => void;
   onMouseEnter: () => void;
   onMouseLeave: () => void;
   onSubmitQuickSubtask: (task: TTask, draft: InlineTaskDraft) => Promise<void>;
@@ -347,13 +351,40 @@ function OutlinerRow<TTask extends OutlinerTaskItem>({
           {row.getVisibleCells().map((cell) => {
             const isStatusOrPriority =
               cell.column.id === "status" || cell.column.id === "priority";
+            const isNameCell = cell.column.id === "name";
             const tdPadding = isStatusOrPriority
               ? compact
                 ? "2px 0"
                 : "3px 0"
               : cellPadding;
             return (
-              <td key={cell.id} style={{ padding: tdPadding }}>
+              <td
+                key={cell.id}
+                onClick={
+                  isNameCell && !isEditing
+                    ? () => onOpenDetail(task)
+                    : undefined
+                }
+                onKeyDown={
+                  isNameCell && !isEditing
+                    ? (e) => {
+                        if (
+                          e.target === e.currentTarget &&
+                          (e.key === "Enter" || e.key === " ")
+                        ) {
+                          e.preventDefault();
+                          onOpenDetail(task);
+                        }
+                      }
+                    : undefined
+                }
+                style={{
+                  padding: tdPadding,
+                  ...(isNameCell
+                    ? { cursor: isEditing ? "default" : "pointer" }
+                    : {}),
+                }}
+              >
                 {flexRender(cell.column.columnDef.cell, cell.getContext())}
               </td>
             );
@@ -1201,7 +1232,10 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
                   <button
                     type="button"
                     aria-label={`Open ${task.code} detail`}
-                    onClick={() => onOpenDetail(task)}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onOpenDetail(task);
+                    }}
                     style={{
                       flex: 1,
                       minWidth: 16,
@@ -1449,6 +1483,7 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
               isHovered={hoveredRowId === task.id}
               dropZone={dropZone}
               addingUnderId={addingUnderId}
+              isEditing={editingRowId === task.id}
               composerVisibleFields={composerVisibleFields}
               composerFieldOptions={composerFieldOptions}
               onChangeComposerFields={onChangeComposerFields}
@@ -1485,6 +1520,7 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
                   : []),
               ]}
               onMouseEnter={() => setHoveredRowId(task.id)}
+              onOpenDetail={onOpenDetail}
               onMouseLeave={() =>
                 setHoveredRowId((prev) => (prev === task.id ? null : prev))
               }
