@@ -25,6 +25,7 @@ import {
   computeDropSortOrder,
   type DropIndicator,
   type DropZone,
+  getOutlinerColumnWidths,
   getOutlinerGlyphOffset,
   OUTLINER_CARET_WIDTH,
   OUTLINER_GUTTER_WIDTH,
@@ -84,6 +85,8 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
   subtasksDisplayMode = "expanded",
   dimUnavailable = true,
   alignGlyphToCss,
+  resolveTaskExternalLinks,
+  onSaveTaskExternalLinks,
 }: TaskOutlinerTableProps<TTask>) {
   const [collapsedGroups, setCollapsedGroups] = useState<
     Record<string, boolean>
@@ -317,6 +320,7 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
 
   const hasGutter = Boolean(onMoveTask || onToggleSelectTask);
   const glyphOffset = getOutlinerGlyphOffset(compact, hasGutter);
+  const colWidths = getOutlinerColumnWidths(compact);
   const alignWrapperStyle = alignGlyphToCss
     ? {
         marginLeft: `calc(${alignGlyphToCss} - ${glyphOffset}px)`,
@@ -365,9 +369,10 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
           >
             <colgroup>
               <col />
-              <col style={{ width: compact ? 125 : 160 }} />
-              <col style={{ width: compact ? 115 : 150 }} />
-              <col style={{ width: compact ? 90 : 110 }} />
+              <col style={{ width: colWidths.status }} />
+              <col style={{ width: colWidths.priority }} />
+              <col style={{ width: colWidths.dates }} />
+              {!compact && <col style={{ width: colWidths.source }} />}
             </colgroup>
             <thead>
               <tr
@@ -401,7 +406,7 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
                     fontWeight: 500,
                   }}
                 >
-                  Dates
+                  Priority
                 </th>
                 <th
                   style={{
@@ -409,8 +414,18 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
                     fontWeight: 500,
                   }}
                 >
-                  Priority
+                  Dates
                 </th>
+                {!compact && (
+                  <th
+                    style={{
+                      padding: "8px 8px",
+                      fontWeight: 500,
+                    }}
+                  >
+                    Source
+                  </th>
+                )}
               </tr>
             </thead>
           </table>
@@ -490,6 +505,8 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
                     onChangePriority={onChangePriority}
                     onUpdateSchedule={onUpdateSchedule}
                     onMoveTask={onMoveTask}
+                    resolveTaskExternalLinks={resolveTaskExternalLinks}
+                    onSaveTaskExternalLinks={onSaveTaskExternalLinks}
                   />
                   {onCreateTaskInGroup && showGroupHeaders && (
                     <div

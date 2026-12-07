@@ -1,3 +1,7 @@
+import type {
+  ExternalLinkItemView,
+  ResolvedExternalLinkView,
+} from "../ExternalLinksControl";
 import type { InlineTaskDraft } from "../InlineTaskComposer";
 import type { SchedulePatch } from "../SchedulePopover";
 
@@ -13,6 +17,7 @@ export interface OutlinerTaskItem {
   plannedAt?: string | null;
   dueAt?: string | null;
   estimatedHours?: number | null;
+  externalLinks?: readonly ExternalLinkItemView[];
 }
 
 export interface OutlinerTreeNode<
@@ -91,6 +96,22 @@ export interface TaskOutlinerTableProps<
   subtasksDisplayMode?: "expanded" | "collapsed";
   dimUnavailable?: boolean;
   alignGlyphToCss?: string;
+  resolveTaskExternalLinks?: (
+    task: TTask,
+  ) => readonly ResolvedExternalLinkView[];
+  onSaveTaskExternalLinks?: (
+    task: TTask,
+    nextLinks: ExternalLinkItemView[],
+  ) => Promise<void> | void;
+}
+
+export function getOutlinerColumnWidths(compact: boolean) {
+  return {
+    status: compact ? 125 : 160,
+    priority: compact ? 90 : 115,
+    dates: compact ? 140 : 195,
+    source: 175,
+  } as const;
 }
 
 export const OUTLINER_GUTTER_WIDTH = 44;

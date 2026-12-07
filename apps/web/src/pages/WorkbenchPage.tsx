@@ -21,6 +21,10 @@ import {
 } from "../domain/calendarProjection";
 import type { AuthSessionContext, RealmDataClient } from "../domain/client";
 import {
+  loadExternalLinkRules,
+  resolveExternalLink,
+} from "../domain/externalLinks";
+import {
   getAllowedNextStatuses,
   getStatusCategory,
   STATUS_CATEGORY_LABELS,
@@ -1403,6 +1407,16 @@ export function WorkbenchPage({
                 });
               }}
               onMoveTask={handleMoveTask}
+              resolveTaskExternalLinks={(task) => {
+                const rules = loadExternalLinkRules();
+                return (task.externalLinks ?? [])
+                  .map((l) => resolveExternalLink(l, rules))
+                  .filter((r): r is NonNullable<typeof r> => r !== null);
+              }}
+              onSaveTaskExternalLinks={async (task, nextLinks) => {
+                await client.setEntityExternalLinks(task.id, nextLinks, auth);
+                await queryClient.invalidateQueries({ queryKey: ["entities"] });
+              }}
             />
           ) : viewMode === "grid" ? (
             <GridView

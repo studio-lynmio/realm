@@ -158,12 +158,13 @@ export function OutlinerRow<TTask extends OutlinerTaskItem>({
           }}
         >
           {row.getVisibleCells().map((cell) => {
-            const isStatusDatesOrPriority =
+            const isCompactCell =
               cell.column.id === "status" ||
               cell.column.id === "dates" ||
-              cell.column.id === "priority";
+              cell.column.id === "priority" ||
+              cell.column.id === "source";
             const isNameCell = cell.column.id === "name";
-            const tdPadding = isStatusDatesOrPriority
+            const tdPadding = isCompactCell
               ? compact
                 ? "2px 0"
                 : "3px 0"
@@ -219,7 +220,7 @@ export function OutlinerRow<TTask extends OutlinerTaskItem>({
               }}
             >
               <td
-                colSpan={4}
+                colSpan={compact ? 4 : 5}
                 style={{
                   padding: compact ? "4px 6px" : "6px 10px",
                   paddingLeft: subtaskComposerPadLeft,

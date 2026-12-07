@@ -8,8 +8,17 @@ import {
 } from "@tanstack/react-table";
 import { App as AntdApp, Dropdown } from "antd";
 import { useEffect, useMemo, useState } from "react";
+import type {
+  ExternalLinkItemView,
+  ResolvedExternalLinkView,
+} from "../ExternalLinksControl";
 import type { InlineTaskDraft } from "../InlineTaskComposer";
-import { FIELD_ICONS } from "../icons";
+import {
+  FIELD_ICONS,
+  IconChevronDown,
+  IconCopyLink,
+  IconPopOut,
+} from "../icons";
 import {
   formatScheduleSummary,
   type SchedulePatch,
@@ -25,6 +34,7 @@ import { OutlinerRow } from "./OutlinerRow";
 import { buildOutlinerNameColumn } from "./outlinerColumns";
 import {
   type DropIndicator,
+  getOutlinerColumnWidths,
   OUTLINER_GUTTER_WIDTH,
   type OutlinerTaskItem,
   type OutlinerTreeNode,
@@ -62,6 +72,8 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
   onMoveTask,
   subtasksDisplayMode = "expanded",
   dimUnavailable = true,
+  resolveTaskExternalLinks,
+  onSaveTaskExternalLinks,
 }: {
   nodes: readonly OutlinerTreeNode<TTask>[];
   compact: boolean;
@@ -114,6 +126,12 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
     | undefined;
   subtasksDisplayMode?: "expanded" | "collapsed";
   dimUnavailable?: boolean;
+  resolveTaskExternalLinks?:
+    | ((task: TTask) => readonly ResolvedExternalLinkView[])
+    | undefined;
+  onSaveTaskExternalLinks?:
+    | ((task: TTask, nextLinks: ExternalLinkItemView[]) => Promise<void> | void)
+    | undefined;
 }) {
   const { modal } = AntdApp.useApp();
   const [expanded, setExpanded] = useState<ExpandedState>(
@@ -231,6 +249,30 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
         },
       },
       {
+        id: "priority",
+        header: "Priority",
+        cell: ({ row }) => {
+          const task = row.original.task;
+          return (
+            <Dropdown
+              trigger={["click"]}
+              menu={{
+                items: buildPriorityMenuItems(task.priority),
+                onClick: ({ key }) => {
+                  if (key !== task.priority) {
+                    void onChangePriority(task, key);
+                  }
+                },
+              }}
+            >
+              <button type="button" className="realm-cell-trigger">
+                <PriorityTag priority={task.priority} />
+              </button>
+            </Dropdown>
+          );
+        },
+      },
+      {
         id: "dates",
         header: "Dates",
         cell: ({ row }) => {
@@ -252,7 +294,7 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
               {summary.text ? (
                 <span
                   style={{
-                    fontSize: "var(--fs-meta)",
+                    fontSize: "var(--fs-control)",
                     color: summary.overdue ? "#f87171" : "var(--text-2)",
                     whiteSpace: "nowrap",
                     overflow: "hidden",
@@ -284,30 +326,136 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
           );
         },
       },
-      {
-        id: "priority",
-        header: "Priority",
-        cell: ({ row }) => {
-          const task = row.original.task;
-          return (
-            <Dropdown
-              trigger={["click"]}
-              menu={{
-                items: buildPriorityMenuItems(task.priority),
-                onClick: ({ key }) => {
-                  if (key !== task.priority) {
-                    void onChangePriority(task, key);
-                  }
-                },
-              }}
-            >
-              <button type="button" className="realm-cell-trigger">
-                <PriorityTag priority={task.priority} />
-              </button>
-            </Dropdown>
-          );
-        },
-      },
+      ...(!compact
+        ? ([
+            {
+              id: "source",
+              header: "Source",
+              cell: ({ row }) => {
+                const task = row.original.task;
+                const resolved = resolveTaskExternalLinks
+                  ? resolveTaskExternalLinks(task)
+                  : [];
+                if (resolved.length === 1 && resolved[0]) {
+                  const link = resolved[0];
+                  return (
+                    <a
+                      href={link.href}
+                      {...(link.isCustomScheme
+                        ? {}
+                        : { target: "_blank", rel: "noopener noreferrer" })}
+                      className="realm-cell-trigger"
+                      onClick={(e) => e.stopPropagation()}
+                      style={{
+                        gap: 5,
+                        textDecoration: "none",
+                        color: "var(--text-2)",
+                        fontSize: "var(--fs-pill)",
+                        fontWeight: 500,
+                      }}
+                    >
+                      <IconPopOut size={13} />
+                      <span
+                        style={{
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                          whiteSpace: "nowrap",
+                        }}
+                      >
+                        {link.displayLabel}
+                      </span>
+                    </a>
+                  );
+                }
+                if (resolved.length >= 2) {
+                  return (
+                    <Dropdown
+                      trigger={["click"]}
+                      menu={{
+                        items: resolved.map((link) => ({
+                          key: link.id,
+                          icon: <IconPopOut size={14} />,
+                          label: (
+                            <a
+                              href={link.href}
+                              {...(link.isCustomScheme
+                                ? {}
+                                : {
+                                    target: "_blank",
+                                    rel: "noopener noreferrer",
+                                  })}
+                              style={{
+                                color: "inherit",
+                                textDecoration: "none",
+                              }}
+                            >
+                              {link.displayLabel}
+                            </a>
+                          ),
+                        })),
+                      }}
+                    >
+                      <button
+                        type="button"
+                        className="realm-cell-trigger"
+                        onClick={(e) => e.stopPropagation()}
+                        style={{
+                          gap: 5,
+                          color: "var(--text-2)",
+                          fontSize: "var(--fs-pill)",
+                          fontWeight: 500,
+                        }}
+                      >
+                        <IconPopOut size={13} />
+                        <span>{`Open… (${resolved.length})`}</span>
+                        <IconChevronDown size={11} />
+                      </button>
+                    </Dropdown>
+                  );
+                }
+                return (
+                  <button
+                    type="button"
+                    aria-label={`Add source for ${task.code}`}
+                    className="realm-cell-trigger"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (!onSaveTaskExternalLinks) {
+                        onOpenDetail(task);
+                        return;
+                      }
+                      void (async () => {
+                        let text = "";
+                        if (
+                          typeof navigator !== "undefined" &&
+                          navigator.clipboard?.readText
+                        ) {
+                          try {
+                            text = (
+                              await navigator.clipboard.readText()
+                            ).trim();
+                          } catch {
+                            text = "";
+                          }
+                        }
+                        if (text && /^[a-z][a-z0-9+.-]*:\/\//i.test(text)) {
+                          await onSaveTaskExternalLinks(task, [
+                            ...(task.externalLinks ?? []),
+                            { id: `ext-${Date.now()}`, url: text },
+                          ]);
+                          return;
+                        }
+                        onOpenDetail(task);
+                      })();
+                    }}
+                  >
+                    <IconCopyLink size={14} color="var(--text-5)" />
+                  </button>
+                );
+              },
+            },
+          ] satisfies ColumnDef<OutlinerTreeNode<TTask>>[])
+        : []),
     ],
     [
       compact,
@@ -330,6 +478,8 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
       onTransitionStatus,
       onChangePriority,
       onUpdateSchedule,
+      resolveTaskExternalLinks,
+      onSaveTaskExternalLinks,
       selectedTaskIds,
       onToggleSelectTask,
     ],
@@ -352,6 +502,8 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
     await onCreateSubtask(parentTask, draft.title, draft);
   };
 
+  const colWidths = getOutlinerColumnWidths(compact);
+
   return (
     <table
       style={{
@@ -362,9 +514,10 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
     >
       <colgroup>
         <col />
-        <col style={{ width: compact ? 125 : 160 }} />
-        <col style={{ width: compact ? 115 : 150 }} />
-        <col style={{ width: compact ? 90 : 110 }} />
+        <col style={{ width: colWidths.status }} />
+        <col style={{ width: colWidths.priority }} />
+        <col style={{ width: colWidths.dates }} />
+        {!compact && <col style={{ width: colWidths.source }} />}
       </colgroup>
       <tbody>
         {table.getRowModel().rows.map((row) => {
