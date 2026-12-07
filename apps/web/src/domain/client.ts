@@ -1054,11 +1054,11 @@ export class GraphqlRealmClient implements RealmDataClient {
     auth: AuthSessionContext,
   ): Promise<Asset> {
     const data = await this.execute<{
-      createAsset: { v1Asset: Asset };
+      createAsset: { result: Asset };
     }>(
       `mutation CreateAsset($input: CreateAssetInput!) {
         createAsset(input: $input) {
-          v1Asset { ${ASSET_FIELDS} }
+          result { ${ASSET_FIELDS} }
         }
       }`,
       {
@@ -1075,7 +1075,7 @@ export class GraphqlRealmClient implements RealmDataClient {
       },
       auth,
     );
-    return data.createAsset.v1Asset;
+    return data.createAsset.result;
   }
 
   async createTask(
@@ -1083,11 +1083,11 @@ export class GraphqlRealmClient implements RealmDataClient {
     auth: AuthSessionContext,
   ): Promise<Task> {
     const data = await this.execute<{
-      createTask: { v1Task: Task };
+      createTask: { result: Task };
     }>(
       `mutation CreateTask($input: CreateTaskInput!) {
         createTask(input: $input) {
-          v1Task { ${TASK_FIELDS} }
+          result { ${TASK_FIELDS} }
         }
       }`,
       {
@@ -1107,7 +1107,7 @@ export class GraphqlRealmClient implements RealmDataClient {
       },
       auth,
     );
-    return data.createTask.v1Task;
+    return data.createTask.result;
   }
 
   async createContext(
@@ -1115,11 +1115,11 @@ export class GraphqlRealmClient implements RealmDataClient {
     auth: AuthSessionContext,
   ): Promise<Context> {
     const data = await this.execute<{
-      createContext: { v1Context: Context };
+      createContext: { result: Context };
     }>(
       `mutation CreateContext($input: CreateContextInput!) {
         createContext(input: $input) {
-          v1Context { ${CONTEXT_FIELDS} }
+          result { ${CONTEXT_FIELDS} }
         }
       }`,
       {
@@ -1136,7 +1136,7 @@ export class GraphqlRealmClient implements RealmDataClient {
       },
       auth,
     );
-    return data.createContext.v1Context;
+    return data.createContext.result;
   }
 
   async createDistributionChannel(
@@ -1174,9 +1174,9 @@ export class GraphqlRealmClient implements RealmDataClient {
   ): Promise<RealmEntity> {
     switch (input.entityKind) {
       case "asset": {
-        const data = await this.execute<{ updateAsset: { v1Asset: Asset } }>(
+        const data = await this.execute<{ updateAsset: { result: Asset } }>(
           `mutation UpdateAsset($input: UpdateAssetInput!) {
-            updateAsset(input: $input) { v1Asset { ${ASSET_FIELDS} } }
+            updateAsset(input: $input) { result { ${ASSET_FIELDS} } }
           }`,
           {
             input: {
@@ -1191,12 +1191,12 @@ export class GraphqlRealmClient implements RealmDataClient {
           },
           auth,
         );
-        return data.updateAsset.v1Asset;
+        return data.updateAsset.result;
       }
       case "task": {
-        const data = await this.execute<{ updateTask: { v1Task: Task } }>(
+        const data = await this.execute<{ updateTask: { result: Task } }>(
           `mutation UpdateTask($input: UpdateTaskInput!) {
-            updateTask(input: $input) { v1Task { ${TASK_FIELDS} } }
+            updateTask(input: $input) { result { ${TASK_FIELDS} } }
           }`,
           {
             input: {
@@ -1215,14 +1215,14 @@ export class GraphqlRealmClient implements RealmDataClient {
           },
           auth,
         );
-        return data.updateTask.v1Task;
+        return data.updateTask.result;
       }
       case "context": {
         const data = await this.execute<{
-          updateContext: { v1Context: Context };
+          updateContext: { result: Context };
         }>(
           `mutation UpdateContext($input: UpdateContextInput!) {
-            updateContext(input: $input) { v1Context { ${CONTEXT_FIELDS} } }
+            updateContext(input: $input) { result { ${CONTEXT_FIELDS} } }
           }`,
           {
             input: {
@@ -1238,7 +1238,7 @@ export class GraphqlRealmClient implements RealmDataClient {
           },
           auth,
         );
-        return data.updateContext.v1Context;
+        return data.updateContext.result;
       }
       case "distribution_channel": {
         const data = await this.execute<{
@@ -1280,11 +1280,11 @@ export class GraphqlRealmClient implements RealmDataClient {
     auth: AuthSessionContext,
   ): Promise<RealmEntity> {
     await this.execute<{
-      transitionEntityStatus: { v1Entity: { id: string } };
+      transitionEntityStatus: { result: { id: string } };
     }>(
       `mutation TransitionStatus($input: TransitionEntityStatusInput!) {
         transitionEntityStatus(input: $input) {
-          v1Entity { id: rowId status updatedAt }
+          result { id: rowId status updatedAt }
         }
       }`,
       {
@@ -1323,11 +1323,11 @@ export class GraphqlRealmClient implements RealmDataClient {
     auth: AuthSessionContext,
   ): Promise<Relationship> {
     const data = await this.execute<{
-      linkEntities: { v1Relationship: Relationship };
+      linkEntities: { result: Relationship };
     }>(
       `mutation LinkEntities($input: LinkEntitiesInput!) {
         linkEntities(input: $input) {
-          v1Relationship {
+          result {
             id: rowId sourceId targetId relationshipType metadata createdBy createdAt
           }
         }
@@ -1342,21 +1342,21 @@ export class GraphqlRealmClient implements RealmDataClient {
       },
       auth,
     );
-    return data.linkEntities.v1Relationship;
+    return data.linkEntities.result;
   }
 
   async unlinkEntities(
     relationshipId: string,
     auth: AuthSessionContext,
   ): Promise<boolean> {
-    const data = await this.execute<{ unlinkEntities: { boolean: boolean } }>(
+    const data = await this.execute<{ unlinkEntities: { result: boolean } }>(
       `mutation UnlinkEntities($input: UnlinkEntitiesInput!) {
-        unlinkEntities(input: $input) { boolean }
+        unlinkEntities(input: $input) { result }
       }`,
       { input: { pRelationshipId: relationshipId } },
       auth,
     );
-    return data.unlinkEntities.boolean;
+    return data.unlinkEntities.result;
   }
 
   async getEntityNeighborhood(

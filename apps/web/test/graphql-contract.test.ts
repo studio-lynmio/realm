@@ -1,0 +1,128 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { buildSchema, parse, validate } from "graphql";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  type AuthSessionContext,
+  GraphqlRealmClient,
+} from "../src/domain/client";
+
+const SCHEMA_PATH = path.resolve(
+  import.meta.dirname,
+  "../../api/schema.graphql",
+);
+
+const TEST_AUTH: AuthSessionContext = {
+  role: "studio_director",
+  sub: "contract-test",
+  actorId: null,
+  accessToken: null,
+};
+
+describe("GraphqlRealmClient <-> PostGraphile schema.graphql contract", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("validates all core queries and mutations emitted by GraphqlRealmClient against schema.graphql", async () => {
+    const schemaSdl = readFileSync(SCHEMA_PATH, "utf8");
+    const schema = buildSchema(schemaSdl);
+
+    const capturedDocs: Array<{ name: string; query: string }> = [];
+
+    const mockFetch = vi.fn(
+      async (_input: RequestInfo | URL, init?: RequestInit) => {
+        const body = JSON.parse(String(init?.body ?? "{}")) as {
+          query?: string;
+        };
+        const query = body.query ?? "";
+        const opMatch = /(?:query|mutation)\s+(\w+)/.exec(query);
+        capturedDocs.push({
+          name: opMatch?.[1] ?? "AnonymousOperation",
+          query,
+        });
+
+        return new Response(
+          JSON.stringify({
+            data: {
+              v1AssetsList: [{ id: "00000000-0000-4000-8000-000000000001" }],
+              v1TasksList: [],
+              v1ContextsList: [],
+              v1ParticipantsList: [],
+              v1DistributionChannelsList: [],
+              v1RelationshipsList: [],
+              v1ProvActivitiesList: [],
+              getEntityNeighborhoodList: [],
+              createAsset: { result: {} },
+              createTask: { result: {} },
+              createContext: { result: {} },
+              updateAsset: { result: {} },
+              updateTask: { result: {} },
+              updateContext: { result: {} },
+              transitionEntityStatus: { result: {} },
+              linkEntities: { result: {} },
+              unlinkEntities: { result: true },
+            },
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      },
+    );
+
+    vi.stubGlobal("fetch", mockFetch);
+
+    const client = new GraphqlRealmClient("http://localhost:4100");
+    const dummyId = "00000000-0000-4000-8000-000000000001";
+
+    await client.listEntities("asset", TEST_AUTH);
+    await client.listEntities("task", TEST_AUTH);
+    await client.listEntities("context", TEST_AUTH);
+    await client.listEntities("participant", TEST_AUTH);
+    await client.listEntities("distribution_channel", TEST_AUTH);
+    await client.createAsset(
+      { code: "AST-1", name: "Asset 1", assetType: "character" },
+      TEST_AUTH,
+    );
+    await client.createTask(
+      { code: "TSK-1", name: "Task 1", taskType: "modeling" },
+      TEST_AUTH,
+    );
+    await client.createContext(
+      { code: "CTX-1", name: "Context 1", contextType: "project" },
+      TEST_AUTH,
+    );
+    await client.updateEntity(
+      { id: dummyId, entityKind: "asset", name: "Asset 1b" },
+      TEST_AUTH,
+    );
+    await client.updateEntity(
+      { id: dummyId, entityKind: "task", name: "Task 1b" },
+      TEST_AUTH,
+    );
+    await client.updateEntity(
+      { id: dummyId, entityKind: "context", name: "Context 1b" },
+      TEST_AUTH,
+    );
+    await client.transitionEntityStatus(
+      dummyId,
+      "in_progress",
+      "contract test",
+      TEST_AUTH,
+    );
+    await client.listRelationships(TEST_AUTH);
+    await client.linkEntities(dummyId, dummyId, "DEPENDS_ON", TEST_AUTH);
+    await client.unlinkEntities(dummyId, TEST_AUTH);
+    await client.getEntityNeighborhood(dummyId, 2, null, TEST_AUTH);
+    await client.listProvActivities(dummyId, TEST_AUTH);
+
+    expect(capturedDocs.length).toBeGreaterThanOrEqual(17);
+
+    for (const doc of capturedDocs) {
+      const errors = validate(schema, parse(doc.query));
+      expect(
+        errors,
+        `GraphQL validation failed for ${doc.name}: ${errors.map((e) => e.message).join("; ")}`,
+      ).toEqual([]);
+    }
+  });
+});
