@@ -5,6 +5,7 @@ import {
   STATUS_OPTIONS_BY_KIND,
 } from "./stateMachine";
 import {
+  type Context,
   type Relationship,
   TASK_PRIORITIES,
   type Task,
@@ -314,4 +315,44 @@ export function computeFractionalSortOrder(
     return nextOrder - 1000;
   }
   return 1000;
+}
+
+export function getContextBreadcrumbs(
+  contextId: string | null | undefined,
+  contexts: readonly Context[],
+  relationships: readonly Relationship[],
+): Context[] {
+  if (!contextId) {
+    return [];
+  }
+  const byId = new Map<string, Context>();
+  for (const ctx of contexts) {
+    if (!ctx.deletedAt) {
+      byId.set(ctx.id, ctx);
+    }
+  }
+  const relParentByChild = new Map<string, string>();
+  for (const rel of relationships) {
+    if (
+      rel.relationshipType === "PART_OF" &&
+      !relParentByChild.has(rel.sourceId)
+    ) {
+      relParentByChild.set(rel.sourceId, rel.targetId);
+    }
+  }
+
+  const chain: Context[] = [];
+  const visited = new Set<string>();
+  let cursor: string | null | undefined = contextId;
+  while (cursor && !visited.has(cursor)) {
+    visited.add(cursor);
+    const current = byId.get(cursor);
+    if (!current) {
+      break;
+    }
+    chain.push(current);
+    cursor = current.parentContextId ?? relParentByChild.get(current.id);
+  }
+  chain.reverse();
+  return chain;
 }

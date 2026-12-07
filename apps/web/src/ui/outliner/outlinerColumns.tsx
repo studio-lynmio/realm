@@ -283,6 +283,11 @@ export function buildOutlinerNameColumn<TTask extends OutlinerTaskItem>(
                   <button
                     type="button"
                     title={`${task.code} · ${task.name}`}
+                    className={
+                      (dimUnavailable && isUnavailable) || isClosed
+                        ? "realm-task-title realm-task-title--dim"
+                        : "realm-task-title"
+                    }
                     onClick={(e) => {
                       e.stopPropagation();
                       onOpenDetail(task);
@@ -290,10 +295,6 @@ export function buildOutlinerNameColumn<TTask extends OutlinerTaskItem>(
                     style={{
                       border: "none",
                       background: "transparent",
-                      color:
-                        (dimUnavailable && isUnavailable) || isClosed
-                          ? "var(--text-5)"
-                          : "var(--text-2)",
                       textDecoration: isClosed ? "line-through" : undefined,
                       cursor: "pointer",
                       padding: 0,

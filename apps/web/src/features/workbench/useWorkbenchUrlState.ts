@@ -25,6 +25,7 @@ export type ViewMode = "outliner" | "grid" | "kanban" | "calendar";
 function readInitialUrlState(): {
   domain: WorkDomainId;
   perspective: string;
+  context: string | null;
   kind: CoreKind;
   view: ViewMode;
   focus: string | null;
@@ -38,6 +39,7 @@ function readInitialUrlState(): {
     return {
       domain: "ontology",
       perspective: "ontology_assets",
+      context: null,
       kind: "asset",
       view: "grid",
       focus: null,
@@ -51,6 +53,7 @@ function readInitialUrlState(): {
   const params = new URLSearchParams(window.location.search);
   const rawDomain = params.get("domain");
   const rawPerspective = params.get("perspective");
+  const rawContext = params.get("context");
   const rawKind = params.get("kind");
   const rawView = params.get("view");
   const rawFocus = params.get("focus");
@@ -113,10 +116,12 @@ function readInitialUrlState(): {
       : "remaining";
   const showClosed = rawShowClosed === "1" || rawShowClosed === "true";
   const showArchived = rawShowArchived === "1" || rawShowArchived === "true";
+  const context = rawContext || null;
   const detail = rawDetail || null;
   return {
     domain,
     perspective,
+    context,
     kind,
     view,
     focus,
@@ -135,6 +140,9 @@ export function useWorkbenchUrlState() {
   );
   const [activePerspectiveId, setActivePerspectiveId] = useState<string>(
     initialUrlState.perspective,
+  );
+  const [selectedContextId, setSelectedContextId] = useState<string | null>(
+    initialUrlState.context,
   );
   const [activeKind, setActiveKind] = useState<CoreKind>(initialUrlState.kind);
   const [viewMode, setViewMode] = useState<ViewMode>(initialUrlState.view);
@@ -181,6 +189,11 @@ export function useWorkbenchUrlState() {
     const url = new URL(window.location.href);
     url.searchParams.set("domain", activeDomain);
     url.searchParams.set("perspective", activePerspectiveId);
+    if (selectedContextId) {
+      url.searchParams.set("context", selectedContextId);
+    } else {
+      url.searchParams.delete("context");
+    }
     url.searchParams.set("kind", activeKind);
     url.searchParams.set("view", viewMode);
     if (activeKind === "task" && focusedTaskId) {
@@ -221,6 +234,7 @@ export function useWorkbenchUrlState() {
   }, [
     activeDomain,
     activePerspectiveId,
+    selectedContextId,
     activeKind,
     viewMode,
     focusedTaskId,
@@ -253,6 +267,7 @@ export function useWorkbenchUrlState() {
     (domainId: WorkDomainId, perspectiveId: string) => {
       setSelectedEntityId(null);
       setFocusedTaskId(null);
+      setSelectedContextId(null);
       const spec = findPerspective(domainId, perspectiveId);
       if (spec?.status === "ready" && spec.target) {
         const nextKind = spec.target.kind;
@@ -263,6 +278,26 @@ export function useWorkbenchUrlState() {
       }
     },
     [],
+  );
+
+  const selectContext = useCallback(
+    (contextId: string | null) => {
+      setSelectedContextId(contextId);
+      setFocusedTaskId(null);
+      setSelectedEntityId(null);
+      setActiveKind("task");
+      if (
+        viewMode !== "outliner" &&
+        viewMode !== "grid" &&
+        viewMode !== "kanban" &&
+        viewMode !== "calendar"
+      ) {
+        setViewMode("outliner");
+      } else if (activeKind !== "task") {
+        setViewMode("outliner");
+      }
+    },
+    [activeKind, viewMode],
   );
 
   const selectDomain = useCallback(
@@ -305,9 +340,12 @@ export function useWorkbenchUrlState() {
   return {
     activeDomain,
     activePerspectiveId,
+    selectedContextId,
     selectDomain,
     selectPerspective,
+    selectContext,
     activeKind,
+    setActiveKind,
     viewMode,
     setViewMode,
     focusedTaskId,

@@ -33,6 +33,7 @@ import {
   type DropIndicator,
   getOutlinerColumnWidths,
   OUTLINER_GUTTER_WIDTH,
+  type OutlinerColumnWidths,
   type OutlinerTaskItem,
   type OutlinerTreeNode,
 } from "./outlinerTypes";
@@ -40,6 +41,7 @@ import {
 export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
   nodes,
   compact,
+  colWidths: propColWidths,
   dndEnabled,
   dropIndicator,
   getAllowedNextStatuses,
@@ -139,6 +141,7 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
   onSaveTaskExternalLinks?:
     | ((task: TTask, nextLinks: ExternalLinkItemView[]) => Promise<void> | void)
     | undefined;
+  colWidths?: OutlinerColumnWidths | undefined;
 }) {
   const { modal, message } = AntdApp.useApp();
   const [expanded, setExpanded] = useState<ExpandedState>(
@@ -407,7 +410,7 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
     await onCreateSubtask(parentTask, draft.title, draft);
   };
 
-  const colWidths = getOutlinerColumnWidths(compact);
+  const colWidths = propColWidths ?? getOutlinerColumnWidths(compact);
 
   return (
     <table

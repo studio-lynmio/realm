@@ -155,6 +155,9 @@ export function OutlinerRow<TTask extends OutlinerTaskItem>({
             return (
               <td
                 key={cell.id}
+                className={
+                  isNameCell && !isEditing ? "realm-name-cell" : undefined
+                }
                 onClick={
                   isNameCell && !isEditing
                     ? () => onOpenDetail(task)

@@ -17,15 +17,16 @@ import {
   InlineTaskComposer,
   type InlineTaskDraft,
 } from "../InlineTaskComposer";
+import { formatScheduleSummary } from "../SchedulePopover";
 import { REALM_PALETTE, STATUS_LABELS } from "../theme";
 import { OutlinerGroupHeader } from "./OutlinerGroupHeader";
 import { OutlinerGroupTable } from "./OutlinerGroupTable";
 import {
   buildPlacementMap,
   computeDropSortOrder,
+  computeOutlinerColumnWidths,
   type DropIndicator,
   type DropZone,
-  getOutlinerColumnWidths,
   getOutlinerGlyphOffset,
   OUTLINER_CARET_WIDTH,
   OUTLINER_GUTTER_WIDTH,
@@ -135,6 +136,23 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
     }
     return map;
   }, [groups, rootTaskId]);
+
+  const colWidths = useMemo(
+    () =>
+      computeOutlinerColumnWidths({
+        groups,
+        compact,
+        formatDatesText: (task) =>
+          formatScheduleSummary({
+            deferUntil: task.deferUntil ?? null,
+            plannedAt: task.plannedAt ?? null,
+            dueAt: task.dueAt ?? null,
+            estimatedHours: task.estimatedHours ?? null,
+          }).text ?? "",
+        ...(resolveTaskExternalLinks ? { resolveTaskExternalLinks } : {}),
+      }),
+    [groups, compact, resolveTaskExternalLinks],
+  );
 
   const activeTask = activeTaskId
     ? (placementMap.get(activeTaskId)?.task ?? null)
@@ -323,7 +341,6 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
 
   const hasGutter = Boolean(onMoveTask || onToggleSelectTask);
   const glyphOffset = getOutlinerGlyphOffset(compact, hasGutter);
-  const colWidths = getOutlinerColumnWidths(compact);
   const alignWrapperStyle = alignGlyphToCss
     ? {
         marginLeft: `calc(${alignGlyphToCss} - ${glyphOffset}px)`,
@@ -479,6 +496,7 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
                   <OutlinerGroupTable
                     nodes={group.nodes}
                     compact={compact}
+                    colWidths={colWidths}
                     subtasksDisplayMode={subtasksDisplayMode}
                     dimUnavailable={dimUnavailable}
                     dndEnabled={Boolean(onMoveTask)}

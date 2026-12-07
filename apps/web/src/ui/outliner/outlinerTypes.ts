@@ -5,6 +5,7 @@ import type {
 } from "../ExternalLinksControl";
 import type { InlineTaskDraft } from "../InlineTaskComposer";
 import type { SchedulePatch } from "../SchedulePopover";
+import { formatPriorityLabel, STATUS_LABELS } from "../theme";
 
 export interface OutlinerTaskItem {
   id: string;
@@ -111,13 +112,113 @@ export interface TaskOutlinerTableProps<
   ) => Promise<void> | void;
 }
 
-export function getOutlinerColumnWidths(compact: boolean) {
+export interface OutlinerColumnWidths {
+  status: number;
+  priority: number;
+  dates: number;
+  source: number;
+}
+
+export function getOutlinerColumnWidths(
+  compact: boolean,
+): OutlinerColumnWidths {
   return {
     status: compact ? 125 : 160,
     priority: compact ? 90 : 115,
     dates: compact ? 140 : 195,
     source: 175,
-  } as const;
+  };
+}
+
+function estimateTextWidthPx(text: string): number {
+  let width = 0;
+  for (const ch of text) {
+    width += ch.charCodeAt(0) > 0x2e7f ? 13 : 7.5;
+  }
+  return width;
+}
+
+function clampWidth(value: number, min: number, max: number): number {
+  return Math.round(Math.min(max, Math.max(min, value)));
+}
+
+export function computeOutlinerColumnWidths<
+  TTask extends OutlinerTaskItem,
+>(params: {
+  groups: readonly OutlinerGroup<TTask>[];
+  compact: boolean;
+  formatDatesText: (task: TTask) => string;
+  resolveTaskExternalLinks?: (
+    task: TTask,
+  ) => readonly ResolvedExternalLinkView[];
+}): OutlinerColumnWidths {
+  const { groups, compact, formatDatesText, resolveTaskExternalLinks } = params;
+  let maxStatusLabelPx = 0;
+  let maxPriorityLabelPx = 0;
+  let maxDatesTextPx = 0;
+  let maxSourceLabelPx = 0;
+
+  const visitNodes = (nodes: readonly OutlinerTreeNode<TTask>[]) => {
+    for (const node of nodes) {
+      const task = node.task;
+      const statusLabel = STATUS_LABELS[task.status] ?? task.status;
+      maxStatusLabelPx = Math.max(
+        maxStatusLabelPx,
+        estimateTextWidthPx(statusLabel),
+      );
+
+      if (task.priority.toLowerCase() !== "none") {
+        const priorityLabel = formatPriorityLabel(task.priority);
+        maxPriorityLabelPx = Math.max(
+          maxPriorityLabelPx,
+          estimateTextWidthPx(priorityLabel),
+        );
+      }
+
+      const datesText = formatDatesText(task);
+      if (datesText) {
+        maxDatesTextPx = Math.max(
+          maxDatesTextPx,
+          estimateTextWidthPx(datesText),
+        );
+      }
+
+      if (resolveTaskExternalLinks) {
+        const links = resolveTaskExternalLinks(task);
+        const sourceLabel =
+          links.length === 1
+            ? `Open in ${links[0]?.appName ?? ""}`
+            : links.length > 1
+              ? `Open… (${links.length})`
+              : "";
+        if (sourceLabel) {
+          maxSourceLabelPx = Math.max(
+            maxSourceLabelPx,
+            estimateTextWidthPx(sourceLabel),
+          );
+        }
+      }
+
+      if (node.subRows && node.subRows.length > 0) {
+        visitNodes(node.subRows);
+      }
+    }
+  };
+
+  for (const group of groups) {
+    visitNodes(group.nodes);
+  }
+
+  return {
+    status: clampWidth(
+      maxStatusLabelPx + 48,
+      compact ? 96 : 104,
+      compact ? 124 : 138,
+    ),
+    priority: clampWidth(maxPriorityLabelPx + 42, 64, compact ? 92 : 104),
+    dates: clampWidth(maxDatesTextPx + 28, 72, compact ? 145 : 185),
+    source: clampWidth(maxSourceLabelPx + 42, 142, 175),
+  };
 }
 
 export const OUTLINER_GUTTER_WIDTH = 44;

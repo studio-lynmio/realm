@@ -8,14 +8,21 @@ import {
 } from "@phosphor-icons/react";
 import { Dropdown, type MenuProps, Space, Tag, Tooltip } from "antd";
 import { useState } from "react";
-import { isDescendantTask } from "../../domain/taskTree";
-import type { RealmEntity, Relationship, Task } from "../../domain/types";
-import { KIND_ICONS } from "../../ui/icons";
+import { getContextBreadcrumbs, isDescendantTask } from "../../domain/taskTree";
+import type {
+  Context,
+  RealmEntity,
+  Relationship,
+  Task,
+} from "../../domain/types";
+import { IconAdd, KIND_ICONS } from "../../ui/icons";
 import { StatusGlyph } from "../../ui/status-glyph";
 
 export interface EntityDetailHeaderProps {
   entity: RealmEntity;
   editable: boolean;
+  contextBreadcrumbs: readonly Context[];
+  allContexts: readonly Context[];
   parentBreadcrumbs: readonly Task[];
   allTasks: readonly Task[];
   relationships: readonly Relationship[];
@@ -23,6 +30,8 @@ export interface EntityDetailHeaderProps {
   containerMode: "modal" | "drawer";
   onToggleContainerMode: () => void;
   onSelectEntityId?: (id: string) => void;
+  onSelectContext?: (contextId: string) => void;
+  onChangeContext?: (contextId: string | null) => Promise<void> | void;
   onMoveTask?: (
     taskId: string,
     newParentTaskId: string | null,
@@ -36,6 +45,8 @@ export interface EntityDetailHeaderProps {
 export function EntityDetailHeader({
   entity,
   editable,
+  contextBreadcrumbs,
+  allContexts,
   parentBreadcrumbs,
   allTasks,
   relationships,
@@ -43,13 +54,49 @@ export function EntityDetailHeader({
   containerMode,
   onToggleContainerMode,
   onSelectEntityId,
+  onSelectContext,
+  onChangeContext,
   onMoveTask,
   onFocusTask,
   onPopOutNewTab,
   onClose,
 }: EntityDetailHeaderProps) {
   const [moveMenuOpen, setMoveMenuOpen] = useState(false);
+  const [contextMenuOpen, setContextMenuOpen] = useState(false);
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
+
+  const availableContexts = allContexts.filter(
+    (ctx) => !ctx.deletedAt && !ctx.archivedAt,
+  );
+  const currentContextId =
+    entity.entityKind === "task" || entity.entityKind === "asset"
+      ? entity.contextId
+      : null;
+
+  const formatContextLabel = (ctx: Context) => {
+    const chain = getContextBreadcrumbs(ctx.id, allContexts, relationships);
+    return chain.length > 0
+      ? chain.map((c) => c.name).join(" / ")
+      : `${ctx.code} · ${ctx.name}`;
+  };
+
+  const contextMenuItems: NonNullable<MenuProps["items"]> =
+    availableContexts.length > 0
+      ? availableContexts.map((ctx) => ({
+          key: `ctx:${ctx.id}`,
+          label: formatContextLabel(ctx),
+          disabled: currentContextId === ctx.id,
+        }))
+      : [
+          {
+            key: "ctx:__empty__",
+            label: "No contexts yet",
+            disabled: true,
+          },
+        ];
+
+  const hasBreadcrumbs =
+    contextBreadcrumbs.length > 0 || parentBreadcrumbs.length > 0;
 
   return (
     <div
@@ -62,7 +109,7 @@ export function EntityDetailHeader({
       }}
     >
       <Space size={8} wrap>
-        {parentBreadcrumbs.length > 0 ? (
+        {hasBreadcrumbs ? (
           <nav
             aria-label="Breadcrumb"
             style={{
@@ -72,6 +119,42 @@ export function EntityDetailHeader({
               gap: 2,
             }}
           >
+            {contextBreadcrumbs.map((ctx, idx) => (
+              <span
+                key={ctx.id}
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 2,
+                }}
+              >
+                {idx > 0 && (
+                  <span
+                    aria-hidden="true"
+                    style={{
+                      color: "var(--text-5)",
+                      opacity: 0.6,
+                      fontSize: "var(--fs-pill)",
+                      padding: "0 2px",
+                    }}
+                  >
+                    /
+                  </span>
+                )}
+                <button
+                  type="button"
+                  className="realm-breadcrumb-item"
+                  onClick={() => {
+                    onSelectContext?.(ctx.id);
+                    onClose();
+                  }}
+                >
+                  <KIND_ICONS.context size={14} />
+                  <span>{ctx.name}</span>
+                </button>
+              </span>
+            ))}
+
             {parentBreadcrumbs.map((crumb, idx) => (
               <span
                 key={crumb.id}
@@ -81,7 +164,7 @@ export function EntityDetailHeader({
                   gap: 2,
                 }}
               >
-                {idx > 0 && (
+                {(idx > 0 || contextBreadcrumbs.length > 0) && (
                   <span
                     aria-hidden="true"
                     style={{
@@ -134,6 +217,34 @@ export function EntityDetailHeader({
           </span>
         )}
 
+        {editable &&
+          onChangeContext &&
+          (entity.entityKind === "task" || entity.entityKind === "asset") &&
+          contextBreadcrumbs.length === 0 && (
+            <Dropdown
+              trigger={["click"]}
+              open={contextMenuOpen}
+              onOpenChange={setContextMenuOpen}
+              menu={{
+                items: contextMenuItems,
+                onClick: ({ key }) => {
+                  if (key.startsWith("ctx:") && key !== "ctx:__empty__") {
+                    void onChangeContext(key.slice(4));
+                  }
+                },
+              }}
+            >
+              <button
+                type="button"
+                className="realm-breadcrumb-item"
+                style={{ color: "var(--text-4)", gap: 4 }}
+              >
+                <IconAdd size={12} />
+                <span>Context</span>
+              </button>
+            </Dropdown>
+          )}
+
         {entity.entityKind === "task" &&
           ((editable && onMoveTask) || onFocusTask) && (
             <span
@@ -154,27 +265,60 @@ export function EntityDetailHeader({
             onOpenChange={setMoveMenuOpen}
             menu={{
               items: [
+                ...(onChangeContext
+                  ? [
+                      {
+                        type: "group" as const,
+                        label: "Context",
+                        children: [
+                          {
+                            key: "ctx:__none__",
+                            label: "No context",
+                            disabled: !currentContextId,
+                          },
+                          ...contextMenuItems,
+                        ],
+                      },
+                    ]
+                  : []),
                 {
-                  key: "__top__",
-                  label: "Top level (No parent)",
-                  disabled: parentBreadcrumbs.length === 0,
+                  type: "group" as const,
+                  label: "Parent Task",
+                  children: [
+                    {
+                      key: "task:__top__",
+                      label: "Top level (No parent)",
+                      disabled: parentBreadcrumbs.length === 0,
+                    },
+                    ...allTasks
+                      .filter(
+                        (t) =>
+                          t.id !== entity.id &&
+                          !t.archivedAt &&
+                          !isDescendantTask(entity.id, t.id, relationships),
+                      )
+                      .map((t) => ({
+                        key: `task:${t.id}`,
+                        label: t.name,
+                        disabled: parentBreadcrumbs.at(-1)?.id === t.id,
+                      })),
+                  ],
                 },
-                ...allTasks
-                  .filter(
-                    (t) =>
-                      t.id !== entity.id &&
-                      !t.archivedAt &&
-                      !isDescendantTask(entity.id, t.id, relationships),
-                  )
-                  .map((t) => ({
-                    key: t.id,
-                    label: t.name,
-                    disabled: parentBreadcrumbs.at(-1)?.id === t.id,
-                  })),
               ],
               onClick: ({ key }) => {
-                const nextParentId = key === "__top__" ? null : key;
-                void onMoveTask(entity.id, nextParentId, 0);
+                if (key === "ctx:__none__") {
+                  void onChangeContext?.(null);
+                  return;
+                }
+                if (key.startsWith("ctx:") && key !== "ctx:__empty__") {
+                  void onChangeContext?.(key.slice(4));
+                  return;
+                }
+                if (key.startsWith("task:")) {
+                  const nextParentId =
+                    key === "task:__top__" ? null : key.slice(5);
+                  void onMoveTask(entity.id, nextParentId, 0);
+                }
               },
             }}
           >

@@ -686,7 +686,7 @@ tr.realm-outliner-row:hover .realm-source-cell__hover,
   right: 0;
   bottom: 0;
   height: 2px;
-  background-color: var(--accent-yellow);
+  background-color: rgba(255, 255, 255, 0.72);
   border-radius: 2px 2px 0 0;
 }
 
@@ -845,4 +845,18 @@ pre,
   background-color: rgba(63, 63, 70, 0.55) !important;
   border: 1px solid rgba(113, 113, 122, 0.45) !important;
   color: #a1a1aa !important;
+}
+
+.realm-task-title {
+  color: var(--text-2);
+  transition: color 0.12s ease;
+}
+
+.realm-task-title--dim {
+  color: var(--text-5);
+}
+
+td.realm-name-cell:hover .realm-task-title,
+td.realm-name-cell:hover .realm-task-title--dim {
+  color: var(--accent-yellow);
 }

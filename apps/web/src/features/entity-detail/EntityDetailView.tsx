@@ -9,8 +9,13 @@ import {
   saveExternalLinkRules,
 } from "../../domain/externalLinks";
 import { canEditEntity } from "../../domain/stateMachine";
-import { getSubtreeForTask, getTaskBreadcrumbs } from "../../domain/taskTree";
+import {
+  getContextBreadcrumbs,
+  getSubtreeForTask,
+  getTaskBreadcrumbs,
+} from "../../domain/taskTree";
 import type {
+  Context,
   ProvActivity,
   RealmEntity,
   Relationship,
@@ -58,6 +63,7 @@ export interface EntityDetailViewProps {
   onClose: () => void;
   onUpdated: (updated: RealmEntity) => void;
   onSelectEntityId?: (id: string) => void;
+  onSelectContext?: (contextId: string) => void;
   onFocusTask?: (taskId: string) => void;
   onCopyLink?: (entity: RealmEntity) => void;
   onCopyMarkdownLink?: (entity: RealmEntity) => void;
@@ -100,6 +106,7 @@ export function EntityDetailView({
   onClose,
   onUpdated,
   onSelectEntityId,
+  onSelectContext,
   onFocusTask,
   onCopyLink,
   onCopyMarkdownLink,
@@ -161,6 +168,55 @@ export function EntityDetailView({
     const chain = getTaskBreadcrumbs(entity.id, allTasks, relationships);
     return chain.length > 1 ? chain.slice(0, -1) : [];
   }, [entity, allTasks, relationships]);
+
+  const { data: contextEntitiesRaw = [] } = useQuery<RealmEntity[]>({
+    queryKey: ["entities", "context", auth.role, auth.sub],
+    queryFn: () => client.listEntities("context", auth),
+    enabled: Boolean(entity),
+  });
+
+  const allContexts = useMemo<Context[]>(
+    () =>
+      contextEntitiesRaw.filter(
+        (e): e is Context => e.entityKind === "context" && !e.deletedAt,
+      ),
+    [contextEntitiesRaw],
+  );
+
+  const effectiveContextId = useMemo(() => {
+    if (!entity) {
+      return null;
+    }
+    if (entity.entityKind === "task" || entity.entityKind === "asset") {
+      if (entity.contextId) {
+        return entity.contextId;
+      }
+      if (entity.entityKind === "task") {
+        for (let i = parentBreadcrumbs.length - 1; i >= 0; i -= 1) {
+          const ancestorContextId = parentBreadcrumbs[i]?.contextId;
+          if (ancestorContextId) {
+            return ancestorContextId;
+          }
+        }
+      }
+      return null;
+    }
+    if (entity.entityKind === "context") {
+      return (
+        entity.parentContextId ??
+        relationships.find(
+          (r) => r.relationshipType === "PART_OF" && r.sourceId === entity.id,
+        )?.targetId ??
+        null
+      );
+    }
+    return null;
+  }, [entity, parentBreadcrumbs, relationships]);
+
+  const contextBreadcrumbs = useMemo(
+    () => getContextBreadcrumbs(effectiveContextId, allContexts, relationships),
+    [effectiveContextId, allContexts, relationships],
+  );
 
   const taskById = useMemo(() => {
     const map = new Map<string, Task>();
@@ -367,6 +423,8 @@ export function EntityDetailView({
     <EntityDetailHeader
       entity={entity}
       editable={editable}
+      contextBreadcrumbs={contextBreadcrumbs}
+      allContexts={allContexts}
       parentBreadcrumbs={parentBreadcrumbs}
       allTasks={allTasks}
       relationships={relationships}
@@ -374,6 +432,19 @@ export function EntityDetailView({
       containerMode={containerMode}
       onToggleContainerMode={toggleContainerMode}
       {...(onSelectEntityId ? { onSelectEntityId } : {})}
+      {...(onSelectContext ? { onSelectContext } : {})}
+      onChangeContext={(nextContextId) =>
+        runEntityUpdate(() =>
+          client.updateEntity(
+            {
+              id: entity.id,
+              entityKind: entity.entityKind,
+              contextId: nextContextId,
+            },
+            auth,
+          ),
+        )
+      }
       {...(onMoveTask ? { onMoveTask } : {})}
       {...(onFocusTask ? { onFocusTask } : {})}
       onPopOutNewTab={handlePopOutNewTab}

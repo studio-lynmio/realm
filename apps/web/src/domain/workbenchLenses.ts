@@ -13,6 +13,7 @@ export interface PerspectiveTarget {
   taskTypes?: readonly string[];
   taskKinds?: readonly string[];
   contextTypes?: readonly string[];
+  unassignedOnly?: boolean;
 }
 
 export interface PerspectiveSpec {
@@ -37,28 +38,16 @@ export const WORK_DOMAINS: readonly WorkDomainSpec[] = [
     placement: "primary",
     perspectives: [
       {
-        id: "opm_calendar",
-        label: "Timeline & Calendar",
+        id: "opm_all_tasks",
+        label: "All Tasks",
         status: "ready",
-        target: { kind: "task", view: "calendar" },
+        target: { kind: "task", view: "outliner" },
       },
       {
-        id: "opm_projects",
-        label: "Projects",
+        id: "opm_no_context",
+        label: "No Context",
         status: "ready",
-        target: { kind: "context", view: "grid", contextTypes: ["project"] },
-      },
-      {
-        id: "opm_milestones",
-        label: "Milestones",
-        status: "ready",
-        target: { kind: "task", view: "outliner", taskKinds: ["milestone"] },
-      },
-      {
-        id: "opm_roadmap",
-        label: "OPM Roadmap",
-        status: "placeholder",
-        placeholderNote: "Pending Ontology: cross-project OPM stage & KPIs",
+        target: { kind: "task", view: "outliner", unassignedOnly: true },
       },
     ],
   },
@@ -105,18 +94,8 @@ export const WORK_DOMAINS: readonly WorkDomainSpec[] = [
     placement: "primary",
     perspectives: [
       {
-        id: "shots_contexts",
-        label: "Episodes & Shots",
-        status: "ready",
-        target: {
-          kind: "context",
-          view: "grid",
-          contextTypes: ["episode", "sequence", "shot"],
-        },
-      },
-      {
         id: "shots_tasks",
-        label: "Shot Tasks",
+        label: "All Shot Tasks",
         status: "ready",
         target: {
           kind: "task",
@@ -130,6 +109,16 @@ export const WORK_DOMAINS: readonly WorkDomainSpec[] = [
             "rendering",
             "compositing",
           ],
+        },
+      },
+      {
+        id: "shots_contexts",
+        label: "All Contexts",
+        status: "ready",
+        target: {
+          kind: "context",
+          view: "grid",
+          contextTypes: ["episode", "sequence", "shot"],
         },
       },
     ],

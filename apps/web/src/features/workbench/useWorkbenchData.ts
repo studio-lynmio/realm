@@ -14,15 +14,21 @@ import {
   getTaskBreadcrumbs,
   groupTaskTreeNodes,
   type TaskGroupBy,
+  type TaskTreeNode,
 } from "../../domain/taskTree";
 import {
+  type Context,
   getEntitySubtype,
   type ProvActivity,
   type RealmEntity,
   type Relationship,
   type Task,
 } from "../../domain/types";
-import type { PerspectiveSpec } from "../../domain/workbenchLenses";
+import type {
+  PerspectiveSpec,
+  WorkDomainId,
+} from "../../domain/workbenchLenses";
+import type { SidebarTreeNode } from "../../ui/AppSidebar";
 import type { KanbanCardItem, KanbanColumnDef } from "../../ui/KanbanView";
 import { STATUS_LABELS } from "../../ui/theme";
 import type { CoreKind } from "../CreateEntityModal";
@@ -43,11 +49,120 @@ function priorityToKanbanRank(priority: string): number {
   }
 }
 
+function mapTaskTreeToSidebarNodes(
+  nodes: readonly TaskTreeNode[],
+): SidebarTreeNode[] {
+  return nodes.map((node) => ({
+    id: node.task.id,
+    label: node.task.name,
+    status: node.task.status,
+    kind: "task",
+    children: mapTaskTreeToSidebarNodes(node.subRows ?? []),
+  }));
+}
+
+function collectDescendantContextIds(
+  rootContextId: string,
+  contexts: readonly Context[],
+  relationships: readonly Relationship[],
+): Set<string> {
+  const childrenByParent = new Map<string, Set<string>>();
+  const linkChild = (parentId: string, childId: string) => {
+    const set = childrenByParent.get(parentId) ?? new Set<string>();
+    set.add(childId);
+    childrenByParent.set(parentId, set);
+  };
+  for (const ctx of contexts) {
+    if (!ctx.deletedAt && ctx.parentContextId) {
+      linkChild(ctx.parentContextId, ctx.id);
+    }
+  }
+  for (const rel of relationships) {
+    if (rel.relationshipType === "PART_OF") {
+      linkChild(rel.targetId, rel.sourceId);
+    }
+  }
+  const result = new Set<string>([rootContextId]);
+  const queue = [rootContextId];
+  while (queue.length > 0) {
+    const current = queue.shift()!;
+    const children = childrenByParent.get(current);
+    if (!children) {
+      continue;
+    }
+    for (const childId of children) {
+      if (!result.has(childId)) {
+        result.add(childId);
+        queue.push(childId);
+      }
+    }
+  }
+  return result;
+}
+
+function buildSidebarContextTree(
+  contexts: readonly Context[],
+  relationships: readonly Relationship[],
+): SidebarTreeNode[] {
+  const byId = new Map<string, Context>();
+  for (const ctx of contexts) {
+    if (!ctx.deletedAt) {
+      byId.set(ctx.id, ctx);
+    }
+  }
+  const parentByChild = new Map<string, string>();
+  const childrenByParent = new Map<string, Context[]>();
+  const linkParent = (childId: string, parentId: string) => {
+    if (!byId.has(childId) || !byId.has(parentId) || childId === parentId) {
+      return;
+    }
+    parentByChild.set(childId, parentId);
+    const list = childrenByParent.get(parentId) ?? [];
+    const child = byId.get(childId)!;
+    if (!list.some((c) => c.id === child.id)) {
+      list.push(child);
+      childrenByParent.set(parentId, list);
+    }
+  };
+  for (const ctx of byId.values()) {
+    if (ctx.parentContextId) {
+      linkParent(ctx.id, ctx.parentContextId);
+    }
+  }
+  for (const rel of relationships) {
+    if (rel.relationshipType === "PART_OF") {
+      linkParent(rel.sourceId, rel.targetId);
+    }
+  }
+  const roots = Array.from(byId.values())
+    .filter((ctx) => !parentByChild.has(ctx.id))
+    .sort((a, b) => a.name.localeCompare(b.name));
+
+  const buildNode = (ctx: Context, visited: Set<string>): SidebarTreeNode => {
+    const nextVisited = new Set(visited);
+    nextVisited.add(ctx.id);
+    const children = (childrenByParent.get(ctx.id) ?? [])
+      .filter((child) => !nextVisited.has(child.id))
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .map((child) => buildNode(child, nextVisited));
+    return {
+      id: ctx.id,
+      label: ctx.name,
+      kind: "context",
+      children,
+    };
+  };
+
+  return roots.map((root) => buildNode(root, new Set()));
+}
+
 export function useWorkbenchData(params: {
   client: RealmDataClient;
   auth: AuthSessionContext;
+  activeDomain: WorkDomainId;
   activeKind: CoreKind;
   activePerspective: PerspectiveSpec | undefined;
+  selectedContextId: string | null;
   viewMode: ViewMode;
   focusedTaskId: string | null;
   groupBy: TaskGroupBy;
@@ -59,8 +174,10 @@ export function useWorkbenchData(params: {
   const {
     client,
     auth,
+    activeDomain,
     activeKind,
     activePerspective,
+    selectedContextId,
     viewMode,
     focusedTaskId,
     groupBy,
@@ -95,7 +212,19 @@ export function useWorkbenchData(params: {
   >({
     queryKey: relationshipsQueryKey,
     queryFn: () => client.listRelationships(auth),
-    enabled: activeKind === "task",
+    enabled:
+      activeKind === "task" ||
+      activeDomain === "opm" ||
+      activeDomain === "shots",
+  });
+
+  const { data: contextEntitiesRaw = [] } = useQuery<RealmEntity[]>({
+    queryKey: ["entities", "context", auth.role, auth.sub],
+    queryFn: () => client.listEntities("context", auth),
+    enabled:
+      activeDomain === "opm" ||
+      activeDomain === "shots" ||
+      selectedContextId !== null,
   });
 
   const { data: statusTransitions = [] } = useQuery<ProvActivity[]>({
@@ -103,6 +232,51 @@ export function useWorkbenchData(params: {
     queryFn: () => client.listStatusTransitions(auth),
     enabled: activeKind === "task" && viewMode === "calendar",
   });
+
+  const contextEntities = useMemo<Context[]>(
+    () =>
+      contextEntitiesRaw.filter(
+        (e): e is Context => e.entityKind === "context" && !e.deletedAt,
+      ),
+    [contextEntitiesRaw],
+  );
+
+  const selectedContextIds = useMemo(() => {
+    if (!selectedContextId) {
+      return null;
+    }
+    return collectDescendantContextIds(
+      selectedContextId,
+      contextEntities,
+      relationships,
+    );
+  }, [selectedContextId, contextEntities, relationships]);
+
+  const inContextTaskIds = useMemo(() => {
+    if (!selectedContextIds) {
+      return null;
+    }
+    const ids = new Set<string>();
+    for (const rel of relationships) {
+      if (
+        rel.relationshipType === "IN_CONTEXT" &&
+        selectedContextIds.has(rel.targetId)
+      ) {
+        ids.add(rel.sourceId);
+      }
+    }
+    return ids;
+  }, [selectedContextIds, relationships]);
+
+  const anyInContextTaskIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const rel of relationships) {
+      if (rel.relationshipType === "IN_CONTEXT") {
+        ids.add(rel.sourceId);
+      }
+    }
+    return ids;
+  }, [relationships]);
 
   const visibleEntities = useMemo(() => {
     const target =
@@ -138,6 +312,29 @@ export function useWorkbenchData(params: {
           return false;
         }
       }
+      if (
+        selectedContextIds &&
+        activeKind === "task" &&
+        entity.entityKind === "task"
+      ) {
+        const matchesDirect =
+          entity.contextId !== null &&
+          entity.contextId !== undefined &&
+          selectedContextIds.has(entity.contextId);
+        const matchesRel = inContextTaskIds?.has(entity.id) ?? false;
+        if (!matchesDirect && !matchesRel) {
+          return false;
+        }
+      } else if (
+        target?.unassignedOnly &&
+        selectedContextId === null &&
+        activeKind === "task" &&
+        entity.entityKind === "task"
+      ) {
+        if (entity.contextId || anyInContextTaskIds.has(entity.id)) {
+          return false;
+        }
+      }
       return true;
     });
     if (activeKind === "task") {
@@ -152,6 +349,10 @@ export function useWorkbenchData(params: {
     entities,
     activeKind,
     activePerspective,
+    selectedContextId,
+    selectedContextIds,
+    inContextTaskIds,
+    anyInContextTaskIds,
     relationships,
     visibility,
     showClosed,
@@ -242,6 +443,21 @@ export function useWorkbenchData(params: {
     [visibleEntities],
   );
 
+  const sidebarTaskTree = useMemo<SidebarTreeNode[]>(() => {
+    if (activeDomain !== "opm") {
+      return [];
+    }
+    const roots = buildTaskTree(allTaskEntities, relationships, null);
+    return mapTaskTreeToSidebarNodes(roots);
+  }, [activeDomain, allTaskEntities, relationships]);
+
+  const sidebarContextTree = useMemo<SidebarTreeNode[]>(() => {
+    if (activeDomain !== "opm" && activeDomain !== "shots") {
+      return [];
+    }
+    return buildSidebarContextTree(contextEntities, relationships);
+  }, [activeDomain, contextEntities, relationships]);
+
   return {
     queryKey,
     relationshipsQueryKey,
@@ -259,6 +475,8 @@ export function useWorkbenchData(params: {
     allTaskEntities,
     taskTreeGroups,
     taskBreadcrumbs,
+    sidebarTaskTree,
+    sidebarContextTree,
     gridRows,
     kanbanColumns,
     kanbanCards,

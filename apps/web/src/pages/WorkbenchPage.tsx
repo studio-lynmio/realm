@@ -34,7 +34,11 @@ import { useWorkbenchUrlState } from "../features/workbench/useWorkbenchUrlState
 import { WorkbenchBreadcrumb } from "../features/workbench/WorkbenchBreadcrumb";
 import { WorkbenchBulkBar } from "../features/workbench/WorkbenchBulkBar";
 import { WorkbenchContent } from "../features/workbench/WorkbenchContent";
-import { AppSidebar, type SidebarRoleOption } from "../ui/AppSidebar";
+import {
+  AppSidebar,
+  type SidebarRoleOption,
+  type SidebarTreeSection,
+} from "../ui/AppSidebar";
 import { ViewTopBar } from "../ui/ViewTopBar";
 
 const ROLE_OPTIONS: readonly SidebarRoleOption[] = [
@@ -65,9 +69,12 @@ export function WorkbenchPage({
   const {
     activeDomain,
     activePerspectiveId,
+    selectedContextId,
     selectDomain,
     selectPerspective,
+    selectContext,
     activeKind,
+    setActiveKind,
     viewMode,
     setViewMode,
     focusedTaskId,
@@ -90,11 +97,13 @@ export function WorkbenchPage({
     setSelectedEntityId,
     detailMode,
     setDetailMode,
-    selectKind,
   } = useWorkbenchUrlState();
 
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
+  const [createKindOverride, setCreateKindOverride] = useState<
+    "task" | "asset" | "context" | null
+  >(null);
   const [createParentTask, setCreateParentTask] =
     useState<ParentTaskRef | null>(null);
   const [boardRevision, setBoardRevision] = useState(0);
@@ -140,14 +149,17 @@ export function WorkbenchPage({
     allTaskEntities,
     taskTreeGroups,
     taskBreadcrumbs,
+    sidebarContextTree,
     gridRows,
     kanbanColumns,
     kanbanCards,
   } = useWorkbenchData({
     client,
     auth,
+    activeDomain,
     activeKind,
     activePerspective,
+    selectedContextId,
     viewMode,
     focusedTaskId,
     groupBy,
@@ -180,10 +192,6 @@ export function WorkbenchPage({
   const bumpBoardRevision = useCallback(() => {
     setBoardRevision((r) => r + 1);
   }, []);
-
-  const setTaskKind = useCallback(() => {
-    selectKind("task");
-  }, [selectKind]);
 
   const {
     updateEntityMutation,
@@ -224,7 +232,7 @@ export function WorkbenchPage({
     groupBy,
     setSelectedEntityId,
     setDetailMode,
-    setActiveKind: setTaskKind,
+    setActiveKind,
     setViewMode,
     setFocusedTaskId,
     setErrorMsg,
@@ -242,6 +250,27 @@ export function WorkbenchPage({
           { label: "Grid", value: "grid" as const },
           { label: "Kanban", value: "kanban" as const },
         ];
+
+  const sidebarTreeSection: SidebarTreeSection | undefined =
+    activeDomain === "opm" || activeDomain === "shots"
+      ? {
+          title: "Contexts",
+          emptyText: "No contexts yet",
+          nodes: sidebarContextTree,
+          activeNodeId: selectedContextId,
+          onSelectNode: (id) => selectContext(id),
+          onAdd: () => {
+            setCreateKindOverride("context");
+            setCreateOpen(true);
+          },
+          addLabel: "New Context",
+        }
+      : undefined;
+
+  const effectivePerspectiveId =
+    (activeDomain === "opm" || activeDomain === "shots") && selectedContextId
+      ? ""
+      : activePerspectiveId;
 
   const displayError =
     errorMsg ??
@@ -262,7 +291,7 @@ export function WorkbenchPage({
       <AppSidebar
         domains={WORK_DOMAINS}
         activeDomain={activeDomain}
-        activePerspectiveId={activePerspectiveId}
+        activePerspectiveId={effectivePerspectiveId}
         onSelectDomain={(domainId) => {
           setErrorMsg(null);
           selectDomain(domainId);
@@ -271,6 +300,7 @@ export function WorkbenchPage({
           setErrorMsg(null);
           selectPerspective(perspectiveId);
         }}
+        treeSection={sidebarTreeSection}
         role={auth.role}
         roleOptions={ROLE_OPTIONS}
         onChangeRole={
@@ -494,6 +524,7 @@ export function WorkbenchPage({
         onClose={() => setSelectedEntityId(null)}
         onUpdated={handleDrawerUpdated}
         onSelectEntityId={setSelectedEntityId}
+        onSelectContext={selectContext}
         onFocusTask={handleFocusTask}
         onCopyLink={handleCopyEntityLink}
         onCopyMarkdownLink={handleCopyMarkdownLink}
@@ -528,12 +559,13 @@ export function WorkbenchPage({
 
       <CreateEntityModal
         open={createOpen}
-        kind={activeKind}
+        kind={createKindOverride ?? activeKind}
         parentTask={createParentTask}
         client={client}
         auth={auth}
         onCancel={() => {
           setCreateOpen(false);
+          setCreateKindOverride(null);
           setCreateParentTask(null);
         }}
         onCreated={async () => {
