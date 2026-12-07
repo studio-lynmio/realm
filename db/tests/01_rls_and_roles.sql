@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(33);
+SELECT plan(34);
 
 -- Seed test entities as superuser (realm)
 INSERT INTO omc_core.entities (id, entity_kind, code, name, status, created_by)
@@ -340,6 +340,16 @@ SELECT is(
    LIMIT 1),
   'none',
   'update_task records field-level priority diff in prov_activities.payload.changes'
+);
+
+SELECT is(
+  (SELECT (api.upsert_view_config(
+    'opm:all_tasks',
+    '{"groupBy":"context","viewMode":"outliner"}'::jsonb,
+    true
+  )).autosave),
+  true,
+  'upsert_view_config persists scope view config and autosave flag'
 );
 
 RESET ROLE;

@@ -21,7 +21,9 @@ import {
   type Relationship,
   type RelationshipType,
   type SavedView,
+  type SavedViewConfig,
   type Task,
+  type ViewConfigRecord,
 } from "../types";
 import type {
   AuthSessionContext,
@@ -49,6 +51,7 @@ export class MockRealmClient implements RealmDataClient {
   private relationships: Relationship[];
   private provActivities: ProvActivity[];
   private savedViews: SavedView[];
+  private viewConfigs: Map<string, ViewConfigRecord>;
 
   constructor() {
     this.entities = new Map(
@@ -57,6 +60,7 @@ export class MockRealmClient implements RealmDataClient {
     this.relationships = structuredClone(FIXTURE_RELATIONSHIPS);
     this.provActivities = structuredClone(FIXTURE_PROV_ACTIVITIES);
     this.savedViews = structuredClone(FIXTURE_SAVED_VIEWS);
+    this.viewConfigs = new Map();
   }
 
   private sanitizeEntityForAuth(
@@ -1196,6 +1200,34 @@ export class MockRealmClient implements RealmDataClient {
     }
     this.savedViews.splice(idx, 1);
     return true;
+  }
+
+  async listViewConfigs(
+    _auth: AuthSessionContext,
+  ): Promise<ViewConfigRecord[]> {
+    return Array.from(this.viewConfigs.values()).map((vc) =>
+      structuredClone(vc),
+    );
+  }
+
+  async upsertViewConfig(
+    scopeKey: string,
+    config: SavedViewConfig,
+    autosave: boolean | undefined,
+    auth: AuthSessionContext,
+  ): Promise<ViewConfigRecord> {
+    if (auth.role === "studio_anon") {
+      throw new Error("Permission denied");
+    }
+    const existing = this.viewConfigs.get(scopeKey);
+    const next: ViewConfigRecord = {
+      scopeKey,
+      config: structuredClone(config),
+      autosave: autosave ?? existing?.autosave ?? false,
+      updatedAt: new Date().toISOString(),
+    };
+    this.viewConfigs.set(scopeKey, next);
+    return structuredClone(next);
   }
 
   private recordProv(

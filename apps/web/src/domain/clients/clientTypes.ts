@@ -17,11 +17,13 @@ import type {
   RelationshipType,
   RoleTier,
   SavedView,
+  SavedViewConfig,
   SavedViewState,
   Task,
   TaskKind,
   TaskPriority,
   TaskType,
+  ViewConfigRecord,
 } from "../types";
 
 export interface AuthSessionContext {
@@ -229,4 +231,11 @@ export interface RealmDataClient {
     auth: AuthSessionContext,
   ): Promise<SavedView>;
   deleteSavedView(id: string, auth: AuthSessionContext): Promise<boolean>;
+  listViewConfigs(auth: AuthSessionContext): Promise<ViewConfigRecord[]>;
+  upsertViewConfig(
+    scopeKey: string,
+    config: SavedViewConfig,
+    autosave: boolean | undefined,
+    auth: AuthSessionContext,
+  ): Promise<ViewConfigRecord>;
 }

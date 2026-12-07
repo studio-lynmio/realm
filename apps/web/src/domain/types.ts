@@ -439,6 +439,23 @@ export interface PresignUploadResponse {
   };
 }
 
+export interface SavedViewConfig {
+  viewMode?: string;
+  groupBy?: string;
+  visibility?: string;
+  subtasksDisplayMode?: string;
+  showArchived?: boolean;
+  dimUnavailable?: boolean;
+  showNotes?: boolean;
+}
+
+export interface ViewConfigRecord {
+  scopeKey: string;
+  config: SavedViewConfig;
+  autosave: boolean;
+  updatedAt: string;
+}
+
 export function getEntitySubtype(entity: RealmEntity): string {
   switch (entity.entityKind) {
     case "asset":

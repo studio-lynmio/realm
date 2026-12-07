@@ -13,7 +13,9 @@ import type {
   Relationship,
   RelationshipType,
   SavedView,
+  SavedViewConfig,
   Task,
+  ViewConfigRecord,
 } from "../types";
 import type {
   AuthSessionContext,
@@ -823,5 +825,52 @@ export class GraphqlRealmClient implements RealmDataClient {
       auth,
     );
     return data.deleteSavedView.boolean;
+  }
+
+  async listViewConfigs(auth: AuthSessionContext): Promise<ViewConfigRecord[]> {
+    const data = await this.execute<{ v1ViewConfigsList: ViewConfigRecord[] }>(
+      `query ListViewConfigs {
+        v1ViewConfigsList {
+          scopeKey
+          config
+          autosave
+          updatedAt
+        }
+      }`,
+      {},
+      auth,
+    );
+    return data.v1ViewConfigsList;
+  }
+
+  async upsertViewConfig(
+    scopeKey: string,
+    config: SavedViewConfig,
+    autosave: boolean | undefined,
+    auth: AuthSessionContext,
+  ): Promise<ViewConfigRecord> {
+    const data = await this.execute<{
+      upsertViewConfig: { result: ViewConfigRecord };
+    }>(
+      `mutation UpsertViewConfig($input: UpsertViewConfigInput!) {
+        upsertViewConfig(input: $input) {
+          result {
+            scopeKey
+            config
+            autosave
+            updatedAt
+          }
+        }
+      }`,
+      {
+        input: {
+          pScopeKey: scopeKey,
+          pConfig: config,
+          ...(autosave !== undefined ? { pAutosave: autosave } : {}),
+        },
+      },
+      auth,
+    );
+    return data.upsertViewConfig.result;
   }
 }

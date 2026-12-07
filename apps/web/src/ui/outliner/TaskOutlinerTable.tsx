@@ -463,7 +463,6 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
         style={{
           display: "flex",
           flexDirection: "column",
-          gap: compact ? 12 : 20,
           ...alignWrapperStyle,
         }}
       >
@@ -501,7 +500,7 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
               >
                 <th
                   style={{
-                    padding: compact ? "6px 4px" : "8px 8px",
+                    padding: compact ? "4px 4px" : "5px 8px",
                     paddingLeft: glyphOffset,
                     fontWeight: 500,
                   }}
@@ -510,7 +509,7 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
                 </th>
                 <th
                   style={{
-                    padding: compact ? "6px 8px" : "8px 8px",
+                    padding: compact ? "4px 8px" : "5px 8px",
                     fontWeight: 500,
                   }}
                 >
@@ -518,7 +517,7 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
                 </th>
                 <th
                   style={{
-                    padding: compact ? "6px 8px" : "8px 8px",
+                    padding: compact ? "4px 8px" : "5px 8px",
                     fontWeight: 500,
                   }}
                 >
@@ -526,7 +525,7 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
                 </th>
                 <th
                   style={{
-                    padding: compact ? "6px 8px" : "8px 8px",
+                    padding: compact ? "4px 8px" : "5px 8px",
                     fontWeight: 500,
                   }}
                 >
@@ -535,7 +534,7 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
                 {!compact && (
                   <th
                     style={{
-                      padding: "8px 8px",
+                      padding: "5px 8px",
                       fontWeight: 500,
                     }}
                   >
@@ -546,132 +545,143 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
             </thead>
           </table>
         </div>
-        {groups.map((group) => {
-          const isCollapsed = Boolean(collapsedGroups[group.key]);
-          const submitGroupTask = async (draft: InlineTaskDraft) => {
-            if (!onCreateTaskInGroup) {
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            gap: compact ? 12 : 20,
+            marginTop: compact ? 6 : 10,
+          }}
+        >
+          {groups.map((group) => {
+            const isCollapsed = Boolean(collapsedGroups[group.key]);
+            const submitGroupTask = async (draft: InlineTaskDraft) => {
+              if (!onCreateTaskInGroup) {
+                setAddingGroupKey(null);
+                return;
+              }
+              await onCreateTaskInGroup(group.key, draft.title, draft);
               setAddingGroupKey(null);
-              return;
-            }
-            await onCreateTaskInGroup(group.key, draft.title, draft);
-            setAddingGroupKey(null);
-          };
+            };
 
-          return (
-            <div key={group.key} className="realm-outliner-group">
-              {showGroupHeaders && (
-                <OutlinerGroupHeader
-                  group={group}
-                  groupByMode={groupByMode}
-                  isCollapsed={isCollapsed}
-                  droppableEnabled={groupByMode === "status"}
-                  isOver={overGroupKey === group.key}
-                  onToggleCollapse={() =>
-                    setCollapsedGroups((prev) => ({
-                      ...prev,
-                      [group.key]: !prev[group.key],
-                    }))
-                  }
-                  {...(onCreateTaskInGroup
-                    ? {
-                        onStartAddTask: () => {
-                          setCollapsedGroups((prev) => ({
-                            ...prev,
-                            [group.key]: false,
-                          }));
-                          setAddingGroupKey(group.key);
-                        },
-                      }
-                    : {})}
-                />
-              )}
-              {!isCollapsed && (
-                <>
-                  <OutlinerGroupTable
-                    nodes={group.nodes}
-                    compact={compact}
-                    colWidths={colWidths}
-                    subtasksDisplayMode={subtasksDisplayMode}
-                    dimUnavailable={dimUnavailable}
-                    showNotes={showNotes}
-                    onUpdateDescription={onUpdateDescription}
-                    dndEnabled={Boolean(onMoveTask)}
-                    dropIndicator={dropIndicator}
-                    getAllowedNextStatuses={getAllowedNextStatuses}
-                    getStatusStage={getStatusStage}
-                    getTaskAvailability={getTaskAvailability}
-                    getTaskDependencies={getTaskDependencies}
+            return (
+              <div key={group.key} className="realm-outliner-group">
+                {showGroupHeaders && (
+                  <OutlinerGroupHeader
+                    group={group}
                     groupByMode={groupByMode}
-                    getTaskContextLabel={getTaskContextLabel}
-                    composerVisibleFields={composerVisibleFields}
-                    composerFieldOptions={composerFieldOptions}
-                    onChangeComposerFields={onChangeComposerFields}
-                    taskTypeOptions={taskTypeOptions}
-                    onOpenDetail={onOpenDetail}
-                    onFocusTask={onFocusTask}
-                    onCopyLink={onCopyLink}
-                    onCopyMarkdownLink={onCopyMarkdownLink}
-                    onCopyCode={onCopyCode}
-                    onOpenInNewTab={onOpenInNewTab}
-                    onOpenInDrawer={onOpenInDrawer}
-                    onToggleArchive={onToggleArchive}
-                    onDeleteTask={onDeleteTask}
-                    selectedTaskIds={selectedTaskIds}
-                    onToggleSelectTask={onToggleSelectTask}
-                    onRenameTask={onRenameTask}
-                    onCreateSubtask={onCreateSubtask}
-                    onTransitionStatus={onTransitionStatus}
-                    onChangePriority={onChangePriority}
-                    onUpdateSchedule={onUpdateSchedule}
-                    onMoveTask={onMoveTask}
-                    onConvertTaskToContext={onConvertTaskToContext}
-                    externalLinkRules={externalLinkRules}
-                    onSaveExternalLinkRules={onSaveExternalLinkRules}
-                    resolveTaskExternalLinks={resolveTaskExternalLinks}
-                    resolveCandidateExternalLink={resolveCandidateExternalLink}
-                    onSaveTaskExternalLinks={onSaveTaskExternalLinks}
+                    isCollapsed={isCollapsed}
+                    droppableEnabled={groupByMode === "status"}
+                    isOver={overGroupKey === group.key}
+                    onToggleCollapse={() =>
+                      setCollapsedGroups((prev) => ({
+                        ...prev,
+                        [group.key]: !prev[group.key],
+                      }))
+                    }
+                    {...(onCreateTaskInGroup
+                      ? {
+                          onStartAddTask: () => {
+                            setCollapsedGroups((prev) => ({
+                              ...prev,
+                              [group.key]: false,
+                            }));
+                            setAddingGroupKey(group.key);
+                          },
+                        }
+                      : {})}
                   />
-                  {onCreateTaskInGroup && showGroupHeaders && (
-                    <div
-                      style={{
-                        padding: "6px 10px",
-                        paddingLeft: glyphOffset,
-                        borderBottom: "1px solid rgba(255, 255, 255, 0.04)",
-                      }}
-                    >
-                      {addingGroupKey === group.key ? (
-                        <InlineTaskComposer
-                          defaultStatus={
-                            groupByMode === "status" ? group.key : "todo"
-                          }
-                          defaultPriority={
-                            groupByMode === "priority" ? group.key : "none"
-                          }
-                          visibleFields={composerVisibleFields}
-                          fieldOptions={composerFieldOptions}
-                          onChangeVisibleFields={onChangeComposerFields}
-                          {...(taskTypeOptions ? { taskTypeOptions } : {})}
-                          placeholder="Task name... (Enter to save, Esc to cancel)"
-                          onSubmit={submitGroupTask}
-                          onCancel={() => setAddingGroupKey(null)}
-                        />
-                      ) : (
-                        <button
-                          type="button"
-                          className="realm-add-task-btn"
-                          onClick={() => setAddingGroupKey(group.key)}
-                        >
-                          <Plus size={12} weight="bold" />
-                          <span>Add Task</span>
-                        </button>
-                      )}
-                    </div>
-                  )}
-                </>
-              )}
-            </div>
-          );
-        })}
+                )}
+                {!isCollapsed && (
+                  <>
+                    <OutlinerGroupTable
+                      nodes={group.nodes}
+                      compact={compact}
+                      colWidths={colWidths}
+                      subtasksDisplayMode={subtasksDisplayMode}
+                      dimUnavailable={dimUnavailable}
+                      showNotes={showNotes}
+                      onUpdateDescription={onUpdateDescription}
+                      dndEnabled={Boolean(onMoveTask)}
+                      dropIndicator={dropIndicator}
+                      getAllowedNextStatuses={getAllowedNextStatuses}
+                      getStatusStage={getStatusStage}
+                      getTaskAvailability={getTaskAvailability}
+                      getTaskDependencies={getTaskDependencies}
+                      groupByMode={groupByMode}
+                      getTaskContextLabel={getTaskContextLabel}
+                      composerVisibleFields={composerVisibleFields}
+                      composerFieldOptions={composerFieldOptions}
+                      onChangeComposerFields={onChangeComposerFields}
+                      taskTypeOptions={taskTypeOptions}
+                      onOpenDetail={onOpenDetail}
+                      onFocusTask={onFocusTask}
+                      onCopyLink={onCopyLink}
+                      onCopyMarkdownLink={onCopyMarkdownLink}
+                      onCopyCode={onCopyCode}
+                      onOpenInNewTab={onOpenInNewTab}
+                      onOpenInDrawer={onOpenInDrawer}
+                      onToggleArchive={onToggleArchive}
+                      onDeleteTask={onDeleteTask}
+                      selectedTaskIds={selectedTaskIds}
+                      onToggleSelectTask={onToggleSelectTask}
+                      onRenameTask={onRenameTask}
+                      onCreateSubtask={onCreateSubtask}
+                      onTransitionStatus={onTransitionStatus}
+                      onChangePriority={onChangePriority}
+                      onUpdateSchedule={onUpdateSchedule}
+                      onMoveTask={onMoveTask}
+                      onConvertTaskToContext={onConvertTaskToContext}
+                      externalLinkRules={externalLinkRules}
+                      onSaveExternalLinkRules={onSaveExternalLinkRules}
+                      resolveTaskExternalLinks={resolveTaskExternalLinks}
+                      resolveCandidateExternalLink={
+                        resolveCandidateExternalLink
+                      }
+                      onSaveTaskExternalLinks={onSaveTaskExternalLinks}
+                    />
+                    {onCreateTaskInGroup && showGroupHeaders && (
+                      <div
+                        style={{
+                          padding: "6px 10px",
+                          paddingLeft: glyphOffset,
+                          borderBottom: "1px solid rgba(255, 255, 255, 0.04)",
+                        }}
+                      >
+                        {addingGroupKey === group.key ? (
+                          <InlineTaskComposer
+                            defaultStatus={
+                              groupByMode === "status" ? group.key : "todo"
+                            }
+                            defaultPriority={
+                              groupByMode === "priority" ? group.key : "none"
+                            }
+                            visibleFields={composerVisibleFields}
+                            fieldOptions={composerFieldOptions}
+                            onChangeVisibleFields={onChangeComposerFields}
+                            {...(taskTypeOptions ? { taskTypeOptions } : {})}
+                            placeholder="Task name... (Enter to save, Esc to cancel)"
+                            onSubmit={submitGroupTask}
+                            onCancel={() => setAddingGroupKey(null)}
+                          />
+                        ) : (
+                          <button
+                            type="button"
+                            className="realm-add-task-btn"
+                            onClick={() => setAddingGroupKey(group.key)}
+                          >
+                            <Plus size={12} weight="bold" />
+                            <span>Add Task</span>
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
+            );
+          })}
+        </div>
       </div>
       <DragOverlay dropAnimation={null}>
         {activeTask ? (

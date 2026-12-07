@@ -32,6 +32,7 @@ import { useWorkbenchCalendar } from "../features/workbench/useWorkbenchCalendar
 import { useWorkbenchData } from "../features/workbench/useWorkbenchData";
 import { useWorkbenchMutations } from "../features/workbench/useWorkbenchMutations";
 import { useWorkbenchUrlState } from "../features/workbench/useWorkbenchUrlState";
+import { useWorkbenchViewConfigs } from "../features/workbench/useWorkbenchViewConfigs";
 import { WorkbenchBreadcrumb } from "../features/workbench/WorkbenchBreadcrumb";
 import { WorkbenchBulkBar } from "../features/workbench/WorkbenchBulkBar";
 import { WorkbenchContent } from "../features/workbench/WorkbenchContent";
@@ -102,8 +103,10 @@ export function WorkbenchPage({
     showArchived,
     setShowArchived,
     dimUnavailable,
+    setDimUnavailable,
     toggleDimUnavailable,
     showNotes,
+    setShowNotes,
     toggleShowNotes,
     subtasksDisplayMode,
     setSubtasksDisplayMode,
@@ -269,6 +272,35 @@ export function WorkbenchPage({
     setViewMode,
     setFocusedTaskId,
     setErrorMsg,
+  });
+
+  const {
+    isDirty: isViewDirty,
+    autosave: autosaveView,
+    saveCurrentView,
+    toggleAutosave: toggleAutosaveView,
+    revertCurrentView,
+  } = useWorkbenchViewConfigs({
+    client,
+    auth,
+    activeDomain,
+    activePerspectiveId,
+    selectedContextId,
+    activeKind,
+    viewMode,
+    setViewMode,
+    groupBy,
+    setGroupBy,
+    visibility,
+    setVisibility,
+    subtasksDisplayMode,
+    setSubtasksDisplayMode,
+    showArchived,
+    setShowArchived,
+    dimUnavailable,
+    setDimUnavailable,
+    showNotes,
+    setShowNotes,
   });
 
   const viewOptions =
@@ -699,6 +731,11 @@ export function WorkbenchPage({
               onToggleDimUnavailable={toggleDimUnavailable}
               showNotes={showNotes}
               onToggleShowNotes={toggleShowNotes}
+              isViewDirty={isViewDirty}
+              autosaveView={autosaveView}
+              onSaveView={saveCurrentView}
+              onToggleAutosaveView={toggleAutosaveView}
+              onRevertView={revertCurrentView}
               newLabel={
                 activeKind === "task"
                   ? "Add Task"

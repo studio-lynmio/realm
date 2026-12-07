@@ -1,7 +1,9 @@
 import { Button, Dropdown } from "antd";
+import { useEffect } from "react";
 import {
   IconCalendar,
   IconCheck,
+  IconChevronDown,
   IconFilter,
   IconGrid,
   IconGroup,
@@ -40,6 +42,11 @@ export interface ViewTopBarProps {
   onToggleDimUnavailable?: () => void;
   showNotes?: boolean;
   onToggleShowNotes?: () => void;
+  isViewDirty?: boolean;
+  autosaveView?: boolean;
+  onSaveView?: () => void;
+  onToggleAutosaveView?: () => void;
+  onRevertView?: () => void;
   newLabel?: string;
   onClickNew: () => void;
 }
@@ -79,16 +86,44 @@ export function ViewTopBar({
   onToggleDimUnavailable,
   showNotes = true,
   onToggleShowNotes,
+  isViewDirty = false,
+  autosaveView = false,
+  onSaveView,
+  onToggleAutosaveView,
+  onRevertView,
   newLabel = "New",
   onClickNew,
 }: ViewTopBarProps) {
+  useEffect(() => {
+    if (!isViewDirty || autosaveView || !onSaveView) {
+      return;
+    }
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+        const active = document.activeElement;
+        if (
+          active &&
+          (active.tagName === "INPUT" ||
+            active.tagName === "TEXTAREA" ||
+            active.getAttribute("contenteditable") === "true")
+        ) {
+          return;
+        }
+        e.preventDefault();
+        onSaveView();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [autosaveView, isViewDirty, onSaveView]);
+
   const currentGroupLabel =
     groupByOptions.find((o) => o.value === groupBy)?.label ?? groupBy;
   const currentVisibilityLabel =
     visibilityOptions.find((o) => o.value === visibility)?.label ?? visibility;
 
   return (
-    <header style={{ marginBottom: 12 }}>
+    <header style={{ marginBottom: 2 }}>
       {/* Tier 1: View Switcher Bar */}
       <div
         role="tablist"
@@ -122,7 +157,7 @@ export function ViewTopBar({
       {/* Tier 2: View Controls Bar */}
       <div
         style={{
-          height: 40,
+          height: 36,
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
@@ -262,6 +297,28 @@ export function ViewTopBar({
                         },
                       ]
                     : []),
+                  ...(onToggleAutosaveView
+                    ? [
+                        { type: "divider" as const },
+                        {
+                          key: "toggle-autosave",
+                          label: (
+                            <span
+                              style={{
+                                display: "inline-flex",
+                                alignItems: "center",
+                                justifyContent: "space-between",
+                                gap: 16,
+                                width: "100%",
+                              }}
+                            >
+                              <span>Autosave view</span>
+                              {autosaveView && <IconCheck size={12} />}
+                            </span>
+                          ),
+                        },
+                      ]
+                    : []),
                 ],
                 onClick: ({ key }) => {
                   if (key === "toggle-archived") {
@@ -270,6 +327,8 @@ export function ViewTopBar({
                     onToggleDimUnavailable?.();
                   } else if (key === "toggle-show-notes") {
                     onToggleShowNotes?.();
+                  } else if (key === "toggle-autosave") {
+                    onToggleAutosaveView?.();
                   } else {
                     onChangeVisibility(key);
                   }
@@ -328,12 +387,36 @@ export function ViewTopBar({
                       </span>
                     ),
                   },
+                  ...(onToggleAutosaveView
+                    ? [
+                        { type: "divider" as const },
+                        {
+                          key: "toggle-autosave",
+                          label: (
+                            <span
+                              style={{
+                                display: "inline-flex",
+                                alignItems: "center",
+                                justifyContent: "space-between",
+                                gap: 16,
+                                width: "100%",
+                              }}
+                            >
+                              <span>Autosave view</span>
+                              {autosaveView && <IconCheck size={12} />}
+                            </span>
+                          ),
+                        },
+                      ]
+                    : []),
                 ],
                 onClick: ({ key }) => {
                   if (key === "toggle-closed") {
                     onToggleShowClosed();
                   } else if (key === "toggle-archived") {
                     onToggleShowArchived();
+                  } else if (key === "toggle-autosave") {
+                    onToggleAutosaveView?.();
                   }
                 },
               }}
@@ -354,6 +437,115 @@ export function ViewTopBar({
                 </span>
               </button>
             </Dropdown>
+          )}
+
+          {isViewDirty && !autosaveView && onSaveView && (
+            <div
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                borderRadius: 6,
+                border: "1px solid rgba(255, 239, 117, 0.32)",
+                backgroundColor: "rgba(255, 239, 117, 0.08)",
+                overflow: "hidden",
+              }}
+            >
+              <button
+                type="button"
+                onClick={onSaveView}
+                style={{
+                  border: "none",
+                  background: "transparent",
+                  color: "var(--accent-yellow)",
+                  fontSize: "var(--fs-pill)",
+                  fontWeight: 500,
+                  lineHeight: "24px",
+                  padding: "0 8px",
+                  cursor: "pointer",
+                }}
+              >
+                Save view
+              </button>
+              <Dropdown
+                trigger={["click"]}
+                menu={{
+                  items: [
+                    {
+                      key: "save",
+                      label: (
+                        <span
+                          style={{
+                            display: "inline-flex",
+                            alignItems: "center",
+                            justifyContent: "space-between",
+                            gap: 16,
+                            width: "100%",
+                          }}
+                        >
+                          <span>Save view</span>
+                          <span
+                            style={{
+                              fontSize: "var(--fs-meta)",
+                              color: "var(--text-4)",
+                            }}
+                          >
+                            ⌘↵
+                          </span>
+                        </span>
+                      ),
+                    },
+                    ...(onToggleAutosaveView
+                      ? [
+                          {
+                            key: "autosave",
+                            label: autosaveView
+                              ? "Disable Autosave"
+                              : "Enable Autosave",
+                          },
+                        ]
+                      : []),
+                    ...(onRevertView
+                      ? [
+                          { type: "divider" as const },
+                          {
+                            key: "revert",
+                            label: "Revert changes",
+                          },
+                        ]
+                      : []),
+                  ],
+                  onClick: ({ key }) => {
+                    if (key === "save") {
+                      onSaveView();
+                    } else if (key === "autosave") {
+                      onToggleAutosaveView?.();
+                    } else if (key === "revert") {
+                      onRevertView?.();
+                    }
+                  },
+                }}
+              >
+                <button
+                  type="button"
+                  aria-label="Save view options"
+                  style={{
+                    border: "none",
+                    borderLeft: "1px solid rgba(255, 239, 117, 0.22)",
+                    background: "transparent",
+                    color: "var(--accent-yellow)",
+                    height: 24,
+                    width: 22,
+                    display: "inline-flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    cursor: "pointer",
+                    padding: 0,
+                  }}
+                >
+                  <IconChevronDown size={11} />
+                </button>
+              </Dropdown>
+            </div>
           )}
 
           <Button
