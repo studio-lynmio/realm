@@ -3,6 +3,7 @@ import {
   ArrowsLeftRight,
   CaretDoubleLeft,
   CaretDoubleRight,
+  Check,
   CopySimple,
   DotsThree,
   Flag,
@@ -56,6 +57,7 @@ import {
   formatPriorityLabel,
   PRIORITY_FLAG_COLORS,
   REALM_PALETTE,
+  STATUS_ICON_COLORS,
   STATUS_LABELS,
 } from "../ui/theme";
 
@@ -307,10 +309,15 @@ export function EntityDetailView({
   const editable = canEditEntity(transitionCtx);
   const nextStatuses = getAllowedNextStatuses(transitionCtx);
 
+  const allSelectableStatuses =
+    nextStatuses.length > 0
+      ? Array.from(new Set([entity.status, ...nextStatuses]))
+      : [];
+
   const groupedNextStatuses = STATUS_CATEGORY_ORDER.map((category) => ({
     category,
     label: STATUS_CATEGORY_LABELS[category],
-    statuses: nextStatuses.filter(
+    statuses: allSelectableStatuses.filter(
       (s) => getStatusCategory(entity.entityKind, s) === category,
     ),
   })).filter((g) => g.statuses.length > 0);
@@ -485,26 +492,86 @@ export function EntityDetailView({
       label: group.label,
       children: group.statuses.map((status) => ({
         key: status,
-        icon: <StatusIcon status={status} size={12} />,
-        label: STATUS_LABELS[status] ?? status,
-        onClick: () => void handleTransition(status),
+        disabled: status === entity.status,
+        label: (
+          <span
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 16,
+              width: "100%",
+            }}
+          >
+            <span
+              style={{ display: "inline-flex", alignItems: "center", gap: 8 }}
+            >
+              <StatusIcon
+                status={status}
+                size={13}
+                color={STATUS_ICON_COLORS[status] ?? "#8e8e8e"}
+              />
+              <span>{STATUS_LABELS[status] ?? status}</span>
+            </span>
+            {status === entity.status && (
+              <Check
+                size={12}
+                weight="bold"
+                color={REALM_PALETTE.textTertiary}
+              />
+            )}
+          </span>
+        ),
+        onClick: () => {
+          if (status !== entity.status) {
+            void handleTransition(status);
+          }
+        },
       })),
     }));
 
   const priorityMenuItems: NonNullable<MenuProps["items"]> =
-    TASK_PRIORITIES.map((p) => ({
-      key: p,
-      icon: (
-        <Flag
-          size={13}
-          weight="fill"
-          color={PRIORITY_FLAG_COLORS[p] ?? "#71717a"}
-        />
-      ),
-      label: formatPriorityLabel(p),
-      disabled: entity.entityKind === "task" && p === entity.priority,
-      onClick: () => void handlePriorityChange(p),
-    }));
+    TASK_PRIORITIES.map((p) => {
+      const isCurrent = entity.entityKind === "task" && p === entity.priority;
+      return {
+        key: p,
+        disabled: isCurrent,
+        label: (
+          <span
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 16,
+              width: "100%",
+            }}
+          >
+            <span
+              style={{ display: "inline-flex", alignItems: "center", gap: 8 }}
+            >
+              <Flag
+                size={13}
+                weight="fill"
+                color={PRIORITY_FLAG_COLORS[p] ?? "#71717a"}
+              />
+              <span>{formatPriorityLabel(p)}</span>
+            </span>
+            {isCurrent && (
+              <Check
+                size={12}
+                weight="bold"
+                color={REALM_PALETTE.textTertiary}
+              />
+            )}
+          </span>
+        ),
+        onClick: () => {
+          if (!isCurrent) {
+            void handlePriorityChange(p);
+          }
+        },
+      };
+    });
 
   const moreMenuItems: NonNullable<MenuProps["items"]> = [];
   if (onCopyLink) {

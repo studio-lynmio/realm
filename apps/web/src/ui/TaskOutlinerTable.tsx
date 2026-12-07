@@ -14,6 +14,7 @@ import {
 } from "@dnd-kit/core";
 import {
   CaretRight,
+  Check,
   DotsSixVertical,
   Flag,
   GitBranch,
@@ -46,6 +47,7 @@ import {
   PRIORITY_FLAG_COLORS,
   REALM_PALETTE,
   STATUS_COLOR_MAP,
+  STATUS_ICON_COLORS,
   STATUS_LABELS,
 } from "./theme";
 
@@ -455,14 +457,40 @@ function OutlinerGroupHeader<TTask extends OutlinerTaskItem>({
 }
 
 function buildStatusMenuItems(
+  currentStatus: string,
   nextStatuses: readonly string[],
   getStatusStage?: (status: string) => { key: string; label: string },
 ): NonNullable<MenuProps["items"]> {
+  const allStatuses = Array.from(new Set([currentStatus, ...nextStatuses]));
+  const renderStatusLabel = (status: string) => (
+    <span
+      style={{
+        display: "inline-flex",
+        alignItems: "center",
+        justifyContent: "space-between",
+        gap: 16,
+        width: "100%",
+      }}
+    >
+      <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+        <StatusIcon
+          status={status}
+          size={13}
+          color={STATUS_ICON_COLORS[status] ?? "#8e8e8e"}
+        />
+        <span>{STATUS_LABELS[status] ?? status}</span>
+      </span>
+      {status === currentStatus && (
+        <Check size={12} weight="bold" color={REALM_PALETTE.textTertiary} />
+      )}
+    </span>
+  );
+
   if (!getStatusStage) {
-    return nextStatuses.map((status) => ({
+    return allStatuses.map((status) => ({
       key: status,
-      icon: <StatusIcon status={status} size={12} />,
-      label: STATUS_LABELS[status] ?? status,
+      disabled: status === currentStatus,
+      label: renderStatusLabel(status),
     }));
   }
   const grouped = new Map<
@@ -471,12 +499,12 @@ function buildStatusMenuItems(
       label: string;
       children: Array<{
         key: string;
-        icon: React.ReactNode;
-        label: string;
+        disabled: boolean;
+        label: React.ReactNode;
       }>;
     }
   >();
-  for (const status of nextStatuses) {
+  for (const status of allStatuses) {
     const stage = getStatusStage(status);
     const existing = grouped.get(stage.key) ?? {
       label: stage.label,
@@ -484,8 +512,8 @@ function buildStatusMenuItems(
     };
     existing.children.push({
       key: status,
-      icon: <StatusIcon status={status} size={12} />,
-      label: STATUS_LABELS[status] ?? status,
+      disabled: status === currentStatus,
+      label: renderStatusLabel(status),
     });
     grouped.set(stage.key, existing);
   }
@@ -656,15 +684,51 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
           hierarchyItems.push({
             key: "status",
             label: "Status",
-            children: nextStatuses.map((status) => ({
-              key: `status:${status}`,
-              icon: <StatusIcon status={status} size={12} />,
-              label: STATUS_LABELS[status] ?? status,
-              onClick: ({ domEvent }) => {
-                domEvent.stopPropagation();
-                void onTransitionStatus(task, status);
-              },
-            })),
+            children: Array.from(new Set([task.status, ...nextStatuses])).map(
+              (status) => ({
+                key: `status:${status}`,
+                disabled: status === task.status,
+                label: (
+                  <span
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      gap: 16,
+                      width: "100%",
+                    }}
+                  >
+                    <span
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 8,
+                      }}
+                    >
+                      <StatusIcon
+                        status={status}
+                        size={13}
+                        color={STATUS_ICON_COLORS[status] ?? "#8e8e8e"}
+                      />
+                      <span>{STATUS_LABELS[status] ?? status}</span>
+                    </span>
+                    {status === task.status && (
+                      <Check
+                        size={12}
+                        weight="bold"
+                        color={REALM_PALETTE.textTertiary}
+                      />
+                    )}
+                  </span>
+                ),
+                onClick: ({ domEvent }) => {
+                  domEvent.stopPropagation();
+                  if (status !== task.status) {
+                    void onTransitionStatus(task, status);
+                  }
+                },
+              }),
+            ),
           });
         }
         hierarchyItems.push({
@@ -672,15 +736,40 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
           label: "Priority",
           children: PRIORITY_OPTIONS.map((p) => ({
             key: `priority:${p}`,
-            icon: (
-              <Flag
-                size={13}
-                weight="fill"
-                color={PRIORITY_FLAG_COLORS[p] ?? "#71717a"}
-              />
-            ),
-            label: formatPriorityLabel(p),
             disabled: p === task.priority,
+            label: (
+              <span
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: 16,
+                  width: "100%",
+                }}
+              >
+                <span
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 8,
+                  }}
+                >
+                  <Flag
+                    size={13}
+                    weight="fill"
+                    color={PRIORITY_FLAG_COLORS[p] ?? "#71717a"}
+                  />
+                  <span>{formatPriorityLabel(p)}</span>
+                </span>
+                {p === task.priority && (
+                  <Check
+                    size={12}
+                    weight="bold"
+                    color={REALM_PALETTE.textTertiary}
+                  />
+                )}
+              </span>
+            ),
             onClick: ({ domEvent }) => {
               domEvent.stopPropagation();
               if (p !== task.priority) {
@@ -997,14 +1086,20 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
           if (nextStatuses.length === 0) {
             return <StatusTag status={task.status} />;
           }
-          const menuItems = buildStatusMenuItems(nextStatuses, getStatusStage);
+          const menuItems = buildStatusMenuItems(
+            task.status,
+            nextStatuses,
+            getStatusStage,
+          );
           return (
             <Dropdown
               trigger={["click"]}
               menu={{
                 items: menuItems,
                 onClick: ({ key }) => {
-                  void onTransitionStatus(task, key);
+                  if (key !== task.status) {
+                    void onTransitionStatus(task, key);
+                  }
                 },
               }}
             >
@@ -1026,14 +1121,40 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
               menu={{
                 items: PRIORITY_OPTIONS.map((p) => ({
                   key: p,
-                  icon: (
-                    <Flag
-                      size={13}
-                      weight="fill"
-                      color={PRIORITY_FLAG_COLORS[p] ?? "#71717a"}
-                    />
+                  disabled: p === task.priority,
+                  label: (
+                    <span
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        gap: 16,
+                        width: "100%",
+                      }}
+                    >
+                      <span
+                        style={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: 8,
+                        }}
+                      >
+                        <Flag
+                          size={13}
+                          weight="fill"
+                          color={PRIORITY_FLAG_COLORS[p] ?? "#71717a"}
+                        />
+                        <span>{formatPriorityLabel(p)}</span>
+                      </span>
+                      {p === task.priority && (
+                        <Check
+                          size={12}
+                          weight="bold"
+                          color={REALM_PALETTE.textTertiary}
+                        />
+                      )}
+                    </span>
                   ),
-                  label: formatPriorityLabel(p),
                 })),
                 onClick: ({ key }) => {
                   if (key !== task.priority) {

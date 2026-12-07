@@ -31,7 +31,7 @@ export const REALM_ANTD_THEME: ThemeConfig = {
     colorBorder: "rgba(255, 255, 255, 0.08)",
     colorBorderSecondary: "rgba(255, 255, 255, 0.06)",
     colorPrimary: "#ffef75",
-    colorTextLightSolid: "#1c1c1c",
+    colorTextLightSolid: "#f5f5f5",
     colorText: "#F5F5F5",
     colorTextSecondary: "#acacac",
     colorTextTertiary: "#9f9f9f",
@@ -59,6 +59,34 @@ export const REALM_ANTD_THEME: ThemeConfig = {
     Modal: {
       contentBg: "#181818",
       headerBg: "#181818",
+    },
+    Button: {
+      primaryColor: "#1c1c1c",
+      colorPrimaryHover: "#fff49c",
+      colorPrimaryActive: "#e6d65c",
+    },
+    Tooltip: {
+      colorBgSpotlight: "#1b1b1b",
+      colorTextLightSolid: "#f5f5f5",
+      borderRadius: 4,
+    },
+    Dropdown: {
+      colorBgElevated: "#181818",
+      borderRadiusLG: 6,
+      borderRadiusSM: 4,
+      fontSize: 13,
+    },
+    Menu: {
+      colorBgElevated: "#181818",
+      borderRadiusLG: 6,
+      borderRadiusSM: 4,
+      fontSize: 13,
+    },
+    Select: {
+      colorBgElevated: "#181818",
+      borderRadiusLG: 6,
+      borderRadiusSM: 4,
+      fontSize: 13,
     },
   },
 };
@@ -145,6 +173,27 @@ export const PRIORITY_FLAG_COLORS: Record<string, string> = {
   high: "#f59e0b",
   medium: "#38bdf8",
   low: "#71717a",
+};
+
+export const STATUS_ICON_COLORS: Record<string, string> = {
+  todo: "#8e8e8e",
+  draft: "#8e8e8e",
+  planned: "#8e8e8e",
+  in_progress: "#3b82f6",
+  active: "#3b82f6",
+  submitted: "#3b82f6",
+  in_review: "#ffef75",
+  locked: "#ffef75",
+  blocked: "#ef4444",
+  done: "#22c55e",
+  approved: "#22c55e",
+  published: "#22c55e",
+  completed: "#22c55e",
+  live: "#22c55e",
+  cancelled: "#71717a",
+  archived: "#71717a",
+  deprecated: "#71717a",
+  inactive: "#71717a",
 };
 
 export const STATUS_SOLID_STYLES: Record<string, { bg: string; fg: string }> = {
