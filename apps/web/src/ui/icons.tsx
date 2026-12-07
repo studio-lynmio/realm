@@ -13,9 +13,11 @@ import {
   FileText,
   Flag,
   Folders,
+  FunnelSimple,
   GearSix,
   GitBranch,
   Hourglass,
+  Kanban,
   Link,
   ListChecks,
   PencilSimple,
@@ -23,6 +25,8 @@ import {
   Pulse,
   SidebarSimple,
   SignOut,
+  Stack,
+  Table,
   Tag,
   Target,
   Trash,
@@ -104,3 +108,8 @@ export const IconMilestone = makeBoldIcon(Diamond, 15);
 export const IconServiceTask = makeBoldIcon(GearSix, 15);
 export const IconMarkdown = makeBoldIcon(FileText, 15);
 export const IconChevronDown = makeBoldIcon(CaretDown, 11);
+export const IconGrid = makeBoldIcon(Table, 15);
+export const IconKanban = makeBoldIcon(Kanban, 15);
+export const IconCalendar = makeBoldIcon(CalendarBlank, 15);
+export const IconGroup = makeBoldIcon(Stack, 15);
+export const IconFilter = makeBoldIcon(FunnelSimple, 15);

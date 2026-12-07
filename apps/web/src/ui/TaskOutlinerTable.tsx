@@ -140,6 +140,7 @@ export interface TaskOutlinerTableProps<
     newParentTaskId: string | null,
     sortOrder: number,
   ) => Promise<void> | void;
+  subtasksDisplayMode?: "expanded" | "collapsed";
 }
 
 type DropZone = "before" | "inside" | "after";
@@ -624,6 +625,7 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
   onTransitionStatus,
   onChangePriority,
   onMoveTask,
+  subtasksDisplayMode = "expanded",
 }: {
   nodes: readonly OutlinerTreeNode<TTask>[];
   compact: boolean;
@@ -668,9 +670,15 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
         sortOrder: number,
       ) => Promise<void> | void)
     | undefined;
+  subtasksDisplayMode?: "expanded" | "collapsed";
 }) {
   const { modal } = AntdApp.useApp();
-  const [expanded, setExpanded] = useState<ExpandedState>(true);
+  const [expanded, setExpanded] = useState<ExpandedState>(
+    subtasksDisplayMode === "collapsed" ? {} : true,
+  );
+  useEffect(() => {
+    setExpanded(subtasksDisplayMode === "collapsed" ? {} : true);
+  }, [subtasksDisplayMode]);
   const [hoveredRowId, setHoveredRowId] = useState<string | null>(null);
   const [editingRowId, setEditingRowId] = useState<string | null>(null);
   const [editingName, setEditingName] = useState("");
@@ -1543,6 +1551,7 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
   onTransitionStatus,
   onChangePriority,
   onMoveTask,
+  subtasksDisplayMode = "expanded",
 }: TaskOutlinerTableProps<TTask>) {
   const [collapsedGroups, setCollapsedGroups] = useState<
     Record<string, boolean>
@@ -1911,6 +1920,7 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
                   <OutlinerGroupTable
                     nodes={group.nodes}
                     compact={compact}
+                    subtasksDisplayMode={subtasksDisplayMode}
                     dndEnabled={Boolean(onMoveTask)}
                     dropIndicator={dropIndicator}
                     getAllowedNextStatuses={getAllowedNextStatuses}

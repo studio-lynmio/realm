@@ -2119,6 +2119,8 @@ export function EntityDetailView({
     <Modal
       open
       centered
+      transitionName=""
+      maskTransitionName=""
       width="min(1440px, calc(100vw - 80px))"
       closable={false}
       footer={null}

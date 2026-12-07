@@ -5,11 +5,8 @@ import {
   App as AntdApp,
   Button,
   Dropdown,
-  Segmented,
-  Select,
   Space,
   Spin,
-  Switch,
   Tooltip,
   Typography,
 } from "antd";
@@ -86,6 +83,7 @@ import {
   PRIORITY_FLAG_COLORS,
   STATUS_LABELS,
 } from "../ui/theme";
+import { type SubtasksDisplayMode, ViewTopBar } from "../ui/ViewTopBar";
 
 type ViewMode = "outliner" | "grid" | "kanban" | "calendar";
 
@@ -229,6 +227,8 @@ export function WorkbenchPage({
   const [showArchived, setShowArchived] = useState<boolean>(
     initialUrlState.showArchived,
   );
+  const [subtasksDisplayMode, setSubtasksDisplayMode] =
+    useState<SubtasksDisplayMode>("expanded");
   const [composerFields, setComposerFields] = useState<QuickTaskFieldKey[]>(
     () => loadQuickTaskFields(),
   );
@@ -1135,87 +1135,41 @@ export function WorkbenchPage({
         style={{
           flex: 1,
           minWidth: 0,
-          padding: 24,
+          padding: "0 24px 24px",
           backgroundColor: "#0c0c0c",
         }}
       >
-        <Space
-          wrap
-          style={{
-            width: "100%",
-            justifyContent: "space-between",
-            marginBottom: 16,
+        <ViewTopBar
+          viewMode={viewMode}
+          viewOptions={viewOptions}
+          onChangeViewMode={setViewMode}
+          showTaskControls={activeKind === "task"}
+          showOutlinerControls={
+            activeKind === "task" && viewMode === "outliner"
+          }
+          groupBy={groupBy}
+          groupByOptions={GROUP_BY_OPTIONS}
+          onChangeGroupBy={(next) => setGroupBy(next as TaskGroupBy)}
+          subtasksDisplayMode={subtasksDisplayMode}
+          onChangeSubtasksDisplayMode={setSubtasksDisplayMode}
+          visibility={visibility}
+          visibilityOptions={[
+            { label: "Available", value: "available" },
+            { label: "Remaining", value: "remaining" },
+            { label: "All", value: "all" },
+          ]}
+          onChangeVisibility={(next) =>
+            setVisibility(next as TaskVisibilityFilter)
+          }
+          showClosed={showClosed}
+          onToggleShowClosed={() => setShowClosed((prev) => !prev)}
+          showArchived={showArchived}
+          onToggleShowArchived={() => setShowArchived((prev) => !prev)}
+          onClickNew={() => {
+            setCreateParentTask(null);
+            setCreateOpen(true);
           }}
-        >
-          <Space wrap>
-            <Segmented<ViewMode>
-              value={viewMode}
-              options={viewOptions}
-              onChange={setViewMode}
-            />
-            {activeKind === "task" && viewMode === "outliner" && (
-              <Select<TaskGroupBy>
-                aria-label="Group by"
-                size="small"
-                value={groupBy}
-                options={GROUP_BY_OPTIONS}
-                onChange={setGroupBy}
-                style={{ width: 135 }}
-              />
-            )}
-            {activeKind === "task" ? (
-              <Segmented<TaskVisibilityFilter>
-                aria-label="Task visibility"
-                value={visibility}
-                options={[
-                  { label: "Available", value: "available" },
-                  { label: "Remaining", value: "remaining" },
-                  { label: "All", value: "all" },
-                ]}
-                onChange={setVisibility}
-              />
-            ) : (
-              <Space size={6}>
-                <Switch
-                  size="small"
-                  aria-label="Show Closed"
-                  checked={showClosed}
-                  onChange={setShowClosed}
-                />
-                <Typography.Text
-                  type="secondary"
-                  style={{ fontSize: "var(--fs-pill)" }}
-                >
-                  Show Closed
-                </Typography.Text>
-              </Space>
-            )}
-            <Space size={6}>
-              <Switch
-                size="small"
-                aria-label="Show Archived"
-                checked={showArchived}
-                onChange={setShowArchived}
-              />
-              <Typography.Text
-                type="secondary"
-                style={{ fontSize: "var(--fs-pill)" }}
-              >
-                Show Archived
-              </Typography.Text>
-            </Space>
-          </Space>
-
-          <Button
-            type="primary"
-            onClick={() => {
-              setCreateParentTask(null);
-              setCreateOpen(true);
-            }}
-          >
-            New
-          </Button>
-        </Space>
+        />
 
         {activeKind === "task" && viewMode === "outliner" && focusedTaskId && (
           <nav
@@ -1312,6 +1266,7 @@ export function WorkbenchPage({
               groups={taskTreeGroups}
               showGroupHeaders={groupBy !== "none"}
               groupByMode={groupBy}
+              subtasksDisplayMode={subtasksDisplayMode}
               rootTaskId={focusedTaskId}
               getAllowedNextStatuses={(task) =>
                 getAllowedNextStatuses({

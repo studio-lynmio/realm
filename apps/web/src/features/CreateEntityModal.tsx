@@ -134,6 +134,8 @@ export function CreateEntityModal({
   return (
     <Modal
       open={open}
+      transitionName=""
+      maskTransitionName=""
       title={modalTitle}
       okText="Create"
       cancelText="Cancel"

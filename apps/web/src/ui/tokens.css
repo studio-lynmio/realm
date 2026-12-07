@@ -434,6 +434,81 @@
   color: #ffffff;
 }
 
+.realm-view-tab {
+  position: relative;
+  height: 44px;
+  padding: 0 4px;
+  border: none;
+  background: transparent;
+  color: var(--text-3);
+  font-family: var(--font-sans);
+  font-size: var(--fs-control);
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: color 0.12s ease;
+  white-space: nowrap;
+}
+
+.realm-view-tab:hover {
+  color: var(--text-1);
+}
+
+.realm-view-tab--active {
+  color: var(--text-1);
+}
+
+.realm-view-tab--active::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background-color: var(--accent-yellow);
+  border-radius: 2px 2px 0 0;
+}
+
+.realm-control-pill {
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.03);
+  font-family: var(--font-sans);
+  font-size: var(--fs-pill);
+  font-weight: 500;
+  color: var(--text-2);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background-color 0.12s ease,
+    border-color 0.12s ease,
+    color 0.12s ease;
+}
+
+.realm-control-pill:hover {
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--text-1);
+}
+
+.realm-control-pill--active {
+  border-color: rgba(255, 239, 117, 0.35);
+  background: rgba(255, 239, 117, 0.08);
+  color: var(--accent-yellow);
+}
+
+.realm-control-pill--active:hover {
+  border-color: rgba(255, 239, 117, 0.5);
+  background: rgba(255, 239, 117, 0.12);
+  color: var(--accent-yellow);
+}
+
 .ant-dropdown .ant-dropdown-menu .ant-dropdown-menu-item:hover,
 .ant-dropdown .ant-dropdown-menu .ant-dropdown-menu-submenu-title:hover {
   background-color: rgba(255, 255, 255, 0.06);
