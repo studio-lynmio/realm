@@ -1257,7 +1257,7 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
                     <>
                       {deps.waitingOn.length > 0 && (
                         <Tooltip
-                          title={`Waiting on: ${deps.waitingOn.join(", ")}`}
+                          title={`Blocked by: ${deps.waitingOn.join(", ")}`}
                           placement="top"
                         >
                           <span

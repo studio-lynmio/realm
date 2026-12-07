@@ -200,7 +200,7 @@ export function EntityRelationsSection({
           value={depDirection}
           onChange={setDepDirection}
           options={[
-            { value: "waiting_on", label: "Waiting on (Blocked by)" },
+            { value: "waiting_on", label: "Blocked by" },
             { value: "blocking", label: "Blocking" },
           ]}
         />
@@ -474,7 +474,7 @@ export function EntityRelationsSection({
               {relationsTab === "dependencies" ? (
                 <>
                   {waitingOnRels.map((rel) =>
-                    renderRelationRow(rel.id, rel.targetId, "Waiting on"),
+                    renderRelationRow(rel.id, rel.targetId, "Blocked by"),
                   )}
                   {blocksRels.map((rel) =>
                     renderRelationRow(rel.id, rel.sourceId, "Blocks"),

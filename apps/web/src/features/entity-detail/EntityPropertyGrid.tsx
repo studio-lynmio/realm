@@ -315,7 +315,7 @@ export function EntityPropertyGrid({
                 >
                   <IconWaitingOn size={15} />
                 </span>
-                <span>Waiting on</span>
+                <span>Blocked by</span>
               </span>
               <div
                 style={{
