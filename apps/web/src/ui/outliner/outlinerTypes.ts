@@ -1,0 +1,162 @@
+import type { InlineTaskDraft } from "../InlineTaskComposer";
+import type { SchedulePatch } from "../SchedulePopover";
+
+export interface OutlinerTaskItem {
+  id: string;
+  code: string;
+  name: string;
+  status: string;
+  priority: string;
+  sortOrder?: number;
+  archivedAt?: string | null;
+  deferUntil?: string | null;
+  plannedAt?: string | null;
+  dueAt?: string | null;
+  estimatedHours?: number | null;
+}
+
+export interface OutlinerTreeNode<
+  TTask extends OutlinerTaskItem = OutlinerTaskItem,
+> {
+  task: TTask;
+  depth: number;
+  totalDescendants: number;
+  doneDescendants: number;
+  subRows?: OutlinerTreeNode<TTask>[];
+}
+
+export interface OutlinerGroup<
+  TTask extends OutlinerTaskItem = OutlinerTaskItem,
+> {
+  key: string;
+  label: string;
+  nodes: OutlinerTreeNode<TTask>[];
+}
+
+export interface TaskOutlinerTableProps<
+  TTask extends OutlinerTaskItem = OutlinerTaskItem,
+> {
+  groups: readonly OutlinerGroup<TTask>[];
+  showGroupHeaders?: boolean;
+  groupByMode?: "status" | "stage" | "priority" | "none";
+  compact?: boolean;
+  rootTaskId?: string | null;
+  getAllowedNextStatuses?: (task: TTask) => readonly string[];
+  getStatusStage?: (status: string) => { key: string; label: string };
+  getTaskAvailability?: (
+    task: TTask,
+  ) => "available" | "deferred" | "blocked" | "paused" | "closed";
+  getTaskDependencies?: (task: TTask) => {
+    waitingOn: string[];
+    blocking: string[];
+  };
+  isDescendant?: (ancestorId: string, candidateId: string) => boolean;
+  composerVisibleFields?: readonly string[];
+  composerFieldOptions?: ReadonlyArray<{ key: string; label: string }>;
+  onChangeComposerFields?: (keys: string[]) => void;
+  taskTypeOptions?: readonly string[];
+  onOpenDetail: (task: TTask) => void;
+  onFocusTask: (task: TTask) => void;
+  onCopyLink?: (task: TTask) => void;
+  onCopyMarkdownLink?: (task: TTask) => void;
+  onCopyCode?: (task: TTask) => void;
+  onOpenInNewTab?: (task: TTask) => void;
+  onOpenInDrawer?: (task: TTask) => void;
+  onToggleArchive?: (task: TTask) => Promise<void> | void;
+  onDeleteTask?: (task: TTask) => Promise<void> | void;
+  selectedTaskIds?: ReadonlySet<string>;
+  onToggleSelectTask?: (task: TTask) => void;
+  onRenameTask: (task: TTask, nextName: string) => Promise<void> | void;
+  onCreateSubtask: (
+    parentTask: TTask,
+    title: string,
+    draft?: InlineTaskDraft,
+  ) => Promise<void> | void;
+  onCreateTaskInGroup?: (
+    groupKey: string,
+    title: string,
+    draft?: InlineTaskDraft,
+  ) => Promise<void> | void;
+  onTransitionStatus: (task: TTask, toStatus: string) => Promise<void> | void;
+  onChangePriority: (task: TTask, priority: string) => Promise<void> | void;
+  onUpdateSchedule?: (
+    task: TTask,
+    patch: SchedulePatch,
+  ) => Promise<void> | void;
+  onMoveTask?: (
+    taskId: string,
+    newParentTaskId: string | null,
+    sortOrder: number,
+  ) => Promise<void> | void;
+  subtasksDisplayMode?: "expanded" | "collapsed";
+  dimUnavailable?: boolean;
+}
+
+export type DropZone = "before" | "inside" | "after";
+
+export interface DropIndicator {
+  targetTaskId: string;
+  zone: DropZone;
+}
+
+export interface TaskPlacement<TTask extends OutlinerTaskItem> {
+  task: TTask;
+  parentId: string | null;
+  prevOrder: number | null;
+  nextOrder: number | null;
+  lastChildOrder: number | null;
+}
+
+export const PRIORITY_OPTIONS = [
+  "urgent",
+  "high",
+  "medium",
+  "low",
+  "none",
+] as const;
+
+export function computeDropSortOrder(
+  prevOrder: number | null,
+  nextOrder: number | null,
+): number {
+  if (prevOrder !== null && nextOrder !== null) {
+    return (prevOrder + nextOrder) / 2;
+  }
+  if (prevOrder !== null) {
+    return prevOrder + 1000;
+  }
+  if (nextOrder !== null) {
+    return nextOrder - 1000;
+  }
+  return 1000;
+}
+
+export function buildPlacementMap<TTask extends OutlinerTaskItem>(
+  nodes: readonly OutlinerTreeNode<TTask>[],
+  parentId: string | null,
+  out: Map<string, TaskPlacement<TTask>>,
+): void {
+  for (let i = 0; i < nodes.length; i += 1) {
+    const node = nodes[i];
+    if (!node) {
+      continue;
+    }
+    const prevNode = i > 0 ? nodes[i - 1] : undefined;
+    const nextNode = i + 1 < nodes.length ? nodes[i + 1] : undefined;
+    const children = node.subRows ?? [];
+    const lastChild =
+      children.length > 0 ? children[children.length - 1] : undefined;
+
+    out.set(node.task.id, {
+      task: node.task,
+      parentId,
+      prevOrder: prevNode ? (prevNode.task.sortOrder ?? 1000) : null,
+      nextOrder: nextNode ? (nextNode.task.sortOrder ?? 1000) : null,
+      lastChildOrder: lastChild ? (lastChild.task.sortOrder ?? 1000) : null,
+    });
+
+    if (children.length > 0) {
+      buildPlacementMap(children, node.task.id, out);
+    }
+  }
+}
