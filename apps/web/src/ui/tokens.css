@@ -32,6 +32,12 @@
   --font-mono:
     "JetBrains Mono", "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo,
     Monaco, Consolas, monospace;
+  --fs-title: 26px;
+  --fs-section: 15px;
+  --fs-body: 15px;
+  --fs-control: 14px;
+  --fs-pill: 13px;
+  --fs-meta: 12px;
 
   /* Sharp Radii (aligned with lynmio-www) */
   --radius-badge: 4px;
@@ -87,7 +93,7 @@
   border: 1px solid rgba(255, 255, 255, 0.1);
   background-color: rgba(255, 255, 255, 0.04);
   color: var(--text-3);
-  font-size: 13px;
+  font-size: var(--fs-pill);
   font-weight: 500;
   line-height: 18px;
   font-family: var(--font-mono);
@@ -128,7 +134,7 @@
   background: transparent;
   padding: 2px 6px;
   border-radius: 4px;
-  font-size: 12.5px;
+  font-size: var(--fs-pill);
   color: var(--text-3);
   cursor: pointer;
   line-height: 18px;
@@ -213,7 +219,7 @@
 .ant-tooltip .ant-tooltip-inner {
   border: 1px solid rgba(255, 255, 255, 0.12);
   font-family: var(--font-sans);
-  font-size: 13px;
+  font-size: var(--fs-meta);
   font-weight: 500;
   padding: 5px 9px;
 }
@@ -228,11 +234,12 @@
 }
 
 .ant-dropdown .ant-dropdown-menu .ant-dropdown-menu-item,
-.ant-dropdown .ant-dropdown-menu .ant-dropdown-menu-submenu-title {
+.ant-dropdown .ant-dropdown-menu .ant-dropdown-menu-submenu-title,
+.ant-select-dropdown .ant-select-item {
   min-height: 32px;
   border-radius: var(--radius-sm);
   padding: 5px 10px;
-  font-size: 14px;
+  font-size: var(--fs-control);
   color: #dddcdc;
   display: flex;
   align-items: center;
@@ -249,7 +256,7 @@
 }
 
 .ant-dropdown .ant-dropdown-menu .ant-dropdown-menu-item-group-title {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   font-weight: 500;
   color: #808080;
   padding: 6px 10px 4px;

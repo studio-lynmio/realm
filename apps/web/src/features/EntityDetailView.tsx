@@ -678,7 +678,7 @@ export function EntityDetailView({
                     style={{
                       color: "var(--text-5)",
                       opacity: 0.6,
-                      fontSize: 12.5,
+                      fontSize: "var(--fs-pill)",
                       padding: "0 2px",
                     }}
                   >
@@ -696,7 +696,9 @@ export function EntityDetailView({
             ))}
           </nav>
         ) : (
-          <Typography.Text style={{ fontSize: 12.5, color: "var(--text-3)" }}>
+          <Typography.Text
+            style={{ fontSize: "var(--fs-pill)", color: "var(--text-3)" }}
+          >
             {entity.entityKind === "task"
               ? "Tasks"
               : entity.entityKind === "asset"
@@ -987,9 +989,9 @@ export function EntityDetailView({
           onBlur={() => void handleAutoSaveName()}
           onPressEnter={() => void handleAutoSaveName()}
           style={{
-            fontSize: 26,
+            fontSize: "var(--fs-title)",
             fontWeight: 700,
-            color: REALM_PALETTE.textPrimary,
+            color: "var(--text-1)",
             padding: "2px 0",
             marginBottom: 10,
           }}
@@ -1000,13 +1002,15 @@ export function EntityDetailView({
           style={{
             display: "grid",
             gridTemplateColumns: "80px minmax(0, 1fr) 80px minmax(0, 1fr)",
-            gap: "8px 12px",
+            maxWidth: 720,
+            rowGap: 10,
+            columnGap: 24,
             alignItems: "center",
             padding: "8px 0",
             borderTop: `1px solid ${REALM_PALETTE.border}`,
             borderBottom: `1px solid ${REALM_PALETTE.border}`,
             marginBottom: 12,
-            fontSize: 14.5,
+            fontSize: "var(--fs-control)",
           }}
         >
           <span style={{ color: REALM_PALETTE.textTertiary }}>Status</span>
@@ -1058,7 +1062,7 @@ export function EntityDetailView({
           </div>
 
           <span style={{ color: REALM_PALETTE.textTertiary }}>Subtype</span>
-          <Typography.Text style={{ fontSize: 14.5 }}>
+          <Typography.Text style={{ fontSize: "var(--fs-control)" }}>
             {getEntitySubtype(entity)}
           </Typography.Text>
         </div>
@@ -1076,8 +1080,9 @@ export function EntityDetailView({
             onBlur={() => void handleAutoSaveDescription()}
             style={{
               padding: "4px 0",
-              color: REALM_PALETTE.textBody,
-              fontSize: 15,
+              color: "var(--text-2)",
+              fontSize: "var(--fs-body)",
+              lineHeight: 1.65,
             }}
           />
         </div>
@@ -1097,7 +1102,14 @@ export function EntityDetailView({
                 marginBottom: 8,
               }}
             >
-              <Typography.Text strong style={{ fontSize: 15 }}>
+              <Typography.Text
+                strong
+                style={{
+                  fontSize: "var(--fs-section)",
+                  fontWeight: 600,
+                  color: "var(--text-1)",
+                }}
+              >
                 {subtasksHeading}
               </Typography.Text>
               {onCreateSubtask && (
@@ -1208,11 +1220,21 @@ export function EntityDetailView({
             marginBottom: 14,
           }}
         >
-          <Typography.Text strong style={{ fontSize: 14 }}>
+          <Typography.Text
+            strong
+            style={{
+              fontSize: "var(--fs-section)",
+              fontWeight: 600,
+              color: "var(--text-1)",
+            }}
+          >
             Activity
           </Typography.Text>
           <Typography.Text
-            style={{ fontSize: 12, color: REALM_PALETTE.textTertiary }}
+            style={{
+              fontSize: "var(--fs-meta)",
+              color: REALM_PALETTE.textTertiary,
+            }}
           >
             Created {entity.createdAt.slice(0, 10)}
           </Typography.Text>
@@ -1220,7 +1242,10 @@ export function EntityDetailView({
 
         <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
           {provActivities.length === 0 ? (
-            <Typography.Text type="secondary" style={{ fontSize: 13 }}>
+            <Typography.Text
+              type="secondary"
+              style={{ fontSize: "var(--fs-pill)" }}
+            >
               No activity yet
             </Typography.Text>
           ) : (
@@ -1231,7 +1256,7 @@ export function EntityDetailView({
                   display: "flex",
                   alignItems: "flex-start",
                   gap: 8,
-                  fontSize: 13.5,
+                  fontSize: "var(--fs-pill)",
                 }}
               >
                 <span
@@ -1257,7 +1282,7 @@ export function EntityDetailView({
                   </div>
                   <div
                     style={{
-                      fontSize: 11,
+                      fontSize: "var(--fs-meta)",
                       color: REALM_PALETTE.textMuted,
                       marginTop: 2,
                     }}
@@ -1280,11 +1305,21 @@ export function EntityDetailView({
             marginBottom: 14,
           }}
         >
-          <Typography.Text strong style={{ fontSize: 13 }}>
+          <Typography.Text
+            strong
+            style={{
+              fontSize: "var(--fs-section)",
+              fontWeight: 600,
+              color: "var(--text-1)",
+            }}
+          >
             Relationships
           </Typography.Text>
           <Typography.Text
-            style={{ fontSize: 11, color: REALM_PALETTE.textTertiary }}
+            style={{
+              fontSize: "var(--fs-meta)",
+              color: REALM_PALETTE.textTertiary,
+            }}
           >
             {entityRelationships.length}
           </Typography.Text>
@@ -1292,7 +1327,10 @@ export function EntityDetailView({
 
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
           {entityRelationships.length === 0 ? (
-            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+            <Typography.Text
+              type="secondary"
+              style={{ fontSize: "var(--fs-pill)" }}
+            >
               No relationships yet
             </Typography.Text>
           ) : (
@@ -1318,7 +1356,7 @@ export function EntityDetailView({
                   <span
                     style={{
                       color: REALM_PALETTE.textBody,
-                      fontSize: 12,
+                      fontSize: "var(--fs-pill)",
                       overflow: "hidden",
                       textOverflow: "ellipsis",
                       whiteSpace: "nowrap",
@@ -1330,7 +1368,7 @@ export function EntityDetailView({
                   <Tag
                     style={{
                       margin: 0,
-                      fontSize: 10,
+                      fontSize: "var(--fs-meta)",
                       borderRadius: 4,
                       fontFamily: "var(--font-mono)",
                       flexShrink: 0,

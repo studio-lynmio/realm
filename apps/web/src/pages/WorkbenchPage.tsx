@@ -960,7 +960,10 @@ export function WorkbenchPage({
                 checked={showClosed}
                 onChange={setShowClosed}
               />
-              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+              <Typography.Text
+                type="secondary"
+                style={{ fontSize: "var(--fs-pill)" }}
+              >
                 Show Closed
               </Typography.Text>
             </Space>
@@ -971,7 +974,10 @@ export function WorkbenchPage({
                 checked={showArchived}
                 onChange={setShowArchived}
               />
-              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+              <Typography.Text
+                type="secondary"
+                style={{ fontSize: "var(--fs-pill)" }}
+              >
                 Show Archived
               </Typography.Text>
             </Space>
@@ -1185,7 +1191,7 @@ export function WorkbenchPage({
           >
             <Typography.Text
               strong
-              style={{ fontSize: 12, color: "var(--text-1)" }}
+              style={{ fontSize: "var(--fs-pill)", color: "var(--text-1)" }}
             >
               {selectedTaskIds.size} selected
             </Typography.Text>

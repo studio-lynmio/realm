@@ -400,7 +400,10 @@ function OutlinerGroupHeader<TTask extends OutlinerTaskItem>({
           </Tag>
         )}
         <Typography.Text
-          style={{ fontSize: 12, color: REALM_PALETTE.textTertiary }}
+          style={{
+            fontSize: "var(--fs-meta)",
+            color: REALM_PALETTE.textTertiary,
+          }}
         >
           {group.nodes.length}
         </Typography.Text>
@@ -845,7 +848,7 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
                 position: "relative",
                 display: "flex",
                 alignItems: "center",
-                minHeight: compact ? 32 : 36,
+                minHeight: compact ? 34 : 38,
               }}
             >
               {gutterWidth > 0 && (
@@ -939,7 +942,7 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
                     display: "inline-flex",
                     alignItems: "center",
                     justifyContent: "center",
-                    fontSize: 11,
+                    fontSize: "var(--fs-meta)",
                     flexShrink: 0,
                   }}
                 >
@@ -1012,7 +1015,7 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
                       cursor: "pointer",
                       padding: 0,
                       textAlign: "left",
-                      fontSize: 15,
+                      fontSize: "var(--fs-body)",
                       fontWeight: 500,
                       overflow: "hidden",
                       textOverflow: "ellipsis",
@@ -1029,7 +1032,7 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
                       display: "inline-flex",
                       alignItems: "center",
                       gap: 3,
-                      fontSize: 12,
+                      fontSize: "var(--fs-meta)",
                       color: "var(--text-4)",
                       flexShrink: 0,
                     }}
@@ -1280,8 +1283,8 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
             key={headerGroup.id}
             style={{
               borderBottom: `1px solid ${REALM_PALETTE.border}`,
-              color: REALM_PALETTE.textTertiary,
-              fontSize: 13,
+              color: "var(--text-4)",
+              fontSize: "var(--fs-pill)",
               fontWeight: 500,
               textAlign: "left",
             }}
@@ -1362,7 +1365,7 @@ const actionBtnStyle: React.CSSProperties = {
   display: "inline-flex",
   alignItems: "center",
   justifyContent: "center",
-  fontSize: 12,
+  fontSize: "var(--fs-meta)",
   lineHeight: 1,
   padding: 0,
 };
@@ -1765,7 +1768,7 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
                             color: REALM_PALETTE.textMuted,
                             cursor: "pointer",
                             padding: "2px 4px",
-                            fontSize: 12,
+                            fontSize: "var(--fs-pill)",
                             display: "inline-flex",
                             alignItems: "center",
                             gap: 6,
@@ -1795,7 +1798,7 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
               backgroundColor: REALM_PALETTE.bgElevated,
               border: `1px solid ${REALM_PALETTE.accent}`,
               color: REALM_PALETTE.textPrimary,
-              fontSize: 12,
+              fontSize: "var(--fs-pill)",
               display: "inline-flex",
               alignItems: "center",
               gap: 8,
@@ -1809,7 +1812,7 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
               <Tag
                 style={{
                   margin: 0,
-                  fontSize: 11,
+                  fontSize: "var(--fs-meta)",
                   backgroundColor: REALM_PALETTE.accentSubtle,
                   color: REALM_PALETTE.accent,
                   borderColor: REALM_PALETTE.accent,

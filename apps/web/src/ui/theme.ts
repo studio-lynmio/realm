@@ -30,7 +30,7 @@ export const REALM_PALETTE = {
 export const REALM_ANTD_THEME: ThemeConfig = {
   algorithm: [theme.darkAlgorithm],
   token: {
-    fontSize: 15,
+    fontSize: 14,
     colorBgBase: "#0c0c0c",
     colorBgContainer: "#181818",
     colorBgElevated: "#222222",
@@ -80,19 +80,19 @@ export const REALM_ANTD_THEME: ThemeConfig = {
       colorBgElevated: "#181818",
       borderRadiusLG: 6,
       borderRadiusSM: 4,
-      fontSize: 13,
+      fontSize: 14,
     },
     Menu: {
       colorBgElevated: "#181818",
       borderRadiusLG: 6,
       borderRadiusSM: 4,
-      fontSize: 13,
+      fontSize: 14,
     },
     Select: {
       colorBgElevated: "#181818",
       borderRadiusLG: 6,
       borderRadiusSM: 4,
-      fontSize: 13,
+      fontSize: 14,
     },
   },
 };

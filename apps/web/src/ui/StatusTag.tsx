@@ -41,7 +41,7 @@ export function StatusTag({ status }: StatusTagProps) {
         height: 26,
         padding: "0 10px",
         borderRadius: 4,
-        fontSize: 13.5,
+        fontSize: "var(--fs-pill)",
         fontWeight: 600,
         lineHeight: "26px",
         whiteSpace: "nowrap",
@@ -49,7 +49,7 @@ export function StatusTag({ status }: StatusTagProps) {
         color: palette.fg,
       }}
     >
-      <StatusIcon status={status} size={15} color="currentColor" />
+      <StatusIcon status={status} size={16} color="currentColor" />
       <span>{label}</span>
     </span>
   );
@@ -71,7 +71,7 @@ export function KindBadge({ kind }: KindBadgeProps) {
         backgroundColor: "rgba(255, 255, 255, 0.06)",
         border: "1px solid rgba(255, 255, 255, 0.12)",
         color: "var(--text-2)",
-        fontSize: 13,
+        fontSize: "var(--fs-pill)",
         fontWeight: 500,
         lineHeight: "18px",
         whiteSpace: "nowrap",
@@ -96,7 +96,7 @@ export function PriorityTag({ priority }: PriorityTagProps) {
         display: "inline-flex",
         alignItems: "center",
         gap: 6,
-        fontSize: 14,
+        fontSize: "var(--fs-control)",
         fontWeight: 500,
         color: textColor,
         whiteSpace: "nowrap",
