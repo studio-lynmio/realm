@@ -609,13 +609,17 @@ export function EntityDetailView({
             />
 
             <EntityNotesSection
+              entityId={entity.id}
               notes={entity.notes ?? ""}
               editable={editable}
-              onSaveNotes={(nextNotes) =>
-                runEntityUpdate(() =>
-                  client.setEntityNotes(entity.id, nextNotes, auth),
-                )
-              }
+              onSaveNotes={async (nextNotes) => {
+                const updated = await client.setEntityNotes(
+                  entity.id,
+                  nextNotes,
+                  auth,
+                );
+                onUpdated(updated);
+              }}
             />
 
             {editable &&
