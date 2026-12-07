@@ -10,6 +10,7 @@ import {
   Space,
   Spin,
   Switch,
+  Tooltip,
   Typography,
 } from "antd";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -48,12 +49,14 @@ import {
 } from "../features/EntityDetailView";
 import { AppSidebar, type SidebarRoleOption } from "../ui/AppSidebar";
 import { type GridColumnDef, GridView } from "../ui/GridView";
+import { IconPopOut, KIND_ICONS } from "../ui/icons";
 import {
   type KanbanCardItem,
   type KanbanColumnDef,
   KanbanView,
 } from "../ui/KanbanView";
 import { StatusIcon } from "../ui/StatusTag";
+import { StatusGlyph } from "../ui/status-glyph";
 import { TaskOutlinerTable } from "../ui/TaskOutlinerTable";
 import {
   formatPriorityLabel,
@@ -965,46 +968,70 @@ export function WorkbenchPage({
               display: "flex",
               alignItems: "center",
               flexWrap: "wrap",
-              gap: 2,
-              marginBottom: 12,
+              gap: 4,
+              padding: "6px 0 10px",
+              marginBottom: 14,
+              borderBottom: "1px solid rgba(255, 255, 255, 0.06)",
             }}
           >
             <button
               type="button"
               className="realm-breadcrumb-item"
+              style={{ fontSize: "var(--fs-body)" }}
               onClick={() => setFocusedTaskId(null)}
             >
-              All Tasks
+              <KIND_ICONS.task size={16} />
+              <span>All Tasks</span>
             </button>
-            {taskBreadcrumbs.map((crumb) => (
-              <span
-                key={crumb.id}
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: 2,
-                }}
-              >
+            {taskBreadcrumbs.map((crumb, idx) => {
+              const isLast = idx === taskBreadcrumbs.length - 1;
+              return (
                 <span
-                  aria-hidden="true"
+                  key={crumb.id}
                   style={{
-                    color: "var(--text-5)",
-                    opacity: 0.6,
-                    fontSize: "var(--fs-pill)",
-                    padding: "0 2px",
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 4,
                   }}
                 >
-                  /
+                  <span
+                    aria-hidden="true"
+                    style={{
+                      color: "var(--text-5)",
+                      opacity: 0.6,
+                      fontSize: "var(--fs-body)",
+                      padding: "0 2px",
+                    }}
+                  >
+                    /
+                  </span>
+                  <button
+                    type="button"
+                    className="realm-breadcrumb-item"
+                    style={{
+                      fontSize: "var(--fs-body)",
+                      ...(isLast
+                        ? { color: "var(--text-1)", fontWeight: 600 }
+                        : {}),
+                    }}
+                    onClick={() => setFocusedTaskId(crumb.id)}
+                  >
+                    <StatusGlyph status={crumb.status} size={15} />
+                    <span>{crumb.name}</span>
+                  </button>
                 </span>
-                <button
-                  type="button"
-                  className="realm-breadcrumb-item"
-                  onClick={() => setFocusedTaskId(crumb.id)}
-                >
-                  {crumb.name}
-                </button>
-              </span>
-            ))}
+              );
+            })}
+            <Tooltip title="Open details" placement="top">
+              <button
+                type="button"
+                aria-label="Open details"
+                className="realm-icon-btn"
+                onClick={() => setSelectedEntityId(focusedTaskId)}
+              >
+                <IconPopOut size={15} />
+              </button>
+            </Tooltip>
           </nav>
         )}
 

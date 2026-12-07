@@ -48,10 +48,12 @@
 
 .realm-cell-trigger {
   width: 100%;
+  min-height: 32px;
   display: flex;
   align-items: center;
-  padding: 2px 4px;
-  border-radius: var(--radius-sm);
+  justify-content: flex-start;
+  padding: 4px 8px;
+  border-radius: 6px;
   border: none;
   background: transparent;
   cursor: pointer;
@@ -143,10 +145,13 @@
   background: transparent;
   padding: 2px 6px;
   border-radius: 4px;
-  font-size: var(--fs-pill);
+  font-size: var(--fs-control);
   color: var(--text-3);
   cursor: pointer;
   line-height: 18px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   transition:
     background-color 0.12s ease,
     color 0.12s ease;

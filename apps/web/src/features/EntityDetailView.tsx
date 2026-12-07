@@ -51,8 +51,9 @@ import {
   type Task,
   type TaskPriority,
 } from "../domain/types";
-import { FIELD_ICONS, IconAdd, IconSubtasks } from "../ui/icons";
+import { FIELD_ICONS, IconAdd, IconSubtasks, KIND_ICONS } from "../ui/icons";
 import { KindBadge, PriorityTag, StatusIcon, StatusTag } from "../ui/StatusTag";
+import { StatusGlyph } from "../ui/status-glyph";
 import { TaskOutlinerTable } from "../ui/TaskOutlinerTable";
 import {
   formatPriorityLabel,
@@ -693,21 +694,39 @@ export function EntityDetailView({
                   className="realm-breadcrumb-item"
                   onClick={() => onSelectEntityId?.(crumb.id)}
                 >
-                  {crumb.name}
+                  <StatusGlyph status={crumb.status} size={14} />
+                  <span>{crumb.name}</span>
                 </button>
               </span>
             ))}
           </nav>
         ) : (
-          <Typography.Text
-            style={{ fontSize: "var(--fs-pill)", color: "var(--text-2)" }}
+          <span
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 6,
+              fontSize: "var(--fs-control)",
+              color: "var(--text-2)",
+            }}
           >
-            {entity.entityKind === "task"
-              ? "Tasks"
-              : entity.entityKind === "asset"
-                ? "Assets"
-                : "Contexts"}
-          </Typography.Text>
+            {entity.entityKind === "task" ? (
+              <>
+                <KIND_ICONS.task size={15} />
+                <span>Tasks</span>
+              </>
+            ) : entity.entityKind === "asset" ? (
+              <>
+                <KIND_ICONS.asset size={15} />
+                <span>Assets</span>
+              </>
+            ) : (
+              <>
+                <KIND_ICONS.context size={15} />
+                <span>Contexts</span>
+              </>
+            )}
+          </span>
         )}
 
         {entity.entityKind === "task" &&
@@ -1020,7 +1039,7 @@ export function EntityDetailView({
         <div
           style={{
             display: "grid",
-            gridTemplateColumns: "80px minmax(0, 1fr) 80px minmax(0, 1fr)",
+            gridTemplateColumns: "100px minmax(0, 1fr) 100px minmax(0, 1fr)",
             maxWidth: 720,
             rowGap: 10,
             columnGap: 24,
@@ -1054,7 +1073,6 @@ export function EntityDetailView({
                   type="button"
                   aria-label="Change status"
                   className="realm-cell-trigger"
-                  style={{ width: "auto" }}
                 >
                   <StatusTag status={entity.status} />
                 </button>
@@ -1087,7 +1105,6 @@ export function EntityDetailView({
                     type="button"
                     aria-label="Change priority"
                     className="realm-cell-trigger"
-                    style={{ width: "auto" }}
                   >
                     <PriorityTag priority={entity.priority} />
                   </button>
@@ -1113,11 +1130,20 @@ export function EntityDetailView({
             <FIELD_ICONS.subtype size={15} />
             <span>Subtype</span>
           </span>
-          <Typography.Text
-            style={{ fontSize: "var(--fs-control)", color: "var(--text-2)" }}
+          <div
+            style={{
+              minHeight: 32,
+              padding: "4px 8px",
+              display: "flex",
+              alignItems: "center",
+            }}
           >
-            {getEntitySubtype(entity)}
-          </Typography.Text>
+            <Typography.Text
+              style={{ fontSize: "var(--fs-control)", color: "var(--text-2)" }}
+            >
+              {getEntitySubtype(entity)}
+            </Typography.Text>
+          </div>
         </div>
 
         {/* Description */}
