@@ -1,0 +1,3110 @@
+"""
+A floating point number that requires more precision than IEEE 754 binary 64
+"""
+scalar BigFloat
+
+"""
+A signed eight-byte integer. The upper big integer values are greater than the
+max value for a JavaScript number. Therefore all big integers will be output as
+strings and not numbers.
+"""
+scalar BigInt
+
+"""All input for the `createAsset` mutation."""
+input CreateAssetInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  pAssetType: String
+  pCode: String
+  pContextId: UUID
+  pCustomAttrs: JSON
+  pDccSoftware: String
+  pDescription: String
+  pName: String
+  pUsdPath: String
+}
+
+"""The output of our `createAsset` mutation."""
+type CreateAssetPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+  result: V1Asset
+
+  """An edge for our `V1Asset`. May be used by Relay 1."""
+  v1AssetEdge(
+    """The method to use when ordering `V1Asset`."""
+    orderBy: [V1AssetOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): V1AssetEdge
+}
+
+"""All input for the `createContext` mutation."""
+input CreateContextInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  pCode: String
+  pContextType: String
+  pCustomAttrs: JSON
+  pFps: BigFloat
+  pFrameEnd: Int
+  pFrameStart: Int
+  pName: String
+  pParentContextId: UUID
+}
+
+"""The output of our `createContext` mutation."""
+type CreateContextPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+  result: V1Context
+
+  """An edge for our `V1Context`. May be used by Relay 1."""
+  v1ContextEdge(
+    """The method to use when ordering `V1Context`."""
+    orderBy: [V1ContextOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): V1ContextEdge
+}
+
+"""All input for the `createTask` mutation."""
+input CreateTaskInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  pAssigneeId: UUID
+  pCode: String
+  pContextId: UUID
+  pCustomAttrs: JSON
+  pDueAt: Datetime
+  pEstimatedHours: BigFloat
+  pFrameRange: String
+  pName: String
+  pPriority: String
+  pStartAt: Datetime
+  pTaskType: String
+}
+
+"""The output of our `createTask` mutation."""
+type CreateTaskPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+  result: V1Task
+
+  """An edge for our `V1Task`. May be used by Relay 1."""
+  v1TaskEdge(
+    """The method to use when ordering `V1Task`."""
+    orderBy: [V1TaskOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): V1TaskEdge
+}
+
+"""All input for the create `V1Entity` mutation."""
+input CreateV1EntityInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+
+  """The `V1Entity` to be created by this mutation."""
+  v1Entity: V1EntityInput!
+}
+
+"""The output of our create `V1Entity` mutation."""
+type CreateV1EntityPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+
+  """The `V1Entity` that was created by this mutation."""
+  v1Entity: V1Entity
+
+  """An edge for our `V1Entity`. May be used by Relay 1."""
+  v1EntityEdge(
+    """The method to use when ordering `V1Entity`."""
+    orderBy: [V1EntityOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): V1EntityEdge
+}
+
+"""All input for the create `V1ProvActivity` mutation."""
+input CreateV1ProvActivityInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+
+  """The `V1ProvActivity` to be created by this mutation."""
+  v1ProvActivity: V1ProvActivityInput!
+}
+
+"""The output of our create `V1ProvActivity` mutation."""
+type CreateV1ProvActivityPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+
+  """The `V1ProvActivity` that was created by this mutation."""
+  v1ProvActivity: V1ProvActivity
+
+  """An edge for our `V1ProvActivity`. May be used by Relay 1."""
+  v1ProvActivityEdge(
+    """The method to use when ordering `V1ProvActivity`."""
+    orderBy: [V1ProvActivityOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): V1ProvActivityEdge
+}
+
+"""All input for the create `V1Relationship` mutation."""
+input CreateV1RelationshipInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+
+  """The `V1Relationship` to be created by this mutation."""
+  v1Relationship: V1RelationshipInput!
+}
+
+"""The output of our create `V1Relationship` mutation."""
+type CreateV1RelationshipPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+
+  """The `V1Relationship` that was created by this mutation."""
+  v1Relationship: V1Relationship
+
+  """An edge for our `V1Relationship`. May be used by Relay 1."""
+  v1RelationshipEdge(
+    """The method to use when ordering `V1Relationship`."""
+    orderBy: [V1RelationshipOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): V1RelationshipEdge
+}
+
+"""All input for the create `V1SavedView` mutation."""
+input CreateV1SavedViewInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+
+  """The `V1SavedView` to be created by this mutation."""
+  v1SavedView: V1SavedViewInput!
+}
+
+"""The output of our create `V1SavedView` mutation."""
+type CreateV1SavedViewPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+
+  """The `V1SavedView` that was created by this mutation."""
+  v1SavedView: V1SavedView
+
+  """An edge for our `V1SavedView`. May be used by Relay 1."""
+  v1SavedViewEdge(
+    """The method to use when ordering `V1SavedView`."""
+    orderBy: [V1SavedViewOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): V1SavedViewEdge
+}
+
+"""A location in a connection that can be used for resuming pagination."""
+scalar Cursor
+
+"""
+A point in time as described by the [ISO
+8601](https://en.wikipedia.org/wiki/ISO_8601) and, if it has a timezone, [RFC
+3339](https://datatracker.ietf.org/doc/html/rfc3339) standards. Input values
+that do not conform to both ISO 8601 and RFC 3339 may be coerced, which may lead
+to unexpected results.
+"""
+scalar Datetime
+
+"""All input for the `deleteV1EntityById` mutation."""
+input DeleteV1EntityByIdInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+
+  """
+  The globally unique `ID` which will identify a single `V1Entity` to be deleted.
+  """
+  id: ID!
+}
+
+"""All input for the `deleteV1Entity` mutation."""
+input DeleteV1EntityInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  rowId: UUID!
+}
+
+"""The output of our delete `V1Entity` mutation."""
+type DeleteV1EntityPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+  deletedV1EntityId: ID
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+
+  """The `V1Entity` that was deleted by this mutation."""
+  v1Entity: V1Entity
+
+  """An edge for our `V1Entity`. May be used by Relay 1."""
+  v1EntityEdge(
+    """The method to use when ordering `V1Entity`."""
+    orderBy: [V1EntityOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): V1EntityEdge
+}
+
+"""All input for the `deleteV1ProvActivityById` mutation."""
+input DeleteV1ProvActivityByIdInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+
+  """
+  The globally unique `ID` which will identify a single `V1ProvActivity` to be deleted.
+  """
+  id: ID!
+}
+
+"""All input for the `deleteV1ProvActivity` mutation."""
+input DeleteV1ProvActivityInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  rowId: UUID!
+}
+
+"""The output of our delete `V1ProvActivity` mutation."""
+type DeleteV1ProvActivityPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+  deletedV1ProvActivityId: ID
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+
+  """The `V1ProvActivity` that was deleted by this mutation."""
+  v1ProvActivity: V1ProvActivity
+
+  """An edge for our `V1ProvActivity`. May be used by Relay 1."""
+  v1ProvActivityEdge(
+    """The method to use when ordering `V1ProvActivity`."""
+    orderBy: [V1ProvActivityOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): V1ProvActivityEdge
+}
+
+"""All input for the `deleteV1RelationshipById` mutation."""
+input DeleteV1RelationshipByIdInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+
+  """
+  The globally unique `ID` which will identify a single `V1Relationship` to be deleted.
+  """
+  id: ID!
+}
+
+"""All input for the `deleteV1Relationship` mutation."""
+input DeleteV1RelationshipInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  rowId: UUID!
+}
+
+"""The output of our delete `V1Relationship` mutation."""
+type DeleteV1RelationshipPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+  deletedV1RelationshipId: ID
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+
+  """The `V1Relationship` that was deleted by this mutation."""
+  v1Relationship: V1Relationship
+
+  """An edge for our `V1Relationship`. May be used by Relay 1."""
+  v1RelationshipEdge(
+    """The method to use when ordering `V1Relationship`."""
+    orderBy: [V1RelationshipOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): V1RelationshipEdge
+}
+
+"""All input for the `deleteV1SavedViewById` mutation."""
+input DeleteV1SavedViewByIdInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+
+  """
+  The globally unique `ID` which will identify a single `V1SavedView` to be deleted.
+  """
+  id: ID!
+}
+
+"""All input for the `deleteV1SavedView` mutation."""
+input DeleteV1SavedViewInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  rowId: UUID!
+}
+
+"""The output of our delete `V1SavedView` mutation."""
+type DeleteV1SavedViewPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+  deletedV1SavedViewId: ID
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+
+  """The `V1SavedView` that was deleted by this mutation."""
+  v1SavedView: V1SavedView
+
+  """An edge for our `V1SavedView`. May be used by Relay 1."""
+  v1SavedViewEdge(
+    """The method to use when ordering `V1SavedView`."""
+    orderBy: [V1SavedViewOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): V1SavedViewEdge
+}
+
+"""A connection to a list of `GetEntityNeighborhoodRecord` values."""
+type GetEntityNeighborhoodConnection {
+  """
+  A list of edges which contains the `GetEntityNeighborhoodRecord` and cursor to aid in pagination.
+  """
+  edges: [GetEntityNeighborhoodEdge]!
+
+  """A list of `GetEntityNeighborhoodRecord` objects."""
+  nodes: [GetEntityNeighborhoodRecord]!
+
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+
+  """
+  The count of *all* `GetEntityNeighborhoodRecord` you could get from the connection.
+  """
+  totalCount: Int!
+}
+
+"""A `GetEntityNeighborhoodRecord` edge in the connection."""
+type GetEntityNeighborhoodEdge {
+  """A cursor for use in pagination."""
+  cursor: Cursor
+
+  """The `GetEntityNeighborhoodRecord` at the end of the edge."""
+  node: GetEntityNeighborhoodRecord
+}
+
+type GetEntityNeighborhoodRecord {
+  code: String
+  edgeId: UUID
+  entityKind: String
+  hop: Int
+  name: String
+  nodeId: UUID
+  relationshipType: String
+  sourceId: UUID
+  status: String
+  targetId: UUID
+}
+
+"""
+Represents JSON values as specified by [ECMA-404](http://www.ecma-international.org/publications/files/ECMA-ST/ECMA-404.pdf).
+"""
+scalar JSON
+
+"""All input for the `linkEntities` mutation."""
+input LinkEntitiesInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  pMetadata: JSON
+  pRelationshipType: String
+  pSourceId: UUID
+  pTargetId: UUID
+}
+
+"""The output of our `linkEntities` mutation."""
+type LinkEntitiesPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+  result: V1Relationship
+
+  """An edge for our `V1Relationship`. May be used by Relay 1."""
+  v1RelationshipEdge(
+    """The method to use when ordering `V1Relationship`."""
+    orderBy: [V1RelationshipOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): V1RelationshipEdge
+}
+
+"""
+The root mutation type which contains root level fields which mutate data.
+"""
+type Mutation {
+  createAsset(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: CreateAssetInput!
+  ): CreateAssetPayload
+  createContext(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: CreateContextInput!
+  ): CreateContextPayload
+  createTask(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: CreateTaskInput!
+  ): CreateTaskPayload
+
+  """Creates a single `V1Entity`."""
+  createV1Entity(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: CreateV1EntityInput!
+  ): CreateV1EntityPayload
+
+  """Creates a single `V1ProvActivity`."""
+  createV1ProvActivity(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: CreateV1ProvActivityInput!
+  ): CreateV1ProvActivityPayload
+
+  """Creates a single `V1Relationship`."""
+  createV1Relationship(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: CreateV1RelationshipInput!
+  ): CreateV1RelationshipPayload
+
+  """Creates a single `V1SavedView`."""
+  createV1SavedView(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: CreateV1SavedViewInput!
+  ): CreateV1SavedViewPayload
+
+  """Deletes a single `V1Entity` using a unique key."""
+  deleteV1Entity(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: DeleteV1EntityInput!
+  ): DeleteV1EntityPayload
+
+  """Deletes a single `V1Entity` using its globally unique id."""
+  deleteV1EntityById(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: DeleteV1EntityByIdInput!
+  ): DeleteV1EntityPayload
+
+  """Deletes a single `V1ProvActivity` using a unique key."""
+  deleteV1ProvActivity(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: DeleteV1ProvActivityInput!
+  ): DeleteV1ProvActivityPayload
+
+  """Deletes a single `V1ProvActivity` using its globally unique id."""
+  deleteV1ProvActivityById(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: DeleteV1ProvActivityByIdInput!
+  ): DeleteV1ProvActivityPayload
+
+  """Deletes a single `V1Relationship` using a unique key."""
+  deleteV1Relationship(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: DeleteV1RelationshipInput!
+  ): DeleteV1RelationshipPayload
+
+  """Deletes a single `V1Relationship` using its globally unique id."""
+  deleteV1RelationshipById(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: DeleteV1RelationshipByIdInput!
+  ): DeleteV1RelationshipPayload
+
+  """Deletes a single `V1SavedView` using a unique key."""
+  deleteV1SavedView(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: DeleteV1SavedViewInput!
+  ): DeleteV1SavedViewPayload
+
+  """Deletes a single `V1SavedView` using its globally unique id."""
+  deleteV1SavedViewById(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: DeleteV1SavedViewByIdInput!
+  ): DeleteV1SavedViewPayload
+  linkEntities(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: LinkEntitiesInput!
+  ): LinkEntitiesPayload
+  transitionEntityStatus(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: TransitionEntityStatusInput!
+  ): TransitionEntityStatusPayload
+  unlinkEntities(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: UnlinkEntitiesInput!
+  ): UnlinkEntitiesPayload
+  updateAsset(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: UpdateAssetInput!
+  ): UpdateAssetPayload
+  updateContext(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: UpdateContextInput!
+  ): UpdateContextPayload
+  updateTask(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: UpdateTaskInput!
+  ): UpdateTaskPayload
+
+  """Updates a single `V1Entity` using a unique key and a patch."""
+  updateV1Entity(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: UpdateV1EntityInput!
+  ): UpdateV1EntityPayload
+
+  """Updates a single `V1Entity` using its globally unique id and a patch."""
+  updateV1EntityById(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: UpdateV1EntityByIdInput!
+  ): UpdateV1EntityPayload
+
+  """Updates a single `V1ProvActivity` using a unique key and a patch."""
+  updateV1ProvActivity(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: UpdateV1ProvActivityInput!
+  ): UpdateV1ProvActivityPayload
+
+  """
+  Updates a single `V1ProvActivity` using its globally unique id and a patch.
+  """
+  updateV1ProvActivityById(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: UpdateV1ProvActivityByIdInput!
+  ): UpdateV1ProvActivityPayload
+
+  """Updates a single `V1Relationship` using a unique key and a patch."""
+  updateV1Relationship(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: UpdateV1RelationshipInput!
+  ): UpdateV1RelationshipPayload
+
+  """
+  Updates a single `V1Relationship` using its globally unique id and a patch.
+  """
+  updateV1RelationshipById(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: UpdateV1RelationshipByIdInput!
+  ): UpdateV1RelationshipPayload
+
+  """Updates a single `V1SavedView` using a unique key and a patch."""
+  updateV1SavedView(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: UpdateV1SavedViewInput!
+  ): UpdateV1SavedViewPayload
+
+  """
+  Updates a single `V1SavedView` using its globally unique id and a patch.
+  """
+  updateV1SavedViewById(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: UpdateV1SavedViewByIdInput!
+  ): UpdateV1SavedViewPayload
+}
+
+"""An object with a globally unique `ID`."""
+interface Node {
+  """
+  A globally unique identifier. Can be used in various places throughout the system to identify this single value.
+  """
+  id: ID!
+}
+
+"""Information about pagination in a connection."""
+type PageInfo {
+  """When paginating forwards, the cursor to continue."""
+  endCursor: Cursor
+
+  """When paginating forwards, are there more items?"""
+  hasNextPage: Boolean!
+
+  """When paginating backwards, are there more items?"""
+  hasPreviousPage: Boolean!
+
+  """When paginating backwards, the cursor to continue."""
+  startCursor: Cursor
+}
+
+"""The root query type which gives access points into the data universe."""
+type Query implements Node {
+  """
+  Reads and enables pagination through a set of `GetEntityNeighborhoodRecord`.
+  """
+  getEntityNeighborhood(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+    pMaxHops: Int
+    pRelationshipTypes: [String]
+    pRootId: UUID
+  ): GetEntityNeighborhoodConnection
+
+  """
+  The root query type must be a `Node` to work well with Relay 1 mutations. This just resolves to `query`.
+  """
+  id: ID!
+
+  """Fetches an object given its globally unique `ID`."""
+  node(
+    """The globally unique `ID`."""
+    id: ID!
+  ): Node
+
+  """
+  Exposes the root query type nested one level down. This is helpful for Relay 1
+  which can only query top level fields if they are in a particular form.
+  """
+  query: Query!
+
+  """Get a single `V1Asset`."""
+  v1Asset(rowId: UUID!): V1Asset
+
+  """Reads a single `V1Asset` using its globally unique `ID`."""
+  v1AssetById(
+    """The globally unique `ID` to be used in selecting a single `V1Asset`."""
+    id: ID!
+  ): V1Asset
+
+  """Reads and enables pagination through a set of `V1Asset`."""
+  v1Assets(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """
+    A condition to be used in determining which values should be returned by the collection.
+    """
+    condition: V1AssetCondition
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `V1Asset`."""
+    orderBy: [V1AssetOrderBy!] = [PRIMARY_KEY_ASC]
+  ): V1AssetConnection
+
+  """Get a single `V1Context`."""
+  v1Context(rowId: UUID!): V1Context
+
+  """Reads a single `V1Context` using its globally unique `ID`."""
+  v1ContextById(
+    """The globally unique `ID` to be used in selecting a single `V1Context`."""
+    id: ID!
+  ): V1Context
+
+  """Reads and enables pagination through a set of `V1Context`."""
+  v1Contexts(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """
+    A condition to be used in determining which values should be returned by the collection.
+    """
+    condition: V1ContextCondition
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `V1Context`."""
+    orderBy: [V1ContextOrderBy!] = [PRIMARY_KEY_ASC]
+  ): V1ContextConnection
+
+  """Get a single `V1DistributionChannel`."""
+  v1DistributionChannel(rowId: UUID!): V1DistributionChannel
+
+  """Reads a single `V1DistributionChannel` using its globally unique `ID`."""
+  v1DistributionChannelById(
+    """
+    The globally unique `ID` to be used in selecting a single `V1DistributionChannel`.
+    """
+    id: ID!
+  ): V1DistributionChannel
+
+  """Reads and enables pagination through a set of `V1DistributionChannel`."""
+  v1DistributionChannels(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """
+    A condition to be used in determining which values should be returned by the collection.
+    """
+    condition: V1DistributionChannelCondition
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `V1DistributionChannel`."""
+    orderBy: [V1DistributionChannelOrderBy!] = [PRIMARY_KEY_ASC]
+  ): V1DistributionChannelConnection
+
+  """Reads and enables pagination through a set of `V1Entity`."""
+  v1Entities(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """
+    A condition to be used in determining which values should be returned by the collection.
+    """
+    condition: V1EntityCondition
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `V1Entity`."""
+    orderBy: [V1EntityOrderBy!] = [PRIMARY_KEY_ASC]
+  ): V1EntityConnection
+
+  """Get a single `V1Entity`."""
+  v1Entity(rowId: UUID!): V1Entity
+
+  """Reads a single `V1Entity` using its globally unique `ID`."""
+  v1EntityById(
+    """The globally unique `ID` to be used in selecting a single `V1Entity`."""
+    id: ID!
+  ): V1Entity
+
+  """Get a single `V1Participant`."""
+  v1Participant(rowId: UUID!): V1Participant
+
+  """Reads a single `V1Participant` using its globally unique `ID`."""
+  v1ParticipantById(
+    """
+    The globally unique `ID` to be used in selecting a single `V1Participant`.
+    """
+    id: ID!
+  ): V1Participant
+
+  """Reads and enables pagination through a set of `V1Participant`."""
+  v1Participants(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """
+    A condition to be used in determining which values should be returned by the collection.
+    """
+    condition: V1ParticipantCondition
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `V1Participant`."""
+    orderBy: [V1ParticipantOrderBy!] = [PRIMARY_KEY_ASC]
+  ): V1ParticipantConnection
+
+  """Reads and enables pagination through a set of `V1ProvActivity`."""
+  v1ProvActivities(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """
+    A condition to be used in determining which values should be returned by the collection.
+    """
+    condition: V1ProvActivityCondition
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `V1ProvActivity`."""
+    orderBy: [V1ProvActivityOrderBy!] = [PRIMARY_KEY_ASC]
+  ): V1ProvActivityConnection
+
+  """Get a single `V1ProvActivity`."""
+  v1ProvActivity(rowId: UUID!): V1ProvActivity
+
+  """Reads a single `V1ProvActivity` using its globally unique `ID`."""
+  v1ProvActivityById(
+    """
+    The globally unique `ID` to be used in selecting a single `V1ProvActivity`.
+    """
+    id: ID!
+  ): V1ProvActivity
+
+  """Get a single `V1Relationship`."""
+  v1Relationship(rowId: UUID!): V1Relationship
+
+  """Reads a single `V1Relationship` using its globally unique `ID`."""
+  v1RelationshipById(
+    """
+    The globally unique `ID` to be used in selecting a single `V1Relationship`.
+    """
+    id: ID!
+  ): V1Relationship
+
+  """Reads and enables pagination through a set of `V1Relationship`."""
+  v1Relationships(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """
+    A condition to be used in determining which values should be returned by the collection.
+    """
+    condition: V1RelationshipCondition
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `V1Relationship`."""
+    orderBy: [V1RelationshipOrderBy!] = [PRIMARY_KEY_ASC]
+  ): V1RelationshipConnection
+
+  """Get a single `V1SavedView`."""
+  v1SavedView(rowId: UUID!): V1SavedView
+
+  """Reads a single `V1SavedView` using its globally unique `ID`."""
+  v1SavedViewById(
+    """
+    The globally unique `ID` to be used in selecting a single `V1SavedView`.
+    """
+    id: ID!
+  ): V1SavedView
+
+  """Reads and enables pagination through a set of `V1SavedView`."""
+  v1SavedViews(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """
+    A condition to be used in determining which values should be returned by the collection.
+    """
+    condition: V1SavedViewCondition
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `V1SavedView`."""
+    orderBy: [V1SavedViewOrderBy!] = [PRIMARY_KEY_ASC]
+  ): V1SavedViewConnection
+
+  """Get a single `V1Task`."""
+  v1Task(rowId: UUID!): V1Task
+
+  """Reads a single `V1Task` using its globally unique `ID`."""
+  v1TaskById(
+    """The globally unique `ID` to be used in selecting a single `V1Task`."""
+    id: ID!
+  ): V1Task
+
+  """Reads and enables pagination through a set of `V1Task`."""
+  v1Tasks(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """
+    A condition to be used in determining which values should be returned by the collection.
+    """
+    condition: V1TaskCondition
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `V1Task`."""
+    orderBy: [V1TaskOrderBy!] = [PRIMARY_KEY_ASC]
+  ): V1TaskConnection
+}
+
+"""All input for the `transitionEntityStatus` mutation."""
+input TransitionEntityStatusInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  pEntityId: UUID
+  pReason: String
+  pToStatus: String
+}
+
+"""The output of our `transitionEntityStatus` mutation."""
+type TransitionEntityStatusPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+  result: V1Entity
+
+  """An edge for our `V1Entity`. May be used by Relay 1."""
+  v1EntityEdge(
+    """The method to use when ordering `V1Entity`."""
+    orderBy: [V1EntityOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): V1EntityEdge
+}
+
+"""
+A universally unique identifier as defined by [RFC 4122](https://tools.ietf.org/html/rfc4122).
+"""
+scalar UUID
+
+"""All input for the `unlinkEntities` mutation."""
+input UnlinkEntitiesInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  pRelationshipId: UUID
+}
+
+"""The output of our `unlinkEntities` mutation."""
+type UnlinkEntitiesPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+  result: Boolean
+}
+
+"""All input for the `updateAsset` mutation."""
+input UpdateAssetInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  pContextId: UUID
+  pCustomAttrs: JSON
+  pDccSoftware: String
+  pDescription: String
+  pId: UUID
+  pName: String
+  pUsdPath: String
+}
+
+"""The output of our `updateAsset` mutation."""
+type UpdateAssetPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+  result: V1Asset
+
+  """An edge for our `V1Asset`. May be used by Relay 1."""
+  v1AssetEdge(
+    """The method to use when ordering `V1Asset`."""
+    orderBy: [V1AssetOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): V1AssetEdge
+}
+
+"""All input for the `updateContext` mutation."""
+input UpdateContextInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  pCustomAttrs: JSON
+  pDescription: String
+  pFps: BigFloat
+  pFrameEnd: Int
+  pFrameStart: Int
+  pId: UUID
+  pName: String
+  pParentContextId: UUID
+}
+
+"""The output of our `updateContext` mutation."""
+type UpdateContextPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+  result: V1Context
+
+  """An edge for our `V1Context`. May be used by Relay 1."""
+  v1ContextEdge(
+    """The method to use when ordering `V1Context`."""
+    orderBy: [V1ContextOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): V1ContextEdge
+}
+
+"""All input for the `updateTask` mutation."""
+input UpdateTaskInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  pActualHours: BigFloat
+  pAssigneeId: UUID
+  pCustomAttrs: JSON
+  pDescription: String
+  pDueAt: Datetime
+  pEstimatedHours: BigFloat
+  pFrameRange: String
+  pId: UUID
+  pName: String
+  pPriority: String
+  pStartAt: Datetime
+}
+
+"""The output of our `updateTask` mutation."""
+type UpdateTaskPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+  result: V1Task
+
+  """An edge for our `V1Task`. May be used by Relay 1."""
+  v1TaskEdge(
+    """The method to use when ordering `V1Task`."""
+    orderBy: [V1TaskOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): V1TaskEdge
+}
+
+"""All input for the `updateV1EntityById` mutation."""
+input UpdateV1EntityByIdInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+
+  """
+  The globally unique `ID` which will identify a single `V1Entity` to be updated.
+  """
+  id: ID!
+
+  """
+  An object where the defined keys will be set on the `V1Entity` being updated.
+  """
+  patch: V1EntityPatch!
+}
+
+"""All input for the `updateV1Entity` mutation."""
+input UpdateV1EntityInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+
+  """
+  An object where the defined keys will be set on the `V1Entity` being updated.
+  """
+  patch: V1EntityPatch!
+  rowId: UUID!
+}
+
+"""The output of our update `V1Entity` mutation."""
+type UpdateV1EntityPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+
+  """The `V1Entity` that was updated by this mutation."""
+  v1Entity: V1Entity
+
+  """An edge for our `V1Entity`. May be used by Relay 1."""
+  v1EntityEdge(
+    """The method to use when ordering `V1Entity`."""
+    orderBy: [V1EntityOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): V1EntityEdge
+}
+
+"""All input for the `updateV1ProvActivityById` mutation."""
+input UpdateV1ProvActivityByIdInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+
+  """
+  The globally unique `ID` which will identify a single `V1ProvActivity` to be updated.
+  """
+  id: ID!
+
+  """
+  An object where the defined keys will be set on the `V1ProvActivity` being updated.
+  """
+  patch: V1ProvActivityPatch!
+}
+
+"""All input for the `updateV1ProvActivity` mutation."""
+input UpdateV1ProvActivityInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+
+  """
+  An object where the defined keys will be set on the `V1ProvActivity` being updated.
+  """
+  patch: V1ProvActivityPatch!
+  rowId: UUID!
+}
+
+"""The output of our update `V1ProvActivity` mutation."""
+type UpdateV1ProvActivityPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+
+  """The `V1ProvActivity` that was updated by this mutation."""
+  v1ProvActivity: V1ProvActivity
+
+  """An edge for our `V1ProvActivity`. May be used by Relay 1."""
+  v1ProvActivityEdge(
+    """The method to use when ordering `V1ProvActivity`."""
+    orderBy: [V1ProvActivityOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): V1ProvActivityEdge
+}
+
+"""All input for the `updateV1RelationshipById` mutation."""
+input UpdateV1RelationshipByIdInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+
+  """
+  The globally unique `ID` which will identify a single `V1Relationship` to be updated.
+  """
+  id: ID!
+
+  """
+  An object where the defined keys will be set on the `V1Relationship` being updated.
+  """
+  patch: V1RelationshipPatch!
+}
+
+"""All input for the `updateV1Relationship` mutation."""
+input UpdateV1RelationshipInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+
+  """
+  An object where the defined keys will be set on the `V1Relationship` being updated.
+  """
+  patch: V1RelationshipPatch!
+  rowId: UUID!
+}
+
+"""The output of our update `V1Relationship` mutation."""
+type UpdateV1RelationshipPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+
+  """The `V1Relationship` that was updated by this mutation."""
+  v1Relationship: V1Relationship
+
+  """An edge for our `V1Relationship`. May be used by Relay 1."""
+  v1RelationshipEdge(
+    """The method to use when ordering `V1Relationship`."""
+    orderBy: [V1RelationshipOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): V1RelationshipEdge
+}
+
+"""All input for the `updateV1SavedViewById` mutation."""
+input UpdateV1SavedViewByIdInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+
+  """
+  The globally unique `ID` which will identify a single `V1SavedView` to be updated.
+  """
+  id: ID!
+
+  """
+  An object where the defined keys will be set on the `V1SavedView` being updated.
+  """
+  patch: V1SavedViewPatch!
+}
+
+"""All input for the `updateV1SavedView` mutation."""
+input UpdateV1SavedViewInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+
+  """
+  An object where the defined keys will be set on the `V1SavedView` being updated.
+  """
+  patch: V1SavedViewPatch!
+  rowId: UUID!
+}
+
+"""The output of our update `V1SavedView` mutation."""
+type UpdateV1SavedViewPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+
+  """The `V1SavedView` that was updated by this mutation."""
+  v1SavedView: V1SavedView
+
+  """An edge for our `V1SavedView`. May be used by Relay 1."""
+  v1SavedViewEdge(
+    """The method to use when ordering `V1SavedView`."""
+    orderBy: [V1SavedViewOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): V1SavedViewEdge
+}
+
+type V1Asset implements Node {
+  assetType: String
+  byteSize: BigInt
+  checksumSha256: String
+  code: String
+
+  """Reads a single `V1Context` that is related to this `V1Asset`."""
+  context: V1Context
+  contextId: UUID
+  createdAt: Datetime
+  createdBy: String
+  customAttrs: JSON
+  dccSoftware: String
+  deletedAt: Datetime
+  description: String
+  entityKind: String
+
+  """
+  A globally unique identifier. Can be used in various places throughout the system to identify this single value.
+  """
+  id: ID!
+  mimeType: String
+  name: String
+  r2ObjectKey: String
+  rowId: UUID!
+  status: String
+  updatedAt: Datetime
+  usdPath: String
+  versionLabel: String
+}
+
+"""
+A condition to be used against `V1Asset` object types. All fields are tested for equality and combined with a logical ‘and.’
+"""
+input V1AssetCondition {
+  """Checks for equality with the object’s `assetType` field."""
+  assetType: String
+
+  """Checks for equality with the object’s `byteSize` field."""
+  byteSize: BigInt
+
+  """Checks for equality with the object’s `checksumSha256` field."""
+  checksumSha256: String
+
+  """Checks for equality with the object’s `code` field."""
+  code: String
+
+  """Checks for equality with the object’s `contextId` field."""
+  contextId: UUID
+
+  """Checks for equality with the object’s `createdAt` field."""
+  createdAt: Datetime
+
+  """Checks for equality with the object’s `createdBy` field."""
+  createdBy: String
+
+  """Checks for equality with the object’s `dccSoftware` field."""
+  dccSoftware: String
+
+  """Checks for equality with the object’s `deletedAt` field."""
+  deletedAt: Datetime
+
+  """Checks for equality with the object’s `description` field."""
+  description: String
+
+  """Checks for equality with the object’s `entityKind` field."""
+  entityKind: String
+
+  """Checks for equality with the object’s `mimeType` field."""
+  mimeType: String
+
+  """Checks for equality with the object’s `name` field."""
+  name: String
+
+  """Checks for equality with the object’s `r2ObjectKey` field."""
+  r2ObjectKey: String
+
+  """Checks for equality with the object’s `rowId` field."""
+  rowId: UUID
+
+  """Checks for equality with the object’s `status` field."""
+  status: String
+
+  """Checks for equality with the object’s `updatedAt` field."""
+  updatedAt: Datetime
+
+  """Checks for equality with the object’s `usdPath` field."""
+  usdPath: String
+
+  """Checks for equality with the object’s `versionLabel` field."""
+  versionLabel: String
+}
+
+"""A connection to a list of `V1Asset` values."""
+type V1AssetConnection {
+  """
+  A list of edges which contains the `V1Asset` and cursor to aid in pagination.
+  """
+  edges: [V1AssetEdge]!
+
+  """A list of `V1Asset` objects."""
+  nodes: [V1Asset]!
+
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+
+  """The count of *all* `V1Asset` you could get from the connection."""
+  totalCount: Int!
+}
+
+"""A `V1Asset` edge in the connection."""
+type V1AssetEdge {
+  """A cursor for use in pagination."""
+  cursor: Cursor
+
+  """The `V1Asset` at the end of the edge."""
+  node: V1Asset
+}
+
+"""Methods to use when ordering `V1Asset`."""
+enum V1AssetOrderBy {
+  ASSET_TYPE_ASC
+  ASSET_TYPE_DESC
+  BYTE_SIZE_ASC
+  BYTE_SIZE_DESC
+  CHECKSUM_SHA256_ASC
+  CHECKSUM_SHA256_DESC
+  CODE_ASC
+  CODE_DESC
+  CONTEXT_ID_ASC
+  CONTEXT_ID_DESC
+  CREATED_AT_ASC
+  CREATED_AT_DESC
+  CREATED_BY_ASC
+  CREATED_BY_DESC
+  DCC_SOFTWARE_ASC
+  DCC_SOFTWARE_DESC
+  DELETED_AT_ASC
+  DELETED_AT_DESC
+  DESCRIPTION_ASC
+  DESCRIPTION_DESC
+  ENTITY_KIND_ASC
+  ENTITY_KIND_DESC
+  MIME_TYPE_ASC
+  MIME_TYPE_DESC
+  NAME_ASC
+  NAME_DESC
+  NATURAL
+  PRIMARY_KEY_ASC
+  PRIMARY_KEY_DESC
+  R2_OBJECT_KEY_ASC
+  R2_OBJECT_KEY_DESC
+  ROW_ID_ASC
+  ROW_ID_DESC
+  STATUS_ASC
+  STATUS_DESC
+  UPDATED_AT_ASC
+  UPDATED_AT_DESC
+  USD_PATH_ASC
+  USD_PATH_DESC
+  VERSION_LABEL_ASC
+  VERSION_LABEL_DESC
+}
+
+type V1Context implements Node {
+  code: String
+  contextType: String
+  createdAt: Datetime
+  createdBy: String
+  customAttrs: JSON
+  deletedAt: Datetime
+  description: String
+  entityKind: String
+  fps: BigFloat
+  frameEnd: Int
+  frameStart: Int
+
+  """
+  A globally unique identifier. Can be used in various places throughout the system to identify this single value.
+  """
+  id: ID!
+  name: String
+
+  """Reads a single `V1Context` that is related to this `V1Context`."""
+  parentContext: V1Context
+  parentContextId: UUID
+  rowId: UUID!
+  status: String
+  updatedAt: Datetime
+
+  """Reads and enables pagination through a set of `V1Asset`."""
+  v1AssetsByContextId(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """
+    A condition to be used in determining which values should be returned by the collection.
+    """
+    condition: V1AssetCondition
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `V1Asset`."""
+    orderBy: [V1AssetOrderBy!] = [PRIMARY_KEY_ASC]
+  ): V1AssetConnection!
+
+  """Reads and enables pagination through a set of `V1Context`."""
+  v1ContextsByParentContextId(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """
+    A condition to be used in determining which values should be returned by the collection.
+    """
+    condition: V1ContextCondition
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `V1Context`."""
+    orderBy: [V1ContextOrderBy!] = [PRIMARY_KEY_ASC]
+  ): V1ContextConnection!
+
+  """Reads and enables pagination through a set of `V1Task`."""
+  v1TasksByContextId(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """
+    A condition to be used in determining which values should be returned by the collection.
+    """
+    condition: V1TaskCondition
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `V1Task`."""
+    orderBy: [V1TaskOrderBy!] = [PRIMARY_KEY_ASC]
+  ): V1TaskConnection!
+}
+
+"""
+A condition to be used against `V1Context` object types. All fields are tested
+for equality and combined with a logical ‘and.’
+"""
+input V1ContextCondition {
+  """Checks for equality with the object’s `code` field."""
+  code: String
+
+  """Checks for equality with the object’s `contextType` field."""
+  contextType: String
+
+  """Checks for equality with the object’s `createdAt` field."""
+  createdAt: Datetime
+
+  """Checks for equality with the object’s `createdBy` field."""
+  createdBy: String
+
+  """Checks for equality with the object’s `deletedAt` field."""
+  deletedAt: Datetime
+
+  """Checks for equality with the object’s `description` field."""
+  description: String
+
+  """Checks for equality with the object’s `entityKind` field."""
+  entityKind: String
+
+  """Checks for equality with the object’s `fps` field."""
+  fps: BigFloat
+
+  """Checks for equality with the object’s `frameEnd` field."""
+  frameEnd: Int
+
+  """Checks for equality with the object’s `frameStart` field."""
+  frameStart: Int
+
+  """Checks for equality with the object’s `name` field."""
+  name: String
+
+  """Checks for equality with the object’s `parentContextId` field."""
+  parentContextId: UUID
+
+  """Checks for equality with the object’s `rowId` field."""
+  rowId: UUID
+
+  """Checks for equality with the object’s `status` field."""
+  status: String
+
+  """Checks for equality with the object’s `updatedAt` field."""
+  updatedAt: Datetime
+}
+
+"""A connection to a list of `V1Context` values."""
+type V1ContextConnection {
+  """
+  A list of edges which contains the `V1Context` and cursor to aid in pagination.
+  """
+  edges: [V1ContextEdge]!
+
+  """A list of `V1Context` objects."""
+  nodes: [V1Context]!
+
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+
+  """The count of *all* `V1Context` you could get from the connection."""
+  totalCount: Int!
+}
+
+"""A `V1Context` edge in the connection."""
+type V1ContextEdge {
+  """A cursor for use in pagination."""
+  cursor: Cursor
+
+  """The `V1Context` at the end of the edge."""
+  node: V1Context
+}
+
+"""Methods to use when ordering `V1Context`."""
+enum V1ContextOrderBy {
+  CODE_ASC
+  CODE_DESC
+  CONTEXT_TYPE_ASC
+  CONTEXT_TYPE_DESC
+  CREATED_AT_ASC
+  CREATED_AT_DESC
+  CREATED_BY_ASC
+  CREATED_BY_DESC
+  DELETED_AT_ASC
+  DELETED_AT_DESC
+  DESCRIPTION_ASC
+  DESCRIPTION_DESC
+  ENTITY_KIND_ASC
+  ENTITY_KIND_DESC
+  FPS_ASC
+  FPS_DESC
+  FRAME_END_ASC
+  FRAME_END_DESC
+  FRAME_START_ASC
+  FRAME_START_DESC
+  NAME_ASC
+  NAME_DESC
+  NATURAL
+  PARENT_CONTEXT_ID_ASC
+  PARENT_CONTEXT_ID_DESC
+  PRIMARY_KEY_ASC
+  PRIMARY_KEY_DESC
+  ROW_ID_ASC
+  ROW_ID_DESC
+  STATUS_ASC
+  STATUS_DESC
+  UPDATED_AT_ASC
+  UPDATED_AT_DESC
+}
+
+type V1DistributionChannel implements Node {
+  channelType: String
+  channelUrl: String
+  code: String
+  createdAt: Datetime
+  createdBy: String
+  customAttrs: JSON
+  deletedAt: Datetime
+  description: String
+  entityKind: String
+
+  """
+  A globally unique identifier. Can be used in various places throughout the system to identify this single value.
+  """
+  id: ID!
+  name: String
+
+  """
+  Reads a single `V1Participant` that is related to this `V1DistributionChannel`.
+  """
+  owner: V1Participant
+  ownerId: UUID
+  platform: String
+  rowId: UUID!
+  status: String
+  targetRegion: String
+  updatedAt: Datetime
+}
+
+"""
+A condition to be used against `V1DistributionChannel` object types. All fields
+are tested for equality and combined with a logical ‘and.’
+"""
+input V1DistributionChannelCondition {
+  """Checks for equality with the object’s `channelType` field."""
+  channelType: String
+
+  """Checks for equality with the object’s `channelUrl` field."""
+  channelUrl: String
+
+  """Checks for equality with the object’s `code` field."""
+  code: String
+
+  """Checks for equality with the object’s `createdAt` field."""
+  createdAt: Datetime
+
+  """Checks for equality with the object’s `createdBy` field."""
+  createdBy: String
+
+  """Checks for equality with the object’s `deletedAt` field."""
+  deletedAt: Datetime
+
+  """Checks for equality with the object’s `description` field."""
+  description: String
+
+  """Checks for equality with the object’s `entityKind` field."""
+  entityKind: String
+
+  """Checks for equality with the object’s `name` field."""
+  name: String
+
+  """Checks for equality with the object’s `ownerId` field."""
+  ownerId: UUID
+
+  """Checks for equality with the object’s `platform` field."""
+  platform: String
+
+  """Checks for equality with the object’s `rowId` field."""
+  rowId: UUID
+
+  """Checks for equality with the object’s `status` field."""
+  status: String
+
+  """Checks for equality with the object’s `targetRegion` field."""
+  targetRegion: String
+
+  """Checks for equality with the object’s `updatedAt` field."""
+  updatedAt: Datetime
+}
+
+"""A connection to a list of `V1DistributionChannel` values."""
+type V1DistributionChannelConnection {
+  """
+  A list of edges which contains the `V1DistributionChannel` and cursor to aid in pagination.
+  """
+  edges: [V1DistributionChannelEdge]!
+
+  """A list of `V1DistributionChannel` objects."""
+  nodes: [V1DistributionChannel]!
+
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+
+  """
+  The count of *all* `V1DistributionChannel` you could get from the connection.
+  """
+  totalCount: Int!
+}
+
+"""A `V1DistributionChannel` edge in the connection."""
+type V1DistributionChannelEdge {
+  """A cursor for use in pagination."""
+  cursor: Cursor
+
+  """The `V1DistributionChannel` at the end of the edge."""
+  node: V1DistributionChannel
+}
+
+"""Methods to use when ordering `V1DistributionChannel`."""
+enum V1DistributionChannelOrderBy {
+  CHANNEL_TYPE_ASC
+  CHANNEL_TYPE_DESC
+  CHANNEL_URL_ASC
+  CHANNEL_URL_DESC
+  CODE_ASC
+  CODE_DESC
+  CREATED_AT_ASC
+  CREATED_AT_DESC
+  CREATED_BY_ASC
+  CREATED_BY_DESC
+  DELETED_AT_ASC
+  DELETED_AT_DESC
+  DESCRIPTION_ASC
+  DESCRIPTION_DESC
+  ENTITY_KIND_ASC
+  ENTITY_KIND_DESC
+  NAME_ASC
+  NAME_DESC
+  NATURAL
+  OWNER_ID_ASC
+  OWNER_ID_DESC
+  PLATFORM_ASC
+  PLATFORM_DESC
+  PRIMARY_KEY_ASC
+  PRIMARY_KEY_DESC
+  ROW_ID_ASC
+  ROW_ID_DESC
+  STATUS_ASC
+  STATUS_DESC
+  TARGET_REGION_ASC
+  TARGET_REGION_DESC
+  UPDATED_AT_ASC
+  UPDATED_AT_DESC
+}
+
+type V1Entity implements Node {
+  code: String
+  createdAt: Datetime
+  createdBy: String
+  customAttrs: JSON
+  deletedAt: Datetime
+  description: String
+  entityKind: String
+
+  """
+  A globally unique identifier. Can be used in various places throughout the system to identify this single value.
+  """
+  id: ID!
+  name: String
+  rowId: UUID!
+  status: String
+  updatedAt: Datetime
+
+  """Reads and enables pagination through a set of `V1ProvActivity`."""
+  v1ProvActivitiesByEntityId(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """
+    A condition to be used in determining which values should be returned by the collection.
+    """
+    condition: V1ProvActivityCondition
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `V1ProvActivity`."""
+    orderBy: [V1ProvActivityOrderBy!] = [PRIMARY_KEY_ASC]
+  ): V1ProvActivityConnection!
+
+  """Reads and enables pagination through a set of `V1Relationship`."""
+  v1RelationshipsBySourceId(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """
+    A condition to be used in determining which values should be returned by the collection.
+    """
+    condition: V1RelationshipCondition
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `V1Relationship`."""
+    orderBy: [V1RelationshipOrderBy!] = [PRIMARY_KEY_ASC]
+  ): V1RelationshipConnection!
+
+  """Reads and enables pagination through a set of `V1Relationship`."""
+  v1RelationshipsByTargetId(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """
+    A condition to be used in determining which values should be returned by the collection.
+    """
+    condition: V1RelationshipCondition
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `V1Relationship`."""
+    orderBy: [V1RelationshipOrderBy!] = [PRIMARY_KEY_ASC]
+  ): V1RelationshipConnection!
+}
+
+"""
+A condition to be used against `V1Entity` object types. All fields are tested
+for equality and combined with a logical ‘and.’
+"""
+input V1EntityCondition {
+  """Checks for equality with the object’s `code` field."""
+  code: String
+
+  """Checks for equality with the object’s `createdAt` field."""
+  createdAt: Datetime
+
+  """Checks for equality with the object’s `createdBy` field."""
+  createdBy: String
+
+  """Checks for equality with the object’s `deletedAt` field."""
+  deletedAt: Datetime
+
+  """Checks for equality with the object’s `description` field."""
+  description: String
+
+  """Checks for equality with the object’s `entityKind` field."""
+  entityKind: String
+
+  """Checks for equality with the object’s `name` field."""
+  name: String
+
+  """Checks for equality with the object’s `rowId` field."""
+  rowId: UUID
+
+  """Checks for equality with the object’s `status` field."""
+  status: String
+
+  """Checks for equality with the object’s `updatedAt` field."""
+  updatedAt: Datetime
+}
+
+"""A connection to a list of `V1Entity` values."""
+type V1EntityConnection {
+  """
+  A list of edges which contains the `V1Entity` and cursor to aid in pagination.
+  """
+  edges: [V1EntityEdge]!
+
+  """A list of `V1Entity` objects."""
+  nodes: [V1Entity]!
+
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+
+  """The count of *all* `V1Entity` you could get from the connection."""
+  totalCount: Int!
+}
+
+"""A `V1Entity` edge in the connection."""
+type V1EntityEdge {
+  """A cursor for use in pagination."""
+  cursor: Cursor
+
+  """The `V1Entity` at the end of the edge."""
+  node: V1Entity
+}
+
+"""An input for mutations affecting `V1Entity`"""
+input V1EntityInput {
+  code: String
+  createdAt: Datetime
+  createdBy: String
+  customAttrs: JSON
+  deletedAt: Datetime
+  description: String
+  entityKind: String
+  name: String
+  rowId: UUID!
+  status: String
+  updatedAt: Datetime
+}
+
+"""Methods to use when ordering `V1Entity`."""
+enum V1EntityOrderBy {
+  CODE_ASC
+  CODE_DESC
+  CREATED_AT_ASC
+  CREATED_AT_DESC
+  CREATED_BY_ASC
+  CREATED_BY_DESC
+  DELETED_AT_ASC
+  DELETED_AT_DESC
+  DESCRIPTION_ASC
+  DESCRIPTION_DESC
+  ENTITY_KIND_ASC
+  ENTITY_KIND_DESC
+  NAME_ASC
+  NAME_DESC
+  NATURAL
+  PRIMARY_KEY_ASC
+  PRIMARY_KEY_DESC
+  ROW_ID_ASC
+  ROW_ID_DESC
+  STATUS_ASC
+  STATUS_DESC
+  UPDATED_AT_ASC
+  UPDATED_AT_DESC
+}
+
+"""
+Represents an update to a `V1Entity`. Fields that are set will be updated.
+"""
+input V1EntityPatch {
+  code: String
+  createdAt: Datetime
+  createdBy: String
+  customAttrs: JSON
+  deletedAt: Datetime
+  description: String
+  entityKind: String
+  name: String
+  rowId: UUID
+  status: String
+  updatedAt: Datetime
+}
+
+type V1Participant implements Node {
+  code: String
+  createdAt: Datetime
+  createdBy: String
+  customAttrs: JSON
+  deletedAt: Datetime
+  department: String
+  description: String
+  entityKind: String
+
+  """
+  A globally unique identifier. Can be used in various places throughout the system to identify this single value.
+  """
+  id: ID!
+  isActive: Boolean
+  name: String
+  participantType: String
+  roleTier: String
+  rowId: UUID!
+  status: String
+  updatedAt: Datetime
+
+  """Reads and enables pagination through a set of `V1DistributionChannel`."""
+  v1DistributionChannelsByOwnerId(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """
+    A condition to be used in determining which values should be returned by the collection.
+    """
+    condition: V1DistributionChannelCondition
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `V1DistributionChannel`."""
+    orderBy: [V1DistributionChannelOrderBy!] = [PRIMARY_KEY_ASC]
+  ): V1DistributionChannelConnection!
+
+  """Reads and enables pagination through a set of `V1ProvActivity`."""
+  v1ProvActivitiesByActorId(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """
+    A condition to be used in determining which values should be returned by the collection.
+    """
+    condition: V1ProvActivityCondition
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `V1ProvActivity`."""
+    orderBy: [V1ProvActivityOrderBy!] = [PRIMARY_KEY_ASC]
+  ): V1ProvActivityConnection!
+
+  """Reads and enables pagination through a set of `V1Task`."""
+  v1TasksByAssigneeId(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """
+    A condition to be used in determining which values should be returned by the collection.
+    """
+    condition: V1TaskCondition
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `V1Task`."""
+    orderBy: [V1TaskOrderBy!] = [PRIMARY_KEY_ASC]
+  ): V1TaskConnection!
+}
+
+"""
+A condition to be used against `V1Participant` object types. All fields are
+tested for equality and combined with a logical ‘and.’
+"""
+input V1ParticipantCondition {
+  """Checks for equality with the object’s `code` field."""
+  code: String
+
+  """Checks for equality with the object’s `createdAt` field."""
+  createdAt: Datetime
+
+  """Checks for equality with the object’s `createdBy` field."""
+  createdBy: String
+
+  """Checks for equality with the object’s `deletedAt` field."""
+  deletedAt: Datetime
+
+  """Checks for equality with the object’s `department` field."""
+  department: String
+
+  """Checks for equality with the object’s `description` field."""
+  description: String
+
+  """Checks for equality with the object’s `entityKind` field."""
+  entityKind: String
+
+  """Checks for equality with the object’s `isActive` field."""
+  isActive: Boolean
+
+  """Checks for equality with the object’s `name` field."""
+  name: String
+
+  """Checks for equality with the object’s `participantType` field."""
+  participantType: String
+
+  """Checks for equality with the object’s `roleTier` field."""
+  roleTier: String
+
+  """Checks for equality with the object’s `rowId` field."""
+  rowId: UUID
+
+  """Checks for equality with the object’s `status` field."""
+  status: String
+
+  """Checks for equality with the object’s `updatedAt` field."""
+  updatedAt: Datetime
+}
+
+"""A connection to a list of `V1Participant` values."""
+type V1ParticipantConnection {
+  """
+  A list of edges which contains the `V1Participant` and cursor to aid in pagination.
+  """
+  edges: [V1ParticipantEdge]!
+
+  """A list of `V1Participant` objects."""
+  nodes: [V1Participant]!
+
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+
+  """The count of *all* `V1Participant` you could get from the connection."""
+  totalCount: Int!
+}
+
+"""A `V1Participant` edge in the connection."""
+type V1ParticipantEdge {
+  """A cursor for use in pagination."""
+  cursor: Cursor
+
+  """The `V1Participant` at the end of the edge."""
+  node: V1Participant
+}
+
+"""Methods to use when ordering `V1Participant`."""
+enum V1ParticipantOrderBy {
+  CODE_ASC
+  CODE_DESC
+  CREATED_AT_ASC
+  CREATED_AT_DESC
+  CREATED_BY_ASC
+  CREATED_BY_DESC
+  DELETED_AT_ASC
+  DELETED_AT_DESC
+  DEPARTMENT_ASC
+  DEPARTMENT_DESC
+  DESCRIPTION_ASC
+  DESCRIPTION_DESC
+  ENTITY_KIND_ASC
+  ENTITY_KIND_DESC
+  IS_ACTIVE_ASC
+  IS_ACTIVE_DESC
+  NAME_ASC
+  NAME_DESC
+  NATURAL
+  PARTICIPANT_TYPE_ASC
+  PARTICIPANT_TYPE_DESC
+  PRIMARY_KEY_ASC
+  PRIMARY_KEY_DESC
+  ROLE_TIER_ASC
+  ROLE_TIER_DESC
+  ROW_ID_ASC
+  ROW_ID_DESC
+  STATUS_ASC
+  STATUS_DESC
+  UPDATED_AT_ASC
+  UPDATED_AT_DESC
+}
+
+type V1ProvActivity implements Node {
+  activityType: String
+
+  """
+  Reads a single `V1Participant` that is related to this `V1ProvActivity`.
+  """
+  actor: V1Participant
+  actorId: UUID
+  actorSub: String
+  endedAt: Datetime
+
+  """Reads a single `V1Entity` that is related to this `V1ProvActivity`."""
+  entity: V1Entity
+  entityId: UUID
+  generatedEntityIds: [UUID]
+
+  """
+  A globally unique identifier. Can be used in various places throughout the system to identify this single value.
+  """
+  id: ID!
+  payload: JSON
+  rowId: UUID!
+  startedAt: Datetime
+  usedEntityIds: [UUID]
+}
+
+"""
+A condition to be used against `V1ProvActivity` object types. All fields are
+tested for equality and combined with a logical ‘and.’
+"""
+input V1ProvActivityCondition {
+  """Checks for equality with the object’s `activityType` field."""
+  activityType: String
+
+  """Checks for equality with the object’s `actorId` field."""
+  actorId: UUID
+
+  """Checks for equality with the object’s `actorSub` field."""
+  actorSub: String
+
+  """Checks for equality with the object’s `endedAt` field."""
+  endedAt: Datetime
+
+  """Checks for equality with the object’s `entityId` field."""
+  entityId: UUID
+
+  """Checks for equality with the object’s `rowId` field."""
+  rowId: UUID
+
+  """Checks for equality with the object’s `startedAt` field."""
+  startedAt: Datetime
+}
+
+"""A connection to a list of `V1ProvActivity` values."""
+type V1ProvActivityConnection {
+  """
+  A list of edges which contains the `V1ProvActivity` and cursor to aid in pagination.
+  """
+  edges: [V1ProvActivityEdge]!
+
+  """A list of `V1ProvActivity` objects."""
+  nodes: [V1ProvActivity]!
+
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+
+  """The count of *all* `V1ProvActivity` you could get from the connection."""
+  totalCount: Int!
+}
+
+"""A `V1ProvActivity` edge in the connection."""
+type V1ProvActivityEdge {
+  """A cursor for use in pagination."""
+  cursor: Cursor
+
+  """The `V1ProvActivity` at the end of the edge."""
+  node: V1ProvActivity
+}
+
+"""An input for mutations affecting `V1ProvActivity`"""
+input V1ProvActivityInput {
+  activityType: String
+  actorId: UUID
+  actorSub: String
+  endedAt: Datetime
+  entityId: UUID
+  generatedEntityIds: [UUID]
+  payload: JSON
+  rowId: UUID!
+  startedAt: Datetime
+  usedEntityIds: [UUID]
+}
+
+"""Methods to use when ordering `V1ProvActivity`."""
+enum V1ProvActivityOrderBy {
+  ACTIVITY_TYPE_ASC
+  ACTIVITY_TYPE_DESC
+  ACTOR_ID_ASC
+  ACTOR_ID_DESC
+  ACTOR_SUB_ASC
+  ACTOR_SUB_DESC
+  ENDED_AT_ASC
+  ENDED_AT_DESC
+  ENTITY_ID_ASC
+  ENTITY_ID_DESC
+  NATURAL
+  PRIMARY_KEY_ASC
+  PRIMARY_KEY_DESC
+  ROW_ID_ASC
+  ROW_ID_DESC
+  STARTED_AT_ASC
+  STARTED_AT_DESC
+}
+
+"""
+Represents an update to a `V1ProvActivity`. Fields that are set will be updated.
+"""
+input V1ProvActivityPatch {
+  activityType: String
+  actorId: UUID
+  actorSub: String
+  endedAt: Datetime
+  entityId: UUID
+  generatedEntityIds: [UUID]
+  payload: JSON
+  rowId: UUID
+  startedAt: Datetime
+  usedEntityIds: [UUID]
+}
+
+type V1Relationship implements Node {
+  createdAt: Datetime
+  createdBy: String
+
+  """
+  A globally unique identifier. Can be used in various places throughout the system to identify this single value.
+  """
+  id: ID!
+  metadata: JSON
+  relationshipType: String
+  rowId: UUID!
+
+  """Reads a single `V1Entity` that is related to this `V1Relationship`."""
+  source: V1Entity
+  sourceId: UUID
+
+  """Reads a single `V1Entity` that is related to this `V1Relationship`."""
+  target: V1Entity
+  targetId: UUID
+}
+
+"""
+A condition to be used against `V1Relationship` object types. All fields are
+tested for equality and combined with a logical ‘and.’
+"""
+input V1RelationshipCondition {
+  """Checks for equality with the object’s `createdAt` field."""
+  createdAt: Datetime
+
+  """Checks for equality with the object’s `createdBy` field."""
+  createdBy: String
+
+  """Checks for equality with the object’s `relationshipType` field."""
+  relationshipType: String
+
+  """Checks for equality with the object’s `rowId` field."""
+  rowId: UUID
+
+  """Checks for equality with the object’s `sourceId` field."""
+  sourceId: UUID
+
+  """Checks for equality with the object’s `targetId` field."""
+  targetId: UUID
+}
+
+"""A connection to a list of `V1Relationship` values."""
+type V1RelationshipConnection {
+  """
+  A list of edges which contains the `V1Relationship` and cursor to aid in pagination.
+  """
+  edges: [V1RelationshipEdge]!
+
+  """A list of `V1Relationship` objects."""
+  nodes: [V1Relationship]!
+
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+
+  """The count of *all* `V1Relationship` you could get from the connection."""
+  totalCount: Int!
+}
+
+"""A `V1Relationship` edge in the connection."""
+type V1RelationshipEdge {
+  """A cursor for use in pagination."""
+  cursor: Cursor
+
+  """The `V1Relationship` at the end of the edge."""
+  node: V1Relationship
+}
+
+"""An input for mutations affecting `V1Relationship`"""
+input V1RelationshipInput {
+  createdAt: Datetime
+  createdBy: String
+  metadata: JSON
+  relationshipType: String
+  rowId: UUID!
+  sourceId: UUID
+  targetId: UUID
+}
+
+"""Methods to use when ordering `V1Relationship`."""
+enum V1RelationshipOrderBy {
+  CREATED_AT_ASC
+  CREATED_AT_DESC
+  CREATED_BY_ASC
+  CREATED_BY_DESC
+  NATURAL
+  PRIMARY_KEY_ASC
+  PRIMARY_KEY_DESC
+  RELATIONSHIP_TYPE_ASC
+  RELATIONSHIP_TYPE_DESC
+  ROW_ID_ASC
+  ROW_ID_DESC
+  SOURCE_ID_ASC
+  SOURCE_ID_DESC
+  TARGET_ID_ASC
+  TARGET_ID_DESC
+}
+
+"""
+Represents an update to a `V1Relationship`. Fields that are set will be updated.
+"""
+input V1RelationshipPatch {
+  createdAt: Datetime
+  createdBy: String
+  metadata: JSON
+  relationshipType: String
+  rowId: UUID
+  sourceId: UUID
+  targetId: UUID
+}
+
+type V1SavedView implements Node {
+  createdAt: Datetime
+
+  """
+  A globally unique identifier. Can be used in various places throughout the system to identify this single value.
+  """
+  id: ID!
+  isShared: Boolean
+  name: String
+  ownerSub: String
+  rowId: UUID!
+  targetKind: String
+  updatedAt: Datetime
+  viewState: JSON
+}
+
+"""
+A condition to be used against `V1SavedView` object types. All fields are tested
+for equality and combined with a logical ‘and.’
+"""
+input V1SavedViewCondition {
+  """Checks for equality with the object’s `createdAt` field."""
+  createdAt: Datetime
+
+  """Checks for equality with the object’s `isShared` field."""
+  isShared: Boolean
+
+  """Checks for equality with the object’s `name` field."""
+  name: String
+
+  """Checks for equality with the object’s `ownerSub` field."""
+  ownerSub: String
+
+  """Checks for equality with the object’s `rowId` field."""
+  rowId: UUID
+
+  """Checks for equality with the object’s `targetKind` field."""
+  targetKind: String
+
+  """Checks for equality with the object’s `updatedAt` field."""
+  updatedAt: Datetime
+}
+
+"""A connection to a list of `V1SavedView` values."""
+type V1SavedViewConnection {
+  """
+  A list of edges which contains the `V1SavedView` and cursor to aid in pagination.
+  """
+  edges: [V1SavedViewEdge]!
+
+  """A list of `V1SavedView` objects."""
+  nodes: [V1SavedView]!
+
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+
+  """The count of *all* `V1SavedView` you could get from the connection."""
+  totalCount: Int!
+}
+
+"""A `V1SavedView` edge in the connection."""
+type V1SavedViewEdge {
+  """A cursor for use in pagination."""
+  cursor: Cursor
+
+  """The `V1SavedView` at the end of the edge."""
+  node: V1SavedView
+}
+
+"""An input for mutations affecting `V1SavedView`"""
+input V1SavedViewInput {
+  createdAt: Datetime
+  isShared: Boolean
+  name: String
+  ownerSub: String
+  rowId: UUID!
+  targetKind: String
+  updatedAt: Datetime
+  viewState: JSON
+}
+
+"""Methods to use when ordering `V1SavedView`."""
+enum V1SavedViewOrderBy {
+  CREATED_AT_ASC
+  CREATED_AT_DESC
+  IS_SHARED_ASC
+  IS_SHARED_DESC
+  NAME_ASC
+  NAME_DESC
+  NATURAL
+  OWNER_SUB_ASC
+  OWNER_SUB_DESC
+  PRIMARY_KEY_ASC
+  PRIMARY_KEY_DESC
+  ROW_ID_ASC
+  ROW_ID_DESC
+  TARGET_KIND_ASC
+  TARGET_KIND_DESC
+  UPDATED_AT_ASC
+  UPDATED_AT_DESC
+}
+
+"""
+Represents an update to a `V1SavedView`. Fields that are set will be updated.
+"""
+input V1SavedViewPatch {
+  createdAt: Datetime
+  isShared: Boolean
+  name: String
+  ownerSub: String
+  rowId: UUID
+  targetKind: String
+  updatedAt: Datetime
+  viewState: JSON
+}
+
+type V1Task implements Node {
+  actualHours: BigFloat
+
+  """Reads a single `V1Participant` that is related to this `V1Task`."""
+  assignee: V1Participant
+  assigneeId: UUID
+  code: String
+
+  """Reads a single `V1Context` that is related to this `V1Task`."""
+  context: V1Context
+  contextId: UUID
+  createdAt: Datetime
+  createdBy: String
+  customAttrs: JSON
+  deletedAt: Datetime
+  description: String
+  dueAt: Datetime
+  entityKind: String
+  estimatedHours: BigFloat
+  frameRange: String
+
+  """
+  A globally unique identifier. Can be used in various places throughout the system to identify this single value.
+  """
+  id: ID!
+  name: String
+  priority: String
+  rowId: UUID!
+  startAt: Datetime
+  status: String
+  taskType: String
+  updatedAt: Datetime
+}
+
+"""
+A condition to be used against `V1Task` object types. All fields are tested for equality and combined with a logical ‘and.’
+"""
+input V1TaskCondition {
+  """Checks for equality with the object’s `actualHours` field."""
+  actualHours: BigFloat
+
+  """Checks for equality with the object’s `assigneeId` field."""
+  assigneeId: UUID
+
+  """Checks for equality with the object’s `code` field."""
+  code: String
+
+  """Checks for equality with the object’s `contextId` field."""
+  contextId: UUID
+
+  """Checks for equality with the object’s `createdAt` field."""
+  createdAt: Datetime
+
+  """Checks for equality with the object’s `createdBy` field."""
+  createdBy: String
+
+  """Checks for equality with the object’s `deletedAt` field."""
+  deletedAt: Datetime
+
+  """Checks for equality with the object’s `description` field."""
+  description: String
+
+  """Checks for equality with the object’s `dueAt` field."""
+  dueAt: Datetime
+
+  """Checks for equality with the object’s `entityKind` field."""
+  entityKind: String
+
+  """Checks for equality with the object’s `estimatedHours` field."""
+  estimatedHours: BigFloat
+
+  """Checks for equality with the object’s `frameRange` field."""
+  frameRange: String
+
+  """Checks for equality with the object’s `name` field."""
+  name: String
+
+  """Checks for equality with the object’s `priority` field."""
+  priority: String
+
+  """Checks for equality with the object’s `rowId` field."""
+  rowId: UUID
+
+  """Checks for equality with the object’s `startAt` field."""
+  startAt: Datetime
+
+  """Checks for equality with the object’s `status` field."""
+  status: String
+
+  """Checks for equality with the object’s `taskType` field."""
+  taskType: String
+
+  """Checks for equality with the object’s `updatedAt` field."""
+  updatedAt: Datetime
+}
+
+"""A connection to a list of `V1Task` values."""
+type V1TaskConnection {
+  """
+  A list of edges which contains the `V1Task` and cursor to aid in pagination.
+  """
+  edges: [V1TaskEdge]!
+
+  """A list of `V1Task` objects."""
+  nodes: [V1Task]!
+
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+
+  """The count of *all* `V1Task` you could get from the connection."""
+  totalCount: Int!
+}
+
+"""A `V1Task` edge in the connection."""
+type V1TaskEdge {
+  """A cursor for use in pagination."""
+  cursor: Cursor
+
+  """The `V1Task` at the end of the edge."""
+  node: V1Task
+}
+
+"""Methods to use when ordering `V1Task`."""
+enum V1TaskOrderBy {
+  ACTUAL_HOURS_ASC
+  ACTUAL_HOURS_DESC
+  ASSIGNEE_ID_ASC
+  ASSIGNEE_ID_DESC
+  CODE_ASC
+  CODE_DESC
+  CONTEXT_ID_ASC
+  CONTEXT_ID_DESC
+  CREATED_AT_ASC
+  CREATED_AT_DESC
+  CREATED_BY_ASC
+  CREATED_BY_DESC
+  DELETED_AT_ASC
+  DELETED_AT_DESC
+  DESCRIPTION_ASC
+  DESCRIPTION_DESC
+  DUE_AT_ASC
+  DUE_AT_DESC
+  ENTITY_KIND_ASC
+  ENTITY_KIND_DESC
+  ESTIMATED_HOURS_ASC
+  ESTIMATED_HOURS_DESC
+  FRAME_RANGE_ASC
+  FRAME_RANGE_DESC
+  NAME_ASC
+  NAME_DESC
+  NATURAL
+  PRIMARY_KEY_ASC
+  PRIMARY_KEY_DESC
+  PRIORITY_ASC
+  PRIORITY_DESC
+  ROW_ID_ASC
+  ROW_ID_DESC
+  START_AT_ASC
+  START_AT_DESC
+  STATUS_ASC
+  STATUS_DESC
+  TASK_TYPE_ASC
+  TASK_TYPE_DESC
+  UPDATED_AT_ASC
+  UPDATED_AT_DESC
+}

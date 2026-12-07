@@ -1,0 +1,138 @@
+import type { S3Client } from "@aws-sdk/client-s3";
+import type { GraphQLSchema } from "grafast/graphql";
+import { grafserv, type HonoGrafserv } from "grafserv/hono/v4";
+import { Hono } from "hono";
+import type { JWTVerifyGetKey } from "jose";
+import { Pool } from "pg";
+import { type PostGraphileInstance, postgraphile } from "postgraphile";
+import {
+  createJwtVerifier,
+  InvalidTokenError,
+  type JwtVerifier,
+} from "./auth/jwt.js";
+import { type AppConfig, loadConfig } from "./config.js";
+import {
+  type AppHonoEnv,
+  buildPostGraphilePreset,
+} from "./postgraphile.config.js";
+import {
+  createExtRoutes,
+  type PresignPutObjectFn,
+  type QueryablePool,
+} from "./routes/ext.js";
+
+export interface CreateAppDeps {
+  config?: AppConfig | undefined;
+  pool?: (Pool & QueryablePool) | QueryablePool | undefined;
+  jwks?: JWTVerifyGetKey | undefined;
+  jwtVerifier?: JwtVerifier | undefined;
+  s3Client?: S3Client | undefined;
+  presignFn?: PresignPutObjectFn | undefined;
+  now?: (() => number) | undefined;
+  /** Optional pre-built GraphQL schema (used by tests to run Grafserv offline). */
+  schema?: GraphQLSchema | PromiseLike<GraphQLSchema> | undefined;
+  /** Optional pre-built HonoGrafserv instance. */
+  grafservInstance?: HonoGrafserv | undefined;
+}
+
+export interface CreatedApp {
+  app: Hono<AppHonoEnv>;
+  config: AppConfig;
+  release: () => Promise<void>;
+}
+
+const PUBLIC_HEALTH_PATHS = new Set<string>(["/healthz", "/readyz"]);
+
+function isPgPool(pool: unknown): pool is Pool {
+  return (
+    pool !== null &&
+    typeof pool === "object" &&
+    "end" in pool &&
+    typeof (pool as { end: unknown }).end === "function" &&
+    "connect" in pool &&
+    typeof (pool as { connect: unknown }).connect === "function"
+  );
+}
+
+export async function createApp(deps: CreateAppDeps = {}): Promise<CreatedApp> {
+  const config = deps.config ?? loadConfig();
+  const ownsPool = deps.pool === undefined;
+  const pool: QueryablePool =
+    deps.pool ?? new Pool({ connectionString: config.databaseUrl });
+
+  const verifier =
+    deps.jwtVerifier ??
+    createJwtVerifier({
+      config,
+      ...(deps.jwks !== undefined ? { jwks: deps.jwks } : {}),
+    });
+
+  const app = new Hono<AppHonoEnv>();
+
+  // CRITICAL: Verify JWT before /graphql (Grafserv) and /ext/presign-upload,
+  // skipping liveness/readiness probes so invalid tokens return HTTP 401 immediately.
+  app.use("*", async (c, next) => {
+    if (PUBLIC_HEALTH_PATHS.has(c.req.path)) {
+      return next();
+    }
+
+    try {
+      const auth = await verifier.resolveFromHeaders((name) =>
+        c.req.header(name),
+      );
+      c.set("auth", auth);
+      return next();
+    } catch (error) {
+      if (error instanceof InvalidTokenError) {
+        return c.json({ error: "invalid_token" }, 401);
+      }
+      return c.json({ error: "invalid_token" }, 401);
+    }
+  });
+
+  const extRoutes = createExtRoutes({
+    config,
+    pool,
+    s3Client: deps.s3Client,
+    presignFn: deps.presignFn,
+    now: deps.now,
+  });
+  app.route("/", extRoutes);
+
+  let pglInstance: PostGraphileInstance | undefined;
+  let serv: HonoGrafserv;
+
+  const preset = buildPostGraphilePreset({
+    nodeEnv: config.nodeEnv,
+    ...(isPgPool(pool) ? { pool } : { connectionString: config.databaseUrl }),
+  });
+
+  if (deps.grafservInstance) {
+    serv = deps.grafservInstance;
+  } else if (deps.schema) {
+    serv = grafserv({ schema: deps.schema, preset });
+  } else {
+    pglInstance = postgraphile(preset);
+    serv = pglInstance.createServ(grafserv);
+  }
+
+  await serv.ready();
+  await serv.addTo(app as unknown as Hono);
+
+  async function release(): Promise<void> {
+    if (pglInstance) {
+      await pglInstance.release();
+    } else {
+      await serv.release();
+    }
+    if (ownsPool && isPgPool(pool)) {
+      await pool.end();
+    }
+  }
+
+  return {
+    app,
+    config,
+    release,
+  };
+}
