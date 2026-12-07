@@ -383,7 +383,7 @@ function OutlinerGroupHeader<TTask extends OutlinerTaskItem>({
       >
         <CaretRight
           size={12}
-          weight="fill"
+          weight="bold"
           style={{
             color: REALM_PALETTE.textTertiary,
             transform: isCollapsed ? "rotate(0deg)" : "rotate(90deg)",
@@ -433,7 +433,7 @@ function OutlinerGroupHeader<TTask extends OutlinerTaskItem>({
               padding: 0,
             }}
           >
-            <Plus size={13} weight="fill" />
+            <Plus size={13} weight="bold" />
           </button>
         </Tooltip>
       )}
@@ -948,7 +948,7 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
                 >
                   <CaretRight
                     size={12}
-                    weight="fill"
+                    weight="bold"
                     style={{
                       transform: row.getIsExpanded()
                         ? "rotate(90deg)"
@@ -1037,7 +1037,7 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
                       flexShrink: 0,
                     }}
                   >
-                    <GitBranch size={12} weight="fill" />
+                    <GitBranch size={12} weight="bold" />
                     <span>{node.totalDescendants}</span>
                   </span>
                 )}
@@ -1089,7 +1089,7 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
                       }}
                       style={actionBtnStyle}
                     >
-                      <Plus size={14} weight="fill" />
+                      <Plus size={14} weight="bold" />
                     </button>
                   </Tooltip>
                   <Tooltip title="Rename">
@@ -1103,7 +1103,7 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
                       }}
                       style={actionBtnStyle}
                     >
-                      <PencilSimple size={14} weight="fill" />
+                      <PencilSimple size={14} weight="bold" />
                     </button>
                   </Tooltip>
                   {onCopyLink && (
@@ -1117,7 +1117,7 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
                         }}
                         style={actionBtnStyle}
                       >
-                        <Link size={14} weight="fill" />
+                        <Link size={14} weight="bold" />
                       </button>
                     </Tooltip>
                   )}
@@ -1774,7 +1774,7 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
                             gap: 6,
                           }}
                         >
-                          <Plus size={12} weight="fill" />
+                          <Plus size={12} weight="bold" />
                           <span>Add Task</span>
                         </button>
                       )}

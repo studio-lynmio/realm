@@ -4,7 +4,6 @@ import { useMemo, useState } from "react";
 import {
   type AuthSessionContext,
   GraphqlRealmClient,
-  MockRealmClient,
   type RealmDataClient,
 } from "./domain/client";
 import type { RoleTier } from "./domain/types";
@@ -41,11 +40,9 @@ const DEV_AUTH_PRESETS: Record<RoleTier, AuthSessionContext> = {
 export interface AppProps {
   client?: RealmDataClient;
   auth?: AuthSessionContext;
-  initialUseMock?: boolean;
 }
 
-export function App({ client, auth, initialUseMock = false }: AppProps) {
-  const [useMock, setUseMock] = useState(initialUseMock);
+export function App({ client, auth }: AppProps) {
   const [devRole, setDevRole] = useState<RoleTier>("studio_director");
 
   const queryClient = useMemo(
@@ -61,12 +58,10 @@ export function App({ client, auth, initialUseMock = false }: AppProps) {
 
   const activeAuth = auth ?? DEV_AUTH_PRESETS[devRole];
 
-  const activeClient = useMemo<RealmDataClient>(() => {
-    if (client) {
-      return client;
-    }
-    return useMock ? new MockRealmClient() : new GraphqlRealmClient();
-  }, [client, useMock]);
+  const activeClient = useMemo<RealmDataClient>(
+    () => client ?? new GraphqlRealmClient(),
+    [client],
+  );
 
   return (
     <QueryClientProvider client={queryClient}>
@@ -74,8 +69,6 @@ export function App({ client, auth, initialUseMock = false }: AppProps) {
         <WorkbenchPage
           client={activeClient}
           auth={activeAuth}
-          isMockMode={useMock}
-          {...(client ? {} : { onToggleMockMode: setUseMock })}
           {...(auth ? {} : { onChangeRole: setDevRole })}
         />
       </ConfigProvider>

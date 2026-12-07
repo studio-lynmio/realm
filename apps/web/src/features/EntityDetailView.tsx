@@ -792,7 +792,7 @@ export function EntityDetailView({
               aria-label="More actions"
               className="realm-icon-btn"
             >
-              <DotsThree size={16} weight="fill" />
+              <DotsThree size={16} weight="bold" />
             </button>
           </Tooltip>
         </Dropdown>
@@ -804,7 +804,7 @@ export function EntityDetailView({
             className="realm-icon-btn"
             onClick={handlePopOutNewTab}
           >
-            <ArrowSquareOut size={16} weight="fill" />
+            <ArrowSquareOut size={16} weight="bold" />
           </button>
         </Tooltip>
 
@@ -821,7 +821,7 @@ export function EntityDetailView({
             className="realm-icon-btn"
             onClick={toggleContainerMode}
           >
-            <SidebarSimple size={16} weight="fill" />
+            <SidebarSimple size={16} weight="bold" />
           </button>
         </Tooltip>
 
@@ -832,7 +832,7 @@ export function EntityDetailView({
             className="realm-icon-btn"
             onClick={onClose}
           >
-            <X size={16} weight="fill" />
+            <X size={16} weight="bold" />
           </button>
         </Tooltip>
       </Space>
@@ -864,9 +864,9 @@ export function EntityDetailView({
           onClick={toggleRightCollapsed}
         >
           {rightCollapsed ? (
-            <CaretDoubleLeft size={15} weight="fill" />
+            <CaretDoubleLeft size={15} weight="bold" />
           ) : (
-            <CaretDoubleRight size={15} weight="fill" />
+            <CaretDoubleRight size={15} weight="bold" />
           )}
         </button>
       </Tooltip>
@@ -901,7 +901,7 @@ export function EntityDetailView({
               : undefined
           }
         >
-          <Pulse size={15} weight="fill" />
+          <Pulse size={15} weight="bold" />
         </button>
       </Tooltip>
 
@@ -925,7 +925,7 @@ export function EntityDetailView({
               : undefined
           }
         >
-          <ArrowsLeftRight size={15} weight="fill" />
+          <ArrowsLeftRight size={15} weight="bold" />
         </button>
       </Tooltip>
     </div>
@@ -1116,7 +1116,7 @@ export function EntityDetailView({
                 <Button
                   size="small"
                   type="primary"
-                  icon={<Plus size={12} weight="fill" />}
+                  icon={<Plus size={12} weight="bold" />}
                   onClick={() => {
                     setAddingRootSubtask(true);
                     setRootSubtaskTitle("");

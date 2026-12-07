@@ -5,7 +5,6 @@ import {
   Breadcrumb,
   Button,
   Dropdown,
-  Layout,
   Modal,
   message,
   Segmented,
@@ -13,7 +12,6 @@ import {
   Space,
   Spin,
   Switch,
-  Tag,
   Typography,
 } from "antd";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -50,6 +48,7 @@ import {
   EntityDetailView,
   readStoredDetailMode,
 } from "../features/EntityDetailView";
+import { AppSidebar } from "../ui/AppSidebar";
 import { type GridColumnDef, GridView } from "../ui/GridView";
 import {
   type KanbanCardItem,
@@ -61,18 +60,10 @@ import { TaskOutlinerTable } from "../ui/TaskOutlinerTable";
 import {
   formatPriorityLabel,
   PRIORITY_FLAG_COLORS,
-  REALM_PALETTE,
   STATUS_LABELS,
 } from "../ui/theme";
 
 type ViewMode = "outliner" | "grid" | "kanban";
-
-const ROLE_OPTIONS: Array<{ label: string; value: RoleTier }> = [
-  { label: "studio_admin", value: "studio_admin" },
-  { label: "studio_director", value: "studio_director" },
-  { label: "studio_artist", value: "studio_artist" },
-  { label: "studio_anon", value: "studio_anon" },
-];
 
 const GROUP_BY_OPTIONS: Array<{ label: string; value: TaskGroupBy }> = [
   { label: "Status", value: "status" },
@@ -161,16 +152,12 @@ function readInitialUrlState(): {
 export interface WorkbenchPageProps {
   client: RealmDataClient;
   auth: AuthSessionContext;
-  isMockMode?: boolean;
-  onToggleMockMode?: ((useMock: boolean) => void) | undefined;
   onChangeRole?: ((role: RoleTier) => void) | undefined;
 }
 
 export function WorkbenchPage({
   client,
   auth,
-  isMockMode = false,
-  onToggleMockMode,
   onChangeRole,
 }: WorkbenchPageProps) {
   const initialUrlState = useMemo(() => readInitialUrlState(), []);
@@ -216,13 +203,13 @@ export function WorkbenchPage({
   const queryClient = useQueryClient();
 
   const queryKey = useMemo(
-    () => ["entities", activeKind, auth.role, auth.sub, isMockMode] as const,
-    [activeKind, auth.role, auth.sub, isMockMode],
+    () => ["entities", activeKind, auth.role, auth.sub] as const,
+    [activeKind, auth.role, auth.sub],
   );
 
   const relationshipsQueryKey = useMemo(
-    () => ["relationships", auth.role, auth.sub, isMockMode] as const,
-    [auth.role, auth.sub, isMockMode],
+    () => ["relationships", auth.role, auth.sub] as const,
+    [auth.role, auth.sub],
   );
 
   // Sync URL query params
@@ -857,59 +844,45 @@ export function WorkbenchPage({
       : null);
 
   return (
-    <Layout
-      style={{ minHeight: "100vh", backgroundColor: REALM_PALETTE.bgBase }}
+    <div
+      style={{
+        display: "flex",
+        minHeight: "100vh",
+        backgroundColor: "#0c0c0c",
+      }}
     >
-      <Layout.Header
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          backgroundColor: REALM_PALETTE.bgElevated,
-          borderBottom: `1px solid ${REALM_PALETTE.border}`,
-          padding: "0 24px",
+      <AppSidebar
+        activeKind={activeKind}
+        onSelectKind={(val) => {
+          setSelectedEntityId(null);
+          setErrorMsg(null);
+          setFocusedTaskId(null);
+          setActiveKind(val);
+          if (val === "task") {
+            setViewMode("outliner");
+          } else if (viewMode === "outliner") {
+            setViewMode("grid");
+          }
         }}
-      >
-        <Typography.Title
-          level={4}
-          style={{ margin: 0, color: REALM_PALETTE.textPrimary }}
-        >
-          Studio Lynmio — Realm
-        </Typography.Title>
-        <Space>
-          {onChangeRole ? (
-            <Select<RoleTier>
-              aria-label="开发角色切换"
-              size="small"
-              value={auth.role}
-              options={ROLE_OPTIONS}
-              onChange={(role) => {
+        role={auth.role}
+        onChangeRole={
+          onChangeRole
+            ? (role) => {
                 setErrorMsg(null);
                 onChangeRole(role);
-              }}
-              style={{ width: 150 }}
-            />
-          ) : (
-            <Tag color="blue">{auth.role}</Tag>
-          )}
-          {onToggleMockMode && (
-            <Segmented
-              size="small"
-              value={isMockMode ? "mock" : "graphql"}
-              options={[
-                { label: "GraphQL", value: "graphql" },
-                { label: "Mock", value: "mock" },
-              ]}
-              onChange={(val) => {
-                setErrorMsg(null);
-                onToggleMockMode(val === "mock");
-              }}
-            />
-          )}
-        </Space>
-      </Layout.Header>
+              }
+            : undefined
+        }
+      />
 
-      <Layout.Content style={{ padding: 24 }}>
+      <main
+        style={{
+          flex: 1,
+          minWidth: 0,
+          padding: 24,
+          backgroundColor: "#0c0c0c",
+        }}
+      >
         <Space
           wrap
           style={{
@@ -919,25 +892,6 @@ export function WorkbenchPage({
           }}
         >
           <Space wrap>
-            <Segmented<CoreKind>
-              value={activeKind}
-              options={[
-                { label: "Assets", value: "asset" },
-                { label: "Tasks", value: "task" },
-                { label: "Contexts", value: "context" },
-              ]}
-              onChange={(val) => {
-                setSelectedEntityId(null);
-                setErrorMsg(null);
-                setFocusedTaskId(null);
-                setActiveKind(val);
-                if (val === "task") {
-                  setViewMode("outliner");
-                } else if (viewMode === "outliner") {
-                  setViewMode("grid");
-                }
-              }}
-            />
             <Segmented<ViewMode>
               value={viewMode}
               options={viewOptions}
@@ -1113,7 +1067,7 @@ export function WorkbenchPage({
             />
           )}
         </Spin>
-      </Layout.Content>
+      </main>
 
       <EntityDetailView
         entity={selectedEntity}
@@ -1321,6 +1275,6 @@ export function WorkbenchPage({
             </Button>
           </div>
         )}
-    </Layout>
+    </div>
   );
 }

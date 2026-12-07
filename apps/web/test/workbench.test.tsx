@@ -25,13 +25,11 @@ describe("Realm Workbench ClickUp-style Outliner + Detail View", () => {
       />,
     );
 
-    expect(
-      await screen.findByText("Studio Lynmio — Realm"),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("Realm")).toBeInTheDocument();
     expect(await screen.findByTestId("svar-grid-view")).toBeInTheDocument();
 
-    // Switch to Tasks tab -> defaults to Outliner
-    fireEvent.click(screen.getByText("Tasks"));
+    // Switch to Tasks via sidebar -> defaults to Outliner
+    fireEvent.click(screen.getByRole("button", { name: "Tasks" }));
     expect(
       await screen.findByTestId("task-outliner-table"),
     ).toBeInTheDocument();
