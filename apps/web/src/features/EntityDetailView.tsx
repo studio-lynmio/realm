@@ -1077,10 +1077,10 @@ export function EntityDetailView({
         style={{
           flex: 1,
           minWidth: 0,
-          maxWidth: 860,
+          maxWidth: 1020,
           width: "100%",
           margin: "0 auto",
-          padding: "8px 24px 24px",
+          padding: "8px 32px 24px",
         }}
       >
         {errorMsg && (
@@ -1827,62 +1827,82 @@ export function EntityDetailView({
                 </button>
               )}
 
-              {hasSubtasks && (
-                <TaskOutlinerTable<Task>
-                  compact
-                  showGroupHeaders={false}
-                  rootTaskId={entity.id}
-                  groups={subtaskGroups}
-                  getAllowedNextStatuses={(task) =>
-                    getAllowedNextStatuses({
-                      role: auth.role,
-                      sub: auth.sub,
-                      actorId: auth.actorId,
-                      entity: task,
-                    })
-                  }
-                  getStatusStage={(status) => {
-                    const cat = getStatusCategory("task", status);
-                    return { key: cat, label: STATUS_CATEGORY_LABELS[cat] };
-                  }}
-                  isDescendant={(ancestorId, candidateId) =>
-                    isDescendantTask(ancestorId, candidateId, relationships)
-                  }
-                  onOpenDetail={(task) => onSelectEntityId?.(task.id)}
-                  onFocusTask={(task) => {
-                    onFocusTask?.(task.id);
-                    onClose();
-                  }}
-                  {...(onCopyLink ? { onCopyLink } : {})}
-                  {...(onCopyMarkdownLink ? { onCopyMarkdownLink } : {})}
-                  {...(onCopyCode ? { onCopyCode } : {})}
-                  {...(onOpenInNewTab ? { onOpenInNewTab } : {})}
-                  {...(onOpenInDrawer ? { onOpenInDrawer } : {})}
-                  {...(onToggleArchive ? { onToggleArchive } : {})}
-                  {...(onDeleteEntity ? { onDeleteTask: onDeleteEntity } : {})}
-                  onRenameTask={(task, nextName) => {
-                    if (onRenameTask) {
-                      return onRenameTask(task, nextName);
-                    }
-                  }}
-                  onCreateSubtask={(parentTask, title) => {
-                    if (onCreateSubtask) {
-                      return onCreateSubtask(parentTask, title);
-                    }
-                  }}
-                  onTransitionStatus={(task, toStatus) => {
-                    if (onTransitionTaskStatus) {
-                      return onTransitionTaskStatus(task, toStatus);
-                    }
-                  }}
-                  onChangePriority={(task, priority) => {
-                    if (onChangeTaskPriority) {
-                      return onChangeTaskPriority(task, priority);
-                    }
-                  }}
-                  {...(onMoveTask ? { onMoveTask } : {})}
-                />
-              )}
+              {hasSubtasks &&
+                (() => {
+                  const compactOffset = 4 + (onMoveTask ? 44 : 0) + 22 + 6;
+                  return (
+                    <div
+                      style={{
+                        marginLeft: -compactOffset,
+                        width: `calc(100% + ${compactOffset}px)`,
+                      }}
+                    >
+                      <TaskOutlinerTable<Task>
+                        compact
+                        showGroupHeaders={false}
+                        rootTaskId={entity.id}
+                        groups={subtaskGroups}
+                        getAllowedNextStatuses={(task) =>
+                          getAllowedNextStatuses({
+                            role: auth.role,
+                            sub: auth.sub,
+                            actorId: auth.actorId,
+                            entity: task,
+                          })
+                        }
+                        getStatusStage={(status) => {
+                          const cat = getStatusCategory("task", status);
+                          return {
+                            key: cat,
+                            label: STATUS_CATEGORY_LABELS[cat],
+                          };
+                        }}
+                        isDescendant={(ancestorId, candidateId) =>
+                          isDescendantTask(
+                            ancestorId,
+                            candidateId,
+                            relationships,
+                          )
+                        }
+                        onOpenDetail={(task) => onSelectEntityId?.(task.id)}
+                        onFocusTask={(task) => {
+                          onFocusTask?.(task.id);
+                          onClose();
+                        }}
+                        {...(onCopyLink ? { onCopyLink } : {})}
+                        {...(onCopyMarkdownLink ? { onCopyMarkdownLink } : {})}
+                        {...(onCopyCode ? { onCopyCode } : {})}
+                        {...(onOpenInNewTab ? { onOpenInNewTab } : {})}
+                        {...(onOpenInDrawer ? { onOpenInDrawer } : {})}
+                        {...(onToggleArchive ? { onToggleArchive } : {})}
+                        {...(onDeleteEntity
+                          ? { onDeleteTask: onDeleteEntity }
+                          : {})}
+                        onRenameTask={(task, nextName) => {
+                          if (onRenameTask) {
+                            return onRenameTask(task, nextName);
+                          }
+                        }}
+                        onCreateSubtask={(parentTask, title) => {
+                          if (onCreateSubtask) {
+                            return onCreateSubtask(parentTask, title);
+                          }
+                        }}
+                        onTransitionStatus={(task, toStatus) => {
+                          if (onTransitionTaskStatus) {
+                            return onTransitionTaskStatus(task, toStatus);
+                          }
+                        }}
+                        onChangePriority={(task, priority) => {
+                          if (onChangeTaskPriority) {
+                            return onChangeTaskPriority(task, priority);
+                          }
+                        }}
+                        {...(onMoveTask ? { onMoveTask } : {})}
+                      />
+                    </div>
+                  );
+                })()}
             </div>
           )}
       </div>
@@ -2121,7 +2141,7 @@ export function EntityDetailView({
       centered
       transitionName=""
       maskTransitionName=""
-      width="min(1440px, calc(100vw - 80px))"
+      width="min(1560px, calc(100vw - 56px))"
       closable={false}
       footer={null}
       onCancel={onClose}
