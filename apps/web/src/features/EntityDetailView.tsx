@@ -1183,16 +1183,35 @@ export function EntityDetailView({
                     marginBottom: 8,
                   }}
                 >
-                  <Typography.Text
-                    strong
+                  <span
                     style={{
-                      fontSize: "var(--fs-section)",
-                      fontWeight: 600,
-                      color: "var(--text-1)",
+                      display: "inline-flex",
+                      alignItems: "baseline",
+                      gap: 8,
                     }}
                   >
-                    {subtasksHeading}
-                  </Typography.Text>
+                    <Typography.Text
+                      strong
+                      style={{
+                        fontSize: "var(--fs-section)",
+                        fontWeight: 600,
+                        color: "var(--text-1)",
+                      }}
+                    >
+                      {subtasksHeading}
+                    </Typography.Text>
+                    {taskSubtree && taskSubtree.totalDescendants > 0 && (
+                      <span
+                        style={{
+                          fontSize: "var(--fs-meta)",
+                          fontWeight: 500,
+                          color: "var(--text-3)",
+                        }}
+                      >
+                        {taskSubtree.totalDescendants}
+                      </span>
+                    )}
+                  </span>
                   {hasSubtasks && onCreateSubtask && (
                     <Tooltip title="Add subtask" placement="top">
                       <button
