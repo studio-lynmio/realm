@@ -64,6 +64,7 @@ import {
   FIELD_ICONS,
   IconAdd,
   IconArchive,
+  IconBlocking,
   IconChevronDown,
   IconCopyId,
   IconCopyLink,
@@ -74,6 +75,7 @@ import {
   IconServiceTask,
   IconSubtasks,
   IconTrash,
+  IconWaitingOn,
   KIND_ICONS,
 } from "../ui/icons";
 import { KindBadge, PriorityTag, StatusIcon, StatusTag } from "../ui/StatusTag";
@@ -328,6 +330,36 @@ export function EntityDetailView({
     }
     return map;
   }, [allTasks]);
+
+  const { waitingOnTasks, blockingTasks } = useMemo(() => {
+    if (entity?.entityKind !== "task") {
+      return { waitingOnTasks: [] as Task[], blockingTasks: [] as Task[] };
+    }
+    const waitingOn: Task[] = [];
+    const blocking: Task[] = [];
+    for (const rel of relationships) {
+      if (rel.relationshipType !== "DEPENDS_ON") {
+        continue;
+      }
+      if (rel.sourceId === entity.id) {
+        const target = taskById.get(rel.targetId);
+        if (target && target.status !== "done") {
+          waitingOn.push(target);
+        }
+      }
+      if (entity.status !== "done" && rel.targetId === entity.id) {
+        const source = taskById.get(rel.sourceId);
+        if (
+          source &&
+          source.status !== "done" &&
+          source.status !== "cancelled"
+        ) {
+          blocking.push(source);
+        }
+      }
+    }
+    return { waitingOnTasks: waitingOn, blockingTasks: blocking };
+  }, [entity, relationships, taskById]);
 
   const entityRelationships = useMemo(() => {
     if (!entity) {
@@ -1712,6 +1744,132 @@ export function EntityDetailView({
           )}
         </div>
 
+        {(waitingOnTasks.length > 0 || blockingTasks.length > 0) && (
+          <div
+            style={{
+              borderTop: "1px solid rgba(255, 255, 255, 0.08)",
+              borderBottom: "1px solid rgba(255, 255, 255, 0.08)",
+              padding: "8px 0",
+              marginBottom: 14,
+              display: "flex",
+              flexDirection: "column",
+              gap: 6,
+            }}
+          >
+            {waitingOnTasks.length > 0 && (
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 10,
+                }}
+              >
+                <span
+                  style={{
+                    width: 100,
+                    flexShrink: 0,
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 6,
+                    color: "var(--text-3)",
+                    fontSize: "var(--fs-control)",
+                  }}
+                >
+                  <span
+                    style={{
+                      display: "inline-flex",
+                      color: "rgba(245, 158, 11, 0.85)",
+                    }}
+                  >
+                    <IconWaitingOn size={15} />
+                  </span>
+                  <span>Waiting on</span>
+                </span>
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    flexWrap: "wrap",
+                    gap: 6,
+                  }}
+                >
+                  {waitingOnTasks.map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      className="realm-breadcrumb-item"
+                      style={{
+                        fontSize: "var(--fs-control)",
+                        color: "var(--text-2)",
+                      }}
+                      onClick={() => onSelectEntityId?.(t.id)}
+                    >
+                      <StatusGlyph status={t.status} size={14} />
+                      <span>{t.name}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {blockingTasks.length > 0 && (
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 10,
+                }}
+              >
+                <span
+                  style={{
+                    width: 100,
+                    flexShrink: 0,
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 6,
+                    color: "var(--text-3)",
+                    fontSize: "var(--fs-control)",
+                  }}
+                >
+                  <span
+                    style={{
+                      display: "inline-flex",
+                      color: "rgba(239, 68, 68, 0.85)",
+                    }}
+                  >
+                    <IconBlocking size={15} />
+                  </span>
+                  <span>Blocking</span>
+                </span>
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    flexWrap: "wrap",
+                    gap: 6,
+                  }}
+                >
+                  {blockingTasks.map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      className="realm-breadcrumb-item"
+                      style={{
+                        fontSize: "var(--fs-control)",
+                        color: "var(--text-2)",
+                      }}
+                      onClick={() => onSelectEntityId?.(t.id)}
+                    >
+                      <StatusGlyph status={t.status} size={14} />
+                      <span>{t.name}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
         {/* Description */}
         <div style={{ marginBottom: 14 }}>
           <Input.TextArea
@@ -1818,11 +1976,17 @@ export function EntityDetailView({
                 <button
                   type="button"
                   className="realm-add-task-btn"
+                  style={{
+                    fontSize: "var(--fs-section)",
+                    fontWeight: 500,
+                    gap: 8,
+                    padding: "6px 8px",
+                  }}
                   onClick={() => {
                     setAddingRootSubtask(true);
                   }}
                 >
-                  <IconSubtasks size={14} />
+                  <IconSubtasks size={16} />
                   <span>Add subtask</span>
                 </button>
               )}
