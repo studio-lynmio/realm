@@ -11,7 +11,10 @@
       "**",
       "!ontology/generated",
       "!apps/web/src/gql",
-      "!docs/starting-plan.md"
+      "!docs/starting-plan.md",
+      "!apps/api/schema.graphql",
+      "!**/dist",
+      "!**/coverage"
     ]
   },
   "formatter": {

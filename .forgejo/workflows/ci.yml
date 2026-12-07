@@ -1,0 +1,175 @@
+name: realm CI & Image Packaging
+
+on:
+  push:
+    branches:
+      - main
+      - "feat/**"
+      - "fix/**"
+  pull_request:
+    branches:
+      - main
+
+env:
+  FORCE_COLOR: "1"
+  POSTGRES_USER: realm
+  POSTGRES_PASSWORD: realm_local_dev_only
+  POSTGRES_DB: realm_dev
+  DATABASE_URL: postgres://realm:realm_local_dev_only@127.0.0.1:5432/realm_dev
+  TEST_DATABASE_URL: postgres://realm:realm_local_dev_only@127.0.0.1:5432/realm_test
+
+jobs:
+  verify-and-test:
+    name: Verify, DB Kernel (pgTAP), & Test Suites
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: pnpm
+
+      - name: Setup uv and Python 3.12 (for LinkML)
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Install Python 3.12 via uv
+        run: uv python install 3.12
+
+      - name: Install PostgreSQL client and pg_prove
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            postgresql-client \
+            libtap-parser-sourcehandler-pgtap-perl
+
+      - name: Install workspace dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Run static verification gate (Biome, TypeScript, LinkML lint)
+        run: pnpm verify
+
+      - name: Build & start Postgres 17 CI container (pg_jsonschema + pgTAP)
+        run: |
+          docker build -t realm-postgres:ci ./db
+          docker rm -f realm-postgres-ci >/dev/null 2>&1 || true
+          docker run -d \
+            --name realm-postgres-ci \
+            -p 127.0.0.1:5432:5432 \
+            -e POSTGRES_USER="$POSTGRES_USER" \
+            -e POSTGRES_PASSWORD="$POSTGRES_PASSWORD" \
+            -e POSTGRES_DB="$POSTGRES_DB" \
+            -v "${GITHUB_WORKSPACE}/db/init:/docker-entrypoint-initdb.d:ro" \
+            -v "${GITHUB_WORKSPACE}/db/tests:/tests:ro" \
+            realm-postgres:ci
+          for attempt in $(seq 1 30); do
+            if pg_isready -h 127.0.0.1 -p 5432 -U "$POSTGRES_USER" -d realm_test >/dev/null 2>&1; then
+              echo "PostgreSQL 17 CI sandbox is ready."
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs realm-postgres-ci
+          exit 1
+
+      - name: Run database migrations (realm_dev & realm_test)
+        run: |
+          DATABASE_URL="$DATABASE_URL" pnpm db:migrate
+          DATABASE_URL="$TEST_DATABASE_URL" pnpm db:migrate
+
+      - name: Run pgTAP database test suite
+        run: pnpm test:db
+
+      - name: Run workspace unit & integration tests
+        run: pnpm test
+
+      - name: Cleanup Postgres 17 CI container
+        if: always()
+        run: docker rm -f realm-postgres-ci >/dev/null 2>&1 || true
+
+  build-and-promote-images:
+    name: Build & Push Images + Bump k8s-gitops Tags
+    needs: [verify-and-test]
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Derive short commit tag
+        id: meta
+        run: echo "short_sha=${GITHUB_SHA::8}" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Login to container registry
+        if: ${{ secrets.REGISTRY_USERNAME != '' && secrets.REGISTRY_PASSWORD != '' }}
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ secrets.REGISTRY_URL || 'git.lynmio.com' }}
+          username: ${{ secrets.REGISTRY_USERNAME }}
+          password: ${{ secrets.REGISTRY_PASSWORD }}
+
+      - name: Build and push realm-api, realm-web, and realm-db-migrate
+        if: ${{ secrets.REGISTRY_USERNAME != '' && secrets.REGISTRY_PASSWORD != '' }}
+        env:
+          REGISTRY_HOST: ${{ secrets.REGISTRY_URL || 'git.lynmio.com' }}
+          IMAGE_NAMESPACE: ${{ secrets.IMAGE_NAMESPACE || 'studio-lynmio' }}
+          SHORT_SHA: ${{ steps.meta.outputs.short_sha }}
+        run: |
+          docker buildx build \
+            --platform linux/amd64,linux/arm64 \
+            --file apps/api/Dockerfile \
+            --tag "${REGISTRY_HOST}/${IMAGE_NAMESPACE}/realm-api:${SHORT_SHA}" \
+            --tag "${REGISTRY_HOST}/${IMAGE_NAMESPACE}/realm-api:latest" \
+            --push \
+            .
+
+          docker buildx build \
+            --platform linux/amd64,linux/arm64 \
+            --file apps/web/Dockerfile \
+            --tag "${REGISTRY_HOST}/${IMAGE_NAMESPACE}/realm-web:${SHORT_SHA}" \
+            --tag "${REGISTRY_HOST}/${IMAGE_NAMESPACE}/realm-web:latest" \
+            --push \
+            .
+
+          docker buildx build \
+            --platform linux/amd64,linux/arm64 \
+            --file db/Dockerfile.migrate \
+            --tag "${REGISTRY_HOST}/${IMAGE_NAMESPACE}/realm-db-migrate:${SHORT_SHA}" \
+            --tag "${REGISTRY_HOST}/${IMAGE_NAMESPACE}/realm-db-migrate:latest" \
+            --push \
+            .
+
+      - name: Update image tags in studio-lynmio/k8s-gitops
+        if: ${{ secrets.K8S_GITOPS_TOKEN != '' }}
+        env:
+          K8S_GITOPS_TOKEN: ${{ secrets.K8S_GITOPS_TOKEN }}
+          GITOPS_REPO_URL: ${{ vars.K8S_GITOPS_REPO_URL || 'https://git.lynmio.com/studio-lynmio/k8s-gitops.git' }}
+          SHORT_SHA: ${{ steps.meta.outputs.short_sha }}
+        run: |
+          git config --global user.name "realm-ci-bot"
+          git config --global user.email "ci-bot@lynmio.com"
+          AUTHED_URL=$(printf '%s' "$GITOPS_REPO_URL" | sed "s|https://|https://oauth2:${K8S_GITOPS_TOKEN}@|")
+          git clone --depth 1 "$AUTHED_URL" /tmp/k8s-gitops
+          cd /tmp/k8s-gitops
+          for file in $(grep -rlE 'realm-(api|web|db-migrate):' apps/ services/ clusters/ 2>/dev/null || true); do
+            sed -i -E "s|(realm-(api|web|db-migrate):)[a-zA-Z0-9._-]+|\1${SHORT_SHA}|g" "$file"
+          done
+          if ! git diff --quiet; then
+            git add -A
+            git commit -m "chore(realm): bump image tags to ${SHORT_SHA}"
+            git push origin HEAD:main
+          else
+            echo "No realm image tag references changed in k8s-gitops."
+          fi

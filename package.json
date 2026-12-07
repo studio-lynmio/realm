@@ -6,13 +6,26 @@
     "lint": "biome check .",
     "format:check": "biome format .",
     "typecheck": "turbo run typecheck",
-    "verify": "biome check . && pnpm typecheck",
+    "typecheck:scripts": "sh -c '! find scripts -name \"*.ts\" 2>/dev/null | grep -q . || tsc -p tsconfig.scripts.json --noEmit'",
+    "lint:ontology": "sh -c '[ ! -f ontology/omc-profile.yaml ] || uvx --python 3.12 --from linkml linkml-lint --ignore-warnings ontology/omc-profile.yaml'",
+    "generate:ontology": "uvx --python 3.12 --from linkml python ontology/scripts/generate.py",
     "db:up": "docker compose up -d",
-    "db:down": "docker compose down"
+    "db:down": "docker compose down",
+    "db:migrate": "node --experimental-strip-types scripts/db-migrate.ts",
+    "test:db": "node --experimental-strip-types scripts/db-test.ts",
+    "etl:import": "node --experimental-strip-types scripts/etl-import.ts",
+    "test": "turbo run test && vitest run scripts/etl-import.test.ts",
+    "verify": "biome check . && pnpm typecheck && pnpm typecheck:scripts && pnpm lint:ontology"
   },
   "devDependencies": {
+    "@aws-sdk/client-s3": "^3.1185.0",
     "@biomejs/biome": "^2.6.10",
+    "@types/node": "^26.6.11",
+    "@types/pg": "^8.23.1",
+    "pg": "^8.23.1",
+    "tsx": "^4.23.15",
     "turbo": "^2.11.13",
-    "typescript": "^7.0.2"
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
   }
 }

@@ -1,6 +1,6 @@
 services:
   postgres:
-    image: postgres:17-alpine
+    build: ./db
     container_name: realm-postgres-local
     restart: unless-stopped
     ports:
@@ -12,6 +12,7 @@ services:
     volumes:
       - realm_pg_data:/var/lib/postgresql/data
       - ./db/init:/docker-entrypoint-initdb.d:ro
+      - ./db/tests:/tests:ro
     healthcheck:
       test:
         [

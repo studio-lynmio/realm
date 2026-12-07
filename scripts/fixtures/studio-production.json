@@ -1,0 +1,340 @@
+{
+  "contexts": [
+    {
+      "source_id": "ctx-prj-solaris",
+      "code": "PRJ-SOLARIS",
+      "name": "Project Solaris (3D Animated Sci-Fi)",
+      "description": "Flagship Studio Lynmio 3D animation & real-time virtual stage featurette",
+      "status": "active",
+      "context_type": "project",
+      "fps": 24,
+      "custom_attrs": {
+        "aspect_ratio": "2.39:1",
+        "deliverable_format": "4K_EXR_ACEScg"
+      }
+    },
+    {
+      "source_id": "ctx-vstage-a",
+      "code": "VST-LED-A",
+      "name": "Virtual Stage Volume A",
+      "description": "Unreal Engine 5.5 LED volume calibration context for real-time camera blocking",
+      "status": "active",
+      "context_type": "virtual_stage",
+      "parent_context_source_id": "ctx-prj-solaris",
+      "fps": 24,
+      "custom_attrs": {
+        "engine_version": "UE-5.5.2",
+        "led_wall_resolution": "7680x2160",
+        "color_pipeline": "ACES_1_3"
+      }
+    },
+    {
+      "source_id": "ctx-seq-010",
+      "code": "SEQ-010",
+      "name": "Sequence 010 - Orbital Docking",
+      "description": "Opening orbital bay sequence",
+      "status": "active",
+      "context_type": "sequence",
+      "parent_context_source_id": "ctx-prj-solaris",
+      "frame_start": 1001,
+      "frame_end": 1480,
+      "fps": 24,
+      "custom_attrs": {
+        "aspect_ratio": "2.39:1",
+        "deliverable_format": "OpenUSD_Assembly"
+      }
+    },
+    {
+      "source_id": "ctx-sh-010-020",
+      "code": "SH-010-020",
+      "name": "Shot 010_020 - Kai Airlock Entrance",
+      "description": "Hero character enters pressurized orbital bay under volumetric lighting",
+      "status": "active",
+      "context_type": "shot",
+      "parent_context_source_id": "ctx-seq-010",
+      "frame_start": 1001,
+      "frame_end": 1168,
+      "fps": 24,
+      "custom_attrs": {
+        "aspect_ratio": "2.39:1",
+        "deliverable_format": "EXR_MultiChannel"
+      }
+    }
+  ],
+  "participants": [
+    {
+      "source_id": "part-dir-lin",
+      "code": "USR-LIN-DIR",
+      "name": "Lin Wei",
+      "description": "Animation & Virtual Production Director",
+      "status": "active",
+      "participant_type": "director",
+      "oidc_sub": "authentik:lin.wei",
+      "role_tier": "studio_director",
+      "email": "lin.wei@lynmio.local",
+      "department": "Direction",
+      "is_active": true
+    },
+    {
+      "source_id": "part-td-micho",
+      "code": "USR-MICHO-TD",
+      "name": "Micho",
+      "description": "Pipeline & USD Technical Director",
+      "status": "active",
+      "participant_type": "td",
+      "oidc_sub": "authentik:micho.td",
+      "role_tier": "studio_admin",
+      "email": "micho@lynmio.local",
+      "department": "Pipeline",
+      "is_active": true
+    },
+    {
+      "source_id": "part-art-sora",
+      "code": "USR-SORA-ART",
+      "name": "Sora Takahashi",
+      "description": "Lead Character & LookDev Artist",
+      "status": "active",
+      "participant_type": "artist",
+      "oidc_sub": "authentik:sora.art",
+      "role_tier": "studio_artist",
+      "email": "sora@lynmio.local",
+      "department": "Characters",
+      "is_active": true
+    }
+  ],
+  "assets": [
+    {
+      "source_id": "ast-chr-kai-v1",
+      "code": "CHR-KAI",
+      "name": "Kai Hero Character",
+      "description": "Primary hero astronaut character USD assembly",
+      "status": "approved",
+      "asset_type": "character",
+      "version_label": "v012",
+      "dcc_software": "blender",
+      "usd_path": "/solaris/assets/characters/kai/kai_v012.usd",
+      "media_url": "https://cdn.example.invalid/legacy/assets/kai_turntable.png",
+      "mime_type": "image/png",
+      "context_source_id": "ctx-prj-solaris",
+      "custom_attrs": {
+        "poly_budget": 185000,
+        "lod_count": 3,
+        "rig_ready": true,
+        "usd_prim_path": "/World/Characters/Kai"
+      }
+    },
+    {
+      "source_id": "ast-chr-kai-eva",
+      "code": "CHR-KAI",
+      "name": "Kai EVA Suit Variant (Legacy Duplicate Code)",
+      "description": "Intentional duplicate legacy code to verify deterministic collision suffixing",
+      "status": "in_review",
+      "asset_type": "character",
+      "version_label": "v004",
+      "dcc_software": "maya",
+      "usd_path": "/solaris/assets/characters/kai_eva/kai_eva_v004.usd",
+      "context_source_id": "ctx-prj-solaris",
+      "custom_attrs": {
+        "poly_budget": 240000,
+        "lod_count": 3,
+        "rig_ready": true,
+        "usd_prim_path": "/World/Characters/KaiEVA"
+      }
+    },
+    {
+      "source_id": "ast-rig-kai",
+      "code": "RIG-KAI",
+      "name": "Kai Full-Body & Facial Rig",
+      "description": "Hybrid FK/IK + FACS facial blendshape rig",
+      "status": "approved",
+      "asset_type": "rig",
+      "version_label": "v008",
+      "dcc_software": "maya",
+      "usd_path": "/solaris/assets/rigs/kai/rig_kai_v008.usd",
+      "context_source_id": "ctx-prj-solaris",
+      "custom_attrs": {
+        "control_count": 412,
+        "solver_type": "hybrid"
+      }
+    },
+    {
+      "source_id": "ast-lkd-kai",
+      "code": "LKD-KAI",
+      "name": "Kai MaterialX LookDev",
+      "description": "ACEScg MaterialX shader graph and 4K UDIM textures",
+      "status": "in_review",
+      "asset_type": "lookdev",
+      "version_label": "v005",
+      "dcc_software": "houdini",
+      "usd_path": "/solaris/assets/lookdev/kai/lkd_kai_v005.mtlx",
+      "media_url": "https://cdn.example.invalid/legacy/assets/kai_lookdev_swatch.exr",
+      "mime_type": "image/x-exr",
+      "context_source_id": "ctx-prj-solaris",
+      "custom_attrs": {
+        "renderer": "karma",
+        "color_space": "ACEScg",
+        "udim_count": 12,
+        "resolution": "4K"
+      }
+    },
+    {
+      "source_id": "ast-env-orbital-bay",
+      "code": "ENV-ORBITAL-BAY",
+      "name": "Orbital Docking Bay Environment",
+      "description": "Modular OpenUSD station interior environment for Sequence 010",
+      "status": "published",
+      "asset_type": "environment",
+      "version_label": "v019",
+      "dcc_software": "unreal",
+      "usd_path": "/solaris/assets/environments/orbital_bay/orbital_bay_v019.usd",
+      "context_source_id": "ctx-seq-010",
+      "custom_attrs": {
+        "poly_budget": 1450000,
+        "lod_count": 4,
+        "rig_ready": false,
+        "usd_prim_path": "/World/Environments/OrbitalBay"
+      }
+    },
+    {
+      "source_id": "ast-anm-010-020",
+      "code": "ANM-010-020-KAI",
+      "name": "Shot 010_020 Kai Animation Clip",
+      "description": "24fps USD skeletal animation cache for airlock entrance",
+      "status": "in_progress",
+      "asset_type": "animation_clip",
+      "version_label": "v003",
+      "dcc_software": "maya",
+      "usd_path": "/solaris/shots/010_020/anim/anm_010_020_kai_v003.usd",
+      "context_source_id": "ctx-sh-010-020",
+      "custom_attrs": {
+        "fps": 24,
+        "frame_start": 1001,
+        "frame_end": 1168,
+        "cache_format": "usd",
+        "aov_passes": []
+      }
+    },
+    {
+      "source_id": "ast-rnd-010-020",
+      "code": "RND-010-020-BEAUTY",
+      "name": "Shot 010_020 Karma XPU Render Output",
+      "description": "Multi-AOV EXR render output from Houdini Solaris Karma XPU",
+      "status": "draft",
+      "asset_type": "render_output",
+      "version_label": "v001",
+      "dcc_software": "houdini",
+      "usd_path": "/solaris/shots/010_020/render/rnd_010_020_v001.usd",
+      "media_url": "https://cdn.example.invalid/legacy/renders/sh010_020_beauty_preview.png",
+      "mime_type": "image/png",
+      "context_source_id": "ctx-sh-010-020",
+      "custom_attrs": {
+        "fps": 24,
+        "frame_start": 1001,
+        "frame_end": 1168,
+        "cache_format": "exr",
+        "aov_passes": ["beauty", "cryptomatte", "diffuse", "specular", "zdepth"]
+      }
+    }
+  ],
+  "tasks": [
+    {
+      "source_id": "tsk-010-020-anim",
+      "code": "TSK-010-020-ANIM",
+      "name": "Animate Kai Airlock Entrance (SH-010-020)",
+      "description": "Primary keyframe polish after mocap cleanup",
+      "status": "in_progress",
+      "task_type": "animation",
+      "priority": "high",
+      "assignee_source_id": "part-art-sora",
+      "context_source_id": "ctx-sh-010-020",
+      "start_at": "2026-12-01T09:00:00+08:00",
+      "due_at": "2026-12-10T18:00:00+08:00",
+      "estimated_hours": 24,
+      "actual_hours": 11.5,
+      "frame_range": "1001-1168",
+      "custom_attrs": {
+        "pipeline_step": "animation_polish",
+        "review_notes": "Match virtual stage camera focal sweep on frame 1084",
+        "requires_td_signoff": false
+      }
+    },
+    {
+      "source_id": "tsk-010-020-light",
+      "code": "TSK-010-020-LGT",
+      "name": "Solaris Karma Lighting & AOV Setup",
+      "description": "Configure volumetric airlock rim lights and cryptomatte AOVs",
+      "status": "todo",
+      "task_type": "lighting",
+      "priority": "urgent",
+      "assignee_source_id": "part-td-micho",
+      "context_source_id": "ctx-sh-010-020",
+      "start_at": "2026-12-11",
+      "due_at": "2026-12-16",
+      "estimated_hours": 16,
+      "frame_range": "1001-1168",
+      "custom_attrs": {
+        "pipeline_step": "solaris_lighting",
+        "review_notes": "Keep ACEScg exposure aligned with Virtual Stage Volume A",
+        "requires_td_signoff": true
+      }
+    }
+  ],
+  "distribution_channels": [
+    {
+      "source_id": "dc-internal-review",
+      "code": "CHAN-SOLARIS-DAILIES",
+      "name": "Solaris Dailies Review Channel",
+      "description": "Director review endpoint for Sequence 010 renders",
+      "status": "live",
+      "channel_type": "internal_review",
+      "platform": "Lynmio Review Portal",
+      "channel_url": "https://review.lynmio.com/solaris",
+      "target_region": "INTERNAL",
+      "owner_source_id": "part-dir-lin",
+      "custom_attrs": {
+        "release_cadence": "continuous",
+        "is_public_listing": false,
+        "legacy_notion_id": "notion-dc-005"
+      }
+    }
+  ],
+  "relationships": [
+    {
+      "source_id": "ast-rig-kai",
+      "source_kind": "asset",
+      "target_id": "ast-chr-kai-v1",
+      "target_kind": "asset",
+      "relationship_type": "DEPENDS_ON",
+      "metadata": { "bind_pose": "T-pose" }
+    },
+    {
+      "source_id": "ast-lkd-kai",
+      "source_kind": "asset",
+      "target_id": "ast-chr-kai-v1",
+      "target_kind": "asset",
+      "relationship_type": "PART_OF",
+      "metadata": { "material_variant": "default" }
+    },
+    {
+      "source_id": "ast-anm-010-020",
+      "source_kind": "asset",
+      "target_id": "ast-rig-kai",
+      "target_kind": "asset",
+      "relationship_type": "INPUT_TO"
+    },
+    {
+      "source_id": "ast-rnd-010-020",
+      "source_kind": "asset",
+      "target_id": "ast-anm-010-020",
+      "target_kind": "asset",
+      "relationship_type": "DERIVED_FROM"
+    },
+    {
+      "source_id": "ast-rnd-010-020",
+      "source_kind": "asset",
+      "target_id": "dc-internal-review",
+      "target_kind": "distribution_channel",
+      "relationship_type": "DELIVERED_TO"
+    }
+  ]
+}
