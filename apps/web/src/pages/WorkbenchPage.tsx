@@ -94,6 +94,7 @@ function readInitialUrlState(): {
   focus: string | null;
   groupBy: TaskGroupBy;
   showClosed: boolean;
+  showArchived: boolean;
   detail: string | null;
 } {
   if (typeof window === "undefined") {
@@ -103,6 +104,7 @@ function readInitialUrlState(): {
       focus: null,
       groupBy: "status",
       showClosed: false,
+      showArchived: false,
       detail: null,
     };
   }
@@ -112,6 +114,7 @@ function readInitialUrlState(): {
   const rawFocus = params.get("focus");
   const rawGroupBy = params.get("groupBy");
   const rawShowClosed = params.get("showClosed");
+  const rawShowArchived = params.get("showArchived");
   const rawDetail = params.get("detail");
 
   const kind: CoreKind =
@@ -136,8 +139,9 @@ function readInitialUrlState(): {
       ? rawGroupBy
       : "status";
   const showClosed = rawShowClosed === "1" || rawShowClosed === "true";
+  const showArchived = rawShowArchived === "1" || rawShowArchived === "true";
   const detail = rawDetail || null;
-  return { kind, view, focus, groupBy, showClosed, detail };
+  return { kind, view, focus, groupBy, showClosed, showArchived, detail };
 }
 
 export interface WorkbenchPageProps {
@@ -164,6 +168,9 @@ export function WorkbenchPage({
   const [groupBy, setGroupBy] = useState<TaskGroupBy>(initialUrlState.groupBy);
   const [showClosed, setShowClosed] = useState<boolean>(
     initialUrlState.showClosed,
+  );
+  const [showArchived, setShowArchived] = useState<boolean>(
+    initialUrlState.showArchived,
   );
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [selectedEntityId, setSelectedEntityId] = useState<string | null>(
@@ -209,6 +216,11 @@ export function WorkbenchPage({
     } else {
       url.searchParams.delete("showClosed");
     }
+    if (showArchived) {
+      url.searchParams.set("showArchived", "1");
+    } else {
+      url.searchParams.delete("showArchived");
+    }
     if (selectedEntityId) {
       url.searchParams.set("detail", selectedEntityId);
     } else {
@@ -225,6 +237,7 @@ export function WorkbenchPage({
     focusedTaskId,
     groupBy,
     showClosed,
+    showArchived,
     selectedEntityId,
   ]);
 
@@ -247,14 +260,19 @@ export function WorkbenchPage({
   });
 
   const visibleEntities = useMemo(() => {
-    if (showClosed) {
-      return entities;
-    }
-    return entities.filter(
-      (entity) =>
-        getStatusCategory(entity.entityKind, entity.status) !== "closed",
-    );
-  }, [entities, showClosed]);
+    return entities.filter((entity) => {
+      if (!showArchived && entity.archivedAt) {
+        return false;
+      }
+      if (
+        !showClosed &&
+        getStatusCategory(entity.entityKind, entity.status) === "closed"
+      ) {
+        return false;
+      }
+      return true;
+    });
+  }, [entities, showClosed, showArchived]);
 
   const entityById = useMemo(() => {
     const map = new Map<string, RealmEntity>();
@@ -651,6 +669,17 @@ export function WorkbenchPage({
                 />
                 <Typography.Text type="secondary" style={{ fontSize: 12 }}>
                   Show Closed
+                </Typography.Text>
+              </Space>
+              <Space size={6}>
+                <Switch
+                  size="small"
+                  aria-label="Show Archived"
+                  checked={showArchived}
+                  onChange={setShowArchived}
+                />
+                <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                  Show Archived
                 </Typography.Text>
               </Space>
             </Space>

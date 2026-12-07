@@ -265,6 +265,23 @@ export function EntityDetailView({
     }
   };
 
+  const handleToggleArchived = async () => {
+    setSaving(true);
+    setErrorMsg(null);
+    try {
+      const updated = await client.setEntityArchived(
+        entity.id,
+        !entity.archivedAt,
+        auth,
+      );
+      onUpdated(updated);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : String(err));
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const headerTitle = (
     <div
       style={{
@@ -280,11 +297,21 @@ export function EntityDetailView({
         <span>{entity.code}</span>
         <KindBadge kind={entity.entityKind} />
         <StatusTag status={entity.status} />
+        {entity.archivedAt && <Tag color="default">Archived</Tag>}
       </Space>
       <Space size={6}>
         {onCopyLink && (
           <Button size="small" onClick={() => onCopyLink(entity)}>
             复制链接
+          </Button>
+        )}
+        {editable && (
+          <Button
+            size="small"
+            loading={saving}
+            onClick={() => void handleToggleArchived()}
+          >
+            {entity.archivedAt ? "Unarchive" : "Archive"}
           </Button>
         )}
         {closeTarget && (
@@ -294,7 +321,7 @@ export function EntityDetailView({
             loading={saving}
             onClick={() => void handleTransition(closeTarget)}
           >
-            {closeTarget === "cancelled" ? "取消任务" : "归档"}
+            {closeTarget === "cancelled" ? "取消任务" : "封板归档"}
           </Button>
         )}
         <Button size="small" onClick={toggleContainerMode}>

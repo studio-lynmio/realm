@@ -33,6 +33,7 @@ export const FIXTURE_PARTICIPANTS: Participant[] = [
     createdAt: NOW,
     updatedAt: NOW,
     deletedAt: null,
+    archivedAt: null,
   },
   {
     id: "10000000-0000-4000-8000-000000000002",
@@ -54,6 +55,7 @@ export const FIXTURE_PARTICIPANTS: Participant[] = [
     createdAt: NOW,
     updatedAt: NOW,
     deletedAt: null,
+    archivedAt: null,
   },
   {
     id: "10000000-0000-4000-8000-000000000003",
@@ -75,6 +77,7 @@ export const FIXTURE_PARTICIPANTS: Participant[] = [
     createdAt: NOW,
     updatedAt: NOW,
     deletedAt: null,
+    archivedAt: null,
   },
 ];
 
@@ -99,6 +102,7 @@ export const FIXTURE_CONTEXTS: Context[] = [
     createdAt: NOW,
     updatedAt: NOW,
     deletedAt: null,
+    archivedAt: null,
   },
   {
     id: "20000000-0000-4000-8000-000000000002",
@@ -120,6 +124,7 @@ export const FIXTURE_CONTEXTS: Context[] = [
     createdAt: NOW,
     updatedAt: NOW,
     deletedAt: null,
+    archivedAt: null,
   },
   {
     id: "20000000-0000-4000-8000-000000000003",
@@ -141,6 +146,7 @@ export const FIXTURE_CONTEXTS: Context[] = [
     createdAt: NOW,
     updatedAt: NOW,
     deletedAt: null,
+    archivedAt: null,
   },
   {
     id: "20000000-0000-4000-8000-000000000004",
@@ -163,6 +169,7 @@ export const FIXTURE_CONTEXTS: Context[] = [
     createdAt: NOW,
     updatedAt: NOW,
     deletedAt: null,
+    archivedAt: null,
   },
 ];
 
@@ -194,6 +201,7 @@ export const FIXTURE_ASSETS: Asset[] = [
     createdAt: NOW,
     updatedAt: NOW,
     deletedAt: null,
+    archivedAt: null,
   },
   {
     id: "30000000-0000-4000-8000-000000000002",
@@ -219,6 +227,7 @@ export const FIXTURE_ASSETS: Asset[] = [
     createdAt: NOW,
     updatedAt: NOW,
     deletedAt: null,
+    archivedAt: null,
   },
   {
     id: "30000000-0000-4000-8000-000000000003",
@@ -244,6 +253,7 @@ export const FIXTURE_ASSETS: Asset[] = [
     createdAt: NOW,
     updatedAt: NOW,
     deletedAt: null,
+    archivedAt: null,
   },
   {
     id: "30000000-0000-4000-8000-000000000004",
@@ -271,6 +281,7 @@ export const FIXTURE_ASSETS: Asset[] = [
     createdAt: NOW,
     updatedAt: NOW,
     deletedAt: null,
+    archivedAt: null,
   },
   {
     id: "30000000-0000-4000-8000-000000000005",
@@ -298,6 +309,7 @@ export const FIXTURE_ASSETS: Asset[] = [
     createdAt: NOW,
     updatedAt: NOW,
     deletedAt: null,
+    archivedAt: null,
   },
   {
     id: "30000000-0000-4000-8000-000000000006",
@@ -326,6 +338,7 @@ export const FIXTURE_ASSETS: Asset[] = [
     createdAt: NOW,
     updatedAt: NOW,
     deletedAt: null,
+    archivedAt: null,
   },
   {
     id: "30000000-0000-4000-8000-000000000007",
@@ -352,6 +365,7 @@ export const FIXTURE_ASSETS: Asset[] = [
     createdAt: NOW,
     updatedAt: NOW,
     deletedAt: null,
+    archivedAt: null,
   },
 ];
 
@@ -382,6 +396,7 @@ export const FIXTURE_TASKS: Task[] = [
     createdAt: NOW,
     updatedAt: NOW,
     deletedAt: null,
+    archivedAt: null,
   },
   {
     id: "40000000-0000-4000-8000-000000000002",
@@ -409,6 +424,7 @@ export const FIXTURE_TASKS: Task[] = [
     createdAt: NOW,
     updatedAt: NOW,
     deletedAt: null,
+    archivedAt: null,
   },
   {
     id: "40000000-0000-4000-8000-000000000003",
@@ -436,6 +452,7 @@ export const FIXTURE_TASKS: Task[] = [
     createdAt: NOW,
     updatedAt: NOW,
     deletedAt: null,
+    archivedAt: null,
   },
   {
     id: "40000000-0000-4000-8000-000000000004",
@@ -463,6 +480,7 @@ export const FIXTURE_TASKS: Task[] = [
     createdAt: NOW,
     updatedAt: NOW,
     deletedAt: null,
+    archivedAt: null,
   },
   {
     id: "40000000-0000-4000-8000-000000000005",
@@ -490,6 +508,7 @@ export const FIXTURE_TASKS: Task[] = [
     createdAt: NOW,
     updatedAt: NOW,
     deletedAt: null,
+    archivedAt: null,
   },
 ];
 
@@ -515,6 +534,7 @@ export const FIXTURE_CHANNELS: DistributionChannel[] = [
     createdAt: NOW,
     updatedAt: NOW,
     deletedAt: null,
+    archivedAt: null,
   },
   {
     id: "50000000-0000-4000-8000-000000000002",
@@ -537,6 +557,7 @@ export const FIXTURE_CHANNELS: DistributionChannel[] = [
     createdAt: NOW,
     updatedAt: NOW,
     deletedAt: null,
+    archivedAt: null,
   },
 ];
 

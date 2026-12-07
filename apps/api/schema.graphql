@@ -715,6 +715,12 @@ type Mutation {
     """
     input: MoveTaskInput!
   ): MoveTaskPayload
+  setEntityArchived(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: SetEntityArchivedInput!
+  ): SetEntityArchivedPayload
   transitionEntityStatus(
     """
     The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
@@ -1395,6 +1401,38 @@ type Query implements Node {
   ): [V1Task!]
 }
 
+"""All input for the `setEntityArchived` mutation."""
+input SetEntityArchivedInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  pArchived: Boolean
+  pEntityId: UUID
+}
+
+"""The output of our `setEntityArchived` mutation."""
+type SetEntityArchivedPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+  result: V1Entity
+
+  """An edge for our `V1Entity`. May be used by Relay 1."""
+  v1EntityEdge(
+    """The method to use when ordering `V1Entity`."""
+    orderBy: [V1EntityOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): V1EntityEdge
+}
+
 """All input for the `transitionEntityStatus` mutation."""
 input TransitionEntityStatusInput {
   """
@@ -1803,6 +1841,7 @@ type UpdateV1SavedViewPayload {
 }
 
 type V1Asset implements Node {
+  archivedAt: Datetime
   assetType: String
   byteSize: BigInt
   checksumSha256: String
@@ -1837,6 +1876,9 @@ type V1Asset implements Node {
 A condition to be used against `V1Asset` object types. All fields are tested for equality and combined with a logical ‘and.’
 """
 input V1AssetCondition {
+  """Checks for equality with the object’s `archivedAt` field."""
+  archivedAt: Datetime
+
   """Checks for equality with the object’s `assetType` field."""
   assetType: String
 
@@ -1923,6 +1965,8 @@ type V1AssetEdge {
 
 """Methods to use when ordering `V1Asset`."""
 enum V1AssetOrderBy {
+  ARCHIVED_AT_ASC
+  ARCHIVED_AT_DESC
   ASSET_TYPE_ASC
   ASSET_TYPE_DESC
   BYTE_SIZE_ASC
@@ -1967,6 +2011,7 @@ enum V1AssetOrderBy {
 }
 
 type V1Context implements Node {
+  archivedAt: Datetime
   code: String
   contextType: String
   createdAt: Datetime
@@ -2136,6 +2181,9 @@ A condition to be used against `V1Context` object types. All fields are tested
 for equality and combined with a logical ‘and.’
 """
 input V1ContextCondition {
+  """Checks for equality with the object’s `archivedAt` field."""
+  archivedAt: Datetime
+
   """Checks for equality with the object’s `code` field."""
   code: String
 
@@ -2210,6 +2258,8 @@ type V1ContextEdge {
 
 """Methods to use when ordering `V1Context`."""
 enum V1ContextOrderBy {
+  ARCHIVED_AT_ASC
+  ARCHIVED_AT_DESC
   CODE_ASC
   CODE_DESC
   CONTEXT_TYPE_ASC
@@ -2246,6 +2296,7 @@ enum V1ContextOrderBy {
 }
 
 type V1DistributionChannel implements Node {
+  archivedAt: Datetime
   channelType: String
   channelUrl: String
   code: String
@@ -2279,6 +2330,9 @@ A condition to be used against `V1DistributionChannel` object types. All fields
 are tested for equality and combined with a logical ‘and.’
 """
 input V1DistributionChannelCondition {
+  """Checks for equality with the object’s `archivedAt` field."""
+  archivedAt: Datetime
+
   """Checks for equality with the object’s `channelType` field."""
   channelType: String
 
@@ -2355,6 +2409,8 @@ type V1DistributionChannelEdge {
 
 """Methods to use when ordering `V1DistributionChannel`."""
 enum V1DistributionChannelOrderBy {
+  ARCHIVED_AT_ASC
+  ARCHIVED_AT_DESC
   CHANNEL_TYPE_ASC
   CHANNEL_TYPE_DESC
   CHANNEL_URL_ASC
@@ -2391,6 +2447,7 @@ enum V1DistributionChannelOrderBy {
 }
 
 type V1Entity implements Node {
+  archivedAt: Datetime
   code: String
   createdAt: Datetime
   createdBy: String
@@ -2552,6 +2609,9 @@ A condition to be used against `V1Entity` object types. All fields are tested
 for equality and combined with a logical ‘and.’
 """
 input V1EntityCondition {
+  """Checks for equality with the object’s `archivedAt` field."""
+  archivedAt: Datetime
+
   """Checks for equality with the object’s `code` field."""
   code: String
 
@@ -2611,6 +2671,7 @@ type V1EntityEdge {
 
 """An input for mutations affecting `V1Entity`"""
 input V1EntityInput {
+  archivedAt: Datetime
   code: String
   createdAt: Datetime
   createdBy: String
@@ -2626,6 +2687,8 @@ input V1EntityInput {
 
 """Methods to use when ordering `V1Entity`."""
 enum V1EntityOrderBy {
+  ARCHIVED_AT_ASC
+  ARCHIVED_AT_DESC
   CODE_ASC
   CODE_DESC
   CREATED_AT_ASC
@@ -2655,6 +2718,7 @@ enum V1EntityOrderBy {
 Represents an update to a `V1Entity`. Fields that are set will be updated.
 """
 input V1EntityPatch {
+  archivedAt: Datetime
   code: String
   createdAt: Datetime
   createdBy: String
@@ -2669,6 +2733,7 @@ input V1EntityPatch {
 }
 
 type V1Participant implements Node {
+  archivedAt: Datetime
   code: String
   createdAt: Datetime
   createdBy: String
@@ -2834,6 +2899,9 @@ A condition to be used against `V1Participant` object types. All fields are
 tested for equality and combined with a logical ‘and.’
 """
 input V1ParticipantCondition {
+  """Checks for equality with the object’s `archivedAt` field."""
+  archivedAt: Datetime
+
   """Checks for equality with the object’s `code` field."""
   code: String
 
@@ -2905,6 +2973,8 @@ type V1ParticipantEdge {
 
 """Methods to use when ordering `V1Participant`."""
 enum V1ParticipantOrderBy {
+  ARCHIVED_AT_ASC
+  ARCHIVED_AT_DESC
   CODE_ASC
   CODE_DESC
   CREATED_AT_ASC
@@ -3300,6 +3370,7 @@ input V1SavedViewPatch {
 
 type V1Task implements Node {
   actualHours: BigFloat
+  archivedAt: Datetime
 
   """Reads a single `V1Participant` that is related to this `V1Task`."""
   assignee: V1Participant
@@ -3339,6 +3410,9 @@ A condition to be used against `V1Task` object types. All fields are tested for 
 input V1TaskCondition {
   """Checks for equality with the object’s `actualHours` field."""
   actualHours: BigFloat
+
+  """Checks for equality with the object’s `archivedAt` field."""
+  archivedAt: Datetime
 
   """Checks for equality with the object’s `assigneeId` field."""
   assigneeId: UUID
@@ -3428,6 +3502,8 @@ type V1TaskEdge {
 enum V1TaskOrderBy {
   ACTUAL_HOURS_ASC
   ACTUAL_HOURS_DESC
+  ARCHIVED_AT_ASC
+  ARCHIVED_AT_DESC
   ASSIGNEE_ID_ASC
   ASSIGNEE_ID_DESC
   CODE_ASC

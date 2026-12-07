@@ -164,6 +164,11 @@ export interface RealmDataClient {
     reason: string,
     auth: AuthSessionContext,
   ): Promise<RealmEntity>;
+  setEntityArchived(
+    entityId: string,
+    archived: boolean,
+    auth: AuthSessionContext,
+  ): Promise<RealmEntity>;
   listRelationships(auth: AuthSessionContext): Promise<Relationship[]>;
   linkEntities(
     sourceId: string,
@@ -653,6 +658,38 @@ export class MockRealmClient implements RealmDataClient {
     return structuredClone(next);
   }
 
+  async setEntityArchived(
+    entityId: string,
+    archived: boolean,
+    auth: AuthSessionContext,
+  ): Promise<RealmEntity> {
+    const existing = this.entities.get(entityId);
+    if (!existing || existing.deletedAt) {
+      throw new Error(`Entity not found: ${entityId}`);
+    }
+    if (
+      !canEditEntity({
+        role: auth.role,
+        sub: auth.sub,
+        actorId: auth.actorId,
+        entity: existing,
+      })
+    ) {
+      throw new Error(
+        `Permission denied: caller cannot archive ${existing.entityKind} ${entityId}`,
+      );
+    }
+    const now = new Date().toISOString();
+    const updated: RealmEntity = {
+      ...existing,
+      archivedAt: archived ? now : null,
+      updatedAt: now,
+    } as RealmEntity;
+    this.entities.set(entityId, updated);
+    this.recordProv("archive", entityId, auth, { archived });
+    return structuredClone(updated);
+  }
+
   async listRelationships(_auth: AuthSessionContext): Promise<Relationship[]> {
     return structuredClone(this.relationships);
   }
@@ -980,6 +1017,7 @@ const ENTITY_BASE_FIELDS = `
   createdAt
   updatedAt
   deletedAt
+  archivedAt
 `;
 
 const ASSET_FIELDS = `
@@ -1430,6 +1468,34 @@ export class GraphqlRealmClient implements RealmDataClient {
     const refreshed = await this.getEntityById(entityId, auth);
     if (!refreshed) {
       throw new Error(`Entity not found after status transition: ${entityId}`);
+    }
+    return refreshed;
+  }
+
+  async setEntityArchived(
+    entityId: string,
+    archived: boolean,
+    auth: AuthSessionContext,
+  ): Promise<RealmEntity> {
+    await this.execute<{
+      setEntityArchived: { result: { id: string; archivedAt: string | null } };
+    }>(
+      `mutation SetEntityArchived($input: SetEntityArchivedInput!) {
+        setEntityArchived(input: $input) {
+          result { id: rowId archivedAt }
+        }
+      }`,
+      {
+        input: {
+          pEntityId: entityId,
+          pArchived: archived,
+        },
+      },
+      auth,
+    );
+    const refreshed = await this.getEntityById(entityId, auth);
+    if (!refreshed) {
+      throw new Error(`Entity not found after archive toggle: ${entityId}`);
     }
     return refreshed;
   }

@@ -247,6 +247,7 @@ export interface BaseEntity {
   createdAt: string;
   updatedAt: string;
   deletedAt: string | null;
+  archivedAt?: string | null;
 }
 
 export interface Asset extends BaseEntity {

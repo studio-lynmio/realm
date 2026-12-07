@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(18);
+SELECT plan(22);
 
 -- Create asset & task as studio_artist
 SET LOCAL ROLE studio_artist;
@@ -194,6 +194,33 @@ SELECT throws_ok(
   '42501',
   NULL,
   'api.move_task rejects unauthorized artist'
+);
+
+-- 19-22: api.set_entity_archived toggles archived_at without altering status, and blocks unauthorized artist
+SELECT throws_ok(
+  $$SELECT api.set_entity_archived((SELECT id FROM api.v1_tasks WHERE code = 'TSK-SM1'), true)$$,
+  '42501',
+  NULL,
+  'api.set_entity_archived rejects unauthorized artist'
+);
+
+SELECT set_config('jwt.claims.sub', 'artist-sm', true);
+SELECT is(
+  (SELECT (api.set_entity_archived((SELECT id FROM api.v1_tasks WHERE code = 'TSK-SM1'), true)).archived_at IS NOT NULL),
+  true,
+  'api.set_entity_archived sets archived_at for authorized owner'
+);
+
+SELECT is(
+  (SELECT status FROM api.v1_tasks WHERE code = 'TSK-SM1'),
+  'todo',
+  'api.set_entity_archived preserves workflow status'
+);
+
+SELECT is(
+  (SELECT (api.set_entity_archived((SELECT id FROM api.v1_tasks WHERE code = 'TSK-SM1'), false)).archived_at IS NULL),
+  true,
+  'api.set_entity_archived clears archived_at on unarchive'
 );
 
 RESET ROLE;
