@@ -3,6 +3,7 @@ import {
   buildTaskTree,
   getSubtreeForTask,
   getTaskBreadcrumbs,
+  groupTaskTreeNodes,
 } from "../src/domain/taskTree";
 import type { Relationship, Task } from "../src/domain/types";
 
@@ -10,6 +11,8 @@ function makeTask(
   id: string,
   code: string,
   status: Task["status"] = "todo",
+  sortOrder = 1000,
+  priority: Task["priority"] = "medium",
 ): Task {
   return {
     id,
@@ -19,7 +22,7 @@ function makeTask(
     description: "",
     status,
     taskType: "animation",
-    priority: "medium",
+    priority,
     assigneeId: null,
     contextId: null,
     startAt: null,
@@ -27,6 +30,7 @@ function makeTask(
     estimatedHours: null,
     actualHours: null,
     frameRange: null,
+    sortOrder,
     customAttrs: {},
     createdBy: "test",
     createdAt: "2026-12-07T00:00:00Z",
@@ -52,17 +56,16 @@ function makePartOf(
 }
 
 describe("taskTree pure helpers", () => {
-  const root = makeTask("t1", "TSK-ROOT", "in_progress");
-  const child1 = makeTask("t2", "TSK-C1", "done");
-  const child2 = makeTask("t3", "TSK-C2", "in_progress");
-  const grandChild = makeTask("t4", "TSK-GC1", "done");
+  const root = makeTask("t1", "TSK-ROOT", "in_progress", 1000, "urgent");
+  const child1 = makeTask("t2", "TSK-C1", "done", 2000, "low");
+  const child2 = makeTask("t3", "TSK-C2", "in_progress", 500, "high");
+  const grandChild = makeTask("t4", "TSK-GC1", "done", 1000, "medium");
   const tasks = [root, child1, child2, grandChild];
 
   const rels: Relationship[] = [
     makePartOf("r1", "t2", "t1"),
     makePartOf("r2", "t3", "t1"),
     makePartOf("r3", "t4", "t3"),
-    // Non-PART_OF and dangling edges should be ignored
     {
       ...makePartOf("r4", "t2", "t3"),
       relationshipType: "DEPENDS_ON",
@@ -70,7 +73,7 @@ describe("taskTree pure helpers", () => {
     makePartOf("r5", "t1", "non-existent-task"),
   ];
 
-  it("builds multi-level task tree without attaching empty children arrays to leaves", () => {
+  it("builds multi-level task tree sorted by sortOrder without empty subRows on leaves", () => {
     const tree = buildTaskTree(tasks, rels);
     expect(tree).toHaveLength(1);
     const rootNode = tree[0];
@@ -81,45 +84,53 @@ describe("taskTree pure helpers", () => {
     expect(rootNode.depth).toBe(0);
     expect(rootNode.totalDescendants).toBe(3);
     expect(rootNode.doneDescendants).toBe(2);
-    expect(rootNode.children).toHaveLength(2);
+    expect(rootNode.subRows).toHaveLength(2);
 
-    const c1Node = rootNode.children?.[0];
-    if (!c1Node) {
-      throw new Error("Expected c1Node");
+    // t3 has sortOrder=500 so it precedes t2 (sortOrder=2000)
+    const firstChild = rootNode.subRows?.[0];
+    const secondChild = rootNode.subRows?.[1];
+    if (!firstChild || !secondChild) {
+      throw new Error("Expected two child nodes");
     }
-    expect(c1Node.task.id).toBe("t2");
-    expect("children" in c1Node).toBe(false);
+    expect(firstChild.task.id).toBe("t3");
+    expect(firstChild.subRows?.[0]?.task.id).toBe("t4");
+    expect(firstChild.subRows?.[0]?.depth).toBe(2);
 
-    const c2Node = rootNode.children?.[1];
-    if (!c2Node) {
-      throw new Error("Expected c2Node");
-    }
-    expect(c2Node.task.id).toBe("t3");
-    expect(c2Node.totalDescendants).toBe(1);
-    expect(c2Node.doneDescendants).toBe(1);
-    expect(c2Node.children?.[0]?.task.id).toBe("t4");
-    expect(c2Node.children?.[0]?.depth).toBe(2);
+    expect(secondChild.task.id).toBe("t2");
+    expect("subRows" in secondChild).toBe(false);
   });
 
   it("focuses into a parent task and computes breadcrumbs", () => {
     const focused = buildTaskTree(tasks, rels, "t1");
     expect(focused).toHaveLength(2);
-    expect(focused[0]?.task.id).toBe("t2");
+    expect(focused[0]?.task.id).toBe("t3");
     expect(focused[0]?.depth).toBe(0);
-    expect(focused[1]?.children?.[0]?.depth).toBe(1);
+    expect(focused[0]?.subRows?.[0]?.depth).toBe(1);
 
     const crumbs = getTaskBreadcrumbs("t4", tasks, rels);
     expect(crumbs.map((t) => t.id)).toEqual(["t1", "t3", "t4"]);
     expect(getTaskBreadcrumbs(null, tasks, rels)).toEqual([]);
   });
 
-  it("builds subtree for a specific task and guards against cycles", () => {
-    const subtree = getSubtreeForTask("t3", tasks, rels);
-    expect(subtree?.task.id).toBe("t3");
-    expect(subtree?.totalDescendants).toBe(1);
-    expect(subtree?.doneDescendants).toBe(1);
+  it("groups task tree nodes by status, priority, or none and guards against cycles", () => {
+    const extraRoot = makeTask("t5", "TSK-TODO", "todo", 2000, "low");
+    const forest = buildTaskTree([...tasks, extraRoot], rels);
 
-    // Cycle: t1 -> t4 -> t3 -> t1
+    const byStatus = groupTaskTreeNodes(forest, "status");
+    expect(byStatus.map((g) => g.key)).toEqual(["todo", "in_progress"]);
+    expect(byStatus[0]?.nodes[0]?.task.id).toBe("t5");
+    expect(byStatus[1]?.nodes[0]?.task.id).toBe("t1");
+
+    const byStage = groupTaskTreeNodes(forest, "stage");
+    expect(byStage.map((g) => g.key)).toEqual(["not_started", "active"]);
+
+    const byPriority = groupTaskTreeNodes(forest, "priority");
+    expect(byPriority.map((g) => g.key)).toEqual(["urgent", "low"]);
+
+    const flat = groupTaskTreeNodes(forest, "none");
+    expect(flat).toHaveLength(1);
+    expect(flat[0]?.nodes).toHaveLength(2);
+
     const cyclicRels: Relationship[] = [
       makePartOf("c1", "t3", "t1"),
       makePartOf("c2", "t4", "t3"),

@@ -9,6 +9,70 @@ import type {
   TaskStatus,
 } from "./types";
 
+export type StatusCategory = "not_started" | "active" | "done" | "closed";
+
+export const STATUS_CATEGORY_ORDER: readonly StatusCategory[] = [
+  "not_started",
+  "active",
+  "done",
+  "closed",
+] as const;
+
+export const STATUS_CATEGORY_LABELS: Record<StatusCategory, string> = {
+  not_started: "未开始 (Not Started)",
+  active: "进行中 (Active)",
+  done: "已完成 (Done)",
+  closed: "已关闭 (Closed)",
+};
+
+const STATUS_CATEGORY_MAP: Record<
+  EntityKind,
+  Record<string, StatusCategory>
+> = {
+  task: {
+    todo: "not_started",
+    in_progress: "active",
+    blocked: "active",
+    in_review: "active",
+    done: "done",
+    cancelled: "closed",
+  },
+  asset: {
+    draft: "not_started",
+    in_progress: "active",
+    in_review: "active",
+    approved: "done",
+    published: "done",
+    archived: "closed",
+  },
+  context: {
+    planned: "not_started",
+    active: "active",
+    locked: "active",
+    completed: "done",
+    archived: "closed",
+  },
+  distribution_channel: {
+    planned: "not_started",
+    submitted: "active",
+    live: "done",
+    deprecated: "closed",
+    archived: "closed",
+  },
+  participant: {
+    active: "active",
+    inactive: "not_started",
+    archived: "closed",
+  },
+};
+
+export function getStatusCategory(
+  kind: EntityKind,
+  status: string,
+): StatusCategory {
+  return STATUS_CATEGORY_MAP[kind][status] ?? "active";
+}
+
 export const STATUS_OPTIONS_BY_KIND: Record<EntityKind, readonly string[]> = {
   asset: [
     "draft",

@@ -152,6 +152,12 @@ export interface RealmDataClient {
     input: UpdateEntityInput,
     auth: AuthSessionContext,
   ): Promise<RealmEntity>;
+  moveTask(
+    taskId: string,
+    newParentTaskId: string | null,
+    sortOrder: number | null,
+    auth: AuthSessionContext,
+  ): Promise<Task>;
   transitionEntityStatus(
     entityId: string,
     toStatus: string,
@@ -344,6 +350,7 @@ export class MockRealmClient implements RealmDataClient {
       estimatedHours: input.estimatedHours ?? null,
       actualHours: null,
       frameRange: input.frameRange ?? null,
+      sortOrder: 1000,
       customAttrs,
       createdBy: auth.sub ?? `dev:${auth.role}`,
       createdAt: now,
@@ -529,6 +536,80 @@ export class MockRealmClient implements RealmDataClient {
     this.entities.set(updated.id, updated);
     this.recordProv("update", updated.id, auth, {
       updatedFields: Object.keys(input),
+    });
+    return structuredClone(updated);
+  }
+
+  async moveTask(
+    taskId: string,
+    newParentTaskId: string | null,
+    sortOrder: number | null,
+    auth: AuthSessionContext,
+  ): Promise<Task> {
+    const existing = this.entities.get(taskId);
+    if (!existing || existing.entityKind !== "task" || existing.deletedAt) {
+      throw new Error(`Task ${taskId} not found`);
+    }
+    if (
+      !canEditEntity({
+        role: auth.role,
+        sub: auth.sub,
+        actorId: auth.actorId,
+        entity: existing,
+      })
+    ) {
+      throw new Error(`Permission denied: caller cannot move task ${taskId}`);
+    }
+    if (newParentTaskId) {
+      if (newParentTaskId === taskId) {
+        throw new Error(`Cannot move task ${taskId} under itself`);
+      }
+      const parent = this.entities.get(newParentTaskId);
+      if (!parent || parent.entityKind !== "task" || parent.deletedAt) {
+        throw new Error(`Target parent task ${newParentTaskId} not found`);
+      }
+      // Cycle check
+      let cursor: string | null = newParentTaskId;
+      const visited = new Set<string>();
+      while (cursor && !visited.has(cursor)) {
+        visited.add(cursor);
+        if (cursor === taskId) {
+          throw new Error(
+            `Cycle detected: cannot move task ${taskId} under descendant ${newParentTaskId}`,
+          );
+        }
+        const rel = this.relationships.find(
+          (r) => r.sourceId === cursor && r.relationshipType === "PART_OF",
+        );
+        cursor = rel?.targetId ?? null;
+      }
+    }
+
+    const now = new Date().toISOString();
+    const updated: Task = {
+      ...existing,
+      sortOrder: sortOrder ?? existing.sortOrder,
+      updatedAt: now,
+    };
+    this.entities.set(taskId, updated);
+    this.relationships = this.relationships.filter(
+      (r) => !(r.sourceId === taskId && r.relationshipType === "PART_OF"),
+    );
+    if (newParentTaskId) {
+      this.relationships.push({
+        id: makeUuid(),
+        sourceId: taskId,
+        targetId: newParentTaskId,
+        relationshipType: "PART_OF",
+        metadata: {},
+        createdBy: auth.sub ?? `dev:${auth.role}`,
+        createdAt: now,
+      });
+    }
+    this.recordProv("update", taskId, auth, {
+      action: "move_task",
+      new_parent_task_id: newParentTaskId,
+      sort_order: sortOrder,
     });
     return structuredClone(updated);
   }
@@ -925,6 +1006,7 @@ const TASK_FIELDS = `
   estimatedHours
   actualHours
   frameRange
+  sortOrder
 `;
 
 const CONTEXT_FIELDS = `
@@ -1296,6 +1378,30 @@ export class GraphqlRealmClient implements RealmDataClient {
         throw new Error("Participant updates use upsertParticipant admin RPC");
       }
     }
+  }
+
+  async moveTask(
+    taskId: string,
+    newParentTaskId: string | null,
+    sortOrder: number | null,
+    auth: AuthSessionContext,
+  ): Promise<Task> {
+    const data = await this.execute<{ moveTask: { result: Task } }>(
+      `mutation MoveTask($input: MoveTaskInput!) {
+        moveTask(input: $input) {
+          result { ${TASK_FIELDS} }
+        }
+      }`,
+      {
+        input: {
+          pTaskId: taskId,
+          pNewParentTaskId: newParentTaskId,
+          pSortOrder: sortOrder,
+        },
+      },
+      auth,
+    );
+    return data.moveTask.result;
   }
 
   async transitionEntityStatus(

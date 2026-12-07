@@ -275,6 +275,7 @@ export interface Task extends BaseEntity {
   estimatedHours: number | null;
   actualHours: number | null;
   frameRange: string | null;
+  sortOrder: number;
 }
 
 export interface Context extends BaseEntity {

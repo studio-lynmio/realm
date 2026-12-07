@@ -1,17 +1,49 @@
-import type { Relationship, Task } from "./types";
+import {
+  getStatusCategory,
+  STATUS_CATEGORY_LABELS,
+  STATUS_CATEGORY_ORDER,
+  STATUS_OPTIONS_BY_KIND,
+} from "./stateMachine";
+import {
+  type Relationship,
+  TASK_PRIORITIES,
+  type Task,
+  type TaskPriority,
+} from "./types";
+
+export type TaskGroupBy = "status" | "stage" | "priority" | "none";
 
 export interface TaskTreeNode {
   task: Task;
   depth: number;
   totalDescendants: number;
   doneDescendants: number;
-  children?: TaskTreeNode[];
+  subRows?: TaskTreeNode[];
+}
+
+export interface TaskTreeGroup {
+  key: string;
+  label: string;
+  nodes: TaskTreeNode[];
 }
 
 interface TaskGraph {
   taskById: Map<string, Task>;
   parentByChildId: Map<string, string>;
   childrenByParentId: Map<string, string[]>;
+}
+
+function compareTasks(a: Task, b: Task): number {
+  const orderDiff = a.sortOrder - b.sortOrder;
+  if (orderDiff !== 0) {
+    return orderDiff;
+  }
+  const timeA = Date.parse(a.createdAt);
+  const timeB = Date.parse(b.createdAt);
+  if (!Number.isNaN(timeA) && !Number.isNaN(timeB) && timeA !== timeB) {
+    return timeA - timeB;
+  }
+  return a.code.localeCompare(b.code);
 }
 
 function buildTaskGraph(
@@ -36,7 +68,6 @@ function buildTaskGraph(
     if (rel.sourceId === rel.targetId) {
       continue;
     }
-    // Keep first valid parent edge to preserve tree invariants
     if (parentByChildId.has(rel.sourceId)) {
       continue;
     }
@@ -44,6 +75,18 @@ function buildTaskGraph(
     const siblings = childrenByParentId.get(rel.targetId) ?? [];
     siblings.push(rel.sourceId);
     childrenByParentId.set(rel.targetId, siblings);
+  }
+
+  for (const [parentId, childIds] of childrenByParentId.entries()) {
+    childIds.sort((idA, idB) => {
+      const taskA = taskById.get(idA);
+      const taskB = taskById.get(idB);
+      if (!taskA || !taskB) {
+        return 0;
+      }
+      return compareTasks(taskA, taskB);
+    });
+    childrenByParentId.set(parentId, childIds);
   }
 
   return { taskById, parentByChildId, childrenByParentId };
@@ -92,7 +135,7 @@ function buildNodeRecursive(
   };
 
   if (childNodes.length > 0) {
-    node.children = childNodes;
+    node.subRows = childNodes;
   }
 
   return node;
@@ -114,6 +157,7 @@ export function buildTaskTree(
   } else {
     rootIds = tasks
       .filter((t) => !graph.parentByChildId.has(t.id))
+      .sort(compareTasks)
       .map((t) => t.id);
     initialAncestors = new Set();
   }
@@ -166,4 +210,58 @@ export function getSubtreeForTask(
 ): TaskTreeNode | null {
   const graph = buildTaskGraph(tasks, relationships);
   return buildNodeRecursive(taskId, 0, graph, new Set());
+}
+
+const PRIORITY_ORDER: readonly TaskPriority[] = [...TASK_PRIORITIES].reverse();
+
+export function groupTaskTreeNodes(
+  nodes: readonly TaskTreeNode[],
+  groupBy: TaskGroupBy,
+): TaskTreeGroup[] {
+  if (groupBy === "none") {
+    return [{ key: "all", label: "All Tasks", nodes: [...nodes] }];
+  }
+
+  if (groupBy === "status") {
+    const buckets = new Map<string, TaskTreeNode[]>();
+    for (const node of nodes) {
+      const list = buckets.get(node.task.status) ?? [];
+      list.push(node);
+      buckets.set(node.task.status, list);
+    }
+    return STATUS_OPTIONS_BY_KIND.task
+      .map((status) => ({
+        key: status,
+        label: status,
+        nodes: buckets.get(status) ?? [],
+      }))
+      .filter((group) => group.nodes.length > 0);
+  }
+
+  if (groupBy === "stage") {
+    const buckets = new Map<string, TaskTreeNode[]>();
+    for (const node of nodes) {
+      const stage = getStatusCategory("task", node.task.status);
+      const list = buckets.get(stage) ?? [];
+      list.push(node);
+      buckets.set(stage, list);
+    }
+    return STATUS_CATEGORY_ORDER.map((stage) => ({
+      key: stage,
+      label: STATUS_CATEGORY_LABELS[stage],
+      nodes: buckets.get(stage) ?? [],
+    })).filter((group) => group.nodes.length > 0);
+  }
+
+  const buckets = new Map<string, TaskTreeNode[]>();
+  for (const node of nodes) {
+    const list = buckets.get(node.task.priority) ?? [];
+    list.push(node);
+    buckets.set(node.task.priority, list);
+  }
+  return PRIORITY_ORDER.map((priority) => ({
+    key: priority,
+    label: priority.toUpperCase(),
+    nodes: buckets.get(priority) ?? [],
+  })).filter((group) => group.nodes.length > 0);
 }

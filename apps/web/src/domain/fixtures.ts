@@ -372,6 +372,7 @@ export const FIXTURE_TASKS: Task[] = [
     estimatedHours: 16,
     actualHours: 14,
     frameRange: "1001-1180",
+    sortOrder: 1000,
     customAttrs: {
       pipeline_step: "CFX / Rigging",
       review_notes: "眼角微表情已修正",
@@ -398,6 +399,7 @@ export const FIXTURE_TASKS: Task[] = [
     estimatedHours: 24,
     actualHours: 10,
     frameRange: "1001-1180",
+    sortOrder: 2000,
     customAttrs: {
       pipeline_step: "Animation",
       review_notes: "待合并手部精细动作",
@@ -424,6 +426,7 @@ export const FIXTURE_TASKS: Task[] = [
     estimatedHours: 18,
     actualHours: null,
     frameRange: "1001-1180",
+    sortOrder: 3000,
     customAttrs: {
       pipeline_step: "FX",
       review_notes: "",
@@ -450,6 +453,7 @@ export const FIXTURE_TASKS: Task[] = [
     estimatedHours: 12,
     actualHours: 3,
     frameRange: "1001-1180",
+    sortOrder: 4000,
     customAttrs: {
       pipeline_step: "Lighting",
       review_notes: "等待 FX 雨雾缓存上线",
@@ -476,6 +480,7 @@ export const FIXTURE_TASKS: Task[] = [
     estimatedHours: 6,
     actualHours: 5.5,
     frameRange: "1001-1060",
+    sortOrder: 5000,
     customAttrs: {
       pipeline_step: "Delivery",
       review_notes: "已归档到内部审片通道",

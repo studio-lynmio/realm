@@ -3,11 +3,12 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "../src/App";
 import { MockRealmClient } from "../src/domain/client";
-import { EntityInspectorDrawer } from "../src/features/EntityInspectorDrawer";
+import { EntityDetailView } from "../src/features/EntityDetailView";
 
-describe("Realm Workbench SVAR + TanStack Query + Task Outliner", () => {
+describe("Realm Workbench ClickUp-style Outliner + Detail View", () => {
   beforeEach(() => {
     window.history.replaceState(null, "", "/");
+    window.localStorage.clear();
   });
 
   it("switches to Tasks Outliner by default, supports Kanban/Create, and syncs URL params", async () => {
@@ -34,6 +35,8 @@ describe("Realm Workbench SVAR + TanStack Query + Task Outliner", () => {
     expect(
       await screen.findByTestId("task-outliner-table"),
     ).toBeInTheDocument();
+    expect(screen.getByLabelText("Group by")).toBeInTheDocument();
+    expect(screen.getByLabelText("Show Closed")).toBeInTheDocument();
 
     const tasks = await client.listEntities("task", {
       role: "studio_director",
@@ -61,7 +64,7 @@ describe("Realm Workbench SVAR + TanStack Query + Task Outliner", () => {
     expect(await screen.findByText("新建 Task")).toBeInTheDocument();
   });
 
-  it("restores initial kind, view, and focus from URL search params", async () => {
+  it("restores initial kind, view, focus, and detail modal from URL search params", async () => {
     const client = new MockRealmClient();
     const tasks = await client.listEntities("task", {
       role: "studio_director",
@@ -78,7 +81,7 @@ describe("Realm Workbench SVAR + TanStack Query + Task Outliner", () => {
     window.history.replaceState(
       null,
       "",
-      `/?kind=task&view=outliner&focus=${firstTask.id}`,
+      `/?kind=task&view=outliner&focus=${firstTask.id}&detail=${firstTask.id}`,
     );
 
     render(
@@ -98,13 +101,13 @@ describe("Realm Workbench SVAR + TanStack Query + Task Outliner", () => {
     ).toBeInTheDocument();
     await waitFor(() => {
       expect(screen.getByText("All Tasks")).toBeInTheDocument();
-      expect(
-        screen.getByText(`${firstTask.code} · ${firstTask.name}`),
-      ).toBeInTheDocument();
     });
+    expect(await screen.findByLabelText("实体名称")).toHaveValue(
+      firstTask.name,
+    );
   });
 
-  it("opens EntityInspectorDrawer and displays error alert on failed status transition", async () => {
+  it("toggles Modal/Drawer detail view and displays error alert on failed status transition", async () => {
     const client = new MockRealmClient();
     const auth = {
       role: "studio_director" as const,
@@ -132,7 +135,7 @@ describe("Realm Workbench SVAR + TanStack Query + Task Outliner", () => {
 
     render(
       <QueryClientProvider client={qc}>
-        <EntityInspectorDrawer
+        <EntityDetailView
           entity={firstAsset}
           client={client}
           auth={auth}
@@ -145,6 +148,9 @@ describe("Realm Workbench SVAR + TanStack Query + Task Outliner", () => {
     expect(await screen.findByLabelText("实体名称")).toHaveValue(
       firstAsset.name,
     );
+    // Toggle Modal -> Drawer
+    fireEvent.click(screen.getByText("Modal ⇄ Drawer"));
+    expect(await screen.findByText("Drawer ⇄ Modal")).toBeInTheDocument();
 
     const transitionBtn = screen.getAllByRole("button", { name: /^→ / })[0];
     expect(transitionBtn).toBeDefined();

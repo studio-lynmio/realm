@@ -365,6 +365,7 @@ async function main(): Promise<void> {
         contextId: shotIds.get("SH-010") ?? null,
         frameRange: "101-200",
         estimatedHours: 4.0,
+        sortOrder: 100,
         createdBy: "dev-director",
       },
       {
@@ -378,6 +379,7 @@ async function main(): Promise<void> {
         contextId: shotIds.get("SH-020") ?? null,
         frameRange: "201-360",
         estimatedHours: 8.5,
+        sortOrder: 200,
         createdBy: "dev-director",
       },
       {
@@ -391,6 +393,7 @@ async function main(): Promise<void> {
         contextId: shotIds.get("SH-020") ?? null,
         frameRange: "201-240",
         estimatedHours: 1.5,
+        sortOrder: 100,
         createdBy: "dev-artist-1",
       },
       {
@@ -404,6 +407,7 @@ async function main(): Promise<void> {
         contextId: shotIds.get("SH-020") ?? null,
         frameRange: "241-300",
         estimatedHours: 2.5,
+        sortOrder: 100,
         createdBy: "dev-artist-1",
       },
       {
@@ -417,6 +421,7 @@ async function main(): Promise<void> {
         contextId: shotIds.get("SH-030") ?? null,
         frameRange: "361-460",
         estimatedHours: 3.5,
+        sortOrder: 300,
         createdBy: "dev-director",
       },
     ] as const;
@@ -437,9 +442,9 @@ async function main(): Promise<void> {
       await client.query(
         `
           INSERT INTO omc_core.tasks (
-            entity_id, entity_kind, task_type, priority, assignee_id, context_id, estimated_hours, frame_range
+            entity_id, entity_kind, task_type, priority, assignee_id, context_id, estimated_hours, frame_range, sort_order
           )
-          VALUES ($1, 'task', $2, $3, $4, $5, $6, $7)
+          VALUES ($1, 'task', $2, $3, $4, $5, $6, $7, $8)
           ON CONFLICT (entity_id) DO NOTHING
         `,
         [
@@ -450,6 +455,7 @@ async function main(): Promise<void> {
           t.contextId,
           t.estimatedHours,
           t.frameRange,
+          t.sortOrder,
         ],
       );
     }
