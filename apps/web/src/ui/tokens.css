@@ -244,6 +244,38 @@
   height: 24px;
 }
 
+.realm-detail-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin-left: -4px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-3);
+  cursor: pointer;
+  transition:
+    background-color 0.12s ease,
+    color 0.12s ease;
+}
+
+.realm-detail-row:hover .realm-detail-toggle {
+  color: var(--text-2);
+}
+
+.realm-detail-toggle:hover {
+  background-color: rgba(255, 255, 255, 0.08);
+  color: var(--text-1);
+}
+
+.realm-detail-toggle:focus-visible {
+  outline: 1px solid var(--accent-yellow);
+  outline-offset: -1px;
+}
+
 .realm-detail-action-row {
   display: grid;
   grid-template-columns: var(--detail-icon-col) minmax(0, 1fr);

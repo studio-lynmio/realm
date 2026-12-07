@@ -25,14 +25,7 @@ export function DetailSectionHeader({
           type="button"
           aria-label={toggleAriaLabel}
           onClick={onToggle}
-          className="realm-detail-row__icon"
-          style={{
-            border: "none",
-            background: "transparent",
-            color: "var(--text-3)",
-            cursor: "pointer",
-            padding: 0,
-          }}
+          className="realm-detail-toggle"
         >
           <span
             style={{
