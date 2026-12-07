@@ -42,6 +42,7 @@ import {
 } from "antd";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { PriorityTag, StatusIcon, StatusTag } from "./StatusTag";
+import { resolveStatusGlyph, StatusGlyph } from "./status-glyph";
 import {
   formatPriorityLabel,
   PRIORITY_FLAG_COLORS,
@@ -132,15 +133,6 @@ interface TaskPlacement<TTask extends OutlinerTaskItem> {
 }
 
 const PRIORITY_OPTIONS = ["urgent", "high", "medium", "low"] as const;
-
-const STATUS_DOT_COLORS: Record<string, string> = {
-  todo: "#8b949e",
-  in_progress: "#388bfd",
-  blocked: "#f85149",
-  in_review: "#d29922",
-  done: "#3fb950",
-  cancelled: "#bc8cff",
-};
 
 function computeDropSortOrder(
   prevOrder: number | null,
@@ -854,7 +846,6 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
           const isEditing = editingRowId === task.id;
           const isSelected = selectedTaskIds?.has(task.id) ?? false;
           const hasAnySelection = (selectedTaskIds?.size ?? 0) > 0;
-          const dotColor = STATUS_DOT_COLORS[task.status] ?? "#8b949e";
           const gutterWidth = dndEnabled || onToggleSelectTask ? 44 : 0;
 
           return (
@@ -968,15 +959,7 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
                   />
                 </button>
 
-                <span
-                  style={{
-                    width: 8,
-                    height: 8,
-                    borderRadius: "50%",
-                    backgroundColor: dotColor,
-                    flexShrink: 0,
-                  }}
-                />
+                <StatusGlyph {...resolveStatusGlyph(task.status)} size={15} />
 
                 {isEditing ? (
                   <Input
@@ -1021,7 +1004,7 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
                       cursor: "pointer",
                       padding: 0,
                       textAlign: "left",
-                      fontSize: 13,
+                      fontSize: 14,
                       fontWeight: 500,
                       overflow: "hidden",
                       textOverflow: "ellipsis",

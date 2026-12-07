@@ -759,6 +759,98 @@ export function EntityDetailView({
     </div>
   );
 
+  const floatingRail = (
+    <div
+      style={{
+        position: "sticky",
+        top: 0,
+        alignSelf: "flex-start",
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "center",
+        padding: 4,
+        gap: 4,
+        borderRadius: 6,
+        backgroundColor: "rgba(255, 255, 255, 0.04)",
+        border: "1px solid rgba(255, 255, 255, 0.08)",
+        flexShrink: 0,
+      }}
+    >
+      <Tooltip title={rightCollapsed ? "Expand panel" : "Collapse panel"}>
+        <button
+          type="button"
+          aria-label={rightCollapsed ? "Expand panel" : "Collapse panel"}
+          className="realm-icon-btn"
+          onClick={toggleRightCollapsed}
+        >
+          {rightCollapsed ? (
+            <CaretDoubleLeft size={15} weight="fill" />
+          ) : (
+            <CaretDoubleRight size={15} weight="fill" />
+          )}
+        </button>
+      </Tooltip>
+
+      <div
+        aria-hidden="true"
+        style={{
+          width: 18,
+          height: 1,
+          backgroundColor: "rgba(255, 255, 255, 0.08)",
+          margin: "2px 0",
+        }}
+      />
+
+      <Tooltip title="Activity">
+        <button
+          type="button"
+          aria-label="Show Activity"
+          className="realm-icon-btn"
+          onClick={() => {
+            setRightTab("activity");
+            if (rightCollapsed) {
+              toggleRightCollapsed();
+            }
+          }}
+          style={
+            !rightCollapsed && rightTab === "activity"
+              ? {
+                  color: REALM_PALETTE.accent,
+                  backgroundColor: REALM_PALETTE.accentSubtle,
+                }
+              : undefined
+          }
+        >
+          <Pulse size={15} weight="fill" />
+        </button>
+      </Tooltip>
+
+      <Tooltip title="Relationships">
+        <button
+          type="button"
+          aria-label="Show Relationships"
+          className="realm-icon-btn"
+          onClick={() => {
+            setRightTab("relationships");
+            if (rightCollapsed) {
+              toggleRightCollapsed();
+            }
+          }}
+          style={
+            !rightCollapsed && rightTab === "relationships"
+              ? {
+                  color: REALM_PALETTE.accent,
+                  backgroundColor: REALM_PALETTE.accentSubtle,
+                }
+              : undefined
+          }
+        >
+          <ArrowsLeftRight size={15} weight="fill" />
+        </button>
+      </Tooltip>
+    </div>
+  );
+
   const leftWorkspace = (
     <div
       style={
@@ -767,247 +859,253 @@ export function EntityDetailView({
               minWidth: 0,
               height: "100%",
               overflowY: "auto",
-              padding: "20px 24px",
+              padding: "20px 12px 20px 28px",
+              display: "flex",
+              alignItems: "flex-start",
+              gap: 12,
             }
           : { minWidth: 0 }
       }
     >
-      {errorMsg && (
-        <Alert
-          type="error"
-          showIcon
-          title={errorMsg}
-          style={{ marginBottom: 16 }}
+      <div style={{ flex: 1, minWidth: 0 }}>
+        {errorMsg && (
+          <Alert
+            type="error"
+            showIcon
+            title={errorMsg}
+            style={{ marginBottom: 16 }}
+          />
+        )}
+
+        <Input
+          aria-label="Entity name"
+          variant="borderless"
+          value={name}
+          disabled={!editable || saving}
+          onChange={(e) => setName(e.target.value)}
+          onBlur={() => void handleAutoSaveName()}
+          onPressEnter={() => void handleAutoSaveName()}
+          style={{
+            fontSize: 24,
+            fontWeight: 700,
+            color: REALM_PALETTE.textPrimary,
+            padding: "2px 0",
+            marginBottom: 12,
+          }}
         />
-      )}
 
-      <Input
-        aria-label="Entity name"
-        variant="borderless"
-        value={name}
-        disabled={!editable || saving}
-        onChange={(e) => setName(e.target.value)}
-        onBlur={() => void handleAutoSaveName()}
-        onPressEnter={() => void handleAutoSaveName()}
-        style={{
-          fontSize: 20,
-          fontWeight: 700,
-          color: REALM_PALETTE.textPrimary,
-          padding: "2px 0",
-          marginBottom: 14,
-        }}
-      />
-
-      {/* Compact property grid: Status, Priority, Subtype */}
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "84px minmax(0, 1fr) 84px minmax(0, 1fr)",
-          gap: "10px 14px",
-          alignItems: "center",
-          padding: "10px 0",
-          borderTop: `1px solid ${REALM_PALETTE.border}`,
-          borderBottom: `1px solid ${REALM_PALETTE.border}`,
-          marginBottom: 16,
-          fontSize: 12,
-        }}
-      >
-        <span style={{ color: REALM_PALETTE.textTertiary }}>Status</span>
-        <div>
-          {statusMenuItems.length > 0 ? (
-            <Dropdown
-              trigger={["click"]}
-              menu={{ items: statusMenuItems }}
-              disabled={saving}
-            >
-              <button
-                type="button"
-                aria-label="Change status"
-                className="realm-cell-trigger"
-                style={{ width: "auto" }}
-              >
-                <StatusTag status={entity.status} />
-              </button>
-            </Dropdown>
-          ) : (
-            <StatusTag status={entity.status} />
-          )}
-        </div>
-
-        <span style={{ color: REALM_PALETTE.textTertiary }}>Priority</span>
-        <div>
-          {entity.entityKind === "task" ? (
-            editable ? (
+        {/* Compact property grid: Status, Priority, Subtype */}
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "72px minmax(0, 1fr) 72px minmax(0, 1fr)",
+            gap: "8px 16px",
+            alignItems: "center",
+            padding: "10px 0",
+            borderTop: `1px solid ${REALM_PALETTE.border}`,
+            borderBottom: `1px solid ${REALM_PALETTE.border}`,
+            marginBottom: 14,
+            fontSize: 13.5,
+          }}
+        >
+          <span style={{ color: REALM_PALETTE.textTertiary }}>Status</span>
+          <div>
+            {statusMenuItems.length > 0 ? (
               <Dropdown
                 trigger={["click"]}
-                menu={{ items: priorityMenuItems }}
+                menu={{ items: statusMenuItems }}
                 disabled={saving}
               >
                 <button
                   type="button"
-                  aria-label="Change priority"
+                  aria-label="Change status"
                   className="realm-cell-trigger"
                   style={{ width: "auto" }}
                 >
-                  <PriorityTag priority={entity.priority} />
+                  <StatusTag status={entity.status} />
                 </button>
               </Dropdown>
             ) : (
-              <PriorityTag priority={entity.priority} />
-            )
-          ) : (
-            <Typography.Text type="secondary">—</Typography.Text>
-          )}
-        </div>
-
-        <span style={{ color: REALM_PALETTE.textTertiary }}>Subtype</span>
-        <Typography.Text style={{ fontSize: 12 }}>
-          {getEntitySubtype(entity)}
-        </Typography.Text>
-      </div>
-
-      {/* Description */}
-      <div style={{ marginBottom: 16 }}>
-        <Input.TextArea
-          aria-label="Entity description"
-          variant="borderless"
-          autoSize={{ minRows: 2, maxRows: 8 }}
-          placeholder="Add description..."
-          value={description}
-          disabled={!editable || saving}
-          onChange={(e) => setDescription(e.target.value)}
-          onBlur={() => void handleAutoSaveDescription()}
-          style={{
-            padding: "4px 0",
-            color: REALM_PALETTE.textBody,
-            fontSize: 13,
-          }}
-        />
-      </div>
-
-      {entity.entityKind === "task" && (
-        <div
-          style={{
-            borderTop: `1px solid ${REALM_PALETTE.border}`,
-            paddingTop: 14,
-          }}
-        >
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              marginBottom: 8,
-            }}
-          >
-            <Typography.Text strong style={{ fontSize: 13 }}>
-              {subtasksHeading}
-            </Typography.Text>
-            <Space size={6}>
-              {onFocusTask && (
-                <Button
-                  size="small"
-                  onClick={() => {
-                    onFocusTask(entity.id);
-                    onClose();
-                  }}
-                >
-                  Focus
-                </Button>
-              )}
-              {onCreateSubtask && (
-                <Button
-                  size="small"
-                  type="primary"
-                  icon={<Plus size={12} weight="fill" />}
-                  onClick={() => {
-                    setAddingRootSubtask(true);
-                    setRootSubtaskTitle("");
-                  }}
-                >
-                  Subtask
-                </Button>
-              )}
-            </Space>
+              <StatusTag status={entity.status} />
+            )}
           </div>
 
-          {addingRootSubtask && (
-            <div style={{ marginBottom: 8 }}>
-              <Input
-                size="small"
-                autoFocus
-                disabled={submittingRootSubtask}
-                placeholder={`Add subtask under ${entity.code} (Enter to create, Esc to cancel)`}
-                value={rootSubtaskTitle}
-                onChange={(e) => setRootSubtaskTitle(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    void submitRootSubtask();
-                  } else if (e.key === "Escape") {
-                    setAddingRootSubtask(false);
-                    setRootSubtaskTitle("");
-                  }
-                }}
-              />
-            </div>
-          )}
+          <span style={{ color: REALM_PALETTE.textTertiary }}>Priority</span>
+          <div>
+            {entity.entityKind === "task" ? (
+              editable ? (
+                <Dropdown
+                  trigger={["click"]}
+                  menu={{ items: priorityMenuItems }}
+                  disabled={saving}
+                >
+                  <button
+                    type="button"
+                    aria-label="Change priority"
+                    className="realm-cell-trigger"
+                    style={{ width: "auto" }}
+                  >
+                    <PriorityTag priority={entity.priority} />
+                  </button>
+                </Dropdown>
+              ) : (
+                <PriorityTag priority={entity.priority} />
+              )
+            ) : (
+              <Typography.Text type="secondary">—</Typography.Text>
+            )}
+          </div>
 
-          <TaskOutlinerTable<Task>
-            compact
-            showGroupHeaders={false}
-            rootTaskId={entity.id}
-            groups={subtaskGroups}
-            getAllowedNextStatuses={(task) =>
-              getAllowedNextStatuses({
-                role: auth.role,
-                sub: auth.sub,
-                actorId: auth.actorId,
-                entity: task,
-              })
-            }
-            getStatusStage={(status) => {
-              const cat = getStatusCategory("task", status);
-              return { key: cat, label: STATUS_CATEGORY_LABELS[cat] };
+          <span style={{ color: REALM_PALETTE.textTertiary }}>Subtype</span>
+          <Typography.Text style={{ fontSize: 13.5 }}>
+            {getEntitySubtype(entity)}
+          </Typography.Text>
+        </div>
+
+        {/* Description */}
+        <div style={{ marginBottom: 16 }}>
+          <Input.TextArea
+            aria-label="Entity description"
+            variant="borderless"
+            autoSize={{ minRows: 2, maxRows: 8 }}
+            placeholder="Add description..."
+            value={description}
+            disabled={!editable || saving}
+            onChange={(e) => setDescription(e.target.value)}
+            onBlur={() => void handleAutoSaveDescription()}
+            style={{
+              padding: "4px 0",
+              color: REALM_PALETTE.textBody,
+              fontSize: 14,
             }}
-            isDescendant={(ancestorId, candidateId) =>
-              isDescendantTask(ancestorId, candidateId, relationships)
-            }
-            onOpenDetail={(task) => onSelectEntityId?.(task.id)}
-            onFocusTask={(task) => {
-              onFocusTask?.(task.id);
-              onClose();
-            }}
-            {...(onCopyLink ? { onCopyLink } : {})}
-            {...(onCopyMarkdownLink ? { onCopyMarkdownLink } : {})}
-            {...(onCopyCode ? { onCopyCode } : {})}
-            {...(onOpenInNewTab ? { onOpenInNewTab } : {})}
-            {...(onOpenInDrawer ? { onOpenInDrawer } : {})}
-            {...(onToggleArchive ? { onToggleArchive } : {})}
-            {...(onDeleteEntity ? { onDeleteTask: onDeleteEntity } : {})}
-            onRenameTask={(task, nextName) => {
-              if (onRenameTask) {
-                return onRenameTask(task, nextName);
-              }
-            }}
-            onCreateSubtask={(parentTask, title) => {
-              if (onCreateSubtask) {
-                return onCreateSubtask(parentTask, title);
-              }
-            }}
-            onTransitionStatus={(task, toStatus) => {
-              if (onTransitionTaskStatus) {
-                return onTransitionTaskStatus(task, toStatus);
-              }
-            }}
-            onChangePriority={(task, priority) => {
-              if (onChangeTaskPriority) {
-                return onChangeTaskPriority(task, priority);
-              }
-            }}
-            {...(onMoveTask ? { onMoveTask } : {})}
           />
         </div>
-      )}
+
+        {entity.entityKind === "task" && (
+          <div
+            style={{
+              borderTop: `1px solid ${REALM_PALETTE.border}`,
+              paddingTop: 14,
+            }}
+          >
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                marginBottom: 8,
+              }}
+            >
+              <Typography.Text strong style={{ fontSize: 13 }}>
+                {subtasksHeading}
+              </Typography.Text>
+              <Space size={6}>
+                {onFocusTask && (
+                  <Button
+                    size="small"
+                    onClick={() => {
+                      onFocusTask(entity.id);
+                      onClose();
+                    }}
+                  >
+                    Focus
+                  </Button>
+                )}
+                {onCreateSubtask && (
+                  <Button
+                    size="small"
+                    type="primary"
+                    icon={<Plus size={12} weight="fill" />}
+                    onClick={() => {
+                      setAddingRootSubtask(true);
+                      setRootSubtaskTitle("");
+                    }}
+                  >
+                    Subtask
+                  </Button>
+                )}
+              </Space>
+            </div>
+
+            {addingRootSubtask && (
+              <div style={{ marginBottom: 8 }}>
+                <Input
+                  size="small"
+                  autoFocus
+                  disabled={submittingRootSubtask}
+                  placeholder={`Add subtask under ${entity.code} (Enter to create, Esc to cancel)`}
+                  value={rootSubtaskTitle}
+                  onChange={(e) => setRootSubtaskTitle(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      void submitRootSubtask();
+                    } else if (e.key === "Escape") {
+                      setAddingRootSubtask(false);
+                      setRootSubtaskTitle("");
+                    }
+                  }}
+                />
+              </div>
+            )}
+
+            <TaskOutlinerTable<Task>
+              compact
+              showGroupHeaders={false}
+              rootTaskId={entity.id}
+              groups={subtaskGroups}
+              getAllowedNextStatuses={(task) =>
+                getAllowedNextStatuses({
+                  role: auth.role,
+                  sub: auth.sub,
+                  actorId: auth.actorId,
+                  entity: task,
+                })
+              }
+              getStatusStage={(status) => {
+                const cat = getStatusCategory("task", status);
+                return { key: cat, label: STATUS_CATEGORY_LABELS[cat] };
+              }}
+              isDescendant={(ancestorId, candidateId) =>
+                isDescendantTask(ancestorId, candidateId, relationships)
+              }
+              onOpenDetail={(task) => onSelectEntityId?.(task.id)}
+              onFocusTask={(task) => {
+                onFocusTask?.(task.id);
+                onClose();
+              }}
+              {...(onCopyLink ? { onCopyLink } : {})}
+              {...(onCopyMarkdownLink ? { onCopyMarkdownLink } : {})}
+              {...(onCopyCode ? { onCopyCode } : {})}
+              {...(onOpenInNewTab ? { onOpenInNewTab } : {})}
+              {...(onOpenInDrawer ? { onOpenInDrawer } : {})}
+              {...(onToggleArchive ? { onToggleArchive } : {})}
+              {...(onDeleteEntity ? { onDeleteTask: onDeleteEntity } : {})}
+              onRenameTask={(task, nextName) => {
+                if (onRenameTask) {
+                  return onRenameTask(task, nextName);
+                }
+              }}
+              onCreateSubtask={(parentTask, title) => {
+                if (onCreateSubtask) {
+                  return onCreateSubtask(parentTask, title);
+                }
+              }}
+              onTransitionStatus={(task, toStatus) => {
+                if (onTransitionTaskStatus) {
+                  return onTransitionTaskStatus(task, toStatus);
+                }
+              }}
+              onChangePriority={(task, priority) => {
+                if (onChangeTaskPriority) {
+                  return onChangeTaskPriority(task, priority);
+                }
+              }}
+              {...(onMoveTask ? { onMoveTask } : {})}
+            />
+          </div>
+        )}
+      </div>
+      {containerMode === "modal" && floatingRail}
     </div>
   );
 
@@ -1213,17 +1311,26 @@ export function EntityDetailView({
   return (
     <Modal
       open
-      width="min(1280px, 92vw)"
+      centered
+      width="min(1600px, calc(100vw - 48px))"
       closable={false}
       footer={null}
       onCancel={onClose}
       title={headerTitle}
       data-testid="entity-detail-modal"
       styles={{
+        container: {
+          padding: 0,
+          overflow: "hidden",
+          backgroundColor: "#151515",
+          border: "1px solid rgba(255, 255, 255, 0.1)",
+          borderRadius: 8,
+        },
         header: {
           margin: 0,
-          padding: "12px 16px",
-          borderBottom: `1px solid ${REALM_PALETTE.border}`,
+          padding: "10px 16px",
+          backgroundColor: "#151515",
+          borderBottom: "1px solid rgba(255, 255, 255, 0.08)",
         },
         body: {
           padding: 0,
@@ -1232,94 +1339,13 @@ export function EntityDetailView({
     >
       <div
         style={{
-          height: "min(78vh, 820px)",
+          height: "calc(100vh - 110px)",
           display: "grid",
-          gridTemplateColumns: rightCollapsed
-            ? "minmax(0, 1fr) 36px"
-            : "minmax(0, 1fr) 36px 340px",
+          gridTemplateColumns: rightCollapsed ? "1fr" : "minmax(0, 1fr) 360px",
           overflow: "hidden",
         }}
       >
         {leftWorkspace}
-
-        {/* Middle 36px Vertical Rail */}
-        <div
-          style={{
-            borderLeft: `1px solid ${REALM_PALETTE.border}`,
-            borderRight: rightCollapsed
-              ? "none"
-              : `1px solid ${REALM_PALETTE.border}`,
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-            paddingTop: 12,
-            gap: 8,
-            backgroundColor: REALM_PALETTE.bgSurface,
-          }}
-        >
-          <Tooltip title={rightCollapsed ? "Expand panel" : "Collapse panel"}>
-            <button
-              type="button"
-              aria-label={rightCollapsed ? "Expand panel" : "Collapse panel"}
-              className="realm-icon-btn"
-              onClick={toggleRightCollapsed}
-            >
-              {rightCollapsed ? (
-                <CaretDoubleLeft size={16} weight="fill" />
-              ) : (
-                <CaretDoubleRight size={16} weight="fill" />
-              )}
-            </button>
-          </Tooltip>
-
-          <Tooltip title="Activity">
-            <button
-              type="button"
-              aria-label="Show Activity"
-              className="realm-icon-btn"
-              onClick={() => {
-                setRightTab("activity");
-                if (rightCollapsed) {
-                  toggleRightCollapsed();
-                }
-              }}
-              style={
-                !rightCollapsed && rightTab === "activity"
-                  ? {
-                      color: REALM_PALETTE.accent,
-                      backgroundColor: REALM_PALETTE.accentSubtle,
-                    }
-                  : undefined
-              }
-            >
-              <Pulse size={16} weight="fill" />
-            </button>
-          </Tooltip>
-
-          <Tooltip title="Relationships">
-            <button
-              type="button"
-              aria-label="Show Relationships"
-              className="realm-icon-btn"
-              onClick={() => {
-                setRightTab("relationships");
-                if (rightCollapsed) {
-                  toggleRightCollapsed();
-                }
-              }}
-              style={
-                !rightCollapsed && rightTab === "relationships"
-                  ? {
-                      color: REALM_PALETTE.accent,
-                      backgroundColor: REALM_PALETTE.accentSubtle,
-                    }
-                  : undefined
-              }
-            >
-              <ArrowsLeftRight size={16} weight="fill" />
-            </button>
-          </Tooltip>
-        </div>
 
         {/* Right Panel */}
         {!rightCollapsed && (
@@ -1328,6 +1354,8 @@ export function EntityDetailView({
               height: "100%",
               overflowY: "auto",
               padding: "16px 20px",
+              borderLeft: "1px solid rgba(255, 255, 255, 0.08)",
+              backgroundColor: "#151515",
             }}
           >
             {rightPanelContent}
