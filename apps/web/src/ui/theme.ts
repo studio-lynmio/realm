@@ -226,3 +226,15 @@ export const STATUS_SOLID_STYLES: Record<string, { bg: string; fg: string }> = {
   deprecated: { bg: "#3f3f46", fg: "#d4d4d8" },
   inactive: { bg: "#3f3f46", fg: "#d4d4d8" },
 };
+
+export const HOURS_PER_WORKDAY = 8;
+
+export const ESTIMATE_DAY_PRESETS = [0.5, 1, 2, 3, 5] as const;
+
+export function hoursToDays(hours: number): number {
+  return Number((hours / HOURS_PER_WORKDAY).toFixed(2));
+}
+
+export function formatHoursAsDays(hours: number): string {
+  return `${hoursToDays(hours)}d`;
+}

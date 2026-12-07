@@ -13,7 +13,14 @@ import dayjs from "dayjs";
 import { useRef, useState } from "react";
 import { FIELD_ICONS, IconGear, KIND_ICONS, PriorityFlagIcon } from "./icons";
 import { StatusGlyph } from "./status-glyph";
-import { formatPriorityLabel, PRIORITY_FLAG_COLORS } from "./theme";
+import {
+  ESTIMATE_DAY_PRESETS,
+  formatHoursAsDays,
+  formatPriorityLabel,
+  HOURS_PER_WORKDAY,
+  hoursToDays,
+  PRIORITY_FLAG_COLORS,
+} from "./theme";
 
 export type InlineTaskKind = "task" | "milestone" | "service_task";
 
@@ -237,31 +244,51 @@ export function InlineTaskComposer({
   );
 
   const estimatePopoverContent = (
-    <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-      <InputNumber
-        size="small"
-        min={0}
-        max={999}
-        step={0.5}
-        placeholder="Hours"
-        value={estimatedHours}
-        onChange={(val) =>
-          setEstimatedHours(typeof val === "number" ? val : null)
-        }
-        style={{ width: 100 }}
-      />
-      <span style={{ fontSize: "var(--fs-meta)", color: "var(--text-3)" }}>
-        hours
-      </span>
-      {estimatedHours !== null && (
-        <Button
+    <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+        {ESTIMATE_DAY_PRESETS.map((days) => {
+          const isActive =
+            estimatedHours !== null && hoursToDays(estimatedHours) === days;
+          return (
+            <Button
+              key={days}
+              size="small"
+              type={isActive ? "primary" : "default"}
+              onClick={() => setEstimatedHours(days * HOURS_PER_WORKDAY)}
+            >
+              {`${days}d`}
+            </Button>
+          );
+        })}
+      </div>
+      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+        <InputNumber
           size="small"
-          type="text"
-          onClick={() => setEstimatedHours(null)}
-        >
-          Clear
-        </Button>
-      )}
+          min={0.5}
+          max={100}
+          step={0.5}
+          placeholder="Days"
+          value={estimatedHours !== null ? hoursToDays(estimatedHours) : null}
+          onChange={(val) =>
+            setEstimatedHours(
+              typeof val === "number" ? val * HOURS_PER_WORKDAY : null,
+            )
+          }
+          style={{ width: 92 }}
+        />
+        <span style={{ fontSize: "var(--fs-meta)", color: "var(--text-3)" }}>
+          days
+        </span>
+        {estimatedHours !== null && (
+          <Button
+            size="small"
+            type="text"
+            onClick={() => setEstimatedHours(null)}
+          >
+            Clear
+          </Button>
+        )}
+      </div>
     </div>
   );
 
@@ -426,7 +453,9 @@ export function InlineTaskComposer({
               >
                 <FIELD_ICONS.estimate size={13} />
                 <span>
-                  {estimatedHours !== null ? `${estimatedHours}h` : "Estimate"}
+                  {estimatedHours !== null
+                    ? formatHoursAsDays(estimatedHours)
+                    : "Estimate"}
                 </span>
               </button>
             </Popover>

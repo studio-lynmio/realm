@@ -80,7 +80,11 @@ import { KindBadge, PriorityTag, StatusIcon, StatusTag } from "../ui/StatusTag";
 import { StatusGlyph } from "../ui/status-glyph";
 import { TaskOutlinerTable } from "../ui/TaskOutlinerTable";
 import {
+  ESTIMATE_DAY_PRESETS,
+  formatHoursAsDays,
   formatPriorityLabel,
+  HOURS_PER_WORKDAY,
+  hoursToDays,
   PRIORITY_FLAG_COLORS,
   REALM_PALETTE,
   STATUS_LABELS,
@@ -469,6 +473,35 @@ export function EntityDetailView({
           entityKind: "task",
           taskKind,
         },
+        auth,
+      );
+      onUpdated(updated);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : String(err));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleEstimateChange = async (nextHours: number | null) => {
+    if (entity.entityKind !== "task" || !editable) {
+      return;
+    }
+    setSaving(true);
+    setErrorMsg(null);
+    try {
+      const updated = await client.updateEntity(
+        nextHours !== null
+          ? {
+              id: entity.id,
+              entityKind: "task",
+              estimatedHours: nextHours,
+            }
+          : {
+              id: entity.id,
+              entityKind: "task",
+              clearEstimatedHours: true,
+            },
         auth,
       );
       onUpdated(updated);
@@ -1559,86 +1592,81 @@ export function EntityDetailView({
                       <div
                         style={{
                           display: "flex",
-                          alignItems: "center",
+                          flexDirection: "column",
                           gap: 8,
                         }}
                       >
-                        <InputNumber
-                          size="small"
-                          min={0}
-                          max={999}
-                          step={0.5}
-                          value={entity.estimatedHours}
-                          onChange={async (val) => {
-                            setSaving(true);
-                            setErrorMsg(null);
-                            try {
-                              const updated = await client.updateEntity(
-                                typeof val === "number"
-                                  ? {
-                                      id: entity.id,
-                                      entityKind: "task",
-                                      estimatedHours: val,
-                                    }
-                                  : {
-                                      id: entity.id,
-                                      entityKind: "task",
-                                      clearEstimatedHours: true,
-                                    },
-                                auth,
-                              );
-                              onUpdated(updated);
-                            } catch (err) {
-                              setErrorMsg(
-                                err instanceof Error
-                                  ? err.message
-                                  : String(err),
-                              );
-                            } finally {
-                              setSaving(false);
-                            }
-                          }}
-                          style={{ width: 100 }}
-                        />
-                        <span
+                        <div
                           style={{
-                            fontSize: "var(--fs-meta)",
-                            color: "var(--text-3)",
+                            display: "flex",
+                            alignItems: "center",
+                            gap: 4,
                           }}
                         >
-                          hours
-                        </span>
-                        {entity.estimatedHours !== null && (
-                          <Button
+                          {ESTIMATE_DAY_PRESETS.map((days) => {
+                            const isActive =
+                              entity.estimatedHours !== null &&
+                              hoursToDays(entity.estimatedHours) === days;
+                            return (
+                              <Button
+                                key={days}
+                                size="small"
+                                type={isActive ? "primary" : "default"}
+                                onClick={() =>
+                                  void handleEstimateChange(
+                                    days * HOURS_PER_WORKDAY,
+                                  )
+                                }
+                              >
+                                {`${days}d`}
+                              </Button>
+                            );
+                          })}
+                        </div>
+                        <div
+                          style={{
+                            display: "flex",
+                            alignItems: "center",
+                            gap: 8,
+                          }}
+                        >
+                          <InputNumber
                             size="small"
-                            type="text"
-                            onClick={async () => {
-                              setSaving(true);
-                              setErrorMsg(null);
-                              try {
-                                const updated = await client.updateEntity(
-                                  {
-                                    id: entity.id,
-                                    entityKind: "task",
-                                    clearEstimatedHours: true,
-                                  },
-                                  auth,
-                                );
-                                onUpdated(updated);
-                              } catch (err) {
-                                setErrorMsg(
-                                  err instanceof Error
-                                    ? err.message
-                                    : String(err),
-                                );
-                              } finally {
-                                setSaving(false);
-                              }
+                            min={0.5}
+                            max={100}
+                            step={0.5}
+                            value={
+                              entity.estimatedHours !== null
+                                ? hoursToDays(entity.estimatedHours)
+                                : null
+                            }
+                            onChange={(val) =>
+                              void handleEstimateChange(
+                                typeof val === "number"
+                                  ? val * HOURS_PER_WORKDAY
+                                  : null,
+                              )
+                            }
+                            style={{ width: 92 }}
+                          />
+                          <span
+                            style={{
+                              fontSize: "var(--fs-meta)",
+                              color: "var(--text-3)",
                             }}
                           >
-                            Clear
-                          </Button>
-                        )}
+                            days
+                          </span>
+                          {entity.estimatedHours !== null && (
+                            <Button
+                              size="small"
+                              type="text"
+                              onClick={() => void handleEstimateChange(null)}
+                            >
+                              Clear
+                            </Button>
+                          )}
+                        </div>
                       </div>
                     }
                   >
@@ -1655,7 +1683,7 @@ export function EntityDetailView({
                       }}
                     >
                       {entity.estimatedHours !== null
-                        ? `${entity.estimatedHours}h`
+                        ? formatHoursAsDays(entity.estimatedHours)
                         : "Empty"}
                     </button>
                   </Popover>
@@ -1671,7 +1699,7 @@ export function EntityDetailView({
                     }}
                   >
                     {entity.estimatedHours !== null
-                      ? `${entity.estimatedHours}h`
+                      ? formatHoursAsDays(entity.estimatedHours)
                       : "Empty"}
                   </span>
                 )}

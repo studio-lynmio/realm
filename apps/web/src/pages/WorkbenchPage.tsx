@@ -435,6 +435,7 @@ export function WorkbenchPage({
         start: ev.start,
         end,
         type: ev.kind,
+        ...(ev.allDay !== undefined ? { allDay: ev.allDay } : {}),
         ...(ev.overdue ? { overdue: ev.overdue } : {}),
       };
     });
@@ -478,19 +479,44 @@ export function WorkbenchPage({
       setErrorMsg(null);
       try {
         if (parsed.kind === "forecast_planned") {
-          const nextHours = Math.max(
-            0.5,
-            Math.round(
-              ((nextEnd.getTime() - nextStart.getTime()) / 3_600_000) * 2,
-            ) / 2,
-          );
+          const origItem = calendarItems.find((it) => it.id === eventId);
+          let nextHoursUpdate: number | undefined;
+          if (origItem?.allDay) {
+            const origSpanMs = Math.max(
+              0,
+              origItem.end.getTime() - origItem.start.getTime(),
+            );
+            const nextSpanMs = Math.max(
+              0,
+              nextEnd.getTime() - nextStart.getTime(),
+            );
+            if (Math.abs(nextSpanMs - origSpanMs) >= 60_000) {
+              const rawDays = nextSpanMs / 86_400_000;
+              const snappedDays = Math.max(0.5, Math.round(rawDays * 2) / 2);
+              const computedHours =
+                snappedDays * workCalendarConfig.dailyCapacityHours;
+              if (target.estimatedHours !== computedHours) {
+                nextHoursUpdate = computedHours;
+              }
+            }
+          } else {
+            const computedHours = Math.max(
+              0.5,
+              Math.round(
+                ((nextEnd.getTime() - nextStart.getTime()) / 3_600_000) * 2,
+              ) / 2,
+            );
+            if (target.estimatedHours !== computedHours) {
+              nextHoursUpdate = computedHours;
+            }
+          }
           await client.updateEntity(
             {
               id: target.id,
               entityKind: "task",
               plannedAt: nextStart.toISOString(),
-              ...(target.estimatedHours !== nextHours
-                ? { estimatedHours: nextHours }
+              ...(nextHoursUpdate !== undefined
+                ? { estimatedHours: nextHoursUpdate }
                 : {}),
             },
             auth,
@@ -522,7 +548,15 @@ export function WorkbenchPage({
         setCalendarRevision((r) => r + 1);
       }
     },
-    [auth, client, entityById, message, queryClient],
+    [
+      auth,
+      calendarItems,
+      client,
+      entityById,
+      message,
+      queryClient,
+      workCalendarConfig.dailyCapacityHours,
+    ],
   );
 
   const taskTreeGroups = useMemo(() => {

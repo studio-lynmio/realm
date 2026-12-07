@@ -33,7 +33,7 @@ export const DEFAULT_WORK_CALENDAR_CONFIG: WorkCalendarConfig = {
   workingStates: ["in_progress"],
   minIntervalMinutes: 15,
   mergeGapMinutes: 30,
-  defaultEstimateHours: 2,
+  defaultEstimateHours: 8,
 };
 
 export function loadWorkCalendarConfig(): WorkCalendarConfig {
@@ -95,6 +95,7 @@ export interface ProjectedCalendarEvent {
   end: Date;
   editable: boolean;
   inferred: boolean;
+  allDay?: boolean;
   overdue?: boolean;
 }
 
@@ -494,6 +495,7 @@ export function projectTaskToCalendarEvents(
       end,
       editable,
       inferred,
+      allDay: true,
     };
     if (overdue !== undefined) {
       ev.overdue = overdue;
@@ -710,6 +712,7 @@ export function projectScheduleOverridesToEvents(
     ) {
       continue;
     }
+    const durationHours = (end.getTime() - start.getTime()) / 3_600_000;
     events.push({
       id: `schedule::time_off::${idx}`,
       taskId: "schedule",
@@ -719,6 +722,7 @@ export function projectScheduleOverridesToEvents(
       end,
       editable: false,
       inferred: false,
+      allDay: durationHours >= 20,
     });
     idx += 1;
   }

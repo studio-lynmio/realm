@@ -16,6 +16,7 @@ export interface CalendarScheduleItem {
   start: Date;
   end: Date;
   type?: string;
+  allDay?: boolean;
   overdue?: boolean;
 }
 
@@ -86,6 +87,7 @@ export function CalendarView({
         start: item.start,
         end: item.end,
         type: item.type ?? "forecast_planned",
+        ...(item.allDay ? { allDay: true } : {}),
       })),
     [items],
   );

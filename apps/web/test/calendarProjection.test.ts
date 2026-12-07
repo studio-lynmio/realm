@@ -88,6 +88,7 @@ describe("calendarProjection domain engine", () => {
     expect(actuals).toHaveLength(2);
     expect(actuals[0]?.editable).toBe(false);
     expect(actuals[0]?.inferred).toBe(false);
+    expect(actuals[0]?.allDay).toBe(true);
     expect(actuals[0]?.id).toBe(`${task.id}::actual_interval::0`);
     expect(actuals[1]?.id).toBe(`${task.id}::actual_interval::1`);
     expect(actuals[1]?.editable).toBe(false);
@@ -175,6 +176,22 @@ describe("calendarProjection domain engine", () => {
     expect(timeOffEvents).toHaveLength(1);
     expect(timeOffEvents[0]?.kind).toBe("time_off");
     expect(timeOffEvents[0]?.title).toBe("Monday Morning Off");
+    expect(timeOffEvents[0]?.allDay).toBe(false);
+
+    const fullDayOffEvents = projectScheduleOverridesToEvents({
+      ...CONFIG_SH,
+      overrides: [
+        {
+          id: "ov-full-day",
+          start: "2026-12-09T00:00:00Z",
+          end: "2026-12-10T00:00:00Z",
+          kind: "off",
+          label: "Holiday",
+        },
+      ],
+    });
+    expect(fullDayOffEvents[0]?.allDay).toBe(true);
+    expect(DEFAULT_WORK_CALENDAR_CONFIG.defaultEstimateHours).toBe(8);
   });
 
   it("falls back to inferred events when no status_transition history exists", () => {
@@ -231,7 +248,9 @@ describe("calendarProjection domain engine", () => {
     const deferEv = events.find((e) => e.kind === "defer_marker");
     expect(dueEv?.editable).toBe(true);
     expect(dueEv?.overdue).toBe(false);
+    expect(dueEv?.allDay).toBe(true);
     expect(deferEv?.editable).toBe(true);
+    expect(deferEv?.allDay).toBe(true);
 
     expect(parseProjectedEventId(dueEv?.id ?? "")).toEqual({
       taskId: "task-ms",
