@@ -52,9 +52,11 @@ import {
   type RealmEntity,
   type Relationship,
   TASK_PRIORITIES,
+  TASK_TYPES,
   type Task,
   type TaskKind,
   type TaskPriority,
+  type TaskType,
 } from "../domain/types";
 import {
   InlineTaskComposer,
@@ -97,6 +99,13 @@ type RightPanelTab = "activity" | "relationships";
 
 const DETAIL_MODE_STORAGE_KEY = "realm.detailViewMode";
 const RIGHT_COLLAPSED_STORAGE_KEY = "realm.detailRightCollapsed";
+
+function formatSubtypeLabel(raw: string): string {
+  return raw
+    .split("_")
+    .map((part) => part.slice(0, 1).toUpperCase() + part.slice(1))
+    .join(" ");
+}
 
 export function readStoredDetailMode(): DetailContainerMode {
   if (typeof window === "undefined") {
@@ -481,6 +490,29 @@ export function EntityDetailView({
           id: entity.id,
           entityKind: "task",
           priority,
+        },
+        auth,
+      );
+      onUpdated(updated);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : String(err));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleTaskTypeChange = async (taskType: TaskType) => {
+    if (entity.entityKind !== "task" || !editable) {
+      return;
+    }
+    setSaving(true);
+    setErrorMsg(null);
+    try {
+      const updated = await client.updateEntity(
+        {
+          id: entity.id,
+          entityKind: "task",
+          taskType,
         },
         auth,
       );
@@ -1222,6 +1254,85 @@ export function EntityDetailView({
           ) : (
             <KindBadge kind={entity.entityKind} />
           )}
+
+          {entity.entityKind === "task" && editable ? (
+            <Dropdown
+              trigger={["click"]}
+              menu={{
+                items: TASK_TYPES.map((tt) => {
+                  const isCurrent = entity.taskType === tt;
+                  return {
+                    key: tt,
+                    disabled: isCurrent,
+                    label: (
+                      <span
+                        style={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          justifyContent: "space-between",
+                          gap: 16,
+                          width: "100%",
+                        }}
+                      >
+                        <span>{formatSubtypeLabel(tt)}</span>
+                        {isCurrent && (
+                          <Check
+                            size={12}
+                            weight="bold"
+                            color={REALM_PALETTE.textTertiary}
+                          />
+                        )}
+                      </span>
+                    ),
+                    onClick: () => {
+                      if (!isCurrent) {
+                        void handleTaskTypeChange(tt);
+                      }
+                    },
+                  };
+                }),
+              }}
+            >
+              <Tooltip title="Discipline" placement="top">
+                <button
+                  type="button"
+                  aria-label="Discipline"
+                  className="realm-id-btn"
+                  style={{
+                    padding: "3px 9px",
+                    height: 26,
+                    fontSize: "var(--fs-pill)",
+                    fontWeight: 500,
+                    color: "var(--text-2)",
+                    gap: 6,
+                  }}
+                >
+                  <FIELD_ICONS.subtype size={13} />
+                  <span>{formatSubtypeLabel(getEntitySubtype(entity))}</span>
+                  <IconChevronDown size={11} />
+                </button>
+              </Tooltip>
+            </Dropdown>
+          ) : (
+            <Tooltip title="Discipline" placement="top">
+              <span
+                className="realm-id-btn"
+                style={{
+                  padding: "3px 9px",
+                  height: 26,
+                  fontSize: "var(--fs-pill)",
+                  fontWeight: 500,
+                  color: "var(--text-2)",
+                  gap: 6,
+                  cursor: "default",
+                }}
+              >
+                <FIELD_ICONS.subtype size={13} />
+                <span>{formatSubtypeLabel(getEntitySubtype(entity))}</span>
+              </span>
+            </Tooltip>
+          )}
+
           <Tooltip title={`Copy ID: ${entity.code}`}>
             <button
               type="button"
@@ -1336,31 +1447,38 @@ export function EntityDetailView({
             )}
           </div>
 
-          <span
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: 7,
-              color: "var(--text-3)",
-            }}
-          >
-            <FIELD_ICONS.subtype size={15} />
-            <span>Subtype</span>
-          </span>
-          <div
-            style={{
-              minHeight: 32,
-              padding: "4px 8px",
-              display: "flex",
-              alignItems: "center",
-            }}
-          >
-            <Typography.Text
-              style={{ fontSize: "var(--fs-control)", color: "var(--text-2)" }}
-            >
-              {getEntitySubtype(entity)}
-            </Typography.Text>
-          </div>
+          {entity.entityKind !== "task" && (
+            <>
+              <span
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 7,
+                  color: "var(--text-3)",
+                }}
+              >
+                <FIELD_ICONS.subtype size={15} />
+                <span>Subtype</span>
+              </span>
+              <div
+                style={{
+                  minHeight: 32,
+                  padding: "4px 8px",
+                  display: "flex",
+                  alignItems: "center",
+                }}
+              >
+                <Typography.Text
+                  style={{
+                    fontSize: "var(--fs-control)",
+                    color: "var(--text-2)",
+                  }}
+                >
+                  {getEntitySubtype(entity)}
+                </Typography.Text>
+              </div>
+            </>
+          )}
 
           {entity.entityKind === "task" && (
             <>
