@@ -221,6 +221,8 @@ export function EntityDetailView({
   const [addingRootSubtask, setAddingRootSubtask] = useState(false);
   const [rootSubtaskTitle, setRootSubtaskTitle] = useState("");
   const [submittingRootSubtask, setSubmittingRootSubtask] = useState(false);
+  const [moveMenuOpen, setMoveMenuOpen] = useState(false);
+  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
 
   useEffect(() => {
     if (entity) {
@@ -229,6 +231,8 @@ export function EntityDetailView({
       setErrorMsg(null);
       setAddingRootSubtask(false);
       setRootSubtaskTitle("");
+      setMoveMenuOpen(false);
+      setMoreMenuOpen(false);
     }
   }, [entity]);
 
@@ -725,6 +729,8 @@ export function EntityDetailView({
         {entity.entityKind === "task" && editable && onMoveTask && (
           <Dropdown
             trigger={["click"]}
+            open={moveMenuOpen}
+            onOpenChange={setMoveMenuOpen}
             menu={{
               items: [
                 {
@@ -751,7 +757,11 @@ export function EntityDetailView({
               },
             }}
           >
-            <Tooltip title="Move task">
+            <Tooltip
+              title="Move task"
+              placement="top"
+              {...(moveMenuOpen ? { open: false } : {})}
+            >
               <button
                 type="button"
                 aria-label="Move task"
@@ -764,7 +774,7 @@ export function EntityDetailView({
         )}
 
         {entity.entityKind === "task" && onFocusTask && (
-          <Tooltip title="Focus">
+          <Tooltip title="Focus" placement="top">
             <button
               type="button"
               aria-label="Focus"
@@ -787,8 +797,17 @@ export function EntityDetailView({
       </Space>
 
       <Space size={4}>
-        <Dropdown trigger={["click"]} menu={{ items: moreMenuItems }}>
-          <Tooltip title="More actions">
+        <Dropdown
+          trigger={["click"]}
+          open={moreMenuOpen}
+          onOpenChange={setMoreMenuOpen}
+          menu={{ items: moreMenuItems }}
+        >
+          <Tooltip
+            title="More actions"
+            placement="top"
+            {...(moreMenuOpen ? { open: false } : {})}
+          >
             <button
               type="button"
               aria-label="More actions"
@@ -799,7 +818,7 @@ export function EntityDetailView({
           </Tooltip>
         </Dropdown>
 
-        <Tooltip title="Pop out to new tab">
+        <Tooltip title="Pop out to new tab" placement="top">
           <button
             type="button"
             aria-label="Pop out to new tab"
@@ -811,6 +830,7 @@ export function EntityDetailView({
         </Tooltip>
 
         <Tooltip
+          placement="top"
           title={
             containerMode === "modal" ? "Switch to Drawer" : "Switch to Modal"
           }
@@ -827,7 +847,7 @@ export function EntityDetailView({
           </button>
         </Tooltip>
 
-        <Tooltip title="Close">
+        <Tooltip title="Close" placement="top">
           <button
             type="button"
             aria-label="Close detail"

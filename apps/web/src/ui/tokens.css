@@ -84,6 +84,15 @@
   color: var(--text-1);
 }
 
+.realm-icon-btn:focus-visible {
+  outline: 1px solid var(--accent-yellow);
+  outline-offset: 1px;
+}
+
+.realm-icon-btn:focus:not(:focus-visible) {
+  outline: none;
+}
+
 .realm-id-btn {
   display: inline-flex;
   align-items: center;
@@ -269,6 +278,10 @@
   background-repeat: no-repeat;
   background-position: center;
   background-size: 11px 11px;
+}
+
+.ant-tooltip {
+  pointer-events: none;
 }
 
 .ant-tooltip .ant-tooltip-inner {

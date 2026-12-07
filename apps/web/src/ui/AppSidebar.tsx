@@ -64,6 +64,7 @@ export function AppSidebar({
   const [collapsed, setCollapsed] = useState<boolean>(() =>
     readStoredSidebarCollapsed(),
   );
+  const [roleMenuOpen, setRoleMenuOpen] = useState(false);
 
   const toggleCollapsed = () => {
     setCollapsed((prev) => {
@@ -312,6 +313,8 @@ export function AppSidebar({
           <Dropdown
             placement="topLeft"
             trigger={["click"]}
+            open={roleMenuOpen}
+            onOpenChange={setRoleMenuOpen}
             menu={{
               items: roleMenuItems,
               onClick: ({ key }) => onChangeRole(key),
@@ -321,6 +324,7 @@ export function AppSidebar({
               <Tooltip
                 title={`${roleInfo.shortLabel} (${role})`}
                 placement="right"
+                {...(roleMenuOpen ? { open: false } : {})}
               >
                 {userTrigger}
               </Tooltip>
