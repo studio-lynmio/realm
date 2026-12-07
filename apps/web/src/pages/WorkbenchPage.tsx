@@ -2,11 +2,9 @@ import { Flag } from "@phosphor-icons/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Alert,
-  Breadcrumb,
+  App as AntdApp,
   Button,
   Dropdown,
-  Modal,
-  message,
   Segmented,
   Select,
   Space,
@@ -48,7 +46,7 @@ import {
   EntityDetailView,
   readStoredDetailMode,
 } from "../features/EntityDetailView";
-import { AppSidebar } from "../ui/AppSidebar";
+import { AppSidebar, type SidebarRoleOption } from "../ui/AppSidebar";
 import { type GridColumnDef, GridView } from "../ui/GridView";
 import {
   type KanbanCardItem,
@@ -64,6 +62,13 @@ import {
 } from "../ui/theme";
 
 type ViewMode = "outliner" | "grid" | "kanban";
+
+const ROLE_OPTIONS: readonly SidebarRoleOption[] = [
+  { value: "studio_admin", shortLabel: "Admin", initial: "A" },
+  { value: "studio_director", shortLabel: "Director", initial: "D" },
+  { value: "studio_artist", shortLabel: "Artist", initial: "S" },
+  { value: "studio_anon", shortLabel: "Anon", initial: "?" },
+];
 
 const GROUP_BY_OPTIONS: Array<{ label: string; value: TaskGroupBy }> = [
   { label: "Status", value: "status" },
@@ -160,6 +165,7 @@ export function WorkbenchPage({
   auth,
   onChangeRole,
 }: WorkbenchPageProps) {
+  const { modal, message } = AntdApp.useApp();
   const initialUrlState = useMemo(() => readInitialUrlState(), []);
   const [activeKind, setActiveKind] = useState<CoreKind>(initialUrlState.kind);
   const [viewMode, setViewMode] = useState<ViewMode>(initialUrlState.view);
@@ -641,7 +647,7 @@ export function WorkbenchPage({
       }
       void message.success("Link copied");
     },
-    [buildEntityUrl],
+    [buildEntityUrl, message],
   );
 
   const handleCopyMarkdownLink = useCallback(
@@ -655,7 +661,7 @@ export function WorkbenchPage({
       }
       void message.success("Markdown link copied");
     },
-    [buildEntityUrl],
+    [buildEntityUrl, message],
   );
 
   const handleQuickCreateTaskInGroup = useCallback(
@@ -697,18 +703,21 @@ export function WorkbenchPage({
         );
       }
     },
-    [auth, client, groupBy, queryClient],
+    [auth, client, groupBy, message, queryClient],
   );
 
-  const handleCopyEntityCode = useCallback((entity: { code: string }) => {
-    if (typeof window === "undefined") {
-      return;
-    }
-    if (navigator.clipboard?.writeText) {
-      void navigator.clipboard.writeText(entity.code);
-    }
-    void message.success("ID copied");
-  }, []);
+  const handleCopyEntityCode = useCallback(
+    (entity: { code: string }) => {
+      if (typeof window === "undefined") {
+        return;
+      }
+      if (navigator.clipboard?.writeText) {
+        void navigator.clipboard.writeText(entity.code);
+      }
+      void message.success("ID copied");
+    },
+    [message],
+  );
 
   const handleOpenInNewTab = useCallback(
     (entity: { id: string; entityKind: string }) => {
@@ -865,11 +874,12 @@ export function WorkbenchPage({
           }
         }}
         role={auth.role}
+        roleOptions={ROLE_OPTIONS}
         onChangeRole={
           onChangeRole
             ? (role) => {
                 setErrorMsg(null);
-                onChangeRole(role);
+                onChangeRole(role as RoleTier);
               }
             : undefined
         }
@@ -949,36 +959,53 @@ export function WorkbenchPage({
         </Space>
 
         {activeKind === "task" && viewMode === "outliner" && focusedTaskId && (
-          <div style={{ marginBottom: 12 }}>
-            <Breadcrumb
-              items={[
-                {
-                  title: (
-                    <Button
-                      type="link"
-                      size="small"
-                      style={{ padding: 0, height: "auto" }}
-                      onClick={() => setFocusedTaskId(null)}
-                    >
-                      All Tasks
-                    </Button>
-                  ),
-                },
-                ...taskBreadcrumbs.map((crumb) => ({
-                  title: (
-                    <Button
-                      type="link"
-                      size="small"
-                      style={{ padding: 0, height: "auto" }}
-                      onClick={() => setFocusedTaskId(crumb.id)}
-                    >
-                      {crumb.code} · {crumb.name}
-                    </Button>
-                  ),
-                })),
-              ]}
-            />
-          </div>
+          <nav
+            aria-label="Breadcrumb"
+            style={{
+              display: "flex",
+              alignItems: "center",
+              flexWrap: "wrap",
+              gap: 2,
+              marginBottom: 12,
+            }}
+          >
+            <button
+              type="button"
+              className="realm-breadcrumb-item"
+              onClick={() => setFocusedTaskId(null)}
+            >
+              All Tasks
+            </button>
+            {taskBreadcrumbs.map((crumb) => (
+              <span
+                key={crumb.id}
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 2,
+                }}
+              >
+                <span
+                  aria-hidden="true"
+                  style={{
+                    color: "var(--text-5)",
+                    opacity: 0.6,
+                    fontSize: "var(--fs-pill)",
+                    padding: "0 2px",
+                  }}
+                >
+                  /
+                </span>
+                <button
+                  type="button"
+                  className="realm-breadcrumb-item"
+                  onClick={() => setFocusedTaskId(crumb.id)}
+                >
+                  {crumb.name}
+                </button>
+              </span>
+            ))}
+          </nav>
         )}
 
         {displayError && (
@@ -1244,7 +1271,7 @@ export function WorkbenchPage({
               danger
               onClick={() => {
                 const count = selectedTaskIds.size;
-                Modal.confirm({
+                modal.confirm({
                   title: `Delete ${count} selected item${count > 1 ? "s" : ""}?`,
                   content:
                     "Selected items and nested subtasks will be removed.",

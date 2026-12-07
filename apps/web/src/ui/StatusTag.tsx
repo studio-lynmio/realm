@@ -1,5 +1,5 @@
-import { Flag } from "@phosphor-icons/react";
 import type { CSSProperties, ReactNode } from "react";
+import { PriorityFlagIcon } from "./icons";
 import { StatusGlyph } from "./status-glyph";
 import {
   formatPriorityLabel,
@@ -37,19 +37,19 @@ export function StatusTag({ status }: StatusTagProps) {
       style={{
         display: "inline-flex",
         alignItems: "center",
-        gap: 6,
-        height: 26,
-        padding: "0 10px",
+        gap: 7,
+        height: 28,
+        padding: "0 11px",
         borderRadius: 4,
-        fontSize: "var(--fs-pill)",
+        fontSize: "var(--fs-control)",
         fontWeight: 600,
-        lineHeight: "26px",
+        lineHeight: "28px",
         whiteSpace: "nowrap",
         backgroundColor: palette.bg,
         color: palette.fg,
       }}
     >
-      <StatusIcon status={status} size={16} color="currentColor" />
+      <StatusIcon status={status} size={18} color="currentColor" />
       <span>{label}</span>
     </span>
   );
@@ -89,7 +89,7 @@ export interface PriorityTagProps {
 export function PriorityTag({ priority }: PriorityTagProps) {
   const normalized = priority.toLowerCase();
   const flagColor = PRIORITY_FLAG_COLORS[normalized] ?? "#71717a";
-  const textColor = normalized === "low" ? "var(--text-4)" : "var(--text-2)";
+  const textColor = normalized === "low" ? "var(--text-3)" : "var(--text-2)";
   return (
     <span
       style={{
@@ -102,7 +102,7 @@ export function PriorityTag({ priority }: PriorityTagProps) {
         whiteSpace: "nowrap",
       }}
     >
-      <Flag size={15} weight="fill" color={flagColor} />
+      <PriorityFlagIcon size={16} color={flagColor} />
       <span>{formatPriorityLabel(priority)}</span>
     </span>
   );

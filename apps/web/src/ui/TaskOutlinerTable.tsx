@@ -32,10 +32,10 @@ import {
   useReactTable,
 } from "@tanstack/react-table";
 import {
+  App as AntdApp,
   Dropdown,
   Input,
   type MenuProps,
-  Modal,
   Tag,
   Tooltip,
   Typography,
@@ -402,7 +402,7 @@ function OutlinerGroupHeader<TTask extends OutlinerTaskItem>({
         <Typography.Text
           style={{
             fontSize: "var(--fs-meta)",
-            color: REALM_PALETTE.textTertiary,
+            color: "var(--text-3)",
           }}
         >
           {group.nodes.length}
@@ -561,6 +561,7 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
       ) => Promise<void> | void)
     | undefined;
 }) {
+  const { modal } = AntdApp.useApp();
   const [expanded, setExpanded] = useState<ExpandedState>(true);
   const [hoveredRowId, setHoveredRowId] = useState<string | null>(null);
   const [editingRowId, setEditingRowId] = useState<string | null>(null);
@@ -798,7 +799,7 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
             danger: true,
             onClick: ({ domEvent }) => {
               domEvent.stopPropagation();
-              Modal.confirm({
+              modal.confirm({
                 title: "Delete this item?",
                 content: `"${task.name}" and any nested subtasks will be removed.`,
                 okText: "Delete",
@@ -814,6 +815,7 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
       },
     [
       getAllowedNextStatuses,
+      modal,
       onChangePriority,
       onCopyCode,
       onCopyLink,
@@ -910,7 +912,7 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
                             depthLevel * indentPx +
                             18 +
                             (compact ? 6 : 8) +
-                            9,
+                            10,
                           top: -4,
                           bottom: -4,
                           width: 1,
@@ -968,7 +970,7 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
                       onFocusTask(task);
                     }}
                   >
-                    <StatusGlyph status={task.status} size={16} />
+                    <StatusGlyph status={task.status} size={17} />
                   </button>
                 </Tooltip>
 
@@ -1283,7 +1285,7 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
             key={headerGroup.id}
             style={{
               borderBottom: `1px solid ${REALM_PALETTE.border}`,
-              color: "var(--text-4)",
+              color: "var(--text-3)",
               fontSize: "var(--fs-pill)",
               fontWeight: 500,
               textAlign: "left",
@@ -1758,20 +1760,10 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
                       ) : (
                         <button
                           type="button"
+                          className="realm-add-task-btn"
                           onClick={() => {
                             setAddingGroupKey(group.key);
                             setNewGroupTaskTitle("");
-                          }}
-                          style={{
-                            border: "none",
-                            background: "transparent",
-                            color: REALM_PALETTE.textMuted,
-                            cursor: "pointer",
-                            padding: "2px 4px",
-                            fontSize: "var(--fs-pill)",
-                            display: "inline-flex",
-                            alignItems: "center",
-                            gap: 6,
                           }}
                         >
                           <Plus size={12} weight="bold" />

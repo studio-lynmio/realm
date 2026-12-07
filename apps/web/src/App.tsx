@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { ConfigProvider } from "antd";
+import { App as AntdApp, ConfigProvider } from "antd";
 import { useMemo, useState } from "react";
 import {
   type AuthSessionContext,
@@ -66,11 +66,13 @@ export function App({ client, auth }: AppProps) {
   return (
     <QueryClientProvider client={queryClient}>
       <ConfigProvider theme={REALM_ANTD_THEME}>
-        <WorkbenchPage
-          client={activeClient}
-          auth={activeAuth}
-          {...(auth ? {} : { onChangeRole: setDevRole })}
-        />
+        <AntdApp>
+          <WorkbenchPage
+            client={activeClient}
+            auth={activeAuth}
+            {...(auth ? {} : { onChangeRole: setDevRole })}
+          />
+        </AntdApp>
       </ConfigProvider>
     </QueryClientProvider>
   );

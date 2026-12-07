@@ -17,13 +17,13 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import {
   Alert,
+  App as AntdApp,
   Button,
   Drawer,
   Dropdown,
   Input,
   type MenuProps,
   Modal,
-  message,
   Space,
   Tag,
   Tooltip,
@@ -52,6 +52,7 @@ import {
   type Task,
   type TaskPriority,
 } from "../domain/types";
+import { FIELD_ICONS } from "../ui/icons";
 import { KindBadge, PriorityTag, StatusIcon, StatusTag } from "../ui/StatusTag";
 import { TaskOutlinerTable } from "../ui/TaskOutlinerTable";
 import {
@@ -205,6 +206,7 @@ export function EntityDetailView({
   onChangeTaskPriority,
   onMoveTask,
 }: EntityDetailViewProps) {
+  const { modal, message } = AntdApp.useApp();
   const [internalContainerMode, setInternalContainerMode] =
     useState<DetailContainerMode>(() => readStoredDetailMode());
   const containerMode = controlledContainerMode ?? internalContainerMode;
@@ -432,7 +434,7 @@ export function EntityDetailView({
     if (!onDeleteEntity) {
       return;
     }
-    Modal.confirm({
+    modal.confirm({
       title: "Delete this item?",
       content: `"${entity.name}" and any nested subtasks will be removed.`,
       okText: "Delete",
@@ -697,7 +699,7 @@ export function EntityDetailView({
           </nav>
         ) : (
           <Typography.Text
-            style={{ fontSize: "var(--fs-pill)", color: "var(--text-3)" }}
+            style={{ fontSize: "var(--fs-pill)", color: "var(--text-2)" }}
           >
             {entity.entityKind === "task"
               ? "Tasks"
@@ -1013,7 +1015,17 @@ export function EntityDetailView({
             fontSize: "var(--fs-control)",
           }}
         >
-          <span style={{ color: REALM_PALETTE.textTertiary }}>Status</span>
+          <span
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 7,
+              color: "var(--text-3)",
+            }}
+          >
+            <FIELD_ICONS.status size={15} />
+            <span>Status</span>
+          </span>
           <div>
             {statusMenuItems.length > 0 ? (
               <Dropdown
@@ -1035,7 +1047,17 @@ export function EntityDetailView({
             )}
           </div>
 
-          <span style={{ color: REALM_PALETTE.textTertiary }}>Priority</span>
+          <span
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 7,
+              color: "var(--text-3)",
+            }}
+          >
+            <FIELD_ICONS.priority size={15} />
+            <span>Priority</span>
+          </span>
           <div>
             {entity.entityKind === "task" ? (
               editable ? (
@@ -1057,12 +1079,26 @@ export function EntityDetailView({
                 <PriorityTag priority={entity.priority} />
               )
             ) : (
-              <Typography.Text type="secondary">—</Typography.Text>
+              <Typography.Text style={{ color: "var(--text-3)" }}>
+                —
+              </Typography.Text>
             )}
           </div>
 
-          <span style={{ color: REALM_PALETTE.textTertiary }}>Subtype</span>
-          <Typography.Text style={{ fontSize: "var(--fs-control)" }}>
+          <span
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 7,
+              color: "var(--text-3)",
+            }}
+          >
+            <FIELD_ICONS.subtype size={15} />
+            <span>Subtype</span>
+          </span>
+          <Typography.Text
+            style={{ fontSize: "var(--fs-control)", color: "var(--text-2)" }}
+          >
             {getEntitySubtype(entity)}
           </Typography.Text>
         </div>

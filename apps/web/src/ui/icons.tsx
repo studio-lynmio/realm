@@ -1,0 +1,93 @@
+import {
+  ArrowSquareOut,
+  ArrowsLeftRight,
+  CalendarBlank,
+  CopySimple,
+  CrosshairSimple,
+  Cube,
+  DotsSixVertical,
+  DotsThree,
+  Flag,
+  Folders,
+  GitBranch,
+  Hourglass,
+  Link,
+  ListChecks,
+  PencilSimple,
+  Plus,
+  Pulse,
+  SidebarSimple,
+  SignOut,
+  Tag,
+  Target,
+  User,
+  X,
+} from "@phosphor-icons/react";
+import type { ComponentType } from "react";
+
+export interface RealmIconProps {
+  size?: number;
+  color?: string;
+}
+
+type PhosphorIconComponent = ComponentType<{
+  size?: number;
+  color?: string;
+  weight?: "thin" | "light" | "regular" | "bold" | "fill" | "duotone";
+}>;
+
+function makeBoldIcon(
+  Icon: PhosphorIconComponent,
+  defaultSize = 16,
+): ComponentType<RealmIconProps> {
+  return function BoldIcon({ size = defaultSize, color }: RealmIconProps) {
+    return (
+      <Icon
+        size={size}
+        weight="bold"
+        {...(color !== undefined ? { color } : {})}
+      />
+    );
+  };
+}
+
+export function PriorityFlagIcon({ size = 16, color }: RealmIconProps) {
+  return (
+    <Flag
+      size={size}
+      weight="fill"
+      {...(color !== undefined ? { color } : {})}
+    />
+  );
+}
+
+export const FIELD_ICONS = {
+  status: makeBoldIcon(Target, 15),
+  priority: makeBoldIcon(Flag, 15),
+  subtype: makeBoldIcon(Tag, 15),
+  dates: makeBoldIcon(CalendarBlank, 15),
+  assignee: makeBoldIcon(User, 15),
+  estimate: makeBoldIcon(Hourglass, 15),
+  context: makeBoldIcon(Folders, 15),
+} as const;
+
+export const KIND_ICONS = {
+  task: makeBoldIcon(ListChecks, 17),
+  asset: makeBoldIcon(Cube, 17),
+  context: makeBoldIcon(Folders, 17),
+} as const;
+
+export const IconAdd = makeBoldIcon(Plus, 14);
+export const IconRename = makeBoldIcon(PencilSimple, 14);
+export const IconCopyLink = makeBoldIcon(Link, 14);
+export const IconCopyId = makeBoldIcon(CopySimple, 14);
+export const IconMove = makeBoldIcon(SignOut, 14);
+export const IconFocus = makeBoldIcon(CrosshairSimple, 14);
+export const IconActivity = makeBoldIcon(Pulse, 15);
+export const IconRelationships = makeBoldIcon(ArrowsLeftRight, 15);
+export const IconSidebar = makeBoldIcon(SidebarSimple, 16);
+export const IconMore = makeBoldIcon(DotsThree, 16);
+export const IconPopOut = makeBoldIcon(ArrowSquareOut, 16);
+export const IconClose = makeBoldIcon(X, 16);
+export const IconDrag = makeBoldIcon(DotsSixVertical, 14);
+export const IconSubtasks = makeBoldIcon(GitBranch, 12);

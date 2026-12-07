@@ -1,19 +1,15 @@
-import {
-  Check,
-  Cube,
-  Folders,
-  ListChecks,
-  SidebarSimple,
-} from "@phosphor-icons/react";
+import { Check } from "@phosphor-icons/react";
 import { Dropdown, type MenuProps, Tooltip } from "antd";
 import { useState } from "react";
+import { IconSidebar, KIND_ICONS } from "./icons";
 
 export type SidebarKind = "task" | "asset" | "context";
-export type SidebarRoleTier =
-  | "studio_admin"
-  | "studio_director"
-  | "studio_artist"
-  | "studio_anon";
+
+export interface SidebarRoleOption {
+  value: string;
+  shortLabel: string;
+  initial: string;
+}
 
 const SIDEBAR_COLLAPSED_KEY = "realm.sidebarCollapsed";
 
@@ -36,48 +32,33 @@ const NAV_ITEMS: ReadonlyArray<{
   {
     kind: "task",
     label: "Tasks",
-    renderIcon: () => <ListChecks size={17} weight="bold" />,
+    renderIcon: () => <KIND_ICONS.task size={17} />,
   },
   {
     kind: "asset",
     label: "Assets",
-    renderIcon: () => <Cube size={17} weight="bold" />,
+    renderIcon: () => <KIND_ICONS.asset size={17} />,
   },
   {
     kind: "context",
     label: "Contexts",
-    renderIcon: () => <Folders size={17} weight="bold" />,
+    renderIcon: () => <KIND_ICONS.context size={17} />,
   },
-];
-
-const ROLE_META: Record<
-  SidebarRoleTier,
-  { shortLabel: string; initial: string }
-> = {
-  studio_admin: { shortLabel: "Admin", initial: "A" },
-  studio_director: { shortLabel: "Director", initial: "D" },
-  studio_artist: { shortLabel: "Artist", initial: "S" },
-  studio_anon: { shortLabel: "Anon", initial: "?" },
-};
-
-const ROLE_ORDER: readonly SidebarRoleTier[] = [
-  "studio_admin",
-  "studio_director",
-  "studio_artist",
-  "studio_anon",
 ];
 
 export interface AppSidebarProps {
   activeKind: SidebarKind;
   onSelectKind: (kind: SidebarKind) => void;
-  role: SidebarRoleTier;
-  onChangeRole?: ((role: SidebarRoleTier) => void) | undefined;
+  role: string;
+  roleOptions: readonly SidebarRoleOption[];
+  onChangeRole?: ((role: string) => void) | undefined;
 }
 
 export function AppSidebar({
   activeKind,
   onSelectKind,
   role,
+  roleOptions,
   onChangeRole,
 }: AppSidebarProps) {
   const [collapsed, setCollapsed] = useState<boolean>(() =>
@@ -96,39 +77,40 @@ export function AppSidebar({
     });
   };
 
-  const roleInfo = ROLE_META[role];
+  const roleInfo = roleOptions.find((opt) => opt.value === role) ?? {
+    value: role,
+    shortLabel: role,
+    initial: role.slice(0, 1).toUpperCase() || "?",
+  };
 
-  const roleMenuItems: MenuProps["items"] = ROLE_ORDER.map((r) => {
-    const info = ROLE_META[r];
-    return {
-      key: r,
-      label: (
+  const roleMenuItems: MenuProps["items"] = roleOptions.map((opt) => ({
+    key: opt.value,
+    label: (
+      <span
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 16,
+          minWidth: 150,
+        }}
+      >
+        <span>{opt.shortLabel}</span>
         <span
           style={{
-            display: "flex",
+            display: "inline-flex",
             alignItems: "center",
-            justifyContent: "space-between",
-            gap: 16,
-            minWidth: 150,
+            gap: 6,
+            color: "var(--text-4)",
+            fontSize: "var(--fs-meta)",
           }}
         >
-          <span>{info.shortLabel}</span>
-          <span
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: 6,
-              color: "var(--text-4)",
-              fontSize: "var(--fs-meta)",
-            }}
-          >
-            <span>{r}</span>
-            {r === role && <Check size={12} weight="bold" />}
-          </span>
+          <span>{opt.value}</span>
+          {opt.value === role && <Check size={12} weight="bold" />}
         </span>
-      ),
-    };
-  });
+      </span>
+    ),
+  }));
 
   const userTrigger = (
     <button
@@ -265,7 +247,7 @@ export function AppSidebar({
             className="realm-icon-btn"
             onClick={toggleCollapsed}
           >
-            <SidebarSimple size={16} weight="bold" />
+            <IconSidebar size={16} />
           </button>
         </Tooltip>
       </div>
@@ -332,7 +314,7 @@ export function AppSidebar({
             trigger={["click"]}
             menu={{
               items: roleMenuItems,
-              onClick: ({ key }) => onChangeRole(key as SidebarRoleTier),
+              onClick: ({ key }) => onChangeRole(key),
             }}
           >
             {collapsed ? (
