@@ -3,10 +3,9 @@ import {
   Kanban,
   type KanbanCard,
   type KanbanInstanceApi,
-  WillowDark as KanbanWillowDark,
 } from "@svar-ui/react-kanban";
 import "@svar-ui/react-kanban/style.css";
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useRef } from "react";
 import { SvarThemeBridge } from "./SvarThemeBridge";
 
 export interface KanbanColumnDef {
@@ -25,6 +24,7 @@ export interface KanbanCardItem {
 export interface KanbanViewProps {
   columns: readonly KanbanColumnDef[];
   cards: readonly KanbanCardItem[];
+  resetKey?: string | number;
   onMoveCard?: (cardId: string, toColumn: string) => void;
   onSelectCard?: (cardId: string) => void;
 }
@@ -32,9 +32,16 @@ export interface KanbanViewProps {
 export function KanbanView({
   columns,
   cards,
+  resetKey,
   onMoveCard,
   onSelectCard,
 }: KanbanViewProps) {
+  const onMoveCardRef = useRef(onMoveCard);
+  onMoveCardRef.current = onMoveCard;
+
+  const onSelectCardRef = useRef(onSelectCard);
+  onSelectCardRef.current = onSelectCard;
+
   const svarColumns = useMemo<ColumnConfig[]>(
     () =>
       columns.map((c) => ({
@@ -58,36 +65,39 @@ export function KanbanView({
     [cards],
   );
 
-  const handleInit = useCallback(
-    (api: KanbanInstanceApi) => {
-      api.on("move-card", (ev) => {
-        if (onMoveCard && ev?.id != null && ev.column != null) {
-          onMoveCard(String(ev.id), String(ev.column));
-        }
-      });
+  const handleInit = useCallback((api: KanbanInstanceApi) => {
+    api.on("move-card", (ev) => {
+      if (onMoveCardRef.current && ev?.id != null && ev.column != null) {
+        onMoveCardRef.current(String(ev.id), String(ev.column));
+      }
+    });
 
-      api.on("select-card", (ev) => {
-        if (onSelectCard && ev?.id != null) {
-          onSelectCard(String(ev.id));
-        }
-      });
-    },
-    [onMoveCard, onSelectCard],
-  );
+    api.on("select-card", (ev) => {
+      if (onSelectCardRef.current && ev?.id != null) {
+        onSelectCardRef.current(String(ev.id));
+      }
+    });
+  }, []);
 
   return (
     <SvarThemeBridge data-testid="svar-kanban-view">
-      <KanbanWillowDark fonts={false}>
-        <div style={{ width: "100%", minHeight: 500, overflowX: "auto" }}>
-          <Kanban
-            columns={svarColumns}
-            cards={svarCards}
-            columnAccessor="column"
-            card={{ description: true, priority: true }}
-            init={handleInit}
-          />
-        </div>
-      </KanbanWillowDark>
+      <div
+        style={{
+          width: "100%",
+          height: "calc(100vh - 240px)",
+          minHeight: 520,
+          overflowX: "auto",
+        }}
+      >
+        <Kanban
+          key={resetKey}
+          columns={svarColumns}
+          cards={svarCards}
+          columnAccessor="column"
+          card={{ description: true, priority: true }}
+          init={handleInit}
+        />
+      </div>
     </SvarThemeBridge>
   );
 }

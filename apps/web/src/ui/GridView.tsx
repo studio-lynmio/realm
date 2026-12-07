@@ -1,6 +1,5 @@
 import {
   Grid,
-  WillowDark as GridWillowDark,
   type IApi,
   type IColumnConfig,
   type IRow,
@@ -31,6 +30,12 @@ export function GridView<TRow extends Record<string, unknown>>({
   onRowClick,
   onCellUpdate,
 }: GridViewProps<TRow>) {
+  const onRowClickRef = useRef(onRowClick);
+  onRowClickRef.current = onRowClick;
+
+  const onCellUpdateRef = useRef(onCellUpdate);
+  onCellUpdateRef.current = onCellUpdate;
+
   const rowByIdRef = useRef<Map<string, TRow>>(new Map());
   rowByIdRef.current = useMemo(() => {
     const map = new Map<string, TRow>();
@@ -71,40 +76,36 @@ export function GridView<TRow extends Record<string, unknown>>({
     [rows],
   );
 
-  const handleInit = useCallback(
-    (api: IApi) => {
-      api.on("select-row", (ev) => {
-        if (!onRowClick) {
-          return;
-        }
-        const matched = rowByIdRef.current.get(String(ev.id));
-        if (matched) {
-          onRowClick(matched);
-        }
-      });
+  const handleInit = useCallback((api: IApi) => {
+    api.on("select-row", (ev) => {
+      if (!onRowClickRef.current) {
+        return;
+      }
+      const matched = rowByIdRef.current.get(String(ev.id));
+      if (matched) {
+        onRowClickRef.current(matched);
+      }
+    });
 
-      api.on("update-cell", (ev) => {
-        if (!onCellUpdate) {
-          return;
-        }
-        onCellUpdate(String(ev.id), String(ev.column), ev.value);
-      });
-    },
-    [onRowClick, onCellUpdate],
-  );
+    api.on("update-cell", (ev) => {
+      if (!onCellUpdateRef.current) {
+        return;
+      }
+      onCellUpdateRef.current(String(ev.id), String(ev.column), ev.value);
+    });
+  }, []);
 
   return (
     <SvarThemeBridge data-testid="svar-grid-view">
-      <GridWillowDark fonts={false}>
-        <div style={{ width: "100%", height: 480 }}>
-          <Grid
-            data={svarRows}
-            columns={svarColumns}
-            select
-            init={handleInit}
-          />
-        </div>
-      </GridWillowDark>
+      <div
+        style={{
+          width: "100%",
+          height: "calc(100vh - 240px)",
+          minHeight: 480,
+        }}
+      >
+        <Grid data={svarRows} columns={svarColumns} select init={handleInit} />
+      </div>
     </SvarThemeBridge>
   );
 }

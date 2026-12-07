@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ConfigProvider } from "antd";
 import { useMemo, useState } from "react";
 import {
@@ -47,6 +48,17 @@ export function App({ client, auth, initialUseMock = false }: AppProps) {
   const [useMock, setUseMock] = useState(initialUseMock);
   const [devRole, setDevRole] = useState<RoleTier>("studio_director");
 
+  const queryClient = useMemo(
+    () =>
+      new QueryClient({
+        defaultOptions: {
+          queries: { retry: false },
+          mutations: { retry: false },
+        },
+      }),
+    [],
+  );
+
   const activeAuth = auth ?? DEV_AUTH_PRESETS[devRole];
 
   const activeClient = useMemo<RealmDataClient>(() => {
@@ -57,15 +69,17 @@ export function App({ client, auth, initialUseMock = false }: AppProps) {
   }, [client, useMock]);
 
   return (
-    <ConfigProvider theme={REALM_ANTD_THEME}>
-      <WorkbenchPage
-        client={activeClient}
-        auth={activeAuth}
-        isMockMode={useMock}
-        {...(client ? {} : { onToggleMockMode: setUseMock })}
-        {...(auth ? {} : { onChangeRole: setDevRole })}
-      />
-    </ConfigProvider>
+    <QueryClientProvider client={queryClient}>
+      <ConfigProvider theme={REALM_ANTD_THEME}>
+        <WorkbenchPage
+          client={activeClient}
+          auth={activeAuth}
+          isMockMode={useMock}
+          {...(client ? {} : { onToggleMockMode: setUseMock })}
+          {...(auth ? {} : { onChangeRole: setDevRole })}
+        />
+      </ConfigProvider>
+    </QueryClientProvider>
   );
 }
 

@@ -1,6 +1,5 @@
 import {
   Gantt,
-  WillowDark as GanttWillowDark,
   type IApi,
   type IColumnConfig,
   type ILink,
@@ -9,7 +8,7 @@ import {
 } from "@svar-ui/react-gantt";
 import "@svar-ui/react-gantt/style.css";
 import { Typography } from "antd";
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useRef } from "react";
 import { SvarThemeBridge } from "./SvarThemeBridge";
 
 export interface GanttItem {
@@ -53,6 +52,12 @@ export function GanttView({
   onSelectItem,
   onRescheduleItem,
 }: GanttViewProps) {
+  const onSelectItemRef = useRef(onSelectItem);
+  onSelectItemRef.current = onSelectItem;
+
+  const onRescheduleItemRef = useRef(onRescheduleItem);
+  onRescheduleItemRef.current = onRescheduleItem;
+
   const tasks = useMemo<ITask[]>(
     () =>
       items.map((item) => ({
@@ -77,28 +82,25 @@ export function GanttView({
     [links],
   );
 
-  const handleInit = useCallback(
-    (api: IApi) => {
-      api.on("select-task", (ev) => {
-        if (onSelectItem && ev?.id != null) {
-          onSelectItem(String(ev.id));
-        }
-      });
+  const handleInit = useCallback((api: IApi) => {
+    api.on("select-task", (ev) => {
+      if (onSelectItemRef.current && ev?.id != null) {
+        onSelectItemRef.current(String(ev.id));
+      }
+    });
 
-      api.on("update-task", (ev) => {
-        if (!onRescheduleItem || ev?.id == null || ev.inProgress) {
-          return;
-        }
-        const updated = api.getTask(ev.id);
-        const start = ev.task?.start ?? updated?.start;
-        const end = ev.task?.end ?? updated?.end;
-        if (start instanceof Date && end instanceof Date) {
-          onRescheduleItem(String(ev.id), start, end);
-        }
-      });
-    },
-    [onSelectItem, onRescheduleItem],
-  );
+    api.on("update-task", (ev) => {
+      if (!onRescheduleItemRef.current || ev?.id == null || ev.inProgress) {
+        return;
+      }
+      const updated = api.getTask(ev.id);
+      const start = ev.task?.start ?? updated?.start;
+      const end = ev.task?.end ?? updated?.end;
+      if (start instanceof Date && end instanceof Date) {
+        onRescheduleItemRef.current(String(ev.id), start, end);
+      }
+    });
+  }, []);
 
   if (tasks.length === 0) {
     return (
@@ -115,18 +117,22 @@ export function GanttView({
 
   return (
     <SvarThemeBridge data-testid="svar-gantt-view">
-      <GanttWillowDark fonts={false}>
-        <div style={{ width: "100%", height: 500 }}>
-          <Gantt
-            tasks={tasks}
-            links={ganttLinks}
-            scales={DEFAULT_SCALES}
-            columns={DEFAULT_COLUMNS}
-            cellHeight={36}
-            init={handleInit}
-          />
-        </div>
-      </GanttWillowDark>
+      <div
+        style={{
+          width: "100%",
+          height: "calc(100vh - 240px)",
+          minHeight: 500,
+        }}
+      >
+        <Gantt
+          tasks={tasks}
+          links={ganttLinks}
+          scales={DEFAULT_SCALES}
+          columns={DEFAULT_COLUMNS}
+          cellHeight={36}
+          init={handleInit}
+        />
+      </div>
     </SvarThemeBridge>
   );
 }

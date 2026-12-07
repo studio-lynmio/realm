@@ -1,11 +1,16 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "../src/App";
 import { MockRealmClient } from "../src/domain/client";
 import { EntityInspectorDrawer } from "../src/features/EntityInspectorDrawer";
 
-describe("Realm Workbench SVAR shell", () => {
-  it("switches between Grid/Kanban views, entity tabs, and opens Create modal", async () => {
+describe("Realm Workbench SVAR + TanStack Query shell", () => {
+  beforeEach(() => {
+    window.history.replaceState(null, "", "/");
+  });
+
+  it("switches between Grid/Kanban views, syncs URL params, and opens Create modal", async () => {
     const client = new MockRealmClient();
     render(
       <App
@@ -28,7 +33,7 @@ describe("Realm Workbench SVAR shell", () => {
     fireEvent.click(screen.getByText("Kanban"));
     expect(await screen.findByTestId("svar-kanban-view")).toBeInTheDocument();
 
-    // Switch to Tasks tab and verify Kanban renders seeded task cards
+    // Switch to Tasks tab and verify Kanban renders seeded task cards + URL synced
     fireEvent.click(screen.getByText("Tasks"));
     const tasks = await client.listEntities("task", {
       role: "studio_director",
@@ -43,6 +48,8 @@ describe("Realm Workbench SVAR shell", () => {
     }
     await waitFor(() => {
       expect(screen.getByText(new RegExp(firstTask.code))).toBeInTheDocument();
+      expect(window.location.search).toContain("kind=task");
+      expect(window.location.search).toContain("view=kanban");
     });
 
     // Open Create modal
@@ -50,7 +57,41 @@ describe("Realm Workbench SVAR shell", () => {
     expect(await screen.findByText("新建 Task")).toBeInTheDocument();
   });
 
-  it("opens EntityInspectorDrawer with editable fields and status transitions", async () => {
+  it("restores initial kind and view from URL search params", async () => {
+    window.history.replaceState(null, "", "/?kind=context&view=kanban");
+    const client = new MockRealmClient();
+    render(
+      <App
+        client={client}
+        auth={{
+          role: "studio_director",
+          sub: "director-test",
+          actorId: null,
+          accessToken: null,
+        }}
+      />,
+    );
+
+    expect(await screen.findByTestId("svar-kanban-view")).toBeInTheDocument();
+    const contexts = await client.listEntities("context", {
+      role: "studio_director",
+      sub: "director-test",
+      actorId: null,
+      accessToken: null,
+    });
+    const firstContext = contexts[0];
+    expect(firstContext).toBeDefined();
+    if (!firstContext) {
+      throw new Error("Expected at least one fixture context");
+    }
+    await waitFor(() => {
+      expect(
+        screen.getByText(new RegExp(firstContext.code)),
+      ).toBeInTheDocument();
+    });
+  });
+
+  it("opens EntityInspectorDrawer and displays error alert on failed status transition", async () => {
     const client = new MockRealmClient();
     const auth = {
       role: "studio_director" as const,
@@ -65,19 +106,42 @@ describe("Realm Workbench SVAR shell", () => {
       throw new Error("Expected at least one fixture asset");
     }
 
+    vi.spyOn(client, "transitionEntityStatus").mockRejectedValueOnce(
+      new Error("Permission denied: mocked rollback"),
+    );
+
+    const qc = new QueryClient({
+      defaultOptions: {
+        queries: { retry: false },
+        mutations: { retry: false },
+      },
+    });
+
     render(
-      <EntityInspectorDrawer
-        entity={firstAsset}
-        client={client}
-        auth={auth}
-        onClose={() => {}}
-        onUpdated={() => {}}
-      />,
+      <QueryClientProvider client={qc}>
+        <EntityInspectorDrawer
+          entity={firstAsset}
+          client={client}
+          auth={auth}
+          onClose={() => {}}
+          onUpdated={() => {}}
+        />
+      </QueryClientProvider>,
     );
 
     expect(await screen.findByLabelText("实体名称")).toHaveValue(
       firstAsset.name,
     );
-    expect(screen.getByText("保存基础字段")).toBeInTheDocument();
+
+    const transitionBtn = screen.getAllByRole("button", { name: /^→ / })[0];
+    expect(transitionBtn).toBeDefined();
+    if (!transitionBtn) {
+      throw new Error("Expected at least one status transition button");
+    }
+    fireEvent.click(transitionBtn);
+
+    expect(
+      await screen.findByText("Permission denied: mocked rollback"),
+    ).toBeInTheDocument();
   });
 });
