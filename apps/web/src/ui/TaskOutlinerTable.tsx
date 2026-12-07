@@ -838,9 +838,6 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
           const isSelected = selectedTaskIds?.has(task.id) ?? false;
           const hasAnySelection = (selectedTaskIds?.size ?? 0) > 0;
           const gutterWidth = dndEnabled || onToggleSelectTask ? 44 : 0;
-          const nextStatuses = getAllowedNextStatuses
-            ? getAllowedNextStatuses(task)
-            : [];
 
           return (
             <div
@@ -905,7 +902,12 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
                         aria-hidden="true"
                         style={{
                           position: "absolute",
-                          left: gutterWidth + depthLevel * indentPx + 8,
+                          left:
+                            gutterWidth +
+                            depthLevel * indentPx +
+                            18 +
+                            (compact ? 6 : 8) +
+                            9,
                           top: -4,
                           bottom: -4,
                           width: 1,
@@ -953,43 +955,19 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
                   />
                 </button>
 
-                {nextStatuses.length > 0 ? (
-                  <Dropdown
-                    trigger={["click"]}
-                    menu={{
-                      items: buildStatusMenuItems(
-                        task.status,
-                        nextStatuses,
-                        getStatusStage,
-                      ),
-                      onClick: ({ key, domEvent }) => {
-                        domEvent.stopPropagation();
-                        if (key !== task.status) {
-                          void onTransitionStatus(task, key);
-                        }
-                      },
+                <Tooltip title="Focus">
+                  <button
+                    type="button"
+                    aria-label={`Focus ${task.code}`}
+                    className="realm-bullet-focus"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onFocusTask(task);
                     }}
                   >
-                    <button
-                      type="button"
-                      aria-label={`Change status of ${task.code}`}
-                      onClick={(e) => e.stopPropagation()}
-                      style={{
-                        border: "none",
-                        background: "transparent",
-                        padding: 0,
-                        cursor: "pointer",
-                        display: "inline-flex",
-                        alignItems: "center",
-                        flexShrink: 0,
-                      }}
-                    >
-                      <StatusGlyph status={task.status} size={16} />
-                    </button>
-                  </Dropdown>
-                ) : (
-                  <StatusGlyph status={task.status} size={16} />
-                )}
+                    <StatusGlyph status={task.status} size={16} />
+                  </button>
+                </Tooltip>
 
                 {isEditing ? (
                   <Input
@@ -1252,6 +1230,7 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
       getAllowedNextStatuses,
       getStatusStage,
       onOpenDetail,
+      onFocusTask,
       onCopyLink,
       onRenameTask,
       onTransitionStatus,

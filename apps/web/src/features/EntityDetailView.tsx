@@ -5,17 +5,18 @@ import {
   CaretDoubleRight,
   Check,
   CopySimple,
+  CrosshairSimple,
   DotsThree,
   Flag,
   Plus,
   Pulse,
   SidebarSimple,
+  SignOut,
   X,
 } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
 import {
   Alert,
-  Breadcrumb,
   Button,
   Drawer,
   Dropdown,
@@ -653,25 +654,47 @@ export function EntityDetailView({
     >
       <Space size={8} wrap>
         {parentBreadcrumbs.length > 0 ? (
-          <Breadcrumb
-            items={parentBreadcrumbs.map((crumb) => ({
-              title: (
-                <Button
-                  type="link"
-                  size="small"
-                  style={{
-                    padding: 0,
-                    height: "auto",
-                    fontSize: 12.5,
-                    color: "var(--text-3)",
-                  }}
+          <nav
+            aria-label="Breadcrumb"
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              flexWrap: "wrap",
+              gap: 2,
+            }}
+          >
+            {parentBreadcrumbs.map((crumb, idx) => (
+              <span
+                key={crumb.id}
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 2,
+                }}
+              >
+                {idx > 0 && (
+                  <span
+                    aria-hidden="true"
+                    style={{
+                      color: "var(--text-5)",
+                      opacity: 0.6,
+                      fontSize: 12.5,
+                      padding: "0 2px",
+                    }}
+                  >
+                    /
+                  </span>
+                )}
+                <button
+                  type="button"
+                  className="realm-breadcrumb-item"
                   onClick={() => onSelectEntityId?.(crumb.id)}
                 >
                   {crumb.name}
-                </Button>
-              ),
-            }))}
-          />
+                </button>
+              </span>
+            ))}
+          </nav>
         ) : (
           <Typography.Text style={{ fontSize: 12.5, color: "var(--text-3)" }}>
             {entity.entityKind === "task"
@@ -681,6 +704,77 @@ export function EntityDetailView({
                 : "Contexts"}
           </Typography.Text>
         )}
+
+        {entity.entityKind === "task" &&
+          ((editable && onMoveTask) || onFocusTask) && (
+            <span
+              aria-hidden="true"
+              style={{
+                width: 1,
+                height: 14,
+                backgroundColor: "rgba(255, 255, 255, 0.10)",
+                margin: "0 2px",
+              }}
+            />
+          )}
+
+        {entity.entityKind === "task" && editable && onMoveTask && (
+          <Dropdown
+            trigger={["click"]}
+            menu={{
+              items: [
+                {
+                  key: "__top__",
+                  label: "Top level (No parent)",
+                  disabled: parentBreadcrumbs.length === 0,
+                },
+                ...allTasks
+                  .filter(
+                    (t) =>
+                      t.id !== entity.id &&
+                      !t.archivedAt &&
+                      !isDescendantTask(entity.id, t.id, relationships),
+                  )
+                  .map((t) => ({
+                    key: t.id,
+                    label: t.name,
+                    disabled: parentBreadcrumbs.at(-1)?.id === t.id,
+                  })),
+              ],
+              onClick: ({ key }) => {
+                const nextParentId = key === "__top__" ? null : key;
+                void onMoveTask(entity.id, nextParentId, 0);
+              },
+            }}
+          >
+            <Tooltip title="Move task">
+              <button
+                type="button"
+                aria-label="Move task"
+                className="realm-icon-btn"
+              >
+                <SignOut size={14} weight="bold" />
+              </button>
+            </Tooltip>
+          </Dropdown>
+        )}
+
+        {entity.entityKind === "task" && onFocusTask && (
+          <Tooltip title="Focus">
+            <button
+              type="button"
+              aria-label="Focus"
+              className="realm-icon-btn"
+              onClick={() => {
+                onFocusTask(entity.id);
+                onClose();
+              }}
+            >
+              <CrosshairSimple size={14} weight="bold" />
+            </button>
+          </Tooltip>
+        )}
+
         {entity.archivedAt && (
           <Tag color="default" style={{ borderRadius: 4, margin: 0 }}>
             Archived
@@ -847,6 +941,7 @@ export function EntityDetailView({
               display: "flex",
               alignItems: "flex-start",
               gap: 12,
+              backgroundColor: "#111111",
             }
           : { minWidth: 0 }
       }
@@ -1005,32 +1100,19 @@ export function EntityDetailView({
               <Typography.Text strong style={{ fontSize: 15 }}>
                 {subtasksHeading}
               </Typography.Text>
-              <Space size={6}>
-                {onFocusTask && (
-                  <Button
-                    size="small"
-                    onClick={() => {
-                      onFocusTask(entity.id);
-                      onClose();
-                    }}
-                  >
-                    Focus
-                  </Button>
-                )}
-                {onCreateSubtask && (
-                  <Button
-                    size="small"
-                    type="primary"
-                    icon={<Plus size={12} weight="fill" />}
-                    onClick={() => {
-                      setAddingRootSubtask(true);
-                      setRootSubtaskTitle("");
-                    }}
-                  >
-                    Subtask
-                  </Button>
-                )}
-              </Space>
+              {onCreateSubtask && (
+                <Button
+                  size="small"
+                  type="primary"
+                  icon={<Plus size={12} weight="fill" />}
+                  onClick={() => {
+                    setAddingRootSubtask(true);
+                    setRootSubtaskTitle("");
+                  }}
+                >
+                  Subtask
+                </Button>
+              )}
             </div>
 
             {addingRootSubtask && (
@@ -1328,14 +1410,15 @@ export function EntityDetailView({
         container: {
           padding: 0,
           overflow: "hidden",
-          backgroundColor: "#151515",
-          border: "1px solid rgba(255, 255, 255, 0.1)",
+          backgroundColor: "#111111",
+          border: "1px solid rgba(255, 255, 255, 0.09)",
           borderRadius: 8,
+          boxShadow: "0 24px 64px rgba(0, 0, 0, 0.78)",
         },
         header: {
           margin: 0,
           padding: "10px 16px",
-          backgroundColor: "#151515",
+          backgroundColor: "#141414",
           borderBottom: "1px solid rgba(255, 255, 255, 0.08)",
         },
         body: {
@@ -1361,7 +1444,7 @@ export function EntityDetailView({
               overflowY: "auto",
               padding: "16px 20px",
               borderLeft: "1px solid rgba(255, 255, 255, 0.08)",
-              backgroundColor: "#151515",
+              backgroundColor: "#0e0e0e",
             }}
           >
             {rightPanelContent}
