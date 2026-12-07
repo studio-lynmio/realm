@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(10);
+SELECT plan(14);
 
 -- Create asset & task as studio_artist
 SET LOCAL ROLE studio_artist;
@@ -95,5 +95,69 @@ SELECT throws_ok(
   'constraint trigger rejects custom_attrs violating pg_jsonschema'
 );
 
+-- 11-14: create_task with p_parent_task_id creates PART_OF relationship and PROV-O activity, or throws P0002
+SET LOCAL ROLE studio_artist;
+SELECT set_config('jwt.claims.sub', 'artist-sm', true);
+
+SELECT lives_ok(
+  $$SELECT api.create_task(
+    'TSK-SUB1',
+    'Subtask 1',
+    'modeling',
+    'medium',
+    NULL,
+    NULL,
+    NULL,
+    NULL,
+    NULL,
+    NULL,
+    '{}'::jsonb,
+    (SELECT id FROM api.v1_tasks WHERE code = 'TSK-SM1')
+  )$$,
+  'artist creates subtask with p_parent_task_id'
+);
+
+SELECT is(
+  (SELECT count(*)::int FROM api.v1_relationships r
+   JOIN api.v1_tasks child ON child.id = r.source_id
+   JOIN api.v1_tasks parent ON parent.id = r.target_id
+   WHERE child.code = 'TSK-SUB1'
+     AND parent.code = 'TSK-SM1'
+     AND r.relationship_type = 'PART_OF'),
+  1,
+  'PART_OF relationship is created atomically for subtask'
+);
+
+SELECT is(
+  (SELECT count(*)::int FROM api.v1_prov_activities pa
+   JOIN api.v1_tasks child ON child.id = pa.entity_id
+   WHERE child.code = 'TSK-SUB1'
+     AND pa.activity_type = 'relationship_link'
+     AND pa.payload->>'relationship_type' = 'PART_OF'),
+  1,
+  'PROV-O relationship_link activity is recorded for subtask'
+);
+
+SELECT throws_ok(
+  $$SELECT api.create_task(
+    'TSK-BADPARENT',
+    'Bad Parent Subtask',
+    'modeling',
+    'medium',
+    NULL,
+    NULL,
+    NULL,
+    NULL,
+    NULL,
+    NULL,
+    '{}'::jsonb,
+    '99999999-9999-4999-8999-999999999999'::uuid
+  )$$,
+  'P0002',
+  NULL,
+  'api.create_task throws P0002 when p_parent_task_id does not exist'
+);
+
+RESET ROLE;
 SELECT * FROM finish();
 ROLLBACK;

@@ -180,6 +180,10 @@ $$;
 -- ---------------------------------------------------------------------------
 -- 3. api.create_task
 -- ---------------------------------------------------------------------------
+DROP FUNCTION IF EXISTS api.create_task(
+  text, text, text, text, uuid, uuid, timestamptz, timestamptz, numeric, text, jsonb
+);
+
 CREATE OR REPLACE FUNCTION api.create_task(
   p_code text,
   p_name text,
@@ -191,7 +195,8 @@ CREATE OR REPLACE FUNCTION api.create_task(
   p_due_at timestamptz DEFAULT NULL,
   p_estimated_hours numeric DEFAULT NULL,
   p_frame_range text DEFAULT NULL,
-  p_custom_attrs jsonb DEFAULT '{}'::jsonb
+  p_custom_attrs jsonb DEFAULT '{}'::jsonb,
+  p_parent_task_id uuid DEFAULT NULL
 )
 RETURNS api.v1_tasks
 LANGUAGE plpgsql
@@ -204,12 +209,25 @@ DECLARE
   v_actor_sub text := COALESCE(v_sub, v_role);
   v_actor_id uuid;
   v_id uuid;
+  v_rel_id uuid;
   v_attrs jsonb := COALESCE(p_custom_attrs, '{}'::jsonb);
   v_row api.v1_tasks;
 BEGIN
   IF NOT pg_has_role(v_role, 'studio_artist', 'MEMBER') THEN
     RAISE EXCEPTION 'Permission denied: studio_artist or higher required to create task'
       USING ERRCODE = '42501';
+  END IF;
+
+  IF p_parent_task_id IS NOT NULL THEN
+    PERFORM 1
+    FROM omc_core.entities e
+    WHERE e.id = p_parent_task_id
+      AND e.entity_kind = 'task'
+      AND e.deleted_at IS NULL;
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'Parent task % not found', p_parent_task_id
+        USING ERRCODE = 'P0002';
+    END IF;
   END IF;
 
   PERFORM omc_core.assert_valid_custom_attrs('task', p_task_type, v_attrs);
@@ -247,6 +265,32 @@ BEGIN
     ARRAY[v_id],
     jsonb_build_object('entity_kind', 'task', 'task_type', p_task_type, 'code', p_code)
   );
+
+  IF p_parent_task_id IS NOT NULL THEN
+    INSERT INTO omc_core.relationships (
+      source_id, target_id, relationship_type, metadata, created_by
+    )
+    VALUES (
+      v_id, p_parent_task_id, 'PART_OF', '{}'::jsonb, v_actor_sub
+    )
+    RETURNING id INTO v_rel_id;
+
+    INSERT INTO omc_core.prov_activities (
+      activity_type, entity_id, actor_id, actor_sub, used_entity_ids, payload
+    )
+    VALUES (
+      'relationship_link',
+      v_id,
+      v_actor_id,
+      v_actor_sub,
+      ARRAY[v_id, p_parent_task_id],
+      jsonb_build_object(
+        'relationship_id', v_rel_id,
+        'relationship_type', 'PART_OF',
+        'target_id', p_parent_task_id
+      )
+    );
+  END IF;
 
   SELECT * INTO v_row FROM api.v1_tasks WHERE id = v_id;
   RETURN v_row;
@@ -914,7 +958,7 @@ $$;
 -- ---------------------------------------------------------------------------
 REVOKE ALL ON FUNCTION api.create_asset(text, text, text, text, text, text, uuid, jsonb) FROM PUBLIC;
 REVOKE ALL ON FUNCTION api.update_asset(uuid, text, text, text, text, uuid, jsonb) FROM PUBLIC;
-REVOKE ALL ON FUNCTION api.create_task(text, text, text, text, uuid, uuid, timestamptz, timestamptz, numeric, text, jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION api.create_task(text, text, text, text, uuid, uuid, timestamptz, timestamptz, numeric, text, jsonb, uuid) FROM PUBLIC;
 REVOKE ALL ON FUNCTION api.update_task(uuid, text, text, text, uuid, timestamptz, timestamptz, numeric, numeric, text, jsonb) FROM PUBLIC;
 REVOKE ALL ON FUNCTION api.create_context(text, text, text, uuid, int, int, numeric, jsonb) FROM PUBLIC;
 REVOKE ALL ON FUNCTION api.update_context(uuid, text, text, uuid, int, int, numeric, jsonb) FROM PUBLIC;
@@ -927,7 +971,7 @@ GRANT EXECUTE ON FUNCTION api.create_asset(text, text, text, text, text, text, u
   TO studio_artist, studio_director, studio_admin;
 GRANT EXECUTE ON FUNCTION api.update_asset(uuid, text, text, text, text, uuid, jsonb)
   TO studio_artist, studio_director, studio_admin;
-GRANT EXECUTE ON FUNCTION api.create_task(text, text, text, text, uuid, uuid, timestamptz, timestamptz, numeric, text, jsonb)
+GRANT EXECUTE ON FUNCTION api.create_task(text, text, text, text, uuid, uuid, timestamptz, timestamptz, numeric, text, jsonb, uuid)
   TO studio_artist, studio_director, studio_admin;
 GRANT EXECUTE ON FUNCTION api.update_task(uuid, text, text, text, uuid, timestamptz, timestamptz, numeric, numeric, text, jsonb)
   TO studio_artist, studio_director, studio_admin;

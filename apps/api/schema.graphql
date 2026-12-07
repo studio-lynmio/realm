@@ -101,6 +101,7 @@ input CreateTaskInput {
   pEstimatedHours: BigFloat
   pFrameRange: String
   pName: String
+  pParentTaskId: UUID
   pPriority: String
   pStartAt: Datetime
   pTaskType: String

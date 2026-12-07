@@ -1,6 +1,7 @@
 import { makePgService } from "@dataplan/pg/adaptors/pg";
 import { PgSimplifyInflectionPreset } from "@graphile/simplify-inflection";
-import { NoSchemaIntrospectionCustomRule } from "grafast/graphql";
+import { GraphQLError, NoSchemaIntrospectionCustomRule } from "grafast/graphql";
+import { defaultMaskError } from "grafserv";
 import type { Context as HonoContext } from "hono";
 import type { Pool } from "pg";
 import { PostGraphileAmberPreset } from "postgraphile/presets/amber";
@@ -56,6 +57,63 @@ export const DisableIntrospectionPlugin: GraphileConfig.Plugin = {
   },
 };
 
+const DOMAIN_PG_ERROR_CODES = new Set([
+  "42501",
+  "22023",
+  "23514",
+  "23505",
+  "P0002",
+]);
+
+function extractPgError(
+  err: unknown,
+): { code: string; message: string } | null {
+  if (!err || typeof err !== "object") {
+    return null;
+  }
+  const candidate = err as {
+    code?: unknown;
+    message?: unknown;
+    cause?: unknown;
+  };
+  if (
+    typeof candidate.code === "string" &&
+    typeof candidate.message === "string"
+  ) {
+    return { code: candidate.code, message: candidate.message };
+  }
+  if (candidate.cause && typeof candidate.cause === "object") {
+    const cause = candidate.cause as { code?: unknown; message?: unknown };
+    if (typeof cause.code === "string") {
+      const msg =
+        typeof cause.message === "string"
+          ? cause.message
+          : typeof candidate.message === "string"
+            ? candidate.message
+            : "";
+      return { code: cause.code, message: msg };
+    }
+  }
+  return null;
+}
+
+export function realmMaskError(error: GraphQLError): GraphQLError {
+  const pgErr = extractPgError(error.originalError);
+  if (pgErr && DOMAIN_PG_ERROR_CODES.has(pgErr.code)) {
+    return new GraphQLError(pgErr.message, {
+      ...(error.nodes !== undefined ? { nodes: error.nodes } : {}),
+      ...(error.source !== undefined ? { source: error.source } : {}),
+      ...(error.positions !== undefined ? { positions: error.positions } : {}),
+      ...(error.path !== undefined ? { path: error.path } : {}),
+      ...(error.originalError !== undefined
+        ? { originalError: error.originalError }
+        : {}),
+      extensions: { code: pgErr.code },
+    });
+  }
+  return defaultMaskError(error);
+}
+
 export function buildPostGraphilePreset(
   options: PostGraphileConfigOptions,
 ): GraphileConfig.Preset {
@@ -89,6 +147,7 @@ export function buildPostGraphilePreset(
       graphiql: !isProd,
       graphiqlOnGraphQLGET: !isProd,
       watch: false,
+      maskError: realmMaskError,
     },
   };
 
