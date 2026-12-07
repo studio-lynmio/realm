@@ -25,6 +25,9 @@ import {
   computeDropSortOrder,
   type DropIndicator,
   type DropZone,
+  getOutlinerGlyphOffset,
+  OUTLINER_CARET_WIDTH,
+  OUTLINER_GUTTER_WIDTH,
   type OutlinerGroup,
   type OutlinerTaskItem,
   type OutlinerTreeNode,
@@ -80,6 +83,7 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
   onMoveTask,
   subtasksDisplayMode = "expanded",
   dimUnavailable = true,
+  alignGlyphToCss,
 }: TaskOutlinerTableProps<TTask>) {
   const [collapsedGroups, setCollapsedGroups] = useState<
     Record<string, boolean>
@@ -311,6 +315,15 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
           ? "↳ Make subtask"
           : null;
 
+  const hasGutter = Boolean(onMoveTask || onToggleSelectTask);
+  const glyphOffset = getOutlinerGlyphOffset(compact, hasGutter);
+  const alignWrapperStyle = alignGlyphToCss
+    ? {
+        marginLeft: `calc(${alignGlyphToCss} - ${glyphOffset}px)`,
+        width: `calc(100% - (${alignGlyphToCss} - ${glyphOffset}px))`,
+      }
+    : undefined;
+
   return (
     <DndContext
       sensors={sensors}
@@ -331,6 +344,7 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
           display: "flex",
           flexDirection: "column",
           gap: compact ? 12 : 20,
+          ...alignWrapperStyle,
         }}
       >
         <div
@@ -367,11 +381,7 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
                 <th
                   style={{
                     padding: compact ? "6px 4px" : "8px 8px",
-                    paddingLeft:
-                      (compact ? 4 : 8) +
-                      (onMoveTask || onToggleSelectTask ? 44 : 0) +
-                      22 +
-                      (compact ? 6 : 8),
+                    paddingLeft: glyphOffset,
                     fontWeight: 500,
                   }}
                 >
@@ -416,7 +426,7 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
             setAddingGroupKey(null);
           };
 
-          const gutterWidth = onMoveTask || onToggleSelectTask ? 44 : 0;
+          const gutterWidth = hasGutter ? OUTLINER_GUTTER_WIDTH : 0;
 
           return (
             <div key={group.key} className="realm-outliner-group">
@@ -485,7 +495,7 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
                     <div
                       style={{
                         padding: "6px 10px",
-                        paddingLeft: gutterWidth + 8 + 22 + 6,
+                        paddingLeft: gutterWidth + 8 + OUTLINER_CARET_WIDTH + 6,
                         borderBottom: "1px solid rgba(255, 255, 255, 0.04)",
                       }}
                     >

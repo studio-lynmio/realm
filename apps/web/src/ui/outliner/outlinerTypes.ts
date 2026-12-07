@@ -90,6 +90,20 @@ export interface TaskOutlinerTableProps<
   ) => Promise<void> | void;
   subtasksDisplayMode?: "expanded" | "collapsed";
   dimUnavailable?: boolean;
+  alignGlyphToCss?: string;
+}
+
+export const OUTLINER_GUTTER_WIDTH = 44;
+export const OUTLINER_CARET_WIDTH = 22;
+
+export function getOutlinerGlyphOffset(
+  compact: boolean,
+  hasGutter: boolean,
+): number {
+  const cellPadLeft = compact ? 4 : 8;
+  const gutter = hasGutter ? OUTLINER_GUTTER_WIDTH : 0;
+  const gap = compact ? 6 : 8;
+  return cellPadLeft + gutter + OUTLINER_CARET_WIDTH + gap;
 }
 
 export type DropZone = "before" | "inside" | "after";

@@ -13,7 +13,12 @@ import { IconBlocking, IconWaitingOn } from "../icons";
 import { StatusGlyph } from "../status-glyph";
 import { REALM_PALETTE } from "../theme";
 import { DragHandleButton } from "./OutlinerRow";
-import type { OutlinerTaskItem, OutlinerTreeNode } from "./outlinerTypes";
+import {
+  OUTLINER_CARET_WIDTH,
+  OUTLINER_GUTTER_WIDTH,
+  type OutlinerTaskItem,
+  type OutlinerTreeNode,
+} from "./outlinerTypes";
 
 const actionBtnStyle: CSSProperties = {
   width: 24,
@@ -96,7 +101,8 @@ export function buildOutlinerNameColumn<TTask extends OutlinerTaskItem>(
       const isEditing = editingRowId === task.id;
       const isSelected = selectedTaskIds?.has(task.id) ?? false;
       const hasAnySelection = (selectedTaskIds?.size ?? 0) > 0;
-      const gutterWidth = dndEnabled || onToggleSelectTask ? 44 : 0;
+      const gutterWidth =
+        dndEnabled || onToggleSelectTask ? OUTLINER_GUTTER_WIDTH : 0;
 
       return (
         <div
@@ -164,7 +170,7 @@ export function buildOutlinerNameColumn<TTask extends OutlinerTaskItem>(
                       left:
                         gutterWidth +
                         depthLevel * indentPx +
-                        22 +
+                        OUTLINER_CARET_WIDTH +
                         (compact ? 6 : 8) +
                         10,
                       top: -4,
@@ -197,8 +203,8 @@ export function buildOutlinerNameColumn<TTask extends OutlinerTaskItem>(
                 }
               }}
               style={{
-                width: 22,
-                height: 22,
+                width: OUTLINER_CARET_WIDTH,
+                height: OUTLINER_CARET_WIDTH,
                 border: "none",
                 background: "transparent",
                 color: "var(--text-3)",

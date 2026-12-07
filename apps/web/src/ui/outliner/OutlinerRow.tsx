@@ -8,10 +8,11 @@ import {
   type InlineTaskDraft,
 } from "../InlineTaskComposer";
 import { REALM_PALETTE } from "../theme";
-import type {
-  DropZone,
-  OutlinerTaskItem,
-  OutlinerTreeNode,
+import {
+  type DropZone,
+  OUTLINER_CARET_WIDTH,
+  type OutlinerTaskItem,
+  type OutlinerTreeNode,
 } from "./outlinerTypes";
 
 export function DragHandleButton({
@@ -207,7 +208,7 @@ export function OutlinerRow<TTask extends OutlinerTaskItem>({
             (compact ? 4 : 8) +
             gutterWidth +
             (row.depth + 1) * indentPx +
-            22 +
+            OUTLINER_CARET_WIDTH +
             (compact ? 6 : 8);
           const subtaskComposerPadLeft = Math.max(0, childGlyphX - 11);
           return (

@@ -43,6 +43,14 @@
   --radius-badge: 4px;
   --radius-sm: 4px;
   --radius-md: 6px;
+
+  /* Detail Two-Track Layout */
+  --detail-icon-col: 16px;
+  --detail-icon-gap: 8px;
+  --detail-content-indent: calc(
+    var(--detail-icon-col) +
+    var(--detail-icon-gap)
+  );
   --radius-lg: 8px;
 }
 
@@ -215,6 +223,21 @@
 
 .realm-add-task-btn:hover {
   color: var(--text-1);
+}
+
+.realm-detail-row {
+  display: grid;
+  grid-template-columns: var(--detail-icon-col) minmax(0, 1fr);
+  column-gap: var(--detail-icon-gap);
+  align-items: center;
+}
+
+.realm-detail-row__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--detail-icon-col);
+  height: 20px;
 }
 
 .realm-outliner-group .realm-add-task-btn {

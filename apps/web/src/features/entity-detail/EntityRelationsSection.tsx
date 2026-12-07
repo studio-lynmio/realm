@@ -3,12 +3,8 @@ import { Button, Popover, Select, Tooltip, Typography } from "antd";
 import { useEffect, useMemo, useState } from "react";
 import type { AuthSessionContext, RealmDataClient } from "../../domain/client";
 import type { RealmEntity, Relationship, Task } from "../../domain/types";
-import {
-  IconAdd,
-  IconCaretRight,
-  IconClose,
-  IconRelationships,
-} from "../../ui/icons";
+import { DetailActionRow, DetailSectionHeader } from "../../ui/DetailSection";
+import { IconAdd, IconClose, IconRelationships } from "../../ui/icons";
 import { StatusGlyph } from "../../ui/status-glyph";
 
 export interface EntityRelationsSectionProps {
@@ -325,83 +321,54 @@ export function EntityRelationsSection({
             placement="bottomLeft"
             content={addRelationPopoverContent}
           >
-            <button
-              type="button"
-              className="realm-add-task-btn"
-              style={{
-                position: "relative",
-                fontSize: "var(--fs-section)",
-                fontWeight: 500,
-                color: "var(--text-2)",
-                padding: "6px 0",
-              }}
-            >
-              <span
-                style={{
-                  position: "absolute",
-                  left: -24,
-                  width: 20,
-                  display: "inline-flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                <IconRelationships size={15} />
-              </span>
-              <span>Add dependency or relation</span>
-            </button>
+            <DetailActionRow
+              icon={<IconRelationships size={15} />}
+              label="Add dependency or relation"
+            />
           </Popover>
         ) : null
       ) : (
         <>
-          <div
-            style={{
-              position: "relative",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              marginBottom: relationsCollapsed ? 0 : 10,
-            }}
-          >
-            <button
-              type="button"
-              aria-label={
-                relationsCollapsed ? "Expand relations" : "Collapse relations"
-              }
-              onClick={() => setRelationsCollapsed((prev) => !prev)}
-              style={{
-                position: "absolute",
-                left: -24,
-                width: 20,
-                height: 20,
-                border: "none",
-                background: "transparent",
-                color: "var(--text-3)",
-                cursor: "pointer",
-                display: "inline-flex",
-                alignItems: "center",
-                justifyContent: "center",
-                padding: 0,
-              }}
-            >
-              <span
-                style={{
-                  display: "inline-flex",
-                  transform: relationsCollapsed
-                    ? "rotate(0deg)"
-                    : "rotate(90deg)",
-                  transition: "transform 0.15s ease",
-                }}
-              >
-                <IconCaretRight size={13} />
-              </span>
-            </button>
-
-            <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
-              {entity.entityKind === "task" && (
+          <DetailSectionHeader
+            collapsed={relationsCollapsed}
+            onToggle={() => setRelationsCollapsed((prev) => !prev)}
+            toggleAriaLabel={
+              relationsCollapsed ? "Expand relations" : "Collapse relations"
+            }
+            marginBottom={10}
+            title={
+              <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
+                {entity.entityKind === "task" && (
+                  <button
+                    type="button"
+                    className={`realm-view-tab realm-view-tab--neutral${relationsTab === "dependencies" ? " realm-view-tab--active" : ""}`}
+                    style={{
+                      height: 30,
+                      fontSize: "var(--fs-section)",
+                      fontWeight: 600,
+                      gap: 8,
+                      alignItems: "baseline",
+                    }}
+                    onClick={() => {
+                      setRelationsCollapsed(false);
+                      setRelationsTab("dependencies");
+                    }}
+                  >
+                    <span>Dependencies</span>
+                    <span
+                      style={{
+                        fontSize: "var(--fs-meta)",
+                        fontWeight: 500,
+                        color: "var(--text-3)",
+                      }}
+                    >
+                      {depCount}
+                    </span>
+                  </button>
+                )}
                 <button
                   type="button"
-                  className={`realm-view-tab realm-view-tab--neutral${relationsTab === "dependencies" ? " realm-view-tab--active" : ""}`}
+                  className={`realm-view-tab realm-view-tab--neutral${relationsTab === "related" ? " realm-view-tab--active" : ""}`}
                   style={{
                     height: 30,
                     fontSize: "var(--fs-section)",
@@ -411,10 +378,10 @@ export function EntityRelationsSection({
                   }}
                   onClick={() => {
                     setRelationsCollapsed(false);
-                    setRelationsTab("dependencies");
+                    setRelationsTab("related");
                   }}
                 >
-                  <span>Dependencies</span>
+                  <span>Related</span>
                   <span
                     style={{
                       fontSize: "var(--fs-meta)",
@@ -422,61 +389,43 @@ export function EntityRelationsSection({
                       color: "var(--text-3)",
                     }}
                   >
-                    {depCount}
+                    {relCount}
                   </span>
                 </button>
-              )}
-              <button
-                type="button"
-                className={`realm-view-tab realm-view-tab--neutral${relationsTab === "related" ? " realm-view-tab--active" : ""}`}
-                style={{
-                  height: 30,
-                  fontSize: "var(--fs-section)",
-                  fontWeight: 600,
-                  gap: 8,
-                  alignItems: "baseline",
-                }}
-                onClick={() => {
-                  setRelationsCollapsed(false);
-                  setRelationsTab("related");
-                }}
-              >
-                <span>Related</span>
-                <span
-                  style={{
-                    fontSize: "var(--fs-meta)",
-                    fontWeight: 500,
-                    color: "var(--text-3)",
-                  }}
+              </div>
+            }
+            extra={
+              editable ? (
+                <Popover
+                  open={addRelationOpen}
+                  onOpenChange={setAddRelationOpen}
+                  trigger="click"
+                  placement="bottomRight"
+                  content={addRelationPopoverContent}
                 >
-                  {relCount}
-                </span>
-              </button>
-            </div>
-
-            {editable && (
-              <Popover
-                open={addRelationOpen}
-                onOpenChange={setAddRelationOpen}
-                trigger="click"
-                placement="bottomRight"
-                content={addRelationPopoverContent}
-              >
-                <Tooltip title="Add dependency or relation" placement="top">
-                  <button
-                    type="button"
-                    aria-label="Add dependency or relation"
-                    className="realm-subtle-icon-btn"
-                  >
-                    <IconAdd size={14} />
-                  </button>
-                </Tooltip>
-              </Popover>
-            )}
-          </div>
+                  <Tooltip title="Add dependency or relation" placement="top">
+                    <button
+                      type="button"
+                      aria-label="Add dependency or relation"
+                      className="realm-subtle-icon-btn"
+                    >
+                      <IconAdd size={14} />
+                    </button>
+                  </Tooltip>
+                </Popover>
+              ) : null
+            }
+          />
 
           {!relationsCollapsed && (
-            <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+            <div
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                gap: 2,
+                paddingLeft: "var(--detail-content-indent)",
+              }}
+            >
               {relationsTab === "dependencies" ? (
                 <>
                   {waitingOnRels.map((rel) =>

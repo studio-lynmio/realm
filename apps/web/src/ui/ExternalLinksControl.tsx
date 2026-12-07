@@ -9,6 +9,7 @@ import {
   Typography,
 } from "antd";
 import { useState } from "react";
+import { DetailActionRow } from "./DetailSection";
 import {
   IconAdd,
   IconChevronDown,
@@ -218,33 +219,12 @@ export function ExternalLinksControl({
             placement="bottomLeft"
             content={<div style={{ width: 320 }}>{addLinkForm}</div>}
           >
-            <button
-              type="button"
-              className="realm-add-task-btn"
+            <DetailActionRow
+              icon={<IconCopyLink size={15} />}
+              label="Paste source"
               disabled={saving}
-              style={{
-                position: "relative",
-                fontSize: "var(--fs-section)",
-                fontWeight: 500,
-                color: "var(--text-2)",
-                padding: "6px 0",
-              }}
               onClick={() => void handlePasteSourceClick()}
-            >
-              <span
-                style={{
-                  position: "absolute",
-                  left: -24,
-                  width: 20,
-                  display: "inline-flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                <IconCopyLink size={15} />
-              </span>
-              <span>Paste source</span>
-            </button>
+            />
           </Popover>
         ) : null
       ) : resolvedLinks.length === 0 ? (
