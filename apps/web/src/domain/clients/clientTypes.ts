@@ -161,6 +161,12 @@ export interface RealmDataClient {
     sortOrder: number | null,
     auth: AuthSessionContext,
   ): Promise<Task>;
+  moveContext(
+    contextId: string,
+    newParentContextId: string | null,
+    sortOrder: number | null,
+    auth: AuthSessionContext,
+  ): Promise<Context>;
   transitionEntityStatus(
     entityId: string,
     toStatus: string,

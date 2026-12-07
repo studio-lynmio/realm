@@ -76,6 +76,10 @@ $$;
 -- ---------------------------------------------------------------------------
 -- 2. api.update_asset
 -- ---------------------------------------------------------------------------
+DROP FUNCTION IF EXISTS api.update_asset(
+  uuid, text, text, text, text, uuid, jsonb
+);
+
 CREATE OR REPLACE FUNCTION api.update_asset(
   p_id uuid,
   p_name text DEFAULT NULL,
@@ -83,7 +87,8 @@ CREATE OR REPLACE FUNCTION api.update_asset(
   p_dcc_software text DEFAULT NULL,
   p_usd_path text DEFAULT NULL,
   p_context_id uuid DEFAULT NULL,
-  p_custom_attrs jsonb DEFAULT NULL
+  p_custom_attrs jsonb DEFAULT NULL,
+  p_clear_context_id boolean DEFAULT false
 )
 RETURNS api.v1_assets
 LANGUAGE plpgsql
@@ -157,7 +162,7 @@ BEGIN
   SET
     dcc_software = COALESCE(p_dcc_software, dcc_software),
     usd_path = COALESCE(p_usd_path, usd_path),
-    context_id = COALESCE(p_context_id, context_id)
+    context_id = CASE WHEN p_clear_context_id THEN NULL ELSE COALESCE(p_context_id, context_id) END
   WHERE entity_id = p_id;
 
   INSERT INTO omc_core.prov_activities (
@@ -308,6 +313,10 @@ $$;
 -- ---------------------------------------------------------------------------
 DROP FUNCTION IF EXISTS api.update_task(uuid, text, text, text, uuid, timestamptz, timestamptz, numeric, numeric, text, jsonb);
 
+DROP FUNCTION IF EXISTS api.update_task(
+  uuid, text, text, text, uuid, timestamptz, timestamptz, numeric, numeric, text, jsonb, timestamptz, timestamptz, text, text, boolean, boolean, boolean, boolean
+);
+
 CREATE OR REPLACE FUNCTION api.update_task(
   p_id uuid,
   p_name text DEFAULT NULL,
@@ -327,7 +336,9 @@ CREATE OR REPLACE FUNCTION api.update_task(
   p_clear_defer_until boolean DEFAULT false,
   p_clear_planned_at boolean DEFAULT false,
   p_clear_due_at boolean DEFAULT false,
-  p_clear_estimated_hours boolean DEFAULT false
+  p_clear_estimated_hours boolean DEFAULT false,
+  p_context_id uuid DEFAULT NULL,
+  p_clear_context_id boolean DEFAULT false
 )
 RETURNS api.v1_tasks
 LANGUAGE plpgsql
@@ -407,6 +418,7 @@ BEGIN
   SET
     priority = COALESCE(p_priority, priority),
     assignee_id = COALESCE(p_assignee_id, assignee_id),
+    context_id = CASE WHEN p_clear_context_id THEN NULL ELSE COALESCE(p_context_id, context_id) END,
     start_at = COALESCE(p_start_at, start_at),
     due_at = CASE WHEN p_clear_due_at THEN NULL ELSE COALESCE(p_due_at, due_at) END,
     estimated_hours = CASE WHEN p_clear_estimated_hours THEN NULL ELSE COALESCE(p_estimated_hours, estimated_hours) END,
@@ -1747,9 +1759,9 @@ $$;
 -- Function Execute Grants
 -- ---------------------------------------------------------------------------
 REVOKE ALL ON FUNCTION api.create_asset(text, text, text, text, text, text, uuid, jsonb) FROM PUBLIC;
-REVOKE ALL ON FUNCTION api.update_asset(uuid, text, text, text, text, uuid, jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION api.update_asset(uuid, text, text, text, text, uuid, jsonb, boolean) FROM PUBLIC;
 REVOKE ALL ON FUNCTION api.create_task(text, text, text, text, uuid, uuid, timestamptz, timestamptz, numeric, text, jsonb, uuid, timestamptz, timestamptz, text) FROM PUBLIC;
-REVOKE ALL ON FUNCTION api.update_task(uuid, text, text, text, uuid, timestamptz, timestamptz, numeric, numeric, text, jsonb, timestamptz, timestamptz, text, text, boolean, boolean, boolean, boolean) FROM PUBLIC;
+REVOKE ALL ON FUNCTION api.update_task(uuid, text, text, text, uuid, timestamptz, timestamptz, numeric, numeric, text, jsonb, timestamptz, timestamptz, text, text, boolean, boolean, boolean, boolean, uuid, boolean) FROM PUBLIC;
 REVOKE ALL ON FUNCTION api.create_context(text, text, text, uuid, int, int, numeric, jsonb) FROM PUBLIC;
 REVOKE ALL ON FUNCTION api.update_context(uuid, text, text, uuid, int, int, numeric, jsonb) FROM PUBLIC;
 REVOKE ALL ON FUNCTION api.transition_entity_status(uuid, text, text) FROM PUBLIC;
@@ -1763,11 +1775,11 @@ REVOKE ALL ON FUNCTION api.set_entity_external_links(uuid, jsonb) FROM PUBLIC;
 
 GRANT EXECUTE ON FUNCTION api.create_asset(text, text, text, text, text, text, uuid, jsonb)
   TO studio_artist, studio_director, studio_admin;
-GRANT EXECUTE ON FUNCTION api.update_asset(uuid, text, text, text, text, uuid, jsonb)
+GRANT EXECUTE ON FUNCTION api.update_asset(uuid, text, text, text, text, uuid, jsonb, boolean)
   TO studio_artist, studio_director, studio_admin;
 GRANT EXECUTE ON FUNCTION api.create_task(text, text, text, text, uuid, uuid, timestamptz, timestamptz, numeric, text, jsonb, uuid, timestamptz, timestamptz, text)
   TO studio_artist, studio_director, studio_admin;
-GRANT EXECUTE ON FUNCTION api.update_task(uuid, text, text, text, uuid, timestamptz, timestamptz, numeric, numeric, text, jsonb, timestamptz, timestamptz, text, text, boolean, boolean, boolean, boolean)
+GRANT EXECUTE ON FUNCTION api.update_task(uuid, text, text, text, uuid, timestamptz, timestamptz, numeric, numeric, text, jsonb, timestamptz, timestamptz, text, text, boolean, boolean, boolean, boolean, uuid, boolean)
   TO studio_artist, studio_director, studio_admin;
 GRANT EXECUTE ON FUNCTION api.create_context(text, text, text, uuid, int, int, numeric, jsonb)
   TO studio_director, studio_admin;

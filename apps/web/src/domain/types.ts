@@ -307,6 +307,7 @@ export interface Context extends BaseEntity {
   frameStart: number | null;
   frameEnd: number | null;
   fps: number | null;
+  sortOrder?: number;
 }
 
 export interface Participant extends BaseEntity {

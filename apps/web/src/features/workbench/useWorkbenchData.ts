@@ -103,10 +103,11 @@ function collectDescendantContextIds(
 function buildSidebarContextTree(
   contexts: readonly Context[],
   relationships: readonly Relationship[],
+  showArchived: boolean,
 ): SidebarTreeNode[] {
   const byId = new Map<string, Context>();
   for (const ctx of contexts) {
-    if (!ctx.deletedAt) {
+    if (!ctx.deletedAt && (showArchived || !ctx.archivedAt)) {
       byId.set(ctx.id, ctx);
     }
   }
@@ -134,21 +135,27 @@ function buildSidebarContextTree(
       linkParent(rel.sourceId, rel.targetId);
     }
   }
+  const compareContexts = (a: Context, b: Context) => {
+    const orderDiff = (a.sortOrder ?? 1000) - (b.sortOrder ?? 1000);
+    return orderDiff !== 0 ? orderDiff : a.name.localeCompare(b.name);
+  };
+
   const roots = Array.from(byId.values())
     .filter((ctx) => !parentByChild.has(ctx.id))
-    .sort((a, b) => a.name.localeCompare(b.name));
+    .sort(compareContexts);
 
   const buildNode = (ctx: Context, visited: Set<string>): SidebarTreeNode => {
     const nextVisited = new Set(visited);
     nextVisited.add(ctx.id);
     const children = (childrenByParent.get(ctx.id) ?? [])
       .filter((child) => !nextVisited.has(child.id))
-      .sort((a, b) => a.name.localeCompare(b.name))
+      .sort(compareContexts)
       .map((child) => buildNode(child, nextVisited));
     return {
       id: ctx.id,
       label: ctx.name,
       kind: "context",
+      sortOrder: ctx.sortOrder ?? 1000,
       children,
     };
   };
@@ -240,6 +247,14 @@ export function useWorkbenchData(params: {
       ),
     [contextEntitiesRaw],
   );
+
+  const contextById = useMemo(() => {
+    const map = new Map<string, Context>();
+    for (const ctx of contextEntities) {
+      map.set(ctx.id, ctx);
+    }
+    return map;
+  }, [contextEntities]);
 
   const selectedContextIds = useMemo(() => {
     if (!selectedContextId) {
@@ -455,8 +470,12 @@ export function useWorkbenchData(params: {
     if (activeDomain !== "opm" && activeDomain !== "shots") {
       return [];
     }
-    return buildSidebarContextTree(contextEntities, relationships);
-  }, [activeDomain, contextEntities, relationships]);
+    return buildSidebarContextTree(
+      contextEntities,
+      relationships,
+      showArchived,
+    );
+  }, [activeDomain, contextEntities, relationships, showArchived]);
 
   return {
     queryKey,
@@ -470,6 +489,7 @@ export function useWorkbenchData(params: {
     statusTransitions,
     visibleEntities,
     entityById,
+    contextById,
     selectedEntity,
     taskEntities,
     allTaskEntities,

@@ -282,6 +282,7 @@ export class GraphqlRealmClient implements RealmDataClient {
               pUsdPath: input.usdPath ?? null,
               pContextId: input.contextId ?? null,
               pCustomAttrs: input.customAttrs ?? null,
+              pClearContextId: input.contextId === null,
             },
           },
           auth,
@@ -300,6 +301,7 @@ export class GraphqlRealmClient implements RealmDataClient {
               pDescription: input.description ?? null,
               pPriority: input.priority ?? null,
               pAssigneeId: input.assigneeId ?? null,
+              pContextId: input.contextId ?? null,
               pStartAt: input.startAt ?? null,
               pDueAt: input.dueAt ?? null,
               pEstimatedHours: input.estimatedHours ?? null,
@@ -314,6 +316,7 @@ export class GraphqlRealmClient implements RealmDataClient {
               pClearPlannedAt: input.clearPlannedAt ?? false,
               pClearDueAt: input.clearDueAt ?? false,
               pClearEstimatedHours: input.clearEstimatedHours ?? false,
+              pClearContextId: input.contextId === null,
             },
           },
           auth,
@@ -398,6 +401,30 @@ export class GraphqlRealmClient implements RealmDataClient {
       auth,
     );
     return data.moveTask.result;
+  }
+
+  async moveContext(
+    contextId: string,
+    newParentContextId: string | null,
+    sortOrder: number | null,
+    auth: AuthSessionContext,
+  ): Promise<Context> {
+    const data = await this.execute<{ moveContext: { result: Context } }>(
+      `mutation MoveContext($input: MoveContextInput!) {
+        moveContext(input: $input) {
+          result { ${CONTEXT_FIELDS} }
+        }
+      }`,
+      {
+        input: {
+          pContextId: contextId,
+          pNewParentContextId: newParentContextId,
+          pSortOrder: sortOrder,
+        },
+      },
+      auth,
+    );
+    return data.moveContext.result;
   }
 
   async transitionEntityStatus(

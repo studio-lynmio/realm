@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(26);
+SELECT plan(31);
 
 -- Seed test entities as superuser (realm)
 INSERT INTO omc_core.entities (id, entity_kind, code, name, status, created_by)
@@ -270,6 +270,55 @@ SELECT is(
   )).external_links)),
   1,
   'set_entity_external_links persists external_links jsonb array'
+);
+
+SELECT is(
+  (SELECT (api.move_context(
+    (api.create_context('CTX-MV-CHILD', 'Move Child', 'episode')).id,
+    (api.create_context('CTX-MV-PARENT', 'Move Parent', 'project')).id,
+    500
+  )).sort_order),
+  500::double precision,
+  'move_context updates parent_context_id and sort_order'
+);
+
+SELECT is(
+  (SELECT count(*)::int
+   FROM omc_core.relationships
+   WHERE source_id = (SELECT id FROM api.v1_contexts WHERE code = 'CTX-MV-CHILD')
+     AND target_id = (SELECT id FROM api.v1_contexts WHERE code = 'CTX-MV-PARENT')
+     AND relationship_type = 'PART_OF'),
+  1,
+  'move_context syncs PART_OF relationship'
+);
+
+SELECT throws_ok(
+  $$SELECT api.move_context(
+    (SELECT id FROM api.v1_contexts WHERE code = 'CTX-MV-PARENT'),
+    (SELECT id FROM api.v1_contexts WHERE code = 'CTX-MV-CHILD'),
+    250
+  )$$,
+  '22023',
+  NULL,
+  'move_context rejects moving parent under its descendant'
+);
+
+SELECT is(
+  (SELECT (api.update_task(
+    p_id => (SELECT id FROM api.v1_tasks WHERE code = 'TSK-OMNI-1'),
+    p_context_id => (SELECT id FROM api.v1_contexts WHERE code = 'CTX-MV-PARENT')
+  )).context_id),
+  (SELECT id FROM api.v1_contexts WHERE code = 'CTX-MV-PARENT'),
+  'update_task assigns context_id'
+);
+
+SELECT is(
+  (SELECT (api.update_task(
+    p_id => (SELECT id FROM api.v1_tasks WHERE code = 'TSK-OMNI-1'),
+    p_clear_context_id => true
+  )).context_id),
+  NULL::uuid,
+  'update_task clears context_id when p_clear_context_id is true'
 );
 
 RESET ROLE;

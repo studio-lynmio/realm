@@ -59,6 +59,7 @@ export const CONTEXT_FIELDS = `
   frameStart
   frameEnd
   fps
+  sortOrder
   externalLinks
 `;
 

@@ -226,6 +226,13 @@ export class MockRealmClient implements RealmDataClient {
       throw new Error(errs.map((e) => e.message).join("; "));
     }
     const now = new Date().toISOString();
+    const existingContexts = Array.from(this.entities.values()).filter(
+      (e): e is Context => e.entityKind === "context" && !e.deletedAt,
+    );
+    const maxSortOrder = existingContexts.reduce(
+      (max, c) => Math.max(max, c.sortOrder ?? 1000),
+      0,
+    );
     const created: Context = {
       id: makeUuid(),
       entityKind: "context",
@@ -238,6 +245,7 @@ export class MockRealmClient implements RealmDataClient {
       frameStart: input.frameStart ?? null,
       frameEnd: input.frameEnd ?? null,
       fps: input.fps ?? 24,
+      sortOrder: maxSortOrder + 1000,
       customAttrs,
       createdBy: auth.sub ?? `dev:${auth.role}`,
       createdAt: now,
@@ -468,6 +476,91 @@ export class MockRealmClient implements RealmDataClient {
     this.recordProv("update", taskId, auth, {
       action: "move_task",
       new_parent_task_id: newParentTaskId,
+      sort_order: sortOrder,
+    });
+    return structuredClone(updated);
+  }
+
+  async moveContext(
+    contextId: string,
+    newParentContextId: string | null,
+    sortOrder: number | null,
+    auth: AuthSessionContext,
+  ): Promise<Context> {
+    const existing = this.entities.get(contextId);
+    if (!existing || existing.entityKind !== "context" || existing.deletedAt) {
+      throw new Error(`Context ${contextId} not found`);
+    }
+    if (
+      !canEditEntity({
+        role: auth.role,
+        sub: auth.sub,
+        actorId: auth.actorId,
+        entity: existing,
+      })
+    ) {
+      throw new Error(
+        `Permission denied: caller cannot move context ${contextId}`,
+      );
+    }
+    if (newParentContextId) {
+      if (newParentContextId === contextId) {
+        throw new Error(`Cannot move context ${contextId} under itself`);
+      }
+      const parent = this.entities.get(newParentContextId);
+      if (!parent || parent.entityKind !== "context" || parent.deletedAt) {
+        throw new Error(
+          `Target parent context ${newParentContextId} not found`,
+        );
+      }
+      let cursor: string | null = newParentContextId;
+      const visited = new Set<string>();
+      while (cursor && !visited.has(cursor)) {
+        visited.add(cursor);
+        if (cursor === contextId) {
+          throw new Error(
+            `Cycle detected: cannot move context ${contextId} under descendant ${newParentContextId}`,
+          );
+        }
+        const curEntity = this.entities.get(cursor);
+        const rel = this.relationships.find(
+          (r) => r.sourceId === cursor && r.relationshipType === "PART_OF",
+        );
+        cursor =
+          (curEntity?.entityKind === "context"
+            ? curEntity.parentContextId
+            : null) ??
+          rel?.targetId ??
+          null;
+      }
+    }
+
+    const now = new Date().toISOString();
+    const updated: Context = {
+      ...existing,
+      parentContextId: newParentContextId,
+      sortOrder: sortOrder ?? existing.sortOrder ?? 1000,
+      updatedAt: now,
+    };
+    this.entities.set(contextId, updated);
+    this.relationships = this.relationships.filter(
+      (r) => !(r.sourceId === contextId && r.relationshipType === "PART_OF"),
+    );
+    if (newParentContextId) {
+      this.relationships.push({
+        id: makeUuid(),
+        sourceId: contextId,
+        targetId: newParentContextId,
+        relationshipType: "PART_OF",
+        metadata: {},
+        createdBy: auth.sub ?? `dev:${auth.role}`,
+        createdAt: now,
+      });
+    }
+    this.recordProv("update", contextId, auth, {
+      entity_kind: "context",
+      action: "move_context",
+      new_parent_context_id: newParentContextId,
       sort_order: sortOrder,
     });
     return structuredClone(updated);

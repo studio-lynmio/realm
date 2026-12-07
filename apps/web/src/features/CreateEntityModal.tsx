@@ -22,6 +22,7 @@ export interface CreateEntityModalProps {
   open: boolean;
   kind: CoreKind;
   parentTask?: ParentTaskRef | null;
+  initialParentContextId?: string | null;
   client: RealmDataClient;
   auth: AuthSessionContext;
   onCancel: () => void;
@@ -49,6 +50,7 @@ export function CreateEntityModal({
   open,
   kind,
   parentTask,
+  initialParentContextId = null,
   client,
   auth,
   onCancel,
@@ -109,6 +111,9 @@ export function CreateEntityModal({
             code,
             name,
             contextType: values.subtype as ContextType,
+            ...(initialParentContextId
+              ? { parentContextId: initialParentContextId }
+              : {}),
           },
           auth,
         );
@@ -129,7 +134,9 @@ export function CreateEntityModal({
   const modalTitle =
     kind === "task" && parentTask
       ? `New Subtask (${parentTask.code})`
-      : KIND_TITLE[kind];
+      : kind === "context" && initialParentContextId
+        ? "New Sub-context"
+        : KIND_TITLE[kind];
 
   return (
     <Modal

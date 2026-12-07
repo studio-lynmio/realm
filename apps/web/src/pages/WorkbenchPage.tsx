@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { Alert } from "antd";
+import { Alert, App as AntdApp, Input } from "antd";
 import { useCallback, useState } from "react";
 import type { AuthSessionContext, RealmDataClient } from "../domain/client";
 import {
@@ -39,6 +39,13 @@ import {
   type SidebarRoleOption,
   type SidebarTreeSection,
 } from "../ui/AppSidebar";
+import {
+  IconAdd,
+  IconArchive,
+  IconPopOut,
+  IconRename,
+  IconTrash,
+} from "../ui/icons";
 import { ViewTopBar } from "../ui/ViewTopBar";
 
 const ROLE_OPTIONS: readonly SidebarRoleOption[] = [
@@ -99,10 +106,14 @@ export function WorkbenchPage({
     setDetailMode,
   } = useWorkbenchUrlState();
 
+  const { modal } = AntdApp.useApp();
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [createKindOverride, setCreateKindOverride] = useState<
     "task" | "asset" | "context" | null
+  >(null);
+  const [createParentContextId, setCreateParentContextId] = useState<
+    string | null
   >(null);
   const [createParentTask, setCreateParentTask] =
     useState<ParentTaskRef | null>(null);
@@ -144,6 +155,7 @@ export function WorkbenchPage({
     statusTransitions,
     visibleEntities,
     entityById,
+    contextById,
     selectedEntity,
     taskEntities,
     allTaskEntities,
@@ -202,6 +214,7 @@ export function WorkbenchPage({
     handleMoveCard,
     handleDrawerUpdated,
     handleMoveTask,
+    handleMoveContext,
     handleToggleArchive,
     handleDeleteEntity,
   } = useWorkbenchMutations({
@@ -259,13 +272,129 @@ export function WorkbenchPage({
           nodes: sidebarContextTree,
           activeNodeId: selectedContextId,
           onSelectNode: (id) => selectContext(id),
+          onMoveNode: handleMoveContext,
           onAdd: () => {
             setCreateKindOverride("context");
+            setCreateParentContextId(null);
             setCreateOpen(true);
           },
           addLabel: "New Context",
+          renderNodeContextMenu: (node) => {
+            const ctx = contextById.get(node.id);
+            if (!ctx) {
+              return { menu: { items: [] } };
+            }
+            return {
+              topActions: [
+                {
+                  key: "copy-link",
+                  label: "Copy link",
+                  onClick: () => handleCopyEntityLink(ctx),
+                },
+                {
+                  key: "copy-code",
+                  label: "Copy ID",
+                  onClick: () => handleCopyEntityCode(ctx),
+                },
+                {
+                  key: "open-new-tab",
+                  label: "New tab",
+                  onClick: () => handleOpenInNewTab(ctx),
+                },
+              ],
+              menu: {
+                items: [
+                  {
+                    key: "open",
+                    label: "Open details",
+                    icon: <IconPopOut size={14} />,
+                  },
+                  {
+                    key: "add-sub",
+                    label: "Add sub-context",
+                    icon: <IconAdd size={14} />,
+                  },
+                  {
+                    key: "rename",
+                    label: "Rename",
+                    icon: <IconRename size={14} />,
+                  },
+                  { type: "divider" },
+                  {
+                    key: "archive",
+                    label: ctx.archivedAt ? "Unarchive" : "Archive",
+                    icon: <IconArchive size={14} />,
+                  },
+                  {
+                    key: "delete",
+                    label: "Delete",
+                    icon: <IconTrash size={14} />,
+                    danger: true,
+                  },
+                ],
+                onClick: ({ key }) => {
+                  if (key === "open") {
+                    setSelectedEntityId(ctx.id);
+                  } else if (key === "add-sub") {
+                    setCreateKindOverride("context");
+                    setCreateParentContextId(ctx.id);
+                    setCreateOpen(true);
+                  } else if (key === "rename") {
+                    let nextName = ctx.name;
+                    modal.confirm({
+                      title: "Rename context",
+                      content: (
+                        <Input
+                          defaultValue={ctx.name}
+                          autoFocus
+                          aria-label="Context name"
+                          onChange={(e) => {
+                            nextName = e.target.value;
+                          }}
+                        />
+                      ),
+                      okText: "Save",
+                      cancelText: "Cancel",
+                      onOk: () => {
+                        const trimmed = nextName.trim();
+                        if (trimmed && trimmed !== ctx.name) {
+                          updateEntityMutation.mutate({
+                            entity: ctx,
+                            name: trimmed,
+                          });
+                        }
+                      },
+                    });
+                  } else if (key === "archive") {
+                    handleToggleArchive(ctx);
+                    if (!ctx.archivedAt && selectedContextId === ctx.id) {
+                      selectContext(null);
+                    }
+                  } else if (key === "delete") {
+                    modal.confirm({
+                      title: "Delete this context?",
+                      content: `"${ctx.name}" will be removed.`,
+                      okText: "Delete",
+                      okButtonProps: { danger: true },
+                      cancelText: "Cancel",
+                      onOk: () => {
+                        handleDeleteEntity(ctx);
+                        if (selectedContextId === ctx.id) {
+                          selectContext(null);
+                        }
+                      },
+                    });
+                  }
+                },
+              },
+            };
+          },
         }
       : undefined;
+
+  const resolvedSelectedEntity =
+    selectedEntity ??
+    (selectedEntityId ? (contextById.get(selectedEntityId) ?? null) : null);
 
   const effectivePerspectiveId =
     (activeDomain === "opm" || activeDomain === "shots") && selectedContextId
@@ -514,7 +643,7 @@ export function WorkbenchPage({
       </main>
 
       <EntityDetailView
-        entity={selectedEntity}
+        entity={resolvedSelectedEntity}
         client={client}
         auth={auth}
         allTasks={allTaskEntities}
@@ -561,11 +690,13 @@ export function WorkbenchPage({
         open={createOpen}
         kind={createKindOverride ?? activeKind}
         parentTask={createParentTask}
+        initialParentContextId={createParentContextId}
         client={client}
         auth={auth}
         onCancel={() => {
           setCreateOpen(false);
           setCreateKindOverride(null);
+          setCreateParentContextId(null);
           setCreateParentTask(null);
         }}
         onCreated={async () => {

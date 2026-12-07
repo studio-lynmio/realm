@@ -314,6 +314,96 @@ export function useWorkbenchMutations(params: {
     },
   });
 
+  const moveContextMutation = useMutation({
+    mutationFn: (vars: {
+      contextId: string;
+      newParentContextId: string | null;
+      sortOrder: number;
+    }) =>
+      client.moveContext(
+        vars.contextId,
+        vars.newParentContextId,
+        vars.sortOrder,
+        auth,
+      ),
+    onMutate: async (vars) => {
+      setErrorMsg(null);
+      const contextsQueryKey = [
+        "entities",
+        "context",
+        auth.role,
+        auth.sub,
+      ] as const;
+      await queryClient.cancelQueries({ queryKey: contextsQueryKey });
+      await queryClient.cancelQueries({ queryKey: relationshipsQueryKey });
+      const prevContexts =
+        queryClient.getQueryData<RealmEntity[]>(contextsQueryKey);
+      const prevRelationships = queryClient.getQueryData<Relationship[]>(
+        relationshipsQueryKey,
+      );
+      queryClient.setQueryData<RealmEntity[]>(contextsQueryKey, (old = []) =>
+        old.map((item) =>
+          item.id === vars.contextId && item.entityKind === "context"
+            ? {
+                ...item,
+                parentContextId: vars.newParentContextId,
+                sortOrder: vars.sortOrder,
+              }
+            : item,
+        ),
+      );
+      queryClient.setQueryData<Relationship[]>(
+        relationshipsQueryKey,
+        (old = []) => {
+          const withoutOld = old.filter(
+            (r) =>
+              !(
+                r.sourceId === vars.contextId &&
+                r.relationshipType === "PART_OF"
+              ),
+          );
+          if (!vars.newParentContextId) {
+            return withoutOld;
+          }
+          return [
+            ...withoutOld,
+            {
+              id: `optimistic-ctx-${vars.contextId}`,
+              sourceId: vars.contextId,
+              targetId: vars.newParentContextId,
+              relationshipType: "PART_OF",
+              metadata: {},
+              createdBy: auth.sub ?? auth.role,
+              createdAt: new Date().toISOString(),
+            },
+          ];
+        },
+      );
+      return { prevContexts, prevRelationships, contextsQueryKey };
+    },
+    onError: (err, _vars, context) => {
+      if (context?.prevContexts) {
+        queryClient.setQueryData(
+          context.contextsQueryKey,
+          context.prevContexts,
+        );
+      }
+      if (context?.prevRelationships) {
+        queryClient.setQueryData(
+          relationshipsQueryKey,
+          context.prevRelationships,
+        );
+      }
+      setErrorMsg(
+        `Move context failed (reverted): ${err instanceof Error ? err.message : String(err)}`,
+      );
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: ["entities"] });
+      void queryClient.invalidateQueries({ queryKey: ["relationships"] });
+    },
+  });
+
   const handleCellUpdate = useCallback(
     (rowId: string, columnId: string, value: unknown) => {
       if (columnId !== "name") {
@@ -363,6 +453,21 @@ export function useWorkbenchMutations(params: {
     [moveTaskMutation],
   );
 
+  const handleMoveContext = useCallback(
+    (
+      contextId: string,
+      newParentContextId: string | null,
+      sortOrder: number,
+    ) => {
+      moveContextMutation.mutate({
+        contextId,
+        newParentContextId,
+        sortOrder,
+      });
+    },
+    [moveContextMutation],
+  );
+
   const handleToggleArchive = useCallback(
     (entity: RealmEntity) => {
       archiveMutation.mutate({
@@ -389,6 +494,7 @@ export function useWorkbenchMutations(params: {
     handleMoveCard,
     handleDrawerUpdated,
     handleMoveTask,
+    handleMoveContext,
     handleToggleArchive,
     handleDeleteEntity,
   };

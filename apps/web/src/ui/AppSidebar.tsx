@@ -1,14 +1,14 @@
 import { Check } from "@phosphor-icons/react";
 import { Dropdown, type MenuProps, Tooltip } from "antd";
-import { type ReactNode, useState } from "react";
+import { useState } from "react";
+import { DOMAIN_ICONS, IconAdd, IconSidebar, KIND_ICONS } from "./icons";
 import {
-  DOMAIN_ICONS,
-  IconAdd,
-  IconCaretRight,
-  IconSidebar,
-  KIND_ICONS,
-} from "./icons";
-import { StatusGlyph } from "./status-glyph";
+  SidebarTreeList,
+  type SidebarTreeNode,
+  type SidebarTreeSection,
+} from "./SidebarTree";
+
+export type { SidebarTreeNode, SidebarTreeSection };
 
 export type SidebarDomainId =
   | "opm"
@@ -73,24 +73,6 @@ function renderPerspectiveIcon(item: SidebarPerspectiveItem) {
   return null;
 }
 
-export interface SidebarTreeNode {
-  id: string;
-  label: string;
-  status?: string;
-  kind?: "task" | "context";
-  children: readonly SidebarTreeNode[];
-}
-
-export interface SidebarTreeSection {
-  title: string;
-  emptyText?: string;
-  nodes: readonly SidebarTreeNode[];
-  activeNodeId: string | null;
-  onSelectNode: (id: string) => void;
-  onAdd?: () => void;
-  addLabel?: string;
-}
-
 export interface AppSidebarProps {
   domains: readonly SidebarDomainItem[];
   activeDomain: SidebarDomainId;
@@ -118,21 +100,6 @@ export function AppSidebar({
     readStoredSidebarCollapsed(),
   );
   const [roleMenuOpen, setRoleMenuOpen] = useState(false);
-  const [collapsedTreeIds, setCollapsedTreeIds] = useState<Set<string>>(
-    () => new Set(),
-  );
-
-  const toggleTreeNode = (id: string) => {
-    setCollapsedTreeIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) {
-        next.delete(id);
-      } else {
-        next.add(id);
-      }
-      return next;
-    });
-  };
 
   const setCollapsedPersisted = (next: boolean) => {
     setCollapsed(next);
@@ -257,109 +224,6 @@ export function AppSidebar({
       </Tooltip>
     );
   };
-
-  const renderTreeNodes = (
-    nodes: readonly SidebarTreeNode[],
-    depth: number,
-  ): ReactNode =>
-    nodes.map((node) => {
-      const hasChildren = node.children.length > 0;
-      const isExpanded = hasChildren && !collapsedTreeIds.has(node.id);
-      const isActive = treeSection?.activeNodeId === node.id;
-      return (
-        <div key={node.id}>
-          <div
-            className={`realm-sidebar-item${
-              isActive ? " realm-sidebar-item--active" : ""
-            }`}
-            style={{
-              padding: "4px 6px",
-              paddingLeft: 8 + depth * 14,
-              gap: 4,
-              fontSize: "var(--fs-pill)",
-            }}
-          >
-            {hasChildren ? (
-              <button
-                type="button"
-                aria-label={isExpanded ? "Collapse" : "Expand"}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  toggleTreeNode(node.id);
-                }}
-                style={{
-                  width: 16,
-                  height: 16,
-                  padding: 0,
-                  border: "none",
-                  background: "transparent",
-                  color: "var(--text-3)",
-                  cursor: "pointer",
-                  display: "inline-flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  flexShrink: 0,
-                  transform: isExpanded ? "rotate(90deg)" : "none",
-                  transition: "transform 0.12s ease",
-                }}
-              >
-                <IconCaretRight size={11} />
-              </button>
-            ) : (
-              <span
-                aria-hidden="true"
-                style={{ width: 16, height: 16, flexShrink: 0 }}
-              />
-            )}
-            <button
-              type="button"
-              aria-current={isActive ? "page" : undefined}
-              onClick={() => treeSection?.onSelectNode(node.id)}
-              style={{
-                flex: 1,
-                minWidth: 0,
-                padding: 0,
-                border: "none",
-                background: "transparent",
-                color: "inherit",
-                font: "inherit",
-                cursor: "pointer",
-                display: "inline-flex",
-                alignItems: "center",
-                gap: 6,
-                textAlign: "left",
-              }}
-            >
-              <span
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  flexShrink: 0,
-                  color: "var(--text-3)",
-                }}
-              >
-                {node.status ? (
-                  <StatusGlyph status={node.status} size={13} />
-                ) : (
-                  <KIND_ICONS.context size={14} />
-                )}
-              </span>
-              <span
-                style={{
-                  minWidth: 0,
-                  overflow: "hidden",
-                  textOverflow: "ellipsis",
-                  whiteSpace: "nowrap",
-                }}
-              >
-                {node.label}
-              </span>
-            </button>
-          </div>
-          {isExpanded && renderTreeNodes(node.children, depth + 1)}
-        </div>
-      );
-    });
 
   return (
     <aside
@@ -624,15 +488,7 @@ export function AppSidebar({
                   {treeSection.emptyText ?? "Empty"}
                 </div>
               ) : (
-                <div
-                  style={{
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: 1,
-                  }}
-                >
-                  {renderTreeNodes(treeSection.nodes, 0)}
-                </div>
+                <SidebarTreeList section={treeSection} />
               )}
             </div>
           )}
