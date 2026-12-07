@@ -1400,63 +1400,11 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
         tableLayout: "fixed",
       }}
     >
-      <thead>
-        {table.getHeaderGroups().map((headerGroup) => (
-          <tr
-            key={headerGroup.id}
-            style={{
-              borderBottom: `1px solid ${REALM_PALETTE.border}`,
-              color: "var(--text-3)",
-              fontSize: "var(--fs-pill)",
-              fontWeight: 500,
-              textAlign: "left",
-            }}
-          >
-            {headerGroup.headers.map((header) => {
-              const headerGutterWidth =
-                dndEnabled || onToggleSelectTask ? 44 : 0;
-              return (
-                <th
-                  key={header.id}
-                  style={{
-                    padding:
-                      header.id === "status" || header.id === "priority"
-                        ? compact
-                          ? "6px 8px"
-                          : "8px 8px"
-                        : compact
-                          ? "6px 4px"
-                          : "8px 8px",
-                    paddingLeft:
-                      header.id === "name"
-                        ? (compact ? 4 : 8) +
-                          headerGutterWidth +
-                          22 +
-                          (compact ? 6 : 8)
-                        : undefined,
-                    fontWeight: 500,
-                    width:
-                      header.id === "status"
-                        ? compact
-                          ? 125
-                          : 160
-                        : header.id === "priority"
-                          ? compact
-                            ? 90
-                            : 110
-                          : undefined,
-                  }}
-                >
-                  {flexRender(
-                    header.column.columnDef.header,
-                    header.getContext(),
-                  )}
-                </th>
-              );
-            })}
-          </tr>
-        ))}
-      </thead>
+      <colgroup>
+        <col />
+        <col style={{ width: compact ? 125 : 160 }} />
+        <col style={{ width: compact ? 90 : 110 }} />
+      </colgroup>
       <tbody>
         {table.getRowModel().rows.map((row) => {
           const task = row.original.task;
@@ -1830,6 +1778,69 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
           gap: compact ? 12 : 20,
         }}
       >
+        <div
+          style={{
+            position: "sticky",
+            top: 0,
+            zIndex: 5,
+            backgroundColor: compact ? "#111111" : "#0c0c0c",
+            borderBottom: "1px solid rgba(255, 255, 255, 0.08)",
+          }}
+        >
+          <table
+            style={{
+              width: "100%",
+              borderCollapse: "collapse",
+              tableLayout: "fixed",
+            }}
+          >
+            <colgroup>
+              <col />
+              <col style={{ width: compact ? 125 : 160 }} />
+              <col style={{ width: compact ? 90 : 110 }} />
+            </colgroup>
+            <thead>
+              <tr
+                style={{
+                  color: "var(--text-3)",
+                  fontSize: "var(--fs-pill)",
+                  fontWeight: 500,
+                  textAlign: "left",
+                }}
+              >
+                <th
+                  style={{
+                    padding: compact ? "6px 4px" : "8px 8px",
+                    paddingLeft:
+                      (compact ? 4 : 8) +
+                      (onMoveTask || onToggleSelectTask ? 44 : 0) +
+                      22 +
+                      (compact ? 6 : 8),
+                    fontWeight: 500,
+                  }}
+                >
+                  Task
+                </th>
+                <th
+                  style={{
+                    padding: compact ? "6px 8px" : "8px 8px",
+                    fontWeight: 500,
+                  }}
+                >
+                  Status
+                </th>
+                <th
+                  style={{
+                    padding: compact ? "6px 8px" : "8px 8px",
+                    fontWeight: 500,
+                  }}
+                >
+                  Priority
+                </th>
+              </tr>
+            </thead>
+          </table>
+        </div>
         {groups.map((group) => {
           const isCollapsed = Boolean(collapsedGroups[group.key]);
           const submitGroupTask = async (draft: InlineTaskDraft) => {
