@@ -310,13 +310,7 @@ export function EntityRelationsSection({
   };
 
   return (
-    <div
-      style={{
-        borderTop: "1px solid rgba(255, 255, 255, 0.08)",
-        marginTop: 16,
-        paddingTop: 14,
-      }}
-    >
+    <div style={depCount > 0 || relCount > 0 ? { marginTop: 10 } : undefined}>
       {depCount === 0 && relCount === 0 ? (
         editable ? (
           <Popover
@@ -335,13 +329,25 @@ export function EntityRelationsSection({
               type="button"
               className="realm-add-task-btn"
               style={{
+                position: "relative",
                 fontSize: "var(--fs-section)",
                 fontWeight: 500,
-                gap: 8,
-                padding: "6px 8px",
+                color: "var(--text-2)",
+                padding: "6px 0",
               }}
             >
-              <IconRelationships size={16} />
+              <span
+                style={{
+                  position: "absolute",
+                  left: -24,
+                  width: 20,
+                  display: "inline-flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <IconRelationships size={15} />
+              </span>
               <span>Add dependency or relation</span>
             </button>
           </Popover>

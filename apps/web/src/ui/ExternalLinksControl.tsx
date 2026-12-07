@@ -3,6 +3,7 @@ import {
   Dropdown,
   Input,
   Modal,
+  Popover,
   Space,
   Tooltip,
   Typography,
@@ -11,6 +12,7 @@ import { useState } from "react";
 import {
   IconAdd,
   IconChevronDown,
+  IconCopyLink,
   IconGear,
   IconPopOut,
   IconRename,
@@ -44,8 +46,11 @@ export interface ExternalLinksControlProps {
   resolvedLinks: readonly ResolvedExternalLinkView[];
   rules: readonly ExternalLinkRuleView[];
   editable: boolean;
+  variant?: "bar" | "paste-row";
   onSaveLinks: (nextLinks: ExternalLinkItemView[]) => Promise<void> | void;
   onSaveRules?: (nextRules: ExternalLinkRuleView[]) => void;
+  resolveCandidateLink?: (url: string) => ResolvedExternalLinkView | null;
+  onNotifySuccess?: (msg: string) => void;
 }
 
 export function ExternalLinksControl({
@@ -53,10 +58,14 @@ export function ExternalLinksControl({
   resolvedLinks,
   rules,
   editable,
+  variant = "bar",
   onSaveLinks,
   onSaveRules,
+  resolveCandidateLink,
+  onNotifySuccess,
 }: ExternalLinksControlProps) {
   const [linksModalOpen, setLinksModalOpen] = useState(false);
+  const [addPopoverOpen, setAddPopoverOpen] = useState(false);
   const [rulesModalOpen, setRulesModalOpen] = useState(false);
   const [newUrl, setNewUrl] = useState("");
   const [newLabel, setNewLabel] = useState("");
@@ -82,9 +91,39 @@ export function ExternalLinksControl({
       await onSaveLinks(next);
       setNewUrl("");
       setNewLabel("");
+      setAddPopoverOpen(false);
     } finally {
       setSaving(false);
     }
+  };
+
+  const handlePasteSourceClick = async () => {
+    let clipboardText = "";
+    if (typeof navigator !== "undefined" && navigator.clipboard?.readText) {
+      try {
+        clipboardText = (await navigator.clipboard.readText()).trim();
+      } catch {
+        clipboardText = "";
+      }
+    }
+    if (clipboardText && resolveCandidateLink) {
+      const resolved = resolveCandidateLink(clipboardText);
+      if (resolved) {
+        setSaving(true);
+        try {
+          await onSaveLinks([
+            ...rawLinks,
+            { id: `ext-${Date.now()}`, url: clipboardText },
+          ]);
+          onNotifySuccess?.(`Added: ${resolved.displayLabel}`);
+        } finally {
+          setSaving(false);
+        }
+        return;
+      }
+      setNewUrl(clipboardText);
+    }
+    setAddPopoverOpen(true);
   };
 
   const handleRemoveLink = async (id: string) => {
@@ -121,9 +160,94 @@ export function ExternalLinksControl({
     onSaveRules(rules.filter((r) => !r.builtIn && r.id !== id));
   };
 
+  const addLinkForm = (
+    <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+      <Input
+        size="small"
+        placeholder="URL, deeplink (notion://, kmtrigger://), or shorthand"
+        value={newUrl}
+        onChange={(e) => setNewUrl(e.target.value)}
+        onPressEnter={() => void handleAddLink()}
+      />
+      <Input
+        size="small"
+        placeholder="Optional label (e.g. Open in Antigravity)"
+        value={newLabel}
+        onChange={(e) => setNewLabel(e.target.value)}
+        onPressEnter={() => void handleAddLink()}
+      />
+      <Space style={{ justifyContent: "space-between", width: "100%" }}>
+        {onSaveRules ? (
+          <Button
+            size="small"
+            icon={<IconGear size={13} />}
+            onClick={() => {
+              setAddPopoverOpen(false);
+              setRulesModalOpen(true);
+            }}
+          >
+            Link rules
+          </Button>
+        ) : (
+          <span />
+        )}
+        <Button
+          size="small"
+          type="primary"
+          loading={saving}
+          disabled={!newUrl.trim()}
+          onClick={() => void handleAddLink()}
+        >
+          Add link
+        </Button>
+      </Space>
+    </div>
+  );
+
   return (
     <>
-      {resolvedLinks.length === 0 ? (
+      {variant === "paste-row" ? (
+        editable && resolvedLinks.length === 0 ? (
+          <Popover
+            open={addPopoverOpen}
+            onOpenChange={(next) => {
+              if (!next) {
+                setAddPopoverOpen(false);
+              }
+            }}
+            placement="bottomLeft"
+            content={<div style={{ width: 320 }}>{addLinkForm}</div>}
+          >
+            <button
+              type="button"
+              className="realm-add-task-btn"
+              disabled={saving}
+              style={{
+                position: "relative",
+                fontSize: "var(--fs-section)",
+                fontWeight: 500,
+                color: "var(--text-2)",
+                padding: "6px 0",
+              }}
+              onClick={() => void handlePasteSourceClick()}
+            >
+              <span
+                style={{
+                  position: "absolute",
+                  left: -24,
+                  width: 20,
+                  display: "inline-flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <IconCopyLink size={15} />
+              </span>
+              <span>Paste source</span>
+            </button>
+          </Popover>
+        ) : null
+      ) : resolvedLinks.length === 0 ? (
         editable ? (
           <Tooltip title="Add external source link" placement="top">
             <button
@@ -294,42 +418,7 @@ export function ExternalLinksControl({
             </div>
           )}
 
-          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            <Input
-              size="small"
-              placeholder="URL, deeplink (notion://, kmtrigger://), or shorthand"
-              value={newUrl}
-              onChange={(e) => setNewUrl(e.target.value)}
-            />
-            <Input
-              size="small"
-              placeholder="Optional label (e.g. Open in Antigravity)"
-              value={newLabel}
-              onChange={(e) => setNewLabel(e.target.value)}
-            />
-            <Space style={{ justifyContent: "space-between", width: "100%" }}>
-              {onSaveRules ? (
-                <Button
-                  size="small"
-                  icon={<IconGear size={13} />}
-                  onClick={() => setRulesModalOpen(true)}
-                >
-                  Link rules
-                </Button>
-              ) : (
-                <span />
-              )}
-              <Button
-                size="small"
-                type="primary"
-                loading={saving}
-                disabled={!newUrl.trim()}
-                onClick={() => void handleAddLink()}
-              >
-                Add link
-              </Button>
-            </Space>
-          </div>
+          {addLinkForm}
         </div>
       </Modal>
 

@@ -5,6 +5,7 @@ import type { AuthSessionContext, RealmDataClient } from "../../domain/client";
 import {
   type ExternalLinkRule,
   loadExternalLinkRules,
+  resolveExternalLink,
   saveExternalLinkRules,
 } from "../../domain/externalLinks";
 import { canEditEntity } from "../../domain/stateMachine";
@@ -16,6 +17,7 @@ import type {
   Task,
   TaskPriority,
 } from "../../domain/types";
+import { ExternalLinksControl } from "../../ui/ExternalLinksControl";
 import type { InlineTaskDraft } from "../../ui/InlineTaskComposer";
 import { EntityDetailHeader } from "./EntityDetailHeader";
 import {
@@ -479,46 +481,87 @@ export function EntityDetailView({
           />
         </div>
 
-        {entity.entityKind === "task" && (
-          <EntitySubtasksSection
-            entity={entity}
-            auth={auth}
-            relationships={relationships}
-            subtaskGroups={subtaskGroups}
-            totalDescendants={taskSubtree?.totalDescendants ?? 0}
-            composerVisibleFields={composerVisibleFields}
-            composerFieldOptions={composerFieldOptions}
-            {...(onChangeComposerFields ? { onChangeComposerFields } : {})}
-            {...(taskTypeOptions ? { taskTypeOptions } : {})}
-            {...(onSelectEntityId ? { onSelectEntityId } : {})}
-            {...(onFocusTask ? { onFocusTask } : {})}
-            onClose={onClose}
-            {...(onCopyLink ? { onCopyLink } : {})}
-            {...(onCopyMarkdownLink ? { onCopyMarkdownLink } : {})}
-            {...(onCopyCode ? { onCopyCode } : {})}
-            {...(onOpenInNewTab ? { onOpenInNewTab } : {})}
-            {...(onOpenInDrawer ? { onOpenInDrawer } : {})}
-            {...(onToggleArchive ? { onToggleArchive } : {})}
-            {...(onDeleteEntity ? { onDeleteEntity } : {})}
-            {...(onRenameTask ? { onRenameTask } : {})}
-            {...(onCreateSubtask ? { onCreateSubtask } : {})}
-            {...(onTransitionTaskStatus ? { onTransitionTaskStatus } : {})}
-            {...(onChangeTaskPriority ? { onChangeTaskPriority } : {})}
-            {...(onMoveTask ? { onMoveTask } : {})}
-          />
-        )}
+        <div
+          style={{
+            borderTop: "1px solid rgba(255, 255, 255, 0.08)",
+            paddingTop: 12,
+            display: "flex",
+            flexDirection: "column",
+            gap: 2,
+          }}
+        >
+          {entity.entityKind === "task" && (
+            <EntitySubtasksSection
+              entity={entity}
+              auth={auth}
+              relationships={relationships}
+              subtaskGroups={subtaskGroups}
+              totalDescendants={taskSubtree?.totalDescendants ?? 0}
+              composerVisibleFields={composerVisibleFields}
+              composerFieldOptions={composerFieldOptions}
+              {...(onChangeComposerFields ? { onChangeComposerFields } : {})}
+              {...(taskTypeOptions ? { taskTypeOptions } : {})}
+              {...(onSelectEntityId ? { onSelectEntityId } : {})}
+              {...(onFocusTask ? { onFocusTask } : {})}
+              onClose={onClose}
+              {...(onCopyLink ? { onCopyLink } : {})}
+              {...(onCopyMarkdownLink ? { onCopyMarkdownLink } : {})}
+              {...(onCopyCode ? { onCopyCode } : {})}
+              {...(onOpenInNewTab ? { onOpenInNewTab } : {})}
+              {...(onOpenInDrawer ? { onOpenInDrawer } : {})}
+              {...(onToggleArchive ? { onToggleArchive } : {})}
+              {...(onDeleteEntity ? { onDeleteEntity } : {})}
+              {...(onRenameTask ? { onRenameTask } : {})}
+              {...(onCreateSubtask ? { onCreateSubtask } : {})}
+              {...(onTransitionTaskStatus ? { onTransitionTaskStatus } : {})}
+              {...(onChangeTaskPriority ? { onChangeTaskPriority } : {})}
+              {...(onMoveTask ? { onMoveTask } : {})}
+            />
+          )}
 
-        <EntityRelationsSection
-          entity={entity}
-          client={client}
-          auth={auth}
-          editable={editable}
-          allTasks={allTasks}
-          relationships={relationships}
-          {...(onSelectEntityId ? { onSelectEntityId } : {})}
-          {...(onRelationshipsChanged ? { onRelationshipsChanged } : {})}
-          onError={setErrorMsg}
-        />
+          <EntityRelationsSection
+            entity={entity}
+            client={client}
+            auth={auth}
+            editable={editable}
+            allTasks={allTasks}
+            relationships={relationships}
+            {...(onSelectEntityId ? { onSelectEntityId } : {})}
+            {...(onRelationshipsChanged ? { onRelationshipsChanged } : {})}
+            onError={setErrorMsg}
+          />
+
+          {(() => {
+            const resolvedLinks = (entity.externalLinks ?? [])
+              .map((l) => resolveExternalLink(l, externalLinkRules))
+              .filter((r): r is NonNullable<typeof r> => r !== null);
+            if (!editable || resolvedLinks.length > 0) {
+              return null;
+            }
+            return (
+              <ExternalLinksControl
+                variant="paste-row"
+                rawLinks={entity.externalLinks ?? []}
+                resolvedLinks={resolvedLinks}
+                rules={externalLinkRules}
+                editable={editable}
+                onSaveLinks={(nextLinks) =>
+                  runEntityUpdate(() =>
+                    client.setEntityExternalLinks(entity.id, nextLinks, auth),
+                  )
+                }
+                onSaveRules={(nextRules) => {
+                  setExternalLinkRules(nextRules);
+                  saveExternalLinkRules(nextRules);
+                }}
+                resolveCandidateLink={(url) =>
+                  resolveExternalLink({ id: "preview", url }, externalLinkRules)
+                }
+                onNotifySuccess={(msg) => void message.success(msg)}
+              />
+            );
+          })()}
+        </div>
       </div>
       {containerMode === "modal" && (
         <EntityFloatingRail

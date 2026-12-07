@@ -89,12 +89,7 @@ export function EntitySubtasksSection({
   const compactOffset = 4 + (onMoveTask ? 44 : 0) + 22 + 6;
 
   return (
-    <div
-      style={{
-        borderTop: "1px solid rgba(255, 255, 255, 0.08)",
-        paddingTop: 14,
-      }}
-    >
+    <div style={hasSubtasks ? { marginBottom: 10 } : undefined}>
       {(hasSubtasks || addingRootSubtask) && (
         <div
           style={{
@@ -210,17 +205,29 @@ export function EntitySubtasksSection({
           type="button"
           className="realm-add-task-btn"
           style={{
+            position: "relative",
             fontSize: "var(--fs-section)",
             fontWeight: 500,
-            gap: 8,
-            padding: "6px 8px",
+            color: "var(--text-2)",
+            padding: "6px 0",
           }}
           onClick={() => {
             setSubtasksCollapsed(false);
             setAddingRootSubtask(true);
           }}
         >
-          <IconSubtasks size={16} />
+          <span
+            style={{
+              position: "absolute",
+              left: -24,
+              width: 20,
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <IconSubtasks size={15} />
+          </span>
           <span>Add subtask</span>
         </button>
       )}

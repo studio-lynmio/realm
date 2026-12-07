@@ -243,16 +243,24 @@ export function EntityIdentityBar({
         </button>
       </Tooltip>
 
-      <ExternalLinksControl
-        rawLinks={entity.externalLinks ?? []}
-        resolvedLinks={(entity.externalLinks ?? [])
+      {(() => {
+        const resolvedLinks = (entity.externalLinks ?? [])
           .map((l) => resolveExternalLink(l, externalLinkRules))
-          .filter((r): r is NonNullable<typeof r> => r !== null)}
-        rules={externalLinkRules}
-        editable={editable}
-        onSaveLinks={onSaveExternalLinks}
-        onSaveRules={onSaveExternalLinkRules}
-      />
+          .filter((r): r is NonNullable<typeof r> => r !== null);
+        if (resolvedLinks.length === 0) {
+          return null;
+        }
+        return (
+          <ExternalLinksControl
+            rawLinks={entity.externalLinks ?? []}
+            resolvedLinks={resolvedLinks}
+            rules={externalLinkRules}
+            editable={editable}
+            onSaveLinks={onSaveExternalLinks}
+            onSaveRules={onSaveExternalLinkRules}
+          />
+        );
+      })()}
     </div>
   );
 }
