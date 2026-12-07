@@ -22,6 +22,7 @@ import {
   type Relationship,
   type Task,
 } from "../../domain/types";
+import type { PerspectiveSpec } from "../../domain/workbenchLenses";
 import type { KanbanCardItem, KanbanColumnDef } from "../../ui/KanbanView";
 import { STATUS_LABELS } from "../../ui/theme";
 import type { CoreKind } from "../CreateEntityModal";
@@ -46,6 +47,7 @@ export function useWorkbenchData(params: {
   client: RealmDataClient;
   auth: AuthSessionContext;
   activeKind: CoreKind;
+  activePerspective: PerspectiveSpec | undefined;
   viewMode: ViewMode;
   focusedTaskId: string | null;
   groupBy: TaskGroupBy;
@@ -58,6 +60,7 @@ export function useWorkbenchData(params: {
     client,
     auth,
     activeKind,
+    activePerspective,
     viewMode,
     focusedTaskId,
     groupBy,
@@ -102,6 +105,10 @@ export function useWorkbenchData(params: {
   });
 
   const visibleEntities = useMemo(() => {
+    const target =
+      activePerspective?.status === "ready"
+        ? activePerspective.target
+        : undefined;
     const base = entities.filter((entity) => {
       if (entity.deletedAt) {
         return false;
@@ -116,6 +123,21 @@ export function useWorkbenchData(params: {
       ) {
         return false;
       }
+      if (target?.taskTypes && entity.entityKind === "task") {
+        if (!target.taskTypes.includes(entity.taskType)) {
+          return false;
+        }
+      }
+      if (target?.taskKinds && entity.entityKind === "task") {
+        if (!target.taskKinds.includes(entity.taskKind)) {
+          return false;
+        }
+      }
+      if (target?.contextTypes && entity.entityKind === "context") {
+        if (!target.contextTypes.includes(entity.contextType)) {
+          return false;
+        }
+      }
       return true;
     });
     if (activeKind === "task") {
@@ -129,6 +151,7 @@ export function useWorkbenchData(params: {
   }, [
     entities,
     activeKind,
+    activePerspective,
     relationships,
     visibility,
     showClosed,

@@ -6,6 +6,13 @@ import {
   saveQuickTaskFields,
 } from "../../domain/taskFieldConfig";
 import type { TaskGroupBy } from "../../domain/taskTree";
+import {
+  defaultPerspectiveIdForKind,
+  findPerspective,
+  getWorkDomain,
+  isWorkDomainId,
+  type WorkDomainId,
+} from "../../domain/workbenchLenses";
 import type { SubtasksDisplayMode } from "../../ui/ViewTopBar";
 import type { CoreKind } from "../CreateEntityModal";
 import {
@@ -16,6 +23,8 @@ import {
 export type ViewMode = "outliner" | "grid" | "kanban" | "calendar";
 
 function readInitialUrlState(): {
+  domain: WorkDomainId;
+  perspective: string;
   kind: CoreKind;
   view: ViewMode;
   focus: string | null;
@@ -27,6 +36,8 @@ function readInitialUrlState(): {
 } {
   if (typeof window === "undefined") {
     return {
+      domain: "ontology",
+      perspective: "ontology_assets",
       kind: "asset",
       view: "grid",
       focus: null,
@@ -38,6 +49,8 @@ function readInitialUrlState(): {
     };
   }
   const params = new URLSearchParams(window.location.search);
+  const rawDomain = params.get("domain");
+  const rawPerspective = params.get("perspective");
   const rawKind = params.get("kind");
   const rawView = params.get("view");
   const rawFocus = params.get("focus");
@@ -47,10 +60,30 @@ function readInitialUrlState(): {
   const rawShowArchived = params.get("showArchived");
   const rawDetail = params.get("detail");
 
-  const kind: CoreKind =
+  const fallbackKind: CoreKind =
     rawKind === "asset" || rawKind === "task" || rawKind === "context"
       ? rawKind
       : "asset";
+
+  const domain: WorkDomainId = isWorkDomainId(rawDomain)
+    ? rawDomain
+    : "ontology";
+
+  const resolvedPerspective =
+    findPerspective(
+      domain,
+      rawPerspective ??
+        (domain === "ontology"
+          ? defaultPerspectiveIdForKind(fallbackKind)
+          : undefined),
+    ) ?? getWorkDomain(domain).perspectives[0];
+
+  const perspective = resolvedPerspective?.id ?? "ontology_assets";
+  const kind: CoreKind =
+    resolvedPerspective?.status === "ready" && resolvedPerspective.target
+      ? resolvedPerspective.target.kind
+      : fallbackKind;
+
   let view: ViewMode = "grid";
   if (kind === "task") {
     view =
@@ -59,9 +92,12 @@ function readInitialUrlState(): {
       rawView === "outliner" ||
       rawView === "calendar"
         ? rawView
-        : "outliner";
+        : (resolvedPerspective?.target?.view ?? "outliner");
   } else {
-    view = rawView === "kanban" || rawView === "grid" ? rawView : "grid";
+    view =
+      rawView === "kanban" || rawView === "grid"
+        ? rawView
+        : (resolvedPerspective?.target?.view ?? "grid");
   }
   const focus = kind === "task" && rawFocus ? rawFocus : null;
   const groupBy: TaskGroupBy =
@@ -79,6 +115,8 @@ function readInitialUrlState(): {
   const showArchived = rawShowArchived === "1" || rawShowArchived === "true";
   const detail = rawDetail || null;
   return {
+    domain,
+    perspective,
     kind,
     view,
     focus,
@@ -92,6 +130,12 @@ function readInitialUrlState(): {
 
 export function useWorkbenchUrlState() {
   const initialUrlState = useMemo(() => readInitialUrlState(), []);
+  const [activeDomain, setActiveDomain] = useState<WorkDomainId>(
+    initialUrlState.domain,
+  );
+  const [activePerspectiveId, setActivePerspectiveId] = useState<string>(
+    initialUrlState.perspective,
+  );
   const [activeKind, setActiveKind] = useState<CoreKind>(initialUrlState.kind);
   const [viewMode, setViewMode] = useState<ViewMode>(initialUrlState.view);
   const [focusedTaskId, setFocusedTaskId] = useState<string | null>(
@@ -135,6 +179,8 @@ export function useWorkbenchUrlState() {
       return;
     }
     const url = new URL(window.location.href);
+    url.searchParams.set("domain", activeDomain);
+    url.searchParams.set("perspective", activePerspectiveId);
     url.searchParams.set("kind", activeKind);
     url.searchParams.set("view", viewMode);
     if (activeKind === "task" && focusedTaskId) {
@@ -173,6 +219,8 @@ export function useWorkbenchUrlState() {
       `${url.pathname}${url.search}${url.hash}`,
     );
   }, [
+    activeDomain,
+    activePerspectiveId,
     activeKind,
     viewMode,
     focusedTaskId,
@@ -201,8 +249,47 @@ export function useWorkbenchUrlState() {
     saveQuickTaskFields(typed);
   }, []);
 
+  const applyPerspectiveTarget = useCallback(
+    (domainId: WorkDomainId, perspectiveId: string) => {
+      setSelectedEntityId(null);
+      setFocusedTaskId(null);
+      const spec = findPerspective(domainId, perspectiveId);
+      if (spec?.status === "ready" && spec.target) {
+        const nextKind = spec.target.kind;
+        const nextView =
+          spec.target.view ?? (nextKind === "task" ? "outliner" : "grid");
+        setActiveKind(nextKind);
+        setViewMode(nextView);
+      }
+    },
+    [],
+  );
+
+  const selectDomain = useCallback(
+    (domainId: WorkDomainId) => {
+      const domain = getWorkDomain(domainId);
+      const firstPerspective = domain.perspectives[0];
+      setActiveDomain(domainId);
+      if (firstPerspective) {
+        setActivePerspectiveId(firstPerspective.id);
+        applyPerspectiveTarget(domainId, firstPerspective.id);
+      }
+    },
+    [applyPerspectiveTarget],
+  );
+
+  const selectPerspective = useCallback(
+    (perspectiveId: string) => {
+      setActivePerspectiveId(perspectiveId);
+      applyPerspectiveTarget(activeDomain, perspectiveId);
+    },
+    [activeDomain, applyPerspectiveTarget],
+  );
+
   const selectKind = useCallback(
     (kind: CoreKind) => {
+      setActiveDomain("ontology");
+      setActivePerspectiveId(defaultPerspectiveIdForKind(kind));
       setSelectedEntityId(null);
       setFocusedTaskId(null);
       setActiveKind(kind);
@@ -216,6 +303,10 @@ export function useWorkbenchUrlState() {
   );
 
   return {
+    activeDomain,
+    activePerspectiveId,
+    selectDomain,
+    selectPerspective,
     activeKind,
     viewMode,
     setViewMode,

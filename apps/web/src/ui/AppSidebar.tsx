@@ -1,9 +1,32 @@
 import { Check } from "@phosphor-icons/react";
 import { Dropdown, type MenuProps, Tooltip } from "antd";
 import { useState } from "react";
-import { IconSidebar, KIND_ICONS } from "./icons";
+import { DOMAIN_ICONS, IconSidebar, KIND_ICONS } from "./icons";
 
-export type SidebarKind = "task" | "asset" | "context";
+export type SidebarDomainId =
+  | "opm"
+  | "discovery"
+  | "assets"
+  | "shots"
+  | "gtm_ops"
+  | "engineering"
+  | "ontology";
+
+export interface SidebarPerspectiveItem {
+  id: string;
+  label: string;
+  status: "ready" | "placeholder";
+  target?: {
+    kind: "task" | "asset" | "context";
+  };
+}
+
+export interface SidebarDomainItem {
+  id: SidebarDomainId;
+  label: string;
+  placement: "primary" | "bottom";
+  perspectives: readonly SidebarPerspectiveItem[];
+}
 
 export interface SidebarRoleOption {
   value: string;
@@ -24,39 +47,42 @@ function readStoredSidebarCollapsed(): boolean {
   }
 }
 
-const NAV_ITEMS: ReadonlyArray<{
-  kind: SidebarKind;
-  label: string;
-  renderIcon: () => React.ReactNode;
-}> = [
-  {
-    kind: "task",
-    label: "Tasks",
-    renderIcon: () => <KIND_ICONS.task size={17} />,
-  },
-  {
-    kind: "asset",
-    label: "Assets",
-    renderIcon: () => <KIND_ICONS.asset size={17} />,
-  },
-  {
-    kind: "context",
-    label: "Contexts",
-    renderIcon: () => <KIND_ICONS.context size={17} />,
-  },
-];
+function renderDomainIcon(id: SidebarDomainId) {
+  const Icon = DOMAIN_ICONS[id];
+  return <Icon size={18} />;
+}
+
+function renderPerspectiveIcon(item: SidebarPerspectiveItem) {
+  const kind = item.target?.kind;
+  if (kind === "task") {
+    return <KIND_ICONS.task size={15} />;
+  }
+  if (kind === "asset") {
+    return <KIND_ICONS.asset size={15} />;
+  }
+  if (kind === "context") {
+    return <KIND_ICONS.context size={15} />;
+  }
+  return null;
+}
 
 export interface AppSidebarProps {
-  activeKind: SidebarKind;
-  onSelectKind: (kind: SidebarKind) => void;
+  domains: readonly SidebarDomainItem[];
+  activeDomain: SidebarDomainId;
+  activePerspectiveId: string;
+  onSelectDomain: (domainId: SidebarDomainId) => void;
+  onSelectPerspective: (perspectiveId: string) => void;
   role: string;
   roleOptions: readonly SidebarRoleOption[];
   onChangeRole?: ((role: string) => void) | undefined;
 }
 
 export function AppSidebar({
-  activeKind,
-  onSelectKind,
+  domains,
+  activeDomain,
+  activePerspectiveId,
+  onSelectDomain,
+  onSelectPerspective,
   role,
   roleOptions,
   onChangeRole,
@@ -66,17 +92,23 @@ export function AppSidebar({
   );
   const [roleMenuOpen, setRoleMenuOpen] = useState(false);
 
-  const toggleCollapsed = () => {
-    setCollapsed((prev) => {
-      const next = !prev;
-      try {
-        window.localStorage.setItem(SIDEBAR_COLLAPSED_KEY, String(next));
-      } catch {
-        // ignore storage errors
-      }
-      return next;
-    });
+  const setCollapsedPersisted = (next: boolean) => {
+    setCollapsed(next);
+    try {
+      window.localStorage.setItem(SIDEBAR_COLLAPSED_KEY, String(next));
+    } catch {
+      // ignore storage errors
+    }
   };
+
+  const toggleCollapsed = () => {
+    setCollapsedPersisted(!collapsed);
+  };
+
+  const primaryDomains = domains.filter((d) => d.placement === "primary");
+  const bottomDomains = domains.filter((d) => d.placement === "bottom");
+  const currentDomain =
+    domains.find((d) => d.id === activeDomain) ?? domains[domains.length - 1];
 
   const roleInfo = roleOptions.find((opt) => opt.value === role) ?? {
     value: role,
@@ -119,22 +151,21 @@ export function AppSidebar({
       aria-label={onChangeRole ? "Switch role" : `Current role ${role}`}
       disabled={!onChangeRole}
       style={{
-        width: "100%",
+        width: 38,
+        height: 38,
         border: "none",
         borderRadius: 6,
         background: "transparent",
-        padding: collapsed ? "6px 0" : "6px 8px",
-        display: "flex",
+        padding: 0,
+        display: "inline-flex",
         alignItems: "center",
-        justifyContent: collapsed ? "center" : "flex-start",
-        gap: 10,
+        justifyContent: "center",
         cursor: onChangeRole ? "pointer" : "default",
-        textAlign: "left",
         transition: "background-color 0.12s ease",
       }}
       onMouseEnter={(e) => {
         if (onChangeRole) {
-          e.currentTarget.style.backgroundColor = "rgba(255, 255, 255, 0.04)";
+          e.currentTarget.style.backgroundColor = "rgba(255, 255, 255, 0.06)";
         }
       }}
       onMouseLeave={(e) => {
@@ -160,167 +191,125 @@ export function AppSidebar({
       >
         {roleInfo.initial}
       </span>
-      {!collapsed && (
-        <span
-          style={{
-            minWidth: 0,
-            display: "flex",
-            flexDirection: "column",
-          }}
-        >
-          <span
-            style={{
-              fontSize: "var(--fs-pill)",
-              fontWeight: 500,
-              color: "var(--text-1)",
-              lineHeight: "16px",
-              whiteSpace: "nowrap",
-              overflow: "hidden",
-              textOverflow: "ellipsis",
-            }}
-          >
-            {roleInfo.shortLabel}
-          </span>
-          <span
-            style={{
-              fontSize: "var(--fs-meta)",
-              color: "var(--text-4)",
-              lineHeight: "15px",
-              whiteSpace: "nowrap",
-              overflow: "hidden",
-              textOverflow: "ellipsis",
-            }}
-          >
-            {role}
-          </span>
-        </span>
-      )}
     </button>
   );
+
+  const renderDomainButton = (domain: SidebarDomainItem) => {
+    const isActive = domain.id === activeDomain;
+    return (
+      <Tooltip key={domain.id} title={domain.label} placement="right">
+        <button
+          type="button"
+          aria-label={domain.label}
+          aria-pressed={isActive}
+          className={`realm-rail-btn${isActive ? " realm-rail-btn--active" : ""}`}
+          onClick={() => {
+            onSelectDomain(domain.id);
+            if (collapsed) {
+              setCollapsedPersisted(false);
+            }
+          }}
+        >
+          {renderDomainIcon(domain.id)}
+        </button>
+      </Tooltip>
+    );
+  };
 
   return (
     <aside
       aria-label="Primary navigation"
       style={{
-        width: collapsed ? 56 : 216,
+        display: "flex",
         flexShrink: 0,
         height: "100vh",
         position: "sticky",
         top: 0,
-        display: "flex",
-        flexDirection: "column",
-        backgroundColor: "#111111",
-        borderRight: "1px solid rgba(255, 255, 255, 0.08)",
-        transition: "width 0.16s ease",
         userSelect: "none",
       }}
     >
-      {/* Top header */}
+      {/* Sidebar 1: 56px fixed domain rail */}
       <div
         style={{
-          height: 48,
-          padding: collapsed ? "0 8px" : "0 12px 0 16px",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: collapsed ? "center" : "space-between",
+          width: 56,
           flexShrink: 0,
-        }}
-      >
-        {!collapsed && (
-          <span
-            style={{
-              fontSize: 15,
-              fontWeight: 700,
-              color: "#F5F5F5",
-              letterSpacing: "-0.01em",
-            }}
-          >
-            Realm
-          </span>
-        )}
-        <Tooltip
-          title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-          placement="right"
-        >
-          <button
-            type="button"
-            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-            className="realm-icon-btn"
-            onClick={toggleCollapsed}
-          >
-            <IconSidebar size={16} />
-          </button>
-        </Tooltip>
-      </div>
-
-      {/* Middle navigation */}
-      <nav
-        style={{
-          flex: 1,
-          padding: "8px",
+          height: "100%",
           display: "flex",
           flexDirection: "column",
-          gap: 2,
-          overflowY: "auto",
+          alignItems: "center",
+          backgroundColor: "#0f0f0f",
+          borderRight: "1px solid rgba(255, 255, 255, 0.08)",
         }}
       >
-        {NAV_ITEMS.map((item) => {
-          const isActive = item.kind === activeKind;
-          const btn = (
-            <button
-              key={item.kind}
-              type="button"
-              aria-current={isActive ? "page" : undefined}
-              className={`realm-sidebar-item${isActive ? " realm-sidebar-item--active" : ""}`}
-              style={{
-                justifyContent: collapsed ? "center" : "flex-start",
-                padding: collapsed ? "8px 0" : "7px 10px",
-              }}
-              onClick={() => onSelectKind(item.kind)}
-            >
-              <span
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  flexShrink: 0,
-                }}
-              >
-                {item.renderIcon()}
-              </span>
-              {!collapsed && <span>{item.label}</span>}
-            </button>
-          );
-
-          return collapsed ? (
-            <Tooltip key={item.kind} title={item.label} placement="right">
-              {btn}
-            </Tooltip>
-          ) : (
-            btn
-          );
-        })}
-      </nav>
-
-      {/* Bottom fixed role switcher */}
-      <div
-        style={{
-          borderTop: "1px solid rgba(255, 255, 255, 0.06)",
-          padding: "8px",
-          flexShrink: 0,
-        }}
-      >
-        {onChangeRole ? (
-          <Dropdown
-            placement="topLeft"
-            trigger={["click"]}
-            open={roleMenuOpen}
-            onOpenChange={setRoleMenuOpen}
-            menu={{
-              items: roleMenuItems,
-              onClick: ({ key }) => onChangeRole(key),
-            }}
+        {/* Top collapse/expand toggle (fixed in 48px header) */}
+        <div
+          style={{
+            height: 48,
+            width: "100%",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            flexShrink: 0,
+          }}
+        >
+          <Tooltip
+            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            placement="right"
           >
-            {collapsed ? (
+            <button
+              type="button"
+              aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+              className="realm-icon-btn"
+              onClick={toggleCollapsed}
+            >
+              <IconSidebar size={16} />
+            </button>
+          </Tooltip>
+        </div>
+
+        {/* Primary domains */}
+        <nav
+          aria-label="Work domains"
+          style={{
+            flex: 1,
+            width: "100%",
+            padding: "6px 0",
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            gap: 4,
+            overflowY: "auto",
+          }}
+        >
+          {primaryDomains.map(renderDomainButton)}
+        </nav>
+
+        {/* Bottom ontology domain + role switcher */}
+        <div
+          style={{
+            width: "100%",
+            borderTop: "1px solid rgba(255, 255, 255, 0.06)",
+            padding: "8px 0",
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            gap: 6,
+            flexShrink: 0,
+          }}
+        >
+          {bottomDomains.map(renderDomainButton)}
+
+          {onChangeRole ? (
+            <Dropdown
+              placement="topLeft"
+              trigger={["click"]}
+              open={roleMenuOpen}
+              onOpenChange={setRoleMenuOpen}
+              menu={{
+                items: roleMenuItems,
+                onClick: ({ key }) => onChangeRole(key),
+              }}
+            >
               <Tooltip
                 title={`${roleInfo.shortLabel} (${role})`}
                 placement="right"
@@ -328,18 +317,113 @@ export function AppSidebar({
               >
                 {userTrigger}
               </Tooltip>
-            ) : (
-              userTrigger
-            )}
-          </Dropdown>
-        ) : collapsed ? (
-          <Tooltip title={`${roleInfo.shortLabel} (${role})`} placement="right">
-            {userTrigger}
-          </Tooltip>
-        ) : (
-          userTrigger
-        )}
+            </Dropdown>
+          ) : (
+            <Tooltip
+              title={`${roleInfo.shortLabel} (${role})`}
+              placement="right"
+            >
+              {userTrigger}
+            </Tooltip>
+          )}
+        </div>
       </div>
+
+      {/* Sidebar 2: 200px collapsible perspective panel */}
+      {!collapsed && currentDomain && (
+        <div
+          style={{
+            width: 200,
+            flexShrink: 0,
+            height: "100%",
+            display: "flex",
+            flexDirection: "column",
+            backgroundColor: "#131313",
+            borderRight: "1px solid rgba(255, 255, 255, 0.08)",
+          }}
+        >
+          <div
+            style={{
+              height: 48,
+              padding: "0 14px",
+              display: "flex",
+              alignItems: "center",
+              flexShrink: 0,
+            }}
+          >
+            <span
+              style={{
+                fontSize: "var(--fs-section)",
+                fontWeight: 600,
+                color: "var(--text-1)",
+                whiteSpace: "nowrap",
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+              }}
+            >
+              {currentDomain.label}
+            </span>
+          </div>
+
+          <nav
+            aria-label={`${currentDomain.label} perspectives`}
+            style={{
+              flex: 1,
+              padding: "6px 8px",
+              display: "flex",
+              flexDirection: "column",
+              gap: 2,
+              overflowY: "auto",
+            }}
+          >
+            {currentDomain.perspectives.map((item) => {
+              const isActive = item.id === activePerspectiveId;
+              const isPlaceholder = item.status === "placeholder";
+              const icon = renderPerspectiveIcon(item);
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  aria-current={isActive ? "page" : undefined}
+                  className={`realm-sidebar-item${
+                    isActive ? " realm-sidebar-item--active" : ""
+                  }${isPlaceholder ? " realm-sidebar-item--placeholder" : ""}`}
+                  style={{
+                    justifyContent: "flex-start",
+                    padding: "7px 10px",
+                  }}
+                  onClick={() => onSelectPerspective(item.id)}
+                >
+                  {icon && (
+                    <span
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        flexShrink: 0,
+                      }}
+                    >
+                      {icon}
+                    </span>
+                  )}
+                  <span
+                    style={{
+                      minWidth: 0,
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    {item.label}
+                  </span>
+                  {isPlaceholder && (
+                    <span className="realm-sidebar-tbd">TBD</span>
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+        </div>
+      )}
     </aside>
   );
 }

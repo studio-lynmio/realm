@@ -2,10 +2,12 @@ import {
   Archive,
   ArrowSquareOut,
   ArrowsLeftRight,
+  Briefcase,
   CalendarBlank,
   CaretDown,
   CaretRight,
   Check,
+  Compass,
   CopySimple,
   CrosshairSimple,
   Cube,
@@ -13,15 +15,18 @@ import {
   DotsSixVertical,
   DotsThree,
   FileText,
+  FilmStrip,
   Flag,
   Folders,
   FunnelSimple,
   GearSix,
   GitBranch,
+  Graph,
   Hourglass,
   Kanban,
   Link,
   ListChecks,
+  Megaphone,
   MinusCircle,
   PencilSimple,
   Plus,
@@ -35,6 +40,7 @@ import {
   Trash,
   User,
   Warning,
+  Wrench,
   X,
 } from "@phosphor-icons/react";
 import type { ComponentType } from "react";
@@ -89,6 +95,16 @@ export const KIND_ICONS = {
   task: makeBoldIcon(ListChecks, 17),
   asset: makeBoldIcon(Cube, 17),
   context: makeBoldIcon(Folders, 17),
+} as const;
+
+export const DOMAIN_ICONS = {
+  opm: makeBoldIcon(Briefcase, 18),
+  discovery: makeBoldIcon(Compass, 18),
+  assets: makeBoldIcon(Cube, 18),
+  shots: makeBoldIcon(FilmStrip, 18),
+  gtm_ops: makeBoldIcon(Megaphone, 18),
+  engineering: makeBoldIcon(Wrench, 18),
+  ontology: makeBoldIcon(Graph, 18),
 } as const;
 
 export const IconAdd = makeBoldIcon(Plus, 14);

@@ -17,6 +17,11 @@ import {
   type TaskPriority,
 } from "../domain/types";
 import {
+  findPerspective,
+  getWorkDomain,
+  WORK_DOMAINS,
+} from "../domain/workbenchLenses";
+import {
   CreateEntityModal,
   type ParentTaskRef,
 } from "../features/CreateEntityModal";
@@ -58,6 +63,10 @@ export function WorkbenchPage({
   onChangeRole,
 }: WorkbenchPageProps) {
   const {
+    activeDomain,
+    activePerspectiveId,
+    selectDomain,
+    selectPerspective,
     activeKind,
     viewMode,
     setViewMode,
@@ -110,6 +119,10 @@ export function WorkbenchPage({
 
   const queryClient = useQueryClient();
 
+  const activeDomainSpec = getWorkDomain(activeDomain);
+  const activePerspective = findPerspective(activeDomain, activePerspectiveId);
+  const isPlaceholderPerspective = activePerspective?.status === "placeholder";
+
   const {
     queryKey,
     relationshipsQueryKey,
@@ -134,6 +147,7 @@ export function WorkbenchPage({
     client,
     auth,
     activeKind,
+    activePerspective,
     viewMode,
     focusedTaskId,
     groupBy,
@@ -246,10 +260,16 @@ export function WorkbenchPage({
       }}
     >
       <AppSidebar
-        activeKind={activeKind}
-        onSelectKind={(val) => {
+        domains={WORK_DOMAINS}
+        activeDomain={activeDomain}
+        activePerspectiveId={activePerspectiveId}
+        onSelectDomain={(domainId) => {
           setErrorMsg(null);
-          selectKind(val);
+          selectDomain(domainId);
+        }}
+        onSelectPerspective={(perspectiveId) => {
+          setErrorMsg(null);
+          selectPerspective(perspectiveId);
         }}
         role={auth.role}
         roleOptions={ROLE_OPTIONS}
@@ -269,140 +289,198 @@ export function WorkbenchPage({
           minWidth: 0,
           padding: "0 24px 24px",
           backgroundColor: "#0c0c0c",
+          ...(isPlaceholderPerspective
+            ? {
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+              }
+            : {}),
         }}
       >
-        <ViewTopBar
-          viewMode={viewMode}
-          viewOptions={viewOptions}
-          onChangeViewMode={setViewMode}
-          showTaskControls={activeKind === "task"}
-          showOutlinerControls={
-            activeKind === "task" && viewMode === "outliner"
-          }
-          groupBy={groupBy}
-          groupByOptions={GROUP_BY_OPTIONS}
-          onChangeGroupBy={(next) => setGroupBy(next as TaskGroupBy)}
-          subtasksDisplayMode={subtasksDisplayMode}
-          onChangeSubtasksDisplayMode={setSubtasksDisplayMode}
-          visibility={visibility}
-          visibilityOptions={[
-            { label: "Available", value: "available" },
-            { label: "Remaining", value: "remaining" },
-            { label: "All", value: "all" },
-          ]}
-          onChangeVisibility={(next) =>
-            setVisibility(next as TaskVisibilityFilter)
-          }
-          showClosed={showClosed}
-          onToggleShowClosed={() => setShowClosed((prev) => !prev)}
-          showArchived={showArchived}
-          onToggleShowArchived={() => setShowArchived((prev) => !prev)}
-          dimUnavailable={dimUnavailable}
-          onToggleDimUnavailable={toggleDimUnavailable}
-          newLabel={
-            activeKind === "task"
-              ? "Add Task"
-              : activeKind === "asset"
-                ? "Add Asset"
-                : "Add Context"
-          }
-          onClickNew={() => {
-            setCreateParentTask(null);
-            setCreateOpen(true);
-          }}
-        />
+        {isPlaceholderPerspective ? (
+          <div
+            style={{
+              maxWidth: 420,
+              width: "100%",
+              padding: "28px 24px",
+              borderRadius: 8,
+              backgroundColor: "#141414",
+              border: "1px solid rgba(255, 255, 255, 0.08)",
+              textAlign: "center",
+            }}
+          >
+            <div
+              style={{
+                fontSize: "var(--fs-meta)",
+                color: "var(--text-4)",
+                marginBottom: 6,
+              }}
+            >
+              {activeDomainSpec.label}
+            </div>
+            <div
+              style={{
+                fontSize: "var(--fs-section)",
+                fontWeight: 600,
+                color: "var(--text-1)",
+                marginBottom: 8,
+              }}
+            >
+              {activePerspective.label}
+            </div>
+            <div
+              style={{
+                fontSize: "var(--fs-pill)",
+                color: "var(--text-3)",
+                lineHeight: "20px",
+              }}
+            >
+              {activePerspective.placeholderNote ??
+                "Pending Ontology definition"}
+            </div>
+          </div>
+        ) : (
+          <>
+            <ViewTopBar
+              viewMode={viewMode}
+              viewOptions={viewOptions}
+              onChangeViewMode={setViewMode}
+              showTaskControls={activeKind === "task"}
+              showOutlinerControls={
+                activeKind === "task" && viewMode === "outliner"
+              }
+              groupBy={groupBy}
+              groupByOptions={GROUP_BY_OPTIONS}
+              onChangeGroupBy={(next) => setGroupBy(next as TaskGroupBy)}
+              subtasksDisplayMode={subtasksDisplayMode}
+              onChangeSubtasksDisplayMode={setSubtasksDisplayMode}
+              visibility={visibility}
+              visibilityOptions={[
+                { label: "Available", value: "available" },
+                { label: "Remaining", value: "remaining" },
+                { label: "All", value: "all" },
+              ]}
+              onChangeVisibility={(next) =>
+                setVisibility(next as TaskVisibilityFilter)
+              }
+              showClosed={showClosed}
+              onToggleShowClosed={() => setShowClosed((prev) => !prev)}
+              showArchived={showArchived}
+              onToggleShowArchived={() => setShowArchived((prev) => !prev)}
+              dimUnavailable={dimUnavailable}
+              onToggleDimUnavailable={toggleDimUnavailable}
+              newLabel={
+                activeKind === "task"
+                  ? "Add Task"
+                  : activeKind === "asset"
+                    ? "Add Asset"
+                    : "Add Context"
+              }
+              onClickNew={() => {
+                setCreateParentTask(null);
+                setCreateOpen(true);
+              }}
+            />
 
-        {activeKind === "task" && viewMode === "outliner" && focusedTaskId && (
-          <WorkbenchBreadcrumb
-            focusedTaskId={focusedTaskId}
-            taskBreadcrumbs={taskBreadcrumbs}
-            onSelectTaskId={setFocusedTaskId}
-            onOpenDetails={setSelectedEntityId}
-          />
+            {activeKind === "task" &&
+              viewMode === "outliner" &&
+              focusedTaskId && (
+                <WorkbenchBreadcrumb
+                  focusedTaskId={focusedTaskId}
+                  taskBreadcrumbs={taskBreadcrumbs}
+                  onSelectTaskId={setFocusedTaskId}
+                  onOpenDetails={setSelectedEntityId}
+                />
+              )}
+
+            {displayError && (
+              <Alert
+                type="error"
+                showIcon
+                closable
+                onClose={() => setErrorMsg(null)}
+                title={displayError}
+                style={{ marginBottom: 16 }}
+              />
+            )}
+
+            <WorkbenchContent
+              spinning={
+                isPending ||
+                (entities.length > 0 && isFetching) ||
+                (activeKind === "task" && isFetchingRels)
+              }
+              activeKind={activeKind}
+              viewMode={viewMode}
+              auth={auth}
+              groupBy={groupBy}
+              subtasksDisplayMode={subtasksDisplayMode}
+              dimUnavailable={dimUnavailable}
+              focusedTaskId={focusedTaskId}
+              showClosed={showClosed}
+              boardRevision={boardRevision}
+              taskTreeGroups={taskTreeGroups}
+              allTaskEntities={allTaskEntities}
+              relationships={relationships}
+              composerFields={composerFields}
+              onChangeComposerFields={updateComposerFields}
+              selectedTaskIds={selectedTaskIds}
+              onToggleSelectTask={handleToggleSelectTask}
+              onSelectEntityId={setSelectedEntityId}
+              onFocusTask={handleFocusTask}
+              onCopyLink={handleCopyEntityLink}
+              onCopyMarkdownLink={handleCopyMarkdownLink}
+              onCopyCode={handleCopyEntityCode}
+              onOpenInNewTab={handleOpenInNewTab}
+              onOpenInDrawer={handleOpenInDrawer}
+              onToggleArchive={handleToggleArchive}
+              onDeleteTask={handleDeleteEntity}
+              onRenameTask={(task, nextName) => {
+                updateEntityMutation.mutate({ entity: task, name: nextName });
+              }}
+              onCreateSubtask={handleQuickCreateSubtask}
+              onCreateTaskInGroup={handleQuickCreateTaskInGroup}
+              onTransitionStatus={(task, toStatus) => {
+                transitionMutation.mutate({ entity: task, toStatus });
+              }}
+              onChangePriority={(task, priority) => {
+                updateEntityMutation.mutate({
+                  entity: task,
+                  priority: priority as TaskPriority,
+                });
+              }}
+              onUpdateSchedule={(task, patch) => {
+                updateEntityMutation.mutate({
+                  entity: task,
+                  schedulePatch: patch,
+                });
+              }}
+              onMoveTask={handleMoveTask}
+              externalLinkRules={externalLinkRules}
+              onSaveExternalLinkRules={(nextRules) => {
+                setExternalLinkRules(nextRules);
+                saveExternalLinkRules(nextRules);
+              }}
+              onSaveTaskExternalLinks={async (task, nextLinks) => {
+                await client.setEntityExternalLinks(task.id, nextLinks, auth);
+                await queryClient.invalidateQueries({ queryKey: ["entities"] });
+              }}
+              gridRows={gridRows}
+              onCellUpdate={handleCellUpdate}
+              calendarItems={calendarItems}
+              calendarRevision={calendarRevision}
+              workCalendarConfig={workCalendarConfig}
+              onAddOverride={handleAddOverride}
+              onRemoveOverride={handleRemoveOverride}
+              onSelectCalendarItem={handleSelectCalendarItem}
+              onRescheduleCalendarItem={handleRescheduleCalendarItem}
+              kanbanColumns={kanbanColumns}
+              kanbanCards={kanbanCards}
+              onMoveCard={handleMoveCard}
+            />
+          </>
         )}
-
-        {displayError && (
-          <Alert
-            type="error"
-            showIcon
-            closable
-            onClose={() => setErrorMsg(null)}
-            title={displayError}
-            style={{ marginBottom: 16 }}
-          />
-        )}
-
-        <WorkbenchContent
-          spinning={
-            isPending ||
-            (entities.length > 0 && isFetching) ||
-            (activeKind === "task" && isFetchingRels)
-          }
-          activeKind={activeKind}
-          viewMode={viewMode}
-          auth={auth}
-          groupBy={groupBy}
-          subtasksDisplayMode={subtasksDisplayMode}
-          dimUnavailable={dimUnavailable}
-          focusedTaskId={focusedTaskId}
-          showClosed={showClosed}
-          boardRevision={boardRevision}
-          taskTreeGroups={taskTreeGroups}
-          allTaskEntities={allTaskEntities}
-          relationships={relationships}
-          composerFields={composerFields}
-          onChangeComposerFields={updateComposerFields}
-          selectedTaskIds={selectedTaskIds}
-          onToggleSelectTask={handleToggleSelectTask}
-          onSelectEntityId={setSelectedEntityId}
-          onFocusTask={handleFocusTask}
-          onCopyLink={handleCopyEntityLink}
-          onCopyMarkdownLink={handleCopyMarkdownLink}
-          onCopyCode={handleCopyEntityCode}
-          onOpenInNewTab={handleOpenInNewTab}
-          onOpenInDrawer={handleOpenInDrawer}
-          onToggleArchive={handleToggleArchive}
-          onDeleteTask={handleDeleteEntity}
-          onRenameTask={(task, nextName) => {
-            updateEntityMutation.mutate({ entity: task, name: nextName });
-          }}
-          onCreateSubtask={handleQuickCreateSubtask}
-          onCreateTaskInGroup={handleQuickCreateTaskInGroup}
-          onTransitionStatus={(task, toStatus) => {
-            transitionMutation.mutate({ entity: task, toStatus });
-          }}
-          onChangePriority={(task, priority) => {
-            updateEntityMutation.mutate({
-              entity: task,
-              priority: priority as TaskPriority,
-            });
-          }}
-          onUpdateSchedule={(task, patch) => {
-            updateEntityMutation.mutate({ entity: task, schedulePatch: patch });
-          }}
-          onMoveTask={handleMoveTask}
-          externalLinkRules={externalLinkRules}
-          onSaveExternalLinkRules={(nextRules) => {
-            setExternalLinkRules(nextRules);
-            saveExternalLinkRules(nextRules);
-          }}
-          onSaveTaskExternalLinks={async (task, nextLinks) => {
-            await client.setEntityExternalLinks(task.id, nextLinks, auth);
-            await queryClient.invalidateQueries({ queryKey: ["entities"] });
-          }}
-          gridRows={gridRows}
-          onCellUpdate={handleCellUpdate}
-          calendarItems={calendarItems}
-          calendarRevision={calendarRevision}
-          workCalendarConfig={workCalendarConfig}
-          onAddOverride={handleAddOverride}
-          onRemoveOverride={handleRemoveOverride}
-          onSelectCalendarItem={handleSelectCalendarItem}
-          onRescheduleCalendarItem={handleRescheduleCalendarItem}
-          kanbanColumns={kanbanColumns}
-          kanbanCards={kanbanCards}
-          onMoveCard={handleMoveCard}
-        />
       </main>
 
       <EntityDetailView

@@ -37,19 +37,19 @@ export function StatusTag({ status }: StatusTagProps) {
       style={{
         display: "inline-flex",
         alignItems: "center",
-        gap: 7,
-        height: 28,
-        padding: "0 11px",
+        gap: 5,
+        height: 24,
+        padding: "0 8px 0 6px",
         borderRadius: 4,
-        fontSize: "var(--fs-control)",
+        fontSize: "var(--fs-pill)",
         fontWeight: 600,
-        lineHeight: "28px",
+        lineHeight: "24px",
         whiteSpace: "nowrap",
         backgroundColor: palette.bg,
         color: palette.fg,
       }}
     >
-      <StatusIcon status={status} size={18} color="currentColor" />
+      <StatusIcon status={status} size={15} color="currentColor" />
       <span>{label}</span>
     </span>
   );

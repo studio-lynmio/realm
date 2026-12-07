@@ -25,7 +25,9 @@ describe("Realm Workbench ClickUp-style Outliner + Detail View", () => {
       />,
     );
 
-    expect(await screen.findByText("Realm")).toBeInTheDocument();
+    expect(
+      await screen.findByRole("button", { name: "Collapse sidebar" }),
+    ).toBeInTheDocument();
     expect(await screen.findByTestId("svar-grid-view")).toBeInTheDocument();
 
     // Switch to Tasks via sidebar -> defaults to Outliner

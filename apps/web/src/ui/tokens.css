@@ -208,6 +208,65 @@
   color: var(--text-1);
 }
 
+.realm-sidebar-item--placeholder {
+  color: var(--text-4);
+}
+
+.realm-sidebar-item--placeholder:hover {
+  background-color: rgba(255, 255, 255, 0.03);
+  color: var(--text-3);
+}
+
+.realm-sidebar-tbd {
+  margin-left: auto;
+  padding: 0 5px;
+  border-radius: 3px;
+  background-color: rgba(255, 255, 255, 0.05);
+  color: var(--text-4);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 17px;
+  flex-shrink: 0;
+}
+
+.realm-rail-btn {
+  position: relative;
+  width: 38px;
+  height: 36px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-3);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition:
+    background-color 0.12s ease,
+    color 0.12s ease;
+}
+
+.realm-rail-btn:hover {
+  background-color: rgba(255, 255, 255, 0.06);
+  color: var(--text-1);
+}
+
+.realm-rail-btn--active {
+  background-color: rgba(255, 239, 117, 0.1);
+  color: var(--text-1);
+}
+
+.realm-rail-btn--active::before {
+  content: "";
+  position: absolute;
+  left: -9px;
+  top: 7px;
+  bottom: 7px;
+  width: 2px;
+  border-radius: 1px;
+  background-color: var(--accent-yellow);
+}
+
 .realm-add-task-btn {
   border: none;
   background: transparent;
