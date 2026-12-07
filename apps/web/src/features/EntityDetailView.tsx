@@ -1795,7 +1795,7 @@ export function EntityDetailView({
                 </div>
               )}
 
-              {addingRootSubtask && onCreateSubtask && (
+              {!hasSubtasks && addingRootSubtask && onCreateSubtask && (
                 <div style={{ marginBottom: 8 }}>
                   <InlineTaskComposer
                     keepOpenOnSubmit
@@ -1803,7 +1803,7 @@ export function EntityDetailView({
                     fieldOptions={composerFieldOptions}
                     onChangeVisibleFields={onChangeComposerFields}
                     {...(taskTypeOptions ? { taskTypeOptions } : {})}
-                    placeholder={`Add subtask under ${entity.code} (Enter to save, Esc to cancel)`}
+                    placeholder="Add subtask... (Enter to save, Esc to cancel)"
                     onSubmit={async (draft) => {
                       await onCreateSubtask(entity, draft.title, draft);
                     }}
@@ -1903,6 +1903,39 @@ export function EntityDetailView({
                     </div>
                   );
                 })()}
+
+              {hasSubtasks && onCreateSubtask && (
+                <div style={{ marginTop: 4 }}>
+                  {addingRootSubtask ? (
+                    <InlineTaskComposer
+                      keepOpenOnSubmit
+                      visibleFields={composerVisibleFields}
+                      fieldOptions={composerFieldOptions}
+                      onChangeVisibleFields={onChangeComposerFields}
+                      {...(taskTypeOptions ? { taskTypeOptions } : {})}
+                      placeholder="Add subtask... (Enter to save, Esc to cancel)"
+                      onSubmit={async (draft) => {
+                        await onCreateSubtask(entity, draft.title, draft);
+                      }}
+                      onCancel={() => {
+                        setAddingRootSubtask(false);
+                      }}
+                    />
+                  ) : (
+                    <button
+                      type="button"
+                      className="realm-add-task-btn"
+                      style={{ padding: "7px 0" }}
+                      onClick={() => {
+                        setAddingRootSubtask(true);
+                      }}
+                    >
+                      <IconAdd size={13} />
+                      <span>Add subtask</span>
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
           )}
       </div>
