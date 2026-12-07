@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Alert, App as AntdApp, Input } from "antd";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { AuthSessionContext, RealmDataClient } from "../domain/client";
 import {
   type ExternalLinkRule,
@@ -9,7 +9,7 @@ import {
 } from "../domain/externalLinks";
 import type { TaskVisibilityFilter } from "../domain/taskAvailability";
 import { QUICK_TASK_FIELD_REGISTRY } from "../domain/taskFieldConfig";
-import type { TaskGroupBy } from "../domain/taskTree";
+import { getContextBreadcrumbs, type TaskGroupBy } from "../domain/taskTree";
 import {
   type RoleTier,
   TASK_TYPES,
@@ -39,6 +39,10 @@ import {
   type SidebarRoleOption,
   type SidebarTreeSection,
 } from "../ui/AppSidebar";
+import {
+  CommandPalette,
+  type CommandPaletteQuickAction,
+} from "../ui/CommandPalette";
 import {
   IconAdd,
   IconArchive,
@@ -111,6 +115,7 @@ export function WorkbenchPage({
 
   const { modal, message } = AntdApp.useApp();
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [commandOpen, setCommandOpen] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   const [createKindOverride, setCreateKindOverride] = useState<
     "task" | "asset" | "context" | null
@@ -408,6 +413,125 @@ export function WorkbenchPage({
   const resolvedSelectedEntity =
     selectedEntity ??
     (selectedEntityId ? (contextById.get(selectedEntityId) ?? null) : null);
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setCommandOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, []);
+
+  const commandContexts = useMemo(() => {
+    const activeContexts = Array.from(contextById.values()).filter(
+      (ctx) => !ctx.deletedAt && !ctx.archivedAt,
+    );
+    return activeContexts.map((ctx) => ({
+      id: ctx.id,
+      label: ctx.name,
+      path: getContextBreadcrumbs(ctx.id, activeContexts, relationships)
+        .map((c) => c.name)
+        .join(" / "),
+    }));
+  }, [contextById, relationships]);
+
+  const commandTasks = useMemo(
+    () =>
+      allTaskEntities.map((t) => ({
+        id: t.id,
+        code: t.code,
+        name: t.name,
+        status: t.status,
+      })),
+    [allTaskEntities],
+  );
+
+  const commandQuickActions = useMemo<CommandPaletteQuickAction[]>(
+    () => [
+      {
+        id: "all-tasks",
+        label: "All Tasks",
+        onSelect: () => {
+          const targetDomain = activeDomain === "shots" ? "shots" : "opm";
+          selectPerspective(
+            targetDomain === "shots" ? "shots_all_tasks" : "opm_all_tasks",
+            targetDomain,
+          );
+        },
+      },
+      {
+        id: "no-context",
+        label: "No Context",
+        onSelect: () => {
+          const targetDomain = activeDomain === "shots" ? "shots" : "opm";
+          selectPerspective(
+            targetDomain === "shots" ? "shots_no_context" : "opm_no_context",
+            targetDomain,
+          );
+        },
+      },
+      {
+        id: "manage-contexts",
+        label: "Manage Contexts",
+        onSelect: () => openContextsOutliner(),
+      },
+      {
+        id: "new-task",
+        label: "New Task",
+        onSelect: () => {
+          setCreateKindOverride("task");
+          setCreateParentContextId(selectedContextId);
+          setCreateParentTask(null);
+          setCreateOpen(true);
+        },
+      },
+      {
+        id: "new-context",
+        label: "New Context",
+        onSelect: () => {
+          setCreateKindOverride("context");
+          setCreateParentContextId(null);
+          setCreateParentTask(null);
+          setCreateOpen(true);
+        },
+      },
+      {
+        id: "view-outliner",
+        label: "Switch to Outliner",
+        onSelect: () => {
+          setActiveKind("task");
+          setViewMode("outliner");
+        },
+      },
+      {
+        id: "view-calendar",
+        label: "Switch to Calendar",
+        onSelect: () => {
+          setActiveKind("task");
+          setViewMode("calendar");
+        },
+      },
+      {
+        id: "view-kanban",
+        label: "Switch to Kanban",
+        onSelect: () => {
+          setActiveKind("task");
+          setViewMode("kanban");
+        },
+      },
+    ],
+    [
+      activeDomain,
+      openContextsOutliner,
+      selectPerspective,
+      selectedContextId,
+      setActiveKind,
+      setViewMode,
+    ],
+  );
 
   const effectivePerspectiveId =
     ((activeDomain === "opm" || activeDomain === "shots") &&
@@ -777,6 +901,16 @@ export function WorkbenchPage({
             onClearSelection={() => setSelectedTaskIds(new Set())}
           />
         )}
+
+      <CommandPalette
+        open={commandOpen}
+        onOpenChange={setCommandOpen}
+        contexts={commandContexts}
+        tasks={commandTasks}
+        quickActions={commandQuickActions}
+        onSelectContext={(contextId) => selectContext(contextId)}
+        onSelectTask={(taskId) => setSelectedEntityId(taskId)}
+      />
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { TaskVisibilityFilter } from "../../domain/taskAvailability";
 import {
   loadQuickTaskFields,
@@ -197,6 +197,31 @@ export function useWorkbenchUrlState() {
   const [detailMode, setDetailMode] = useState<DetailContainerMode>(() =>
     readStoredDetailMode(),
   );
+  const isPoppingRef = useRef(false);
+  const prevNavKeyRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (typeof window === "undefined") {
+      return;
+    }
+    const handlePopState = () => {
+      isPoppingRef.current = true;
+      const next = readInitialUrlState();
+      setActiveDomain(next.domain);
+      setActivePerspectiveId(next.perspective);
+      setSelectedContextId(next.context);
+      setActiveKind(next.kind);
+      setViewMode(next.view);
+      setFocusedTaskId(next.focus);
+      setSelectedEntityId(next.detail);
+      setGroupBy(next.groupBy);
+      setVisibility(next.visibility);
+      setShowClosed(next.showClosed);
+      setShowArchived(next.showArchived);
+    };
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, []);
 
   useEffect(() => {
     if (typeof window === "undefined") {
@@ -242,11 +267,43 @@ export function useWorkbenchUrlState() {
     } else {
       url.searchParams.delete("detail");
     }
-    window.history.replaceState(
-      null,
-      "",
-      `${url.pathname}${url.search}${url.hash}`,
-    );
+
+    const nextUrl = `${url.pathname}${url.search}${url.hash}`;
+    const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    const navKey = JSON.stringify([
+      activeDomain,
+      activePerspectiveId,
+      selectedContextId,
+      activeKind,
+      viewMode,
+      focusedTaskId,
+      selectedEntityId,
+    ]);
+
+    if (isPoppingRef.current) {
+      isPoppingRef.current = false;
+      prevNavKeyRef.current = navKey;
+      return;
+    }
+
+    if (prevNavKeyRef.current === null) {
+      prevNavKeyRef.current = navKey;
+      if (nextUrl !== currentUrl) {
+        window.history.replaceState(null, "", nextUrl);
+      }
+      return;
+    }
+
+    const navChanged = navKey !== prevNavKeyRef.current;
+    prevNavKeyRef.current = navKey;
+
+    if (nextUrl !== currentUrl) {
+      if (navChanged) {
+        window.history.pushState(null, "", nextUrl);
+      } else {
+        window.history.replaceState(null, "", nextUrl);
+      }
+    }
   }, [
     activeDomain,
     activePerspectiveId,
@@ -342,9 +399,13 @@ export function useWorkbenchUrlState() {
   );
 
   const selectPerspective = useCallback(
-    (perspectiveId: string) => {
+    (perspectiveId: string, domainOverride?: WorkDomainId) => {
+      const targetDomain = domainOverride ?? activeDomain;
+      if (domainOverride) {
+        setActiveDomain(domainOverride);
+      }
       setActivePerspectiveId(perspectiveId);
-      applyPerspectiveTarget(activeDomain, perspectiveId);
+      applyPerspectiveTarget(targetDomain, perspectiveId);
     },
     [activeDomain, applyPerspectiveTarget],
   );
