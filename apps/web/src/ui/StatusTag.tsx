@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode } from "react";
-import { PriorityFlagIcon } from "./icons";
+import { FIELD_ICONS, PriorityFlagIcon } from "./icons";
 import { StatusGlyph } from "./status-glyph";
 import {
   formatPriorityLabel,
@@ -84,10 +84,33 @@ export function KindBadge({ kind }: KindBadgeProps) {
 
 export interface PriorityTagProps {
   priority: string;
+  showEmptyLabel?: boolean;
 }
 
-export function PriorityTag({ priority }: PriorityTagProps) {
+export function PriorityTag({
+  priority,
+  showEmptyLabel = false,
+}: PriorityTagProps) {
   const normalized = priority.toLowerCase();
+  if (normalized === "none") {
+    return (
+      <span
+        style={{
+          display: "inline-flex",
+          alignItems: "center",
+          gap: 6,
+          fontSize: "var(--fs-control)",
+          fontWeight: 500,
+          color: "var(--text-3)",
+          whiteSpace: "nowrap",
+        }}
+        title={formatPriorityLabel(priority)}
+      >
+        <FIELD_ICONS.priority size={15} color="var(--text-5)" />
+        {showEmptyLabel && <span>{formatPriorityLabel(priority)}</span>}
+      </span>
+    );
+  }
   const flagColor = PRIORITY_FLAG_COLORS[normalized] ?? "#71717a";
   const textColor = normalized === "low" ? "var(--text-3)" : "var(--text-2)";
   return (

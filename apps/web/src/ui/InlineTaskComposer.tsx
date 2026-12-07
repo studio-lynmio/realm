@@ -49,7 +49,7 @@ export interface InlineTaskComposerProps {
   onCancel: () => void;
 }
 
-const PRIORITY_VALUES = ["urgent", "high", "medium", "low"] as const;
+const PRIORITY_VALUES = ["urgent", "high", "medium", "low", "none"] as const;
 
 const TASK_KIND_OPTIONS: ReadonlyArray<{
   value: InlineTaskKind;
@@ -96,7 +96,7 @@ export function InlineTaskComposer({
   onChangeVisibleFields,
   taskTypeOptions = ["animation", "modeling", "rigging", "fx", "lighting"],
   defaultTaskType = "animation",
-  defaultPriority = "medium",
+  defaultPriority = "none",
   placeholder = "Task name... (Enter to save, Esc to cancel)",
   keepOpenOnSubmit = false,
   onSubmit,
@@ -409,10 +409,14 @@ export function InlineTaskComposer({
                         gap: 8,
                       }}
                     >
-                      <PriorityFlagIcon
-                        size={13}
-                        color={PRIORITY_FLAG_COLORS[p] ?? "#71717a"}
-                      />
+                      {p === "none" ? (
+                        <FIELD_ICONS.priority size={13} color="var(--text-5)" />
+                      ) : (
+                        <PriorityFlagIcon
+                          size={13}
+                          color={PRIORITY_FLAG_COLORS[p] ?? "#71717a"}
+                        />
+                      )}
                       <span>{formatPriorityLabel(p)}</span>
                     </span>
                   ),
@@ -421,10 +425,14 @@ export function InlineTaskComposer({
               }}
             >
               <button type="button" style={slotBtnBase}>
-                <PriorityFlagIcon
-                  size={13}
-                  color={PRIORITY_FLAG_COLORS[priority] ?? "#71717a"}
-                />
+                {priority === "none" ? (
+                  <FIELD_ICONS.priority size={13} color="var(--text-5)" />
+                ) : (
+                  <PriorityFlagIcon
+                    size={13}
+                    color={PRIORITY_FLAG_COLORS[priority] ?? "#71717a"}
+                  />
+                )}
                 <span>{formatPriorityLabel(priority)}</span>
               </button>
             </Dropdown>

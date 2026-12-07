@@ -162,6 +162,7 @@ export const PRIORITY_LABELS: Record<string, string> = {
   high: "High",
   medium: "Medium",
   low: "Low",
+  none: "No Priority",
 };
 
 export function formatPriorityLabel(priority: string): string {
@@ -170,6 +171,7 @@ export function formatPriorityLabel(priority: string): string {
 }
 
 export const PRIORITY_COLOR_MAP: Record<string, string> = {
+  none: "default",
   low: "default",
   medium: "blue",
   high: "orange",
@@ -181,6 +183,7 @@ export const PRIORITY_FLAG_COLORS: Record<string, string> = {
   high: "#f59e0b",
   medium: "#38bdf8",
   low: "#71717a",
+  none: "#52525b",
 };
 
 export const STATUS_ICON_COLORS: Record<string, string> = {

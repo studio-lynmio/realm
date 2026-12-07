@@ -627,11 +627,15 @@ export function EntityDetailView({
             <span
               style={{ display: "inline-flex", alignItems: "center", gap: 8 }}
             >
-              <Flag
-                size={13}
-                weight="fill"
-                color={PRIORITY_FLAG_COLORS[p] ?? "#71717a"}
-              />
+              {p === "none" ? (
+                <FIELD_ICONS.priority size={13} color="var(--text-5)" />
+              ) : (
+                <Flag
+                  size={13}
+                  weight="fill"
+                  color={PRIORITY_FLAG_COLORS[p] ?? "#71717a"}
+                />
+              )}
               <span>{formatPriorityLabel(p)}</span>
             </span>
             {isCurrent && (

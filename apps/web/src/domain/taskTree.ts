@@ -212,7 +212,7 @@ export function getSubtreeForTask(
   return buildNodeRecursive(taskId, 0, graph, new Set());
 }
 
-const PRIORITY_ORDER: readonly TaskPriority[] = [...TASK_PRIORITIES].reverse();
+const PRIORITY_ORDER: readonly TaskPriority[] = TASK_PRIORITIES;
 
 export function groupTaskTreeNodes(
   nodes: readonly TaskTreeNode[],
@@ -261,7 +261,7 @@ export function groupTaskTreeNodes(
   }
   return PRIORITY_ORDER.map((priority) => ({
     key: priority,
-    label: priority.toUpperCase(),
+    label: priority === "none" ? "No Priority" : priority.toUpperCase(),
     nodes: buckets.get(priority) ?? [],
   })).filter((group) => group.nodes.length > 0);
 }

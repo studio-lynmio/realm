@@ -72,7 +72,7 @@ import { AppSidebar, type SidebarRoleOption } from "../ui/AppSidebar";
 import { type CalendarScheduleItem, CalendarView } from "../ui/CalendarView";
 import { type GridColumnDef, GridView } from "../ui/GridView";
 import type { InlineTaskDraft } from "../ui/InlineTaskComposer";
-import { IconPopOut, KIND_ICONS } from "../ui/icons";
+import { FIELD_ICONS, IconPopOut, KIND_ICONS } from "../ui/icons";
 import {
   type KanbanCardItem,
   type KanbanColumnDef,
@@ -119,8 +119,10 @@ function priorityToKanbanRank(priority: string): number {
       return 2;
     case "medium":
       return 3;
-    default:
+    case "low":
       return 4;
+    default:
+      return 5;
   }
 }
 
@@ -913,7 +915,7 @@ export function WorkbenchPage({
             priority:
               groupBy === "priority"
                 ? (groupKey as TaskPriority)
-                : ((draft?.priority as TaskPriority) ?? "medium"),
+                : ((draft?.priority as TaskPriority) ?? "none"),
             deferUntil: draft?.deferUntil ?? null,
             plannedAt: draft?.plannedAt ?? null,
             dueAt: draft?.dueAt ?? null,
@@ -1556,11 +1558,15 @@ export function WorkbenchPage({
                         gap: 8,
                       }}
                     >
-                      <Flag
-                        size={13}
-                        weight="fill"
-                        color={PRIORITY_FLAG_COLORS[p] ?? "#71717a"}
-                      />
+                      {p === "none" ? (
+                        <FIELD_ICONS.priority size={13} color="var(--text-5)" />
+                      ) : (
+                        <Flag
+                          size={13}
+                          weight="fill"
+                          color={PRIORITY_FLAG_COLORS[p] ?? "#71717a"}
+                        />
+                      )}
                       <span>{formatPriorityLabel(p)}</span>
                     </span>
                   ),

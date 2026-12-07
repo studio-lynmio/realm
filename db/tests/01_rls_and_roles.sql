@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(23);
+SELECT plan(25);
 
 -- Seed test entities as superuser (realm)
 INSERT INTO omc_core.entities (id, entity_kind, code, name, status, created_by)
@@ -246,6 +246,21 @@ SELECT is(
      AND payload->>'to_status' = 'paused'),
   1,
   'prov_activities records status_transition to paused'
+);
+
+SELECT is(
+  (SELECT (api.create_task('TSK-PRIO-DEFAULT', 'Default Priority Task', 'animation')).priority),
+  'none',
+  'create_task defaults priority to none when omitted'
+);
+
+SELECT is(
+  (SELECT (api.update_task(
+    p_id => (SELECT id FROM api.v1_tasks WHERE code = 'TSK-OMNI-1'),
+    p_priority => 'none'
+  )).priority),
+  'none',
+  'update_task can set priority back to none'
 );
 
 RESET ROLE;

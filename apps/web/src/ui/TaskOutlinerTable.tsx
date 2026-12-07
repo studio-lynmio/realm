@@ -157,7 +157,7 @@ interface TaskPlacement<TTask extends OutlinerTaskItem> {
   lastChildOrder: number | null;
 }
 
-const PRIORITY_OPTIONS = ["urgent", "high", "medium", "low"] as const;
+const PRIORITY_OPTIONS = ["urgent", "high", "medium", "low", "none"] as const;
 
 function computeDropSortOrder(
   prevOrder: number | null,
@@ -247,6 +247,7 @@ function OutlinerRow<TTask extends OutlinerTaskItem>({
   composerFieldOptions,
   onChangeComposerFields,
   taskTypeOptions,
+  gutterWidth,
   contextMenu,
   contextTopActions,
   onMouseEnter,
@@ -263,6 +264,7 @@ function OutlinerRow<TTask extends OutlinerTaskItem>({
   composerFieldOptions: ReadonlyArray<{ key: string; label: string }>;
   onChangeComposerFields?: ((keys: string[]) => void) | undefined;
   taskTypeOptions?: readonly string[] | undefined;
+  gutterWidth: number;
   contextMenu: MenuProps;
   contextTopActions: ReadonlyArray<{
     key: string;
@@ -357,33 +359,43 @@ function OutlinerRow<TTask extends OutlinerTaskItem>({
           })}
         </tr>
       </Dropdown>
-      {addingUnderId === task.id && (
-        <tr
-          style={{
-            borderBottom: "1px solid rgba(255, 255, 255, 0.06)",
-            backgroundColor: REALM_PALETTE.bgBase,
-          }}
-        >
-          <td
-            colSpan={3}
-            style={{
-              padding: compact ? "4px 6px" : "6px 10px",
-              paddingLeft: (row.depth + 1) * indentPx + 36,
-            }}
-          >
-            <InlineTaskComposer
-              keepOpenOnSubmit
-              visibleFields={composerVisibleFields}
-              fieldOptions={composerFieldOptions}
-              onChangeVisibleFields={onChangeComposerFields}
-              {...(taskTypeOptions ? { taskTypeOptions } : {})}
-              placeholder={`Add subtask under ${task.code} (Enter to save, Esc to cancel)`}
-              onSubmit={(draft) => onSubmitQuickSubtask(task, draft)}
-              onCancel={onCancelQuickSubtask}
-            />
-          </td>
-        </tr>
-      )}
+      {addingUnderId === task.id &&
+        (() => {
+          const childGlyphX =
+            (compact ? 4 : 8) +
+            gutterWidth +
+            (row.depth + 1) * indentPx +
+            22 +
+            (compact ? 6 : 8);
+          const subtaskComposerPadLeft = Math.max(0, childGlyphX - 11);
+          return (
+            <tr
+              style={{
+                borderBottom: "1px solid rgba(255, 255, 255, 0.06)",
+                backgroundColor: REALM_PALETTE.bgBase,
+              }}
+            >
+              <td
+                colSpan={3}
+                style={{
+                  padding: compact ? "4px 6px" : "6px 10px",
+                  paddingLeft: subtaskComposerPadLeft,
+                }}
+              >
+                <InlineTaskComposer
+                  keepOpenOnSubmit
+                  visibleFields={composerVisibleFields}
+                  fieldOptions={composerFieldOptions}
+                  onChangeVisibleFields={onChangeComposerFields}
+                  {...(taskTypeOptions ? { taskTypeOptions } : {})}
+                  placeholder="Add subtask... (Enter to save, Esc to cancel)"
+                  onSubmit={(draft) => onSubmitQuickSubtask(task, draft)}
+                  onCancel={onCancelQuickSubtask}
+                />
+              </td>
+            </tr>
+          );
+        })()}
     </Fragment>
   );
 }
@@ -471,7 +483,7 @@ function OutlinerGroupHeader<TTask extends OutlinerTaskItem>({
         {groupByMode === "status" ? (
           <StatusTag status={group.key} />
         ) : groupByMode === "priority" ? (
-          <PriorityTag priority={group.key} />
+          <PriorityTag priority={group.key} showEmptyLabel />
         ) : (
           <Tag color={pillColor} style={{ margin: 0 }}>
             {groupLabel}
@@ -806,11 +818,15 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
                     gap: 8,
                   }}
                 >
-                  <Flag
-                    size={13}
-                    weight="fill"
-                    color={PRIORITY_FLAG_COLORS[p] ?? "#71717a"}
-                  />
+                  {p === "none" ? (
+                    <FIELD_ICONS.priority size={13} color="var(--text-5)" />
+                  ) : (
+                    <Flag
+                      size={13}
+                      weight="fill"
+                      color={PRIORITY_FLAG_COLORS[p] ?? "#71717a"}
+                    />
+                  )}
                   <span>{formatPriorityLabel(p)}</span>
                 </span>
                 {p === task.priority && (
@@ -1321,11 +1337,18 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
                           gap: 8,
                         }}
                       >
-                        <Flag
-                          size={13}
-                          weight="fill"
-                          color={PRIORITY_FLAG_COLORS[p] ?? "#71717a"}
-                        />
+                        {p === "none" ? (
+                          <FIELD_ICONS.priority
+                            size={13}
+                            color="var(--text-5)"
+                          />
+                        ) : (
+                          <Flag
+                            size={13}
+                            weight="fill"
+                            color={PRIORITY_FLAG_COLORS[p] ?? "#71717a"}
+                          />
+                        )}
                         <span>{formatPriorityLabel(p)}</span>
                       </span>
                       {p === task.priority && (
@@ -1422,6 +1445,7 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
               composerFieldOptions={composerFieldOptions}
               onChangeComposerFields={onChangeComposerFields}
               taskTypeOptions={taskTypeOptions}
+              gutterWidth={dndEnabled || onToggleSelectTask ? 44 : 0}
               contextMenu={buildTaskMenu(row)}
               contextTopActions={[
                 ...(onCopyLink
@@ -1927,7 +1951,7 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
                             groupByMode === "status" ? group.key : "todo"
                           }
                           defaultPriority={
-                            groupByMode === "priority" ? group.key : "medium"
+                            groupByMode === "priority" ? group.key : "none"
                           }
                           visibleFields={composerVisibleFields}
                           fieldOptions={composerFieldOptions}

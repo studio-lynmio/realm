@@ -190,7 +190,7 @@ CREATE OR REPLACE FUNCTION api.create_task(
   p_code text,
   p_name text,
   p_task_type text,
-  p_priority text DEFAULT 'medium',
+  p_priority text DEFAULT 'none',
   p_assignee_id uuid DEFAULT NULL,
   p_context_id uuid DEFAULT NULL,
   p_start_at timestamptz DEFAULT NULL,
@@ -255,7 +255,7 @@ BEGIN
     start_at, due_at, estimated_hours, frame_range, defer_until, planned_at, task_kind
   )
   VALUES (
-    v_id, 'task', p_task_type, COALESCE(p_priority, 'medium'),
+    v_id, 'task', p_task_type, COALESCE(p_priority, 'none'),
     p_assignee_id, p_context_id, p_start_at, p_due_at, p_estimated_hours, p_frame_range,
     p_defer_until, p_planned_at, COALESCE(p_task_kind, 'task')
   );

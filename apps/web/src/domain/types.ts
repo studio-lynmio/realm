@@ -102,13 +102,14 @@ export const TASK_TYPES: readonly TaskType[] = [
   "distribution",
 ] as const;
 
-export type TaskPriority = "low" | "medium" | "high" | "urgent";
+export type TaskPriority = "urgent" | "high" | "medium" | "low" | "none";
 
 export const TASK_PRIORITIES: readonly TaskPriority[] = [
-  "low",
-  "medium",
-  "high",
   "urgent",
+  "high",
+  "medium",
+  "low",
+  "none",
 ] as const;
 
 export type ContextType =
