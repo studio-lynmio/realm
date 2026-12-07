@@ -1140,141 +1140,144 @@ export function EntityDetailView({
           />
         </div>
 
-        {entity.entityKind === "task" && (
-          <div
-            style={{
-              borderTop: `1px solid ${REALM_PALETTE.border}`,
-              paddingTop: 12,
-            }}
-          >
+        {entity.entityKind === "task" &&
+          (hasSubtasks || addingRootSubtask || onCreateSubtask) && (
             <div
               style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                marginBottom: 8,
+                borderTop: `1px solid ${REALM_PALETTE.border}`,
+                paddingTop: 12,
               }}
             >
-              <Typography.Text
-                strong
-                style={{
-                  fontSize: "var(--fs-section)",
-                  fontWeight: 600,
-                  color: "var(--text-1)",
-                }}
-              >
-                {subtasksHeading}
-              </Typography.Text>
-              {hasSubtasks && onCreateSubtask && (
-                <Tooltip title="Add subtask" placement="top">
-                  <button
-                    type="button"
-                    aria-label="Add subtask"
-                    className="realm-subtle-icon-btn"
-                    onClick={() => {
-                      setAddingRootSubtask(true);
-                      setRootSubtaskTitle("");
+              {(hasSubtasks || addingRootSubtask) && (
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    marginBottom: 8,
+                  }}
+                >
+                  <Typography.Text
+                    strong
+                    style={{
+                      fontSize: "var(--fs-section)",
+                      fontWeight: 600,
+                      color: "var(--text-1)",
                     }}
                   >
-                    <IconAdd size={14} />
-                  </button>
-                </Tooltip>
+                    {subtasksHeading}
+                  </Typography.Text>
+                  {hasSubtasks && onCreateSubtask && (
+                    <Tooltip title="Add subtask" placement="top">
+                      <button
+                        type="button"
+                        aria-label="Add subtask"
+                        className="realm-subtle-icon-btn"
+                        onClick={() => {
+                          setAddingRootSubtask(true);
+                          setRootSubtaskTitle("");
+                        }}
+                      >
+                        <IconAdd size={14} />
+                      </button>
+                    </Tooltip>
+                  )}
+                </div>
               )}
-            </div>
 
-            {addingRootSubtask && (
-              <div style={{ marginBottom: 8 }}>
-                <Input
-                  size="small"
-                  autoFocus
-                  disabled={submittingRootSubtask}
-                  placeholder={`Add subtask under ${entity.code} (Enter to create, Esc to cancel)`}
-                  value={rootSubtaskTitle}
-                  onChange={(e) => setRootSubtaskTitle(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      void submitRootSubtask();
-                    } else if (e.key === "Escape") {
-                      setAddingRootSubtask(false);
-                      setRootSubtaskTitle("");
+              {addingRootSubtask && (
+                <div style={{ marginBottom: 8 }}>
+                  <Input
+                    size="small"
+                    autoFocus
+                    disabled={submittingRootSubtask}
+                    placeholder={`Add subtask under ${entity.code} (Enter to create, Esc to cancel)`}
+                    value={rootSubtaskTitle}
+                    onChange={(e) => setRootSubtaskTitle(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        void submitRootSubtask();
+                      } else if (e.key === "Escape") {
+                        setAddingRootSubtask(false);
+                        setRootSubtaskTitle("");
+                      }
+                    }}
+                  />
+                </div>
+              )}
+
+              {!hasSubtasks && !addingRootSubtask && onCreateSubtask && (
+                <button
+                  type="button"
+                  className="realm-add-task-btn"
+                  onClick={() => {
+                    setAddingRootSubtask(true);
+                    setRootSubtaskTitle("");
+                  }}
+                >
+                  <IconSubtasks size={14} />
+                  <span>Add subtask</span>
+                </button>
+              )}
+
+              {hasSubtasks && (
+                <TaskOutlinerTable<Task>
+                  compact
+                  showGroupHeaders={false}
+                  rootTaskId={entity.id}
+                  groups={subtaskGroups}
+                  getAllowedNextStatuses={(task) =>
+                    getAllowedNextStatuses({
+                      role: auth.role,
+                      sub: auth.sub,
+                      actorId: auth.actorId,
+                      entity: task,
+                    })
+                  }
+                  getStatusStage={(status) => {
+                    const cat = getStatusCategory("task", status);
+                    return { key: cat, label: STATUS_CATEGORY_LABELS[cat] };
+                  }}
+                  isDescendant={(ancestorId, candidateId) =>
+                    isDescendantTask(ancestorId, candidateId, relationships)
+                  }
+                  onOpenDetail={(task) => onSelectEntityId?.(task.id)}
+                  onFocusTask={(task) => {
+                    onFocusTask?.(task.id);
+                    onClose();
+                  }}
+                  {...(onCopyLink ? { onCopyLink } : {})}
+                  {...(onCopyMarkdownLink ? { onCopyMarkdownLink } : {})}
+                  {...(onCopyCode ? { onCopyCode } : {})}
+                  {...(onOpenInNewTab ? { onOpenInNewTab } : {})}
+                  {...(onOpenInDrawer ? { onOpenInDrawer } : {})}
+                  {...(onToggleArchive ? { onToggleArchive } : {})}
+                  {...(onDeleteEntity ? { onDeleteTask: onDeleteEntity } : {})}
+                  onRenameTask={(task, nextName) => {
+                    if (onRenameTask) {
+                      return onRenameTask(task, nextName);
                     }
                   }}
+                  onCreateSubtask={(parentTask, title) => {
+                    if (onCreateSubtask) {
+                      return onCreateSubtask(parentTask, title);
+                    }
+                  }}
+                  onTransitionStatus={(task, toStatus) => {
+                    if (onTransitionTaskStatus) {
+                      return onTransitionTaskStatus(task, toStatus);
+                    }
+                  }}
+                  onChangePriority={(task, priority) => {
+                    if (onChangeTaskPriority) {
+                      return onChangeTaskPriority(task, priority);
+                    }
+                  }}
+                  {...(onMoveTask ? { onMoveTask } : {})}
                 />
-              </div>
-            )}
-
-            {!hasSubtasks && !addingRootSubtask && onCreateSubtask && (
-              <button
-                type="button"
-                className="realm-add-task-btn"
-                onClick={() => {
-                  setAddingRootSubtask(true);
-                  setRootSubtaskTitle("");
-                }}
-              >
-                <IconSubtasks size={14} />
-                <span>Add subtask</span>
-              </button>
-            )}
-
-            {hasSubtasks && (
-              <TaskOutlinerTable<Task>
-                compact
-                showGroupHeaders={false}
-                rootTaskId={entity.id}
-                groups={subtaskGroups}
-                getAllowedNextStatuses={(task) =>
-                  getAllowedNextStatuses({
-                    role: auth.role,
-                    sub: auth.sub,
-                    actorId: auth.actorId,
-                    entity: task,
-                  })
-                }
-                getStatusStage={(status) => {
-                  const cat = getStatusCategory("task", status);
-                  return { key: cat, label: STATUS_CATEGORY_LABELS[cat] };
-                }}
-                isDescendant={(ancestorId, candidateId) =>
-                  isDescendantTask(ancestorId, candidateId, relationships)
-                }
-                onOpenDetail={(task) => onSelectEntityId?.(task.id)}
-                onFocusTask={(task) => {
-                  onFocusTask?.(task.id);
-                  onClose();
-                }}
-                {...(onCopyLink ? { onCopyLink } : {})}
-                {...(onCopyMarkdownLink ? { onCopyMarkdownLink } : {})}
-                {...(onCopyCode ? { onCopyCode } : {})}
-                {...(onOpenInNewTab ? { onOpenInNewTab } : {})}
-                {...(onOpenInDrawer ? { onOpenInDrawer } : {})}
-                {...(onToggleArchive ? { onToggleArchive } : {})}
-                {...(onDeleteEntity ? { onDeleteTask: onDeleteEntity } : {})}
-                onRenameTask={(task, nextName) => {
-                  if (onRenameTask) {
-                    return onRenameTask(task, nextName);
-                  }
-                }}
-                onCreateSubtask={(parentTask, title) => {
-                  if (onCreateSubtask) {
-                    return onCreateSubtask(parentTask, title);
-                  }
-                }}
-                onTransitionStatus={(task, toStatus) => {
-                  if (onTransitionTaskStatus) {
-                    return onTransitionTaskStatus(task, toStatus);
-                  }
-                }}
-                onChangePriority={(task, priority) => {
-                  if (onChangeTaskPriority) {
-                    return onChangeTaskPriority(task, priority);
-                  }
-                }}
-                {...(onMoveTask ? { onMoveTask } : {})}
-              />
-            )}
-          </div>
-        )}
+              )}
+            </div>
+          )}
       </div>
       {containerMode === "modal" && floatingRail}
     </div>
