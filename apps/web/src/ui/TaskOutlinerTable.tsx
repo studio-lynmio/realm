@@ -341,11 +341,20 @@ function OutlinerRow<TTask extends OutlinerTaskItem>({
             transition: "background-color 0.12s ease",
           }}
         >
-          {row.getVisibleCells().map((cell) => (
-            <td key={cell.id} style={{ padding: cellPadding }}>
-              {flexRender(cell.column.columnDef.cell, cell.getContext())}
-            </td>
-          ))}
+          {row.getVisibleCells().map((cell) => {
+            const isStatusOrPriority =
+              cell.column.id === "status" || cell.column.id === "priority";
+            const tdPadding = isStatusOrPriority
+              ? compact
+                ? "2px 0"
+                : "3px 0"
+              : cellPadding;
+            return (
+              <td key={cell.id} style={{ padding: tdPadding }}>
+                {flexRender(cell.column.columnDef.cell, cell.getContext())}
+              </td>
+            );
+          })}
         </tr>
       </Dropdown>
       {addingUnderId === task.id && (
@@ -1403,34 +1412,48 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
               textAlign: "left",
             }}
           >
-            {headerGroup.headers.map((header) => (
-              <th
-                key={header.id}
-                style={{
-                  padding: compact ? "6px 4px" : "8px 8px",
-                  paddingLeft:
-                    header.id === "name" && (dndEnabled || onToggleSelectTask)
-                      ? 44 + (compact ? 6 : 10)
-                      : undefined,
-                  fontWeight: 500,
-                  width:
-                    header.id === "status"
-                      ? compact
-                        ? 125
-                        : 160
-                      : header.id === "priority"
+            {headerGroup.headers.map((header) => {
+              const headerGutterWidth =
+                dndEnabled || onToggleSelectTask ? 44 : 0;
+              return (
+                <th
+                  key={header.id}
+                  style={{
+                    padding:
+                      header.id === "status" || header.id === "priority"
                         ? compact
-                          ? 90
-                          : 110
+                          ? "6px 8px"
+                          : "8px 8px"
+                        : compact
+                          ? "6px 4px"
+                          : "8px 8px",
+                    paddingLeft:
+                      header.id === "name"
+                        ? (compact ? 4 : 8) +
+                          headerGutterWidth +
+                          22 +
+                          (compact ? 6 : 8)
                         : undefined,
-                }}
-              >
-                {flexRender(
-                  header.column.columnDef.header,
-                  header.getContext(),
-                )}
-              </th>
-            ))}
+                    fontWeight: 500,
+                    width:
+                      header.id === "status"
+                        ? compact
+                          ? 125
+                          : 160
+                        : header.id === "priority"
+                          ? compact
+                            ? 90
+                            : 110
+                          : undefined,
+                  }}
+                >
+                  {flexRender(
+                    header.column.columnDef.header,
+                    header.getContext(),
+                  )}
+                </th>
+              );
+            })}
           </tr>
         ))}
       </thead>
