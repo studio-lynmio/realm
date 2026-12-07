@@ -97,13 +97,16 @@ input CreateTaskInput {
   pCode: String
   pContextId: UUID
   pCustomAttrs: JSON
+  pDeferUntil: Datetime
   pDueAt: Datetime
   pEstimatedHours: BigFloat
   pFrameRange: String
   pName: String
   pParentTaskId: UUID
+  pPlannedAt: Datetime
   pPriority: String
   pStartAt: Datetime
+  pTaskKind: String
   pTaskType: String
 }
 
@@ -1611,15 +1614,23 @@ input UpdateTaskInput {
   clientMutationId: String
   pActualHours: BigFloat
   pAssigneeId: UUID
+  pClearDeferUntil: Boolean
+  pClearDueAt: Boolean
+  pClearEstimatedHours: Boolean
+  pClearPlannedAt: Boolean
   pCustomAttrs: JSON
+  pDeferUntil: Datetime
   pDescription: String
   pDueAt: Datetime
   pEstimatedHours: BigFloat
   pFrameRange: String
   pId: UUID
   pName: String
+  pPlannedAt: Datetime
   pPriority: String
   pStartAt: Datetime
+  pTaskKind: String
+  pTaskType: String
 }
 
 """The output of our `updateTask` mutation."""
@@ -3414,6 +3425,7 @@ type V1Task implements Node {
   createdAt: Datetime
   createdBy: String
   customAttrs: JSON
+  deferUntil: Datetime
   deletedAt: Datetime
   description: String
   dueAt: Datetime
@@ -3426,11 +3438,13 @@ type V1Task implements Node {
   """
   id: ID!
   name: String
+  plannedAt: Datetime
   priority: String
   rowId: UUID!
   sortOrder: Float
   startAt: Datetime
   status: String
+  taskKind: String
   taskType: String
   updatedAt: Datetime
 }
@@ -3460,6 +3474,9 @@ input V1TaskCondition {
   """Checks for equality with the object’s `createdBy` field."""
   createdBy: String
 
+  """Checks for equality with the object’s `deferUntil` field."""
+  deferUntil: Datetime
+
   """Checks for equality with the object’s `deletedAt` field."""
   deletedAt: Datetime
 
@@ -3481,6 +3498,9 @@ input V1TaskCondition {
   """Checks for equality with the object’s `name` field."""
   name: String
 
+  """Checks for equality with the object’s `plannedAt` field."""
+  plannedAt: Datetime
+
   """Checks for equality with the object’s `priority` field."""
   priority: String
 
@@ -3495,6 +3515,9 @@ input V1TaskCondition {
 
   """Checks for equality with the object’s `status` field."""
   status: String
+
+  """Checks for equality with the object’s `taskKind` field."""
+  taskKind: String
 
   """Checks for equality with the object’s `taskType` field."""
   taskType: String
@@ -3545,6 +3568,8 @@ enum V1TaskOrderBy {
   CREATED_AT_DESC
   CREATED_BY_ASC
   CREATED_BY_DESC
+  DEFER_UNTIL_ASC
+  DEFER_UNTIL_DESC
   DELETED_AT_ASC
   DELETED_AT_DESC
   DESCRIPTION_ASC
@@ -3560,6 +3585,8 @@ enum V1TaskOrderBy {
   NAME_ASC
   NAME_DESC
   NATURAL
+  PLANNED_AT_ASC
+  PLANNED_AT_DESC
   PRIMARY_KEY_ASC
   PRIMARY_KEY_DESC
   PRIORITY_ASC
@@ -3572,6 +3599,8 @@ enum V1TaskOrderBy {
   START_AT_DESC
   STATUS_ASC
   STATUS_DESC
+  TASK_KIND_ASC
+  TASK_KIND_DESC
   TASK_TYPE_ASC
   TASK_TYPE_DESC
   UPDATED_AT_ASC

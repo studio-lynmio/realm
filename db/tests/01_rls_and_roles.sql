@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(15);
+SELECT plan(23);
 
 -- Seed test entities as superuser (realm)
 INSERT INTO omc_core.entities (id, entity_kind, code, name, status, created_by)
@@ -143,6 +143,109 @@ SELECT set_config('jwt.claims.sub', 'artist-1', true);
 SELECT lives_ok(
   $$SELECT api.update_asset('11111111-1111-4111-8111-111111111102', 'Assigned Artist Updated')$$,
   'assigned studio_artist can update asset after director assigns ASSIGNED_TO'
+);
+
+-- 16-23: SDD 001 Stage 1 (OmniFocus dates, p_clear_*, task_kind, paused status)
+RESET ROLE;
+SET LOCAL ROLE studio_director;
+SELECT set_config('jwt.claims.sub', 'director-1', true);
+
+SELECT lives_ok(
+  $$SELECT api.create_task(
+    'TSK-OMNI-1',
+    'OmniFocus Task',
+    'animation',
+    'high',
+    NULL,
+    NULL,
+    NULL,
+    '2026-12-20T18:00:00Z'::timestamptz,
+    4,
+    NULL,
+    '{}'::jsonb,
+    NULL,
+    '2026-12-10T09:00:00Z'::timestamptz,
+    '2026-12-12T09:00:00Z'::timestamptz,
+    'milestone'
+  )$$,
+  'create_task persists defer_until, planned_at, and task_kind'
+);
+
+SELECT is(
+  (SELECT count(*)::int FROM api.v1_tasks WHERE code = 'TSK-OMNI-1' AND task_kind = 'milestone' AND defer_until IS NOT NULL AND planned_at IS NOT NULL),
+  1,
+  'api.v1_tasks exposes defer_until, planned_at, and task_kind'
+);
+
+SELECT lives_ok(
+  $$SELECT api.update_task(
+    (SELECT id FROM api.v1_tasks WHERE code = 'TSK-OMNI-1'),
+    NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL,
+    NULL, NULL, NULL, NULL,
+    true, true, true, false
+  )$$,
+  'update_task clears defer_until, planned_at, and due_at via p_clear_* flags'
+);
+
+SELECT is(
+  (SELECT count(*)::int FROM api.v1_tasks WHERE code = 'TSK-OMNI-1' AND defer_until IS NULL AND planned_at IS NULL AND due_at IS NULL),
+  1,
+  'cleared dates are NULL in api.v1_tasks'
+);
+
+SELECT throws_ok(
+  $$SELECT api.create_task(
+    'TSK-OMNI-BAD-DATE',
+    'Bad Defer Date',
+    'animation',
+    'medium',
+    NULL, NULL, NULL,
+    '2026-12-10T09:00:00Z'::timestamptz,
+    NULL, NULL, '{}'::jsonb, NULL,
+    '2026-12-15T09:00:00Z'::timestamptz
+  )$$,
+  '23514',
+  NULL,
+  'defer_until > due_at violates chk_tasks_defer_before_due'
+);
+
+SELECT throws_ok(
+  $$SELECT api.create_task(
+    'TSK-OMNI-BAD-KIND',
+    'Bad Task Kind',
+    'animation',
+    'medium',
+    NULL, NULL, NULL, NULL, NULL, NULL, '{}'::jsonb, NULL,
+    NULL, NULL, 'invalid_kind'
+  )$$,
+  '23514',
+  NULL,
+  'invalid task_kind violates chk_tasks_task_kind'
+);
+
+SELECT lives_ok(
+  $$
+  DO $do$
+  DECLARE
+    v_task_id uuid := (SELECT id FROM api.v1_tasks WHERE code = 'TSK-OMNI-1');
+  BEGIN
+    PERFORM api.transition_entity_status(v_task_id, 'in_progress', 'Start');
+    PERFORM api.transition_entity_status(v_task_id, 'paused', 'Wait for feedback');
+    PERFORM api.transition_entity_status(v_task_id, 'in_progress', 'Resume');
+  END
+  $do$;
+  $$,
+  'task transitions in_progress -> paused -> in_progress succeed'
+);
+
+SELECT is(
+  (SELECT count(*)::int
+   FROM omc_core.prov_activities
+   WHERE entity_id = (SELECT id FROM api.v1_tasks WHERE code = 'TSK-OMNI-1')
+     AND activity_type = 'status_transition'
+     AND payload->>'to_status' = 'paused'),
+  1,
+  'prov_activities records status_transition to paused'
 );
 
 RESET ROLE;

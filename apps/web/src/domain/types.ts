@@ -202,9 +202,18 @@ export type AssetStatus =
   | "published"
   | "archived";
 
+export type TaskKind = "task" | "milestone" | "service_task";
+
+export const TASK_KINDS: readonly TaskKind[] = [
+  "task",
+  "milestone",
+  "service_task",
+] as const;
+
 export type TaskStatus =
   | "todo"
   | "in_progress"
+  | "paused"
   | "blocked"
   | "in_review"
   | "done"
@@ -272,11 +281,14 @@ export interface Task extends BaseEntity {
   assigneeId: string | null;
   contextId: string | null;
   startAt: string | null;
+  deferUntil: string | null;
+  plannedAt: string | null;
   dueAt: string | null;
   estimatedHours: number | null;
   actualHours: number | null;
   frameRange: string | null;
   sortOrder: number;
+  taskKind: TaskKind;
 }
 
 export interface Context extends BaseEntity {

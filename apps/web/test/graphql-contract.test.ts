@@ -92,6 +92,9 @@ describe("GraphqlRealmClient <-> PostGraphile schema.graphql contract", () => {
         name: "Task 1",
         taskType: "modeling",
         parentTaskId: dummyId,
+        deferUntil: "2026-12-10T09:00:00.000Z",
+        plannedAt: "2026-12-12T09:00:00.000Z",
+        taskKind: "milestone",
       },
       TEST_AUTH,
     );
@@ -104,7 +107,19 @@ describe("GraphqlRealmClient <-> PostGraphile schema.graphql contract", () => {
       TEST_AUTH,
     );
     await client.updateEntity(
-      { id: dummyId, entityKind: "task", name: "Task 1b" },
+      {
+        id: dummyId,
+        entityKind: "task",
+        name: "Task 1b",
+        taskType: "animation",
+        deferUntil: "2026-12-10T09:00:00.000Z",
+        plannedAt: "2026-12-12T09:00:00.000Z",
+        taskKind: "service_task",
+        clearDeferUntil: false,
+        clearPlannedAt: false,
+        clearDueAt: true,
+        clearEstimatedHours: false,
+      },
       TEST_AUTH,
     );
     await client.updateEntity(
@@ -125,8 +140,9 @@ describe("GraphqlRealmClient <-> PostGraphile schema.graphql contract", () => {
     await client.unlinkEntities(dummyId, TEST_AUTH);
     await client.getEntityNeighborhood(dummyId, 2, null, TEST_AUTH);
     await client.listProvActivities(dummyId, TEST_AUTH);
+    await client.listStatusTransitions(TEST_AUTH);
 
-    expect(capturedDocs.length).toBeGreaterThanOrEqual(17);
+    expect(capturedDocs.length).toBeGreaterThanOrEqual(18);
 
     for (const doc of capturedDocs) {
       const errors = validate(schema, parse(doc.query));

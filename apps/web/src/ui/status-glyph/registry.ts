@@ -56,10 +56,16 @@ export const STATUS_GLYPH_REGISTRY: Record<string, StatusGlyphMeta> = {
     inner: { kind: "pie", progress: 0.75 },
     color: "#ffef75",
   },
-  blocked: {
+  paused: {
     ring: "solid",
     op: "add",
     inner: { kind: "icon", name: "pause" },
+    color: "#f59e0b",
+  },
+  blocked: {
+    ring: "solid",
+    op: "add",
+    inner: { kind: "icon", name: "exclamation" },
     color: "#ef4444",
   },
   done: {

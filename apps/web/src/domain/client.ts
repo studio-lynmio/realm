@@ -28,6 +28,7 @@ import {
   type SavedView,
   type SavedViewState,
   type Task,
+  type TaskKind,
   type TaskPriority,
   type TaskType,
 } from "./types";
@@ -58,11 +59,14 @@ export interface CreateTaskInput {
   assigneeId?: string | null;
   contextId?: string | null;
   startAt?: string | null;
+  deferUntil?: string | null;
+  plannedAt?: string | null;
   dueAt?: string | null;
   estimatedHours?: number | null;
   frameRange?: string | null;
   customAttrs?: Record<string, unknown>;
   parentTaskId?: string | null;
+  taskKind?: TaskKind;
 }
 
 export interface CreateContextInput {
@@ -98,13 +102,21 @@ export interface UpdateEntityInput {
   usdPath?: string | null;
   contextId?: string | null;
   // Task fields
+  taskType?: TaskType;
   priority?: TaskPriority;
   assigneeId?: string | null;
   startAt?: string | null;
+  deferUntil?: string | null;
+  plannedAt?: string | null;
   dueAt?: string | null;
   estimatedHours?: number | null;
   actualHours?: number | null;
   frameRange?: string | null;
+  taskKind?: TaskKind;
+  clearDeferUntil?: boolean;
+  clearPlannedAt?: boolean;
+  clearDueAt?: boolean;
+  clearEstimatedHours?: boolean;
   // Context fields
   parentContextId?: string | null;
   frameStart?: number | null;
@@ -191,6 +203,7 @@ export interface RealmDataClient {
     entityId: string,
     auth: AuthSessionContext,
   ): Promise<ProvActivity[]>;
+  listStatusTransitions(auth: AuthSessionContext): Promise<ProvActivity[]>;
   presignUpload(
     req: PresignUploadRequest,
     auth: AuthSessionContext,
@@ -352,11 +365,14 @@ export class MockRealmClient implements RealmDataClient {
       assigneeId: input.assigneeId ?? null,
       contextId: input.contextId ?? null,
       startAt: input.startAt ?? null,
+      deferUntil: input.deferUntil ?? null,
+      plannedAt: input.plannedAt ?? null,
       dueAt: input.dueAt ?? null,
       estimatedHours: input.estimatedHours ?? null,
       actualHours: null,
       frameRange: input.frameRange ?? null,
       sortOrder: 1000,
+      taskKind: input.taskKind ?? "task",
       customAttrs,
       createdBy: auth.sub ?? `dev:${auth.role}`,
       createdAt: now,
@@ -509,15 +525,42 @@ export class MockRealmClient implements RealmDataClient {
       if (input.usdPath !== undefined) updated.usdPath = input.usdPath;
       if (input.contextId !== undefined) updated.contextId = input.contextId;
     } else if (updated.entityKind === "task") {
+      if (input.taskType !== undefined) updated.taskType = input.taskType;
       if (input.priority !== undefined) updated.priority = input.priority;
       if (input.assigneeId !== undefined) updated.assigneeId = input.assigneeId;
       if (input.startAt !== undefined) updated.startAt = input.startAt;
-      if (input.dueAt !== undefined) updated.dueAt = input.dueAt;
-      if (input.estimatedHours !== undefined)
+      if (input.clearDeferUntil) {
+        updated.deferUntil = null;
+      } else if (input.deferUntil !== undefined) {
+        updated.deferUntil = input.deferUntil;
+      }
+      if (input.clearPlannedAt) {
+        updated.plannedAt = null;
+      } else if (input.plannedAt !== undefined) {
+        updated.plannedAt = input.plannedAt;
+      }
+      if (input.clearDueAt) {
+        updated.dueAt = null;
+      } else if (input.dueAt !== undefined) {
+        updated.dueAt = input.dueAt;
+      }
+      if (input.clearEstimatedHours) {
+        updated.estimatedHours = null;
+      } else if (input.estimatedHours !== undefined) {
         updated.estimatedHours = input.estimatedHours;
+      }
       if (input.actualHours !== undefined)
         updated.actualHours = input.actualHours;
       if (input.frameRange !== undefined) updated.frameRange = input.frameRange;
+      if (input.taskKind !== undefined) updated.taskKind = input.taskKind;
+      if (
+        updated.deferUntil &&
+        updated.dueAt &&
+        new Date(updated.deferUntil).getTime() >
+          new Date(updated.dueAt).getTime()
+      ) {
+        throw new Error("deferUntil must be earlier than or equal to dueAt");
+      }
       if (
         updated.startAt &&
         updated.dueAt &&
@@ -904,6 +947,16 @@ export class MockRealmClient implements RealmDataClient {
     );
   }
 
+  async listStatusTransitions(
+    _auth: AuthSessionContext,
+  ): Promise<ProvActivity[]> {
+    return structuredClone(
+      this.provActivities
+        .filter((a) => a.activityType === "status_transition")
+        .sort((a, b) => a.startedAt.localeCompare(b.startedAt)),
+    );
+  }
+
   async presignUpload(
     req: PresignUploadRequest,
     auth: AuthSessionContext,
@@ -1099,11 +1152,14 @@ const TASK_FIELDS = `
   assigneeId
   contextId
   startAt
+  deferUntil
+  plannedAt
   dueAt
   estimatedHours
   actualHours
   frameRange
   sortOrder
+  taskKind
 `;
 
 const CONTEXT_FIELDS = `
@@ -1307,6 +1363,9 @@ export class GraphqlRealmClient implements RealmDataClient {
           pFrameRange: input.frameRange ?? null,
           pCustomAttrs: input.customAttrs ?? {},
           pParentTaskId: input.parentTaskId ?? null,
+          pDeferUntil: input.deferUntil ?? null,
+          pPlannedAt: input.plannedAt ?? null,
+          pTaskKind: input.taskKind ?? "task",
         },
       },
       auth,
@@ -1415,6 +1474,14 @@ export class GraphqlRealmClient implements RealmDataClient {
               pActualHours: input.actualHours ?? null,
               pFrameRange: input.frameRange ?? null,
               pCustomAttrs: input.customAttrs ?? null,
+              pDeferUntil: input.deferUntil ?? null,
+              pPlannedAt: input.plannedAt ?? null,
+              pTaskKind: input.taskKind ?? null,
+              pTaskType: input.taskType ?? null,
+              pClearDeferUntil: input.clearDeferUntil ?? false,
+              pClearPlannedAt: input.clearPlannedAt ?? false,
+              pClearDueAt: input.clearDueAt ?? false,
+              pClearEstimatedHours: input.clearEstimatedHours ?? false,
             },
           },
           auth,
@@ -1718,6 +1785,21 @@ export class GraphqlRealmClient implements RealmDataClient {
         }
       }`,
       { entityId },
+      auth,
+    );
+    return data.v1ProvActivitiesList;
+  }
+
+  async listStatusTransitions(
+    auth: AuthSessionContext,
+  ): Promise<ProvActivity[]> {
+    const data = await this.execute<{ v1ProvActivitiesList: ProvActivity[] }>(
+      `query ListStatusTransitions {
+        v1ProvActivitiesList(condition: { activityType: "status_transition" }) {
+          id: rowId activityType entityId actorId actorSub usedEntityIds generatedEntityIds payload startedAt endedAt
+        }
+      }`,
+      {},
       auth,
     );
     return data.v1ProvActivitiesList;

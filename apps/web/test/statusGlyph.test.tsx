@@ -89,6 +89,24 @@ describe("StatusGlyph algorithmic boolean-composed engine", () => {
       inner: { kind: "pie", progress: 0.35 },
       color: "#3b82f6",
     });
+    expect(STATUS_GLYPH_REGISTRY.paused).toEqual({
+      ring: "solid",
+      op: "add",
+      inner: { kind: "icon", name: "pause" },
+      color: "#f59e0b",
+    });
+    expect(STATUS_GLYPH_REGISTRY.blocked).toEqual({
+      ring: "solid",
+      op: "add",
+      inner: { kind: "icon", name: "exclamation" },
+      color: "#ef4444",
+    });
+
+    const { container: blocked } = render(
+      <StatusGlyph status="blocked" size={16} />,
+    );
+    expect(blocked.querySelector("rect")).not.toBeNull();
+    expect(blocked.querySelectorAll("circle").length).toBe(2);
 
     const custom = resolveStatusGlyph("paused", {
       paused: {

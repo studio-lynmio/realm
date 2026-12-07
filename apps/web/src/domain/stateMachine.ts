@@ -32,6 +32,7 @@ const STATUS_CATEGORY_MAP: Record<
   task: {
     todo: "not_started",
     in_progress: "active",
+    paused: "active",
     blocked: "active",
     in_review: "active",
     done: "done",
@@ -82,7 +83,15 @@ export const STATUS_OPTIONS_BY_KIND: Record<EntityKind, readonly string[]> = {
     "published",
     "archived",
   ],
-  task: ["todo", "in_progress", "blocked", "in_review", "done", "cancelled"],
+  task: [
+    "todo",
+    "in_progress",
+    "paused",
+    "blocked",
+    "in_review",
+    "done",
+    "cancelled",
+  ],
   context: ["planned", "active", "locked", "completed", "archived"],
   participant: ["active", "inactive", "archived"],
   distribution_channel: [
@@ -266,7 +275,9 @@ function getTaskTargets(from: TaskStatus): TaskStatus[] {
     case "todo":
       return ["in_progress", "blocked", "cancelled"];
     case "in_progress":
-      return ["in_review", "blocked", "cancelled"];
+      return ["paused", "in_review", "blocked", "cancelled"];
+    case "paused":
+      return ["in_progress", "todo", "blocked", "cancelled"];
     case "blocked":
       return ["todo", "in_progress", "cancelled"];
     case "in_review":
