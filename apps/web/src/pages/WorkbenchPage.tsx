@@ -14,6 +14,14 @@ import {
   Typography,
 } from "antd";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  loadWorkCalendarConfig,
+  parseProjectedEventId,
+  projectScheduleOverridesToEvents,
+  projectTasksToCalendarEvents,
+  saveWorkCalendarConfig,
+  type WorkCalendarConfig,
+} from "../domain/calendarProjection";
 import type { AuthSessionContext, RealmDataClient } from "../domain/client";
 import {
   getAllowedNextStatuses,
@@ -41,6 +49,7 @@ import {
 } from "../domain/taskTree";
 import {
   getEntitySubtype,
+  type ProvActivity,
   type RealmEntity,
   type Relationship,
   type RoleTier,
@@ -60,6 +69,7 @@ import {
   readStoredDetailMode,
 } from "../features/EntityDetailView";
 import { AppSidebar, type SidebarRoleOption } from "../ui/AppSidebar";
+import { type CalendarScheduleItem, CalendarView } from "../ui/CalendarView";
 import { type GridColumnDef, GridView } from "../ui/GridView";
 import type { InlineTaskDraft } from "../ui/InlineTaskComposer";
 import { IconPopOut, KIND_ICONS } from "../ui/icons";
@@ -77,7 +87,7 @@ import {
   STATUS_LABELS,
 } from "../ui/theme";
 
-type ViewMode = "outliner" | "grid" | "kanban";
+type ViewMode = "outliner" | "grid" | "kanban" | "calendar";
 
 const ROLE_OPTIONS: readonly SidebarRoleOption[] = [
   { value: "studio_admin", shortLabel: "Admin", initial: "A" },
@@ -153,7 +163,10 @@ function readInitialUrlState(): {
   let view: ViewMode = "grid";
   if (kind === "task") {
     view =
-      rawView === "grid" || rawView === "kanban" || rawView === "outliner"
+      rawView === "grid" ||
+      rawView === "kanban" ||
+      rawView === "outliner" ||
+      rawView === "calendar"
         ? rawView
         : "outliner";
   } else {
@@ -228,6 +241,9 @@ export function WorkbenchPage({
   const [createParentTask, setCreateParentTask] =
     useState<ParentTaskRef | null>(null);
   const [boardRevision, setBoardRevision] = useState(0);
+  const [calendarRevision, setCalendarRevision] = useState(0);
+  const [workCalendarConfig, setWorkCalendarConfig] =
+    useState<WorkCalendarConfig>(() => loadWorkCalendarConfig());
   const [selectedTaskIds, setSelectedTaskIds] = useState<Set<string>>(
     () => new Set(),
   );
@@ -328,6 +344,12 @@ export function WorkbenchPage({
     enabled: activeKind === "task",
   });
 
+  const { data: statusTransitions = [] } = useQuery<ProvActivity[]>({
+    queryKey: ["status-transitions", auth.role, auth.sub],
+    queryFn: () => client.listStatusTransitions(auth),
+    enabled: activeKind === "task" && viewMode === "calendar",
+  });
+
   const visibleEntities = useMemo(() => {
     const base = entities.filter((entity) => {
       if (entity.deletedAt) {
@@ -387,6 +409,120 @@ export function WorkbenchPage({
         (e): e is Task => e.entityKind === "task" && !e.deletedAt,
       ),
     [entities],
+  );
+
+  const calendarItems = useMemo<CalendarScheduleItem[]>(() => {
+    if (activeKind !== "task" || viewMode !== "calendar") {
+      return [];
+    }
+    const projected = [
+      ...projectTasksToCalendarEvents(
+        taskEntities,
+        statusTransitions,
+        workCalendarConfig,
+      ),
+      ...projectScheduleOverridesToEvents(workCalendarConfig),
+    ];
+    return projected.map((ev) => {
+      const end =
+        (ev.kind === "due_marker" || ev.kind === "defer_marker") &&
+        ev.end.getTime() <= ev.start.getTime()
+          ? new Date(ev.start.getTime() + 3_600_000)
+          : ev.end;
+      return {
+        id: ev.id,
+        text: ev.title,
+        start: ev.start,
+        end,
+        type: ev.kind,
+        ...(ev.overdue ? { overdue: ev.overdue } : {}),
+      };
+    });
+  }, [
+    activeKind,
+    viewMode,
+    taskEntities,
+    statusTransitions,
+    workCalendarConfig,
+  ]);
+
+  const handleSelectCalendarItem = useCallback((eventId: string) => {
+    const parsed = parseProjectedEventId(eventId);
+    if (parsed && parsed.taskId !== "schedule") {
+      setSelectedEntityId(parsed.taskId);
+    }
+  }, []);
+
+  const handleRescheduleCalendarItem = useCallback(
+    async (eventId: string, nextStart: Date, nextEnd: Date) => {
+      const parsed = parseProjectedEventId(eventId);
+      if (!parsed) {
+        return;
+      }
+      if (
+        parsed.kind === "actual_interval" ||
+        parsed.kind === "active_ongoing" ||
+        parsed.kind === "time_off"
+      ) {
+        void message.info("Actual execution history is read-only");
+        setCalendarRevision((r) => r + 1);
+        return;
+      }
+
+      const target = entityById.get(parsed.taskId);
+      if (!target || target.entityKind !== "task") {
+        setCalendarRevision((r) => r + 1);
+        return;
+      }
+
+      setErrorMsg(null);
+      try {
+        if (parsed.kind === "forecast_planned") {
+          const nextHours = Math.max(
+            0.5,
+            Math.round(
+              ((nextEnd.getTime() - nextStart.getTime()) / 3_600_000) * 2,
+            ) / 2,
+          );
+          await client.updateEntity(
+            {
+              id: target.id,
+              entityKind: "task",
+              plannedAt: nextStart.toISOString(),
+              ...(target.estimatedHours !== nextHours
+                ? { estimatedHours: nextHours }
+                : {}),
+            },
+            auth,
+          );
+        } else if (parsed.kind === "due_marker") {
+          await client.updateEntity(
+            {
+              id: target.id,
+              entityKind: "task",
+              dueAt: nextStart.toISOString(),
+            },
+            auth,
+          );
+        } else if (parsed.kind === "defer_marker") {
+          await client.updateEntity(
+            {
+              id: target.id,
+              entityKind: "task",
+              deferUntil: nextStart.toISOString(),
+            },
+            auth,
+          );
+        }
+        await queryClient.invalidateQueries({ queryKey: ["entities"] });
+      } catch (err) {
+        setErrorMsg(
+          `Reschedule failed: ${err instanceof Error ? err.message : String(err)}`,
+        );
+        setCalendarRevision((r) => r + 1);
+      }
+    },
+    [auth, client, entityById, message, queryClient],
   );
 
   const taskTreeGroups = useMemo(() => {
@@ -911,6 +1047,7 @@ export function WorkbenchPage({
           { label: "Outliner", value: "outliner" as const },
           { label: "Grid", value: "grid" as const },
           { label: "Kanban", value: "kanban" as const },
+          { label: "Calendar", value: "calendar" as const },
         ]
       : [
           { label: "Grid", value: "grid" as const },
@@ -1201,6 +1338,37 @@ export function WorkbenchPage({
                 setSelectedEntityId(String(row.id));
               }}
               onCellUpdate={handleCellUpdate}
+            />
+          ) : viewMode === "calendar" && activeKind === "task" ? (
+            <CalendarView
+              items={calendarItems}
+              resetKey={`${calendarRevision}-${workCalendarConfig.overrides.length}`}
+              overrides={workCalendarConfig.overrides}
+              onAddOverride={(ov) => {
+                const nextConfig: WorkCalendarConfig = {
+                  ...workCalendarConfig,
+                  overrides: [
+                    ...workCalendarConfig.overrides,
+                    { id: `ov-${Date.now()}`, ...ov },
+                  ],
+                };
+                setWorkCalendarConfig(nextConfig);
+                saveWorkCalendarConfig(nextConfig);
+              }}
+              onRemoveOverride={(id) => {
+                const nextConfig: WorkCalendarConfig = {
+                  ...workCalendarConfig,
+                  overrides: workCalendarConfig.overrides.filter(
+                    (o) => o.id !== id,
+                  ),
+                };
+                setWorkCalendarConfig(nextConfig);
+                saveWorkCalendarConfig(nextConfig);
+              }}
+              onSelectItem={handleSelectCalendarItem}
+              onRescheduleItem={(id, start, end) =>
+                void handleRescheduleCalendarItem(id, start, end)
+              }
             />
           ) : (
             <KanbanView

@@ -245,8 +245,6 @@ export function EntityDetailView({
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [addingRootSubtask, setAddingRootSubtask] = useState(false);
-  const [rootSubtaskTitle, setRootSubtaskTitle] = useState("");
-  const [submittingRootSubtask, setSubmittingRootSubtask] = useState(false);
   const [moveMenuOpen, setMoveMenuOpen] = useState(false);
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
 
@@ -256,7 +254,6 @@ export function EntityDetailView({
       setDescription(entity.description);
       setErrorMsg(null);
       setAddingRootSubtask(false);
-      setRootSubtaskTitle("");
       setMoveMenuOpen(false);
       setMoreMenuOpen(false);
     }
@@ -495,25 +492,6 @@ export function EntityDetailView({
       url.searchParams.set("kind", entity.entityKind);
       url.searchParams.set("detail", entity.id);
       window.open(url.toString(), "_blank", "noopener,noreferrer");
-    }
-  };
-
-  const submitRootSubtask = async () => {
-    if (entity.entityKind !== "task" || !onCreateSubtask) {
-      return;
-    }
-    const trimmed = rootSubtaskTitle.trim();
-    if (!trimmed || submittingRootSubtask) {
-      setAddingRootSubtask(false);
-      return;
-    }
-    setSubmittingRootSubtask(true);
-    try {
-      await onCreateSubtask(entity, trimmed);
-      setAddingRootSubtask(false);
-      setRootSubtaskTitle("");
-    } finally {
-      setSubmittingRootSubtask(false);
     }
   };
 
@@ -1641,7 +1619,6 @@ export function EntityDetailView({
                         className="realm-subtle-icon-btn"
                         onClick={() => {
                           setAddingRootSubtask(true);
-                          setRootSubtaskTitle("");
                         }}
                       >
                         <IconAdd size={14} />
@@ -1665,7 +1642,6 @@ export function EntityDetailView({
                     }}
                     onCancel={() => {
                       setAddingRootSubtask(false);
-                      setRootSubtaskTitle("");
                     }}
                   />
                 </div>
@@ -1677,7 +1653,6 @@ export function EntityDetailView({
                   className="realm-add-task-btn"
                   onClick={() => {
                     setAddingRootSubtask(true);
-                    setRootSubtaskTitle("");
                   }}
                 >
                   <IconSubtasks size={14} />

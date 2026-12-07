@@ -280,4 +280,30 @@ describe("Realm Workbench ClickUp-style Outliner + Detail View", () => {
       firstTask.name,
     );
   });
+
+  it("switches to Calendar view on Tasks tab and renders svar-calendar-view", async () => {
+    const client = new MockRealmClient();
+    window.history.replaceState(null, "", "/?kind=task&view=outliner");
+
+    render(
+      <App
+        client={client}
+        auth={{
+          role: "studio_director",
+          sub: "director-test",
+          actorId: null,
+          accessToken: null,
+        }}
+      />,
+    );
+
+    expect(
+      await screen.findByTestId("task-outliner-table"),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByText("Calendar"));
+
+    expect(await screen.findByTestId("svar-calendar-view")).toBeInTheDocument();
+    expect(screen.getByText("Schedule & Time Off")).toBeInTheDocument();
+  });
 });
