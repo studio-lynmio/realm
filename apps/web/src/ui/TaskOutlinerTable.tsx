@@ -13,6 +13,13 @@ import {
   useSensors,
 } from "@dnd-kit/core";
 import {
+  CaretRight,
+  DotsSixVertical,
+  Link,
+  PencilSimple,
+  Plus,
+} from "@phosphor-icons/react";
+import {
   type ColumnDef,
   type ExpandedState,
   flexRender,
@@ -201,7 +208,7 @@ function DragHandleButton({
         touchAction: "none",
       }}
     >
-      ⋮⋮
+      <DotsSixVertical size={14} weight="bold" />
     </button>
   );
 }
@@ -263,7 +270,7 @@ function OutlinerRow<TTask extends OutlinerTaskItem>({
             borderBottom: `1px solid ${REALM_PALETTE.border}`,
             backgroundColor:
               dropZone === "inside"
-                ? "rgba(56, 139, 253, 0.16)"
+                ? REALM_PALETTE.accentSubtle
                 : isHovered
                   ? REALM_PALETTE.bgHover
                   : "transparent",
@@ -352,7 +359,7 @@ function OutlinerGroupHeader<TTask extends OutlinerTaskItem>({
           ? "none"
           : `1px solid ${REALM_PALETTE.border}`,
         backgroundColor: isOver
-          ? "rgba(56, 139, 253, 0.14)"
+          ? REALM_PALETTE.accentSubtle
           : REALM_PALETTE.bgBase,
         boxShadow: isOver
           ? `inset 0 0 0 2px ${REALM_PALETTE.accent}`
@@ -363,9 +370,15 @@ function OutlinerGroupHeader<TTask extends OutlinerTaskItem>({
       }}
     >
       <Space size={8}>
-        <span style={{ fontSize: 11, color: REALM_PALETTE.textSecondary }}>
-          {isCollapsed ? "▸" : "▾"}
-        </span>
+        <CaretRight
+          size={12}
+          weight="fill"
+          style={{
+            color: REALM_PALETTE.textTertiary,
+            transform: isCollapsed ? "rotate(0deg)" : "rotate(90deg)",
+            transition: "transform 0.15s ease",
+          }}
+        />
         <Tag color={pillColor} style={{ margin: 0 }}>
           {groupLabel}
         </Tag>
@@ -653,6 +666,24 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
                 gap: compact ? 6 : 8,
               }}
             >
+              {row.depth > 0 &&
+                Array.from({ length: row.depth }, (_, i) => i).map(
+                  (depthLevel) => (
+                    <span
+                      key={`${task.id}-guide-${depthLevel}`}
+                      aria-hidden="true"
+                      style={{
+                        position: "absolute",
+                        left: depthLevel * indentPx + 8,
+                        top: -4,
+                        bottom: -4,
+                        width: 1,
+                        backgroundColor: "rgba(255, 255, 255, 0.08)",
+                        pointerEvents: "none",
+                      }}
+                    />
+                  ),
+                )}
               {dndEnabled && (
                 <DragHandleButton
                   taskId={task.id}
@@ -684,7 +715,16 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
                   flexShrink: 0,
                 }}
               >
-                {row.getIsExpanded() ? "▾" : "▸"}
+                <CaretRight
+                  size={12}
+                  weight="fill"
+                  style={{
+                    transform: row.getIsExpanded()
+                      ? "rotate(90deg)"
+                      : "rotate(0deg)",
+                    transition: "transform 0.15s ease",
+                  }}
+                />
               </button>
 
               <span
@@ -702,6 +742,7 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
                   code
                   style={{
                     fontSize: 11,
+                    fontFamily: "var(--font-mono)",
                     color: REALM_PALETTE.textSecondary,
                     flexShrink: 0,
                   }}
@@ -804,10 +845,10 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
                       }}
                       style={actionBtnStyle}
                     >
-                      +
+                      <Plus size={14} weight="bold" />
                     </button>
                   </Tooltip>
-                  <Tooltip title="Edit name">
+                  <Tooltip title="Rename">
                     <button
                       type="button"
                       aria-label={`Edit name of ${task.code}`}
@@ -818,34 +859,24 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
                       }}
                       style={actionBtnStyle}
                     >
-                      ✎
+                      <PencilSimple size={14} weight="bold" />
                     </button>
                   </Tooltip>
-                  <Tooltip title="Zoom into task">
-                    <button
-                      type="button"
-                      aria-label={`Focus ${task.code}`}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onFocusTask(task);
-                      }}
-                      style={actionBtnStyle}
-                    >
-                      ⌖
-                    </button>
-                  </Tooltip>
-                  <Dropdown trigger={["click"]} menu={buildTaskMenu(row)}>
-                    <Tooltip title="More actions">
+                  {onCopyLink && (
+                    <Tooltip title="Copy link">
                       <button
                         type="button"
-                        aria-label={`More actions for ${task.code}`}
-                        onClick={(e) => e.stopPropagation()}
+                        aria-label={`Copy link ${task.code}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onCopyLink(task);
+                        }}
                         style={actionBtnStyle}
                       >
-                        ⋯
+                        <Link size={14} weight="bold" />
                       </button>
                     </Tooltip>
-                  </Dropdown>
+                  )}
                 </div>
               )}
             </div>
@@ -926,7 +957,6 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
       },
     ],
     [
-      buildTaskMenu,
       compact,
       indentPx,
       dndEnabled,
@@ -936,7 +966,7 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
       getAllowedNextStatuses,
       getStatusStage,
       onOpenDetail,
-      onFocusTask,
+      onCopyLink,
       onRenameTask,
       onTransitionStatus,
       onChangePriority,
@@ -983,8 +1013,11 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
             key={headerGroup.id}
             style={{
               borderBottom: `1px solid ${REALM_PALETTE.border}`,
-              color: REALM_PALETTE.textSecondary,
-              fontSize: 12,
+              color: REALM_PALETTE.textTertiary,
+              fontSize: 11,
+              fontWeight: 700,
+              letterSpacing: "0.08em",
+              textTransform: "uppercase",
               textAlign: "left",
             }}
           >
@@ -993,7 +1026,7 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
                 key={header.id}
                 style={{
                   padding: compact ? "6px 6px" : "8px 10px",
-                  fontWeight: 500,
+                  fontWeight: 700,
                   width:
                     header.id === "status"
                       ? compact
@@ -1419,7 +1452,15 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
               {activeTask.code} · {activeTask.name}
             </span>
             {dropHint && (
-              <Tag color="blue" style={{ margin: 0, fontSize: 11 }}>
+              <Tag
+                style={{
+                  margin: 0,
+                  fontSize: 11,
+                  backgroundColor: REALM_PALETTE.accentSubtle,
+                  color: REALM_PALETTE.accent,
+                  borderColor: REALM_PALETTE.accent,
+                }}
+              >
                 {dropHint}
               </Tag>
             )}

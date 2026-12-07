@@ -21,7 +21,7 @@ export function SvarThemeBridge({
       style={{
         width: "100%",
         minHeight: 360,
-        backgroundColor: REALM_PALETTE.bgElevated,
+        backgroundColor: REALM_PALETTE.bgSurface,
         border: `1px solid ${REALM_PALETTE.border}`,
         borderRadius: 8,
         overflow: "hidden",
