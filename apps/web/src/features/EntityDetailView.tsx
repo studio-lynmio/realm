@@ -652,14 +652,19 @@ export function EntityDetailView({
       }}
     >
       <Space size={8} wrap>
-        {parentBreadcrumbs.length > 0 && (
+        {parentBreadcrumbs.length > 0 ? (
           <Breadcrumb
             items={parentBreadcrumbs.map((crumb) => ({
               title: (
                 <Button
                   type="link"
                   size="small"
-                  style={{ padding: 0, height: "auto", fontSize: 12 }}
+                  style={{
+                    padding: 0,
+                    height: "auto",
+                    fontSize: 12.5,
+                    color: "var(--text-3)",
+                  }}
                   onClick={() => onSelectEntityId?.(crumb.id)}
                 >
                   {crumb.name}
@@ -667,31 +672,15 @@ export function EntityDetailView({
               ),
             }))}
           />
+        ) : (
+          <Typography.Text style={{ fontSize: 12.5, color: "var(--text-3)" }}>
+            {entity.entityKind === "task"
+              ? "Tasks"
+              : entity.entityKind === "asset"
+                ? "Assets"
+                : "Contexts"}
+          </Typography.Text>
         )}
-        <KindBadge kind={entity.entityKind} />
-        <Tooltip title={`Copy ID: ${entity.code}`}>
-          <button
-            type="button"
-            aria-label={`Copy ID ${entity.code}`}
-            onClick={handleCopyId}
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: 4,
-              padding: "2px 7px",
-              borderRadius: 4,
-              border: `1px solid ${REALM_PALETTE.border}`,
-              backgroundColor: "transparent",
-              color: REALM_PALETTE.textTertiary,
-              fontSize: 11,
-              fontFamily: "var(--font-mono)",
-              cursor: "pointer",
-            }}
-          >
-            <CopySimple size={12} weight="fill" />
-            <span>ID</span>
-          </button>
-        </Tooltip>
         {entity.archivedAt && (
           <Tag color="default" style={{ borderRadius: 4, margin: 0 }}>
             Archived
@@ -871,6 +860,28 @@ export function EntityDetailView({
             style={{ marginBottom: 16 }}
           />
         )}
+
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 8,
+            marginBottom: 10,
+          }}
+        >
+          <KindBadge kind={entity.entityKind} />
+          <Tooltip title={`Copy ID: ${entity.code}`}>
+            <button
+              type="button"
+              aria-label={`Copy ID ${entity.code}`}
+              className="realm-id-btn"
+              onClick={handleCopyId}
+            >
+              <CopySimple size={12} weight="bold" />
+              <span>ID</span>
+            </button>
+          </Tooltip>
+        </div>
 
         <Input
           aria-label="Entity name"

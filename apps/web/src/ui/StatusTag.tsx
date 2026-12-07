@@ -1,10 +1,8 @@
 import { Flag } from "@phosphor-icons/react";
-import { Tag } from "antd";
 import type { CSSProperties, ReactNode } from "react";
 import { StatusGlyph } from "./status-glyph";
 import {
   formatPriorityLabel,
-  KIND_COLOR_MAP,
   KIND_LABELS,
   PRIORITY_FLAG_COLORS,
   REALM_PALETTE,
@@ -62,12 +60,25 @@ export interface KindBadgeProps {
 }
 
 export function KindBadge({ kind }: KindBadgeProps) {
-  const color = KIND_COLOR_MAP[kind] ?? "default";
   const label = KIND_LABELS[kind] ?? kind;
   return (
-    <Tag color={color} style={{ borderRadius: 4, fontSize: 12 }}>
+    <span
+      style={{
+        display: "inline-flex",
+        alignItems: "center",
+        padding: "2px 8px",
+        borderRadius: 4,
+        backgroundColor: "rgba(255, 255, 255, 0.06)",
+        border: "1px solid rgba(255, 255, 255, 0.12)",
+        color: "var(--text-2)",
+        fontSize: 12,
+        fontWeight: 500,
+        lineHeight: "18px",
+        whiteSpace: "nowrap",
+      }}
+    >
       {label}
-    </Tag>
+    </span>
   );
 }
 
