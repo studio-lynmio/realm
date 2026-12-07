@@ -23,6 +23,8 @@ export interface SchedulePopoverProps {
   onChange: (patch: SchedulePatch) => Promise<void> | void;
   placement?: TooltipPlacement;
   disabled?: boolean;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
   children: ReactNode;
 }
 
@@ -64,6 +66,8 @@ export function SchedulePopover({
   onChange,
   placement = "bottomLeft",
   disabled = false,
+  open,
+  onOpenChange,
   children,
 }: SchedulePopoverProps) {
   if (disabled) {
@@ -71,8 +75,15 @@ export function SchedulePopover({
   }
 
   const content = (
-    <div
+    <fieldset
+      aria-label="Schedule and estimate"
+      onClick={(e) => e.stopPropagation()}
+      onMouseDown={(e) => e.stopPropagation()}
+      onKeyDown={(e) => e.stopPropagation()}
       style={{
+        border: "none",
+        margin: 0,
+        padding: 0,
         display: "flex",
         flexDirection: "column",
         gap: 10,
@@ -104,6 +115,9 @@ export function SchedulePopover({
           showTime
           size="small"
           allowClear
+          getPopupContainer={(trigger) =>
+            trigger.parentElement ?? document.body
+          }
           value={value.deferUntil ? dayjs(value.deferUntil) : null}
           onChange={(d) =>
             void onChange({ deferUntil: d ? d.toISOString() : null })
@@ -137,6 +151,9 @@ export function SchedulePopover({
           showTime
           size="small"
           allowClear
+          getPopupContainer={(trigger) =>
+            trigger.parentElement ?? document.body
+          }
           value={value.plannedAt ? dayjs(value.plannedAt) : null}
           onChange={(d) =>
             void onChange({ plannedAt: d ? d.toISOString() : null })
@@ -170,6 +187,9 @@ export function SchedulePopover({
           showTime
           size="small"
           allowClear
+          getPopupContainer={(trigger) =>
+            trigger.parentElement ?? document.body
+          }
           value={value.dueAt ? dayjs(value.dueAt) : null}
           onChange={(d) => void onChange({ dueAt: d ? d.toISOString() : null })}
           style={{ width: "100%" }}
@@ -249,11 +269,17 @@ export function SchedulePopover({
           </span>
         </div>
       </div>
-    </div>
+    </fieldset>
   );
 
   return (
-    <Popover trigger="click" placement={placement} content={content}>
+    <Popover
+      trigger="click"
+      placement={placement}
+      content={content}
+      {...(open !== undefined ? { open } : {})}
+      {...(onOpenChange ? { onOpenChange } : {})}
+    >
       {children}
     </Popover>
   );

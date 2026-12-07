@@ -742,6 +742,9 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
     setExpanded(subtasksDisplayMode === "collapsed" ? {} : true);
   }, [subtasksDisplayMode]);
   const [hoveredRowId, setHoveredRowId] = useState<string | null>(null);
+  const [openScheduleTaskId, setOpenScheduleTaskId] = useState<string | null>(
+    null,
+  );
   const [editingRowId, setEditingRowId] = useState<string | null>(null);
   const [editingName, setEditingName] = useState("");
   const [addingUnderId, setAddingUnderId] = useState<string | null>(null);
@@ -1469,6 +1472,10 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
             <SchedulePopover
               value={scheduleVal}
               placement="bottomRight"
+              open={openScheduleTaskId === task.id}
+              onOpenChange={(next) =>
+                setOpenScheduleTaskId(next ? task.id : null)
+              }
               onChange={(patch) => onUpdateSchedule(task, patch)}
             >
               {trigger}
@@ -1549,6 +1556,7 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
       indentPx,
       dndEnabled,
       hoveredRowId,
+      openScheduleTaskId,
       addingUnderId,
       editingRowId,
       editingName,
