@@ -1,0 +1,97 @@
+import type { AuthSessionContext } from "./clientTypes";
+
+export interface GraphqlResponse<TData> {
+  data?: TData;
+  errors?: Array<{ message: string }>;
+}
+
+export const ENTITY_BASE_FIELDS = `
+  id: rowId
+  entityKind
+  code
+  name
+  description
+  status
+  customAttrs
+  createdBy
+  createdAt
+  updatedAt
+  deletedAt
+  archivedAt
+`;
+
+export const ASSET_FIELDS = `
+  ${ENTITY_BASE_FIELDS}
+  assetType
+  versionLabel
+  dccSoftware
+  usdPath
+  r2ObjectKey
+  mimeType
+  byteSize
+  checksumSha256
+  contextId
+  externalLinks
+`;
+
+export const TASK_FIELDS = `
+  ${ENTITY_BASE_FIELDS}
+  taskType
+  priority
+  assigneeId
+  contextId
+  startAt
+  deferUntil
+  plannedAt
+  dueAt
+  estimatedHours
+  actualHours
+  frameRange
+  sortOrder
+  taskKind
+  externalLinks
+`;
+
+export const CONTEXT_FIELDS = `
+  ${ENTITY_BASE_FIELDS}
+  contextType
+  parentContextId
+  frameStart
+  frameEnd
+  fps
+  externalLinks
+`;
+
+export const PARTICIPANT_FIELDS = `
+  ${ENTITY_BASE_FIELDS}
+  participantType
+  roleTier
+  department
+  isActive
+`;
+
+export const CHANNEL_FIELDS = `
+  ${ENTITY_BASE_FIELDS}
+  channelType
+  platform
+  channelUrl
+  targetRegion
+  ownerId
+`;
+
+export function buildAuthHeaders(
+  auth: AuthSessionContext,
+): Record<string, string> {
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+  };
+  if (auth.accessToken) {
+    headers.Authorization = `Bearer ${auth.accessToken}`;
+  } else if (import.meta.env.DEV) {
+    headers["x-dev-role"] = auth.role;
+    if (auth.sub) {
+      headers["x-dev-sub"] = auth.sub;
+    }
+  }
+  return headers;
+}
