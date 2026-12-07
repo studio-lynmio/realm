@@ -3,7 +3,13 @@ import { App as AntdApp } from "antd";
 import { useCallback } from "react";
 import type { AuthSessionContext, RealmDataClient } from "../../domain/client";
 import type { TaskGroupBy } from "../../domain/taskTree";
-import type { Task, TaskPriority } from "../../domain/types";
+import type {
+  ContextType,
+  RealmEntity,
+  Relationship,
+  Task,
+  TaskPriority,
+} from "../../domain/types";
 import type { InlineTaskDraft } from "../../ui/InlineTaskComposer";
 import type { DetailContainerMode } from "../EntityDetailView";
 import type { ViewMode } from "./useWorkbenchUrlState";
@@ -12,6 +18,9 @@ export function useWorkbenchActions(params: {
   client: RealmDataClient;
   auth: AuthSessionContext;
   groupBy: TaskGroupBy;
+  relationships: readonly Relationship[];
+  entityById: ReadonlyMap<string, RealmEntity>;
+  selectContext: (contextId: string | null) => void;
   setSelectedEntityId: (id: string | null) => void;
   setDetailMode: (mode: DetailContainerMode) => void;
   setActiveKind: (kind: "task") => void;
@@ -23,6 +32,9 @@ export function useWorkbenchActions(params: {
     client,
     auth,
     groupBy,
+    relationships,
+    entityById,
+    selectContext,
     setSelectedEntityId,
     setDetailMode,
     setActiveKind,
@@ -196,6 +208,82 @@ export function useWorkbenchActions(params: {
     [setDetailMode, setSelectedEntityId],
   );
 
+  const handleConvertTaskToContext = useCallback(
+    async (task: Task, contextType: ContextType) => {
+      setErrorMsg(null);
+      const suffix = Date.now().toString(36).toUpperCase().slice(-5);
+      try {
+        const newContext = await client.createContext(
+          {
+            code: `CTX-${suffix}`,
+            name: task.name,
+            contextType,
+            parentContextId: task.contextId ?? null,
+          },
+          auth,
+        );
+
+        if (task.description) {
+          await client.updateEntity(
+            {
+              id: newContext.id,
+              entityKind: "context",
+              description: task.description,
+            },
+            auth,
+          );
+        }
+        if (task.notes?.trim()) {
+          await client.setEntityNotes(newContext.id, task.notes, auth);
+        }
+        if (task.externalLinks && task.externalLinks.length > 0) {
+          await client.setEntityExternalLinks(
+            newContext.id,
+            task.externalLinks,
+            auth,
+          );
+        }
+
+        const directSubtaskRels = relationships.filter(
+          (r) => r.relationshipType === "PART_OF" && r.targetId === task.id,
+        );
+        for (const rel of directSubtaskRels) {
+          const child = entityById.get(rel.sourceId);
+          if (!child || child.entityKind !== "task" || child.deletedAt) {
+            continue;
+          }
+          await client.moveTask(child.id, null, child.sortOrder ?? 1000, auth);
+          await client.updateEntity(
+            { id: child.id, entityKind: "task", contextId: newContext.id },
+            auth,
+          );
+        }
+
+        await client.deleteEntity(task.id, auth);
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: ["entities"] }),
+          queryClient.invalidateQueries({ queryKey: ["relationships"] }),
+        ]);
+        selectContext(newContext.id);
+        void message.success("Converted to Context");
+      } catch (err) {
+        setErrorMsg(
+          `Failed to convert task to context: ${err instanceof Error ? err.message : String(err)}`,
+        );
+      }
+    },
+    [
+      auth,
+      client,
+      entityById,
+      message,
+      queryClient,
+      relationships,
+      selectContext,
+      setErrorMsg,
+    ],
+  );
+
   return {
     handleQuickCreateSubtask,
     handleQuickCreateTaskInGroup,
@@ -205,5 +293,6 @@ export function useWorkbenchActions(params: {
     handleCopyEntityCode,
     handleOpenInNewTab,
     handleOpenInDrawer,
+    handleConvertTaskToContext,
   };
 }

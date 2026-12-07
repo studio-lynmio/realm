@@ -70,6 +70,7 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
   onChangePriority,
   onUpdateSchedule,
   onMoveTask,
+  onConvertTaskToContext,
   subtasksDisplayMode = "expanded",
   dimUnavailable = true,
   showNotes = true,
@@ -130,6 +131,9 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
         newParentTaskId: string | null,
         sortOrder: number,
       ) => Promise<void> | void)
+    | undefined;
+  onConvertTaskToContext?:
+    | ((task: TTask, contextType: string) => Promise<void> | void)
     | undefined;
   subtasksDisplayMode?: "expanded" | "collapsed";
   dimUnavailable?: boolean;
@@ -195,11 +199,13 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
         onMoveTask,
         onToggleArchive,
         onDeleteTask,
+        onConvertTaskToContext,
       }),
     [
       getAllowedNextStatuses,
       modal,
       onChangePriority,
+      onConvertTaskToContext,
       onCopyMarkdownLink,
       onDeleteTask,
       onFocusTask,

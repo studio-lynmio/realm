@@ -109,6 +109,7 @@ export interface WorkbenchContentProps {
     contextId: string,
     contextLabel?: string,
   ) => void;
+  onConvertTaskToContext?: (task: Task, contextType: string) => void;
   externalLinkRules: readonly ExternalLinkRule[];
   onSaveExternalLinkRules: (nextRules: ExternalLinkRule[]) => void;
   onSaveTaskExternalLinks: (
@@ -188,6 +189,7 @@ export function WorkbenchContent({
   onUpdateSchedule,
   onMoveTask,
   onAssignTaskContext,
+  onConvertTaskToContext,
   externalLinkRules,
   onSaveExternalLinkRules,
   onSaveTaskExternalLinks,
@@ -271,6 +273,7 @@ export function WorkbenchContent({
           onUpdateSchedule={onUpdateSchedule}
           onMoveTask={onMoveTask}
           {...(onAssignTaskContext ? { onAssignTaskContext } : {})}
+          {...(onConvertTaskToContext ? { onConvertTaskToContext } : {})}
           externalLinkRules={externalLinkRules}
           onSaveExternalLinkRules={onSaveExternalLinkRules}
           resolveTaskExternalLinks={(task) =>

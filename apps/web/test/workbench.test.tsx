@@ -176,7 +176,7 @@ describe("Realm Workbench ClickUp-style Outliner + Detail View", () => {
     ).toBeInTheDocument();
   });
 
-  it("opens ClickUp-style context menu on task row right-click, copies Markdown link, and supports Open to the side (Drawer)", async () => {
+  it("opens ClickUp-style context menu on task row right-click, copies Markdown link, and supports Open to the side", async () => {
     const client = new MockRealmClient();
     const auth = {
       role: "studio_director" as const,
@@ -220,7 +220,7 @@ describe("Realm Workbench ClickUp-style Outliner + Detail View", () => {
     expect(screen.getByText("Rename")).toBeInTheDocument();
     expect(screen.getByText("Add subtask")).toBeInTheDocument();
     expect(screen.getByText("Zoom into task")).toBeInTheDocument();
-    expect(screen.getByText("Open to the side (Drawer)")).toBeInTheDocument();
+    expect(screen.getByText("Open to the side")).toBeInTheDocument();
     expect(screen.getByText("Archive")).toBeInTheDocument();
     expect(screen.getByText("Delete")).toBeInTheDocument();
 
@@ -230,7 +230,7 @@ describe("Realm Workbench ClickUp-style Outliner + Detail View", () => {
     );
 
     fireEvent.contextMenu(row);
-    fireEvent.click(await screen.findByText("Open to the side (Drawer)"));
+    fireEvent.click(await screen.findByText("Open to the side"));
 
     expect(await screen.findByLabelText("Switch to Modal")).toBeInTheDocument();
     expect(await screen.findByLabelText("Entity name")).toHaveValue(

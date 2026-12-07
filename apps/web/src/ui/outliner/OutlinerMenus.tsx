@@ -12,6 +12,7 @@ import {
   IconSidebar,
   IconSubtasks,
   IconTrash,
+  KIND_ICONS,
 } from "../icons";
 import { StatusIcon } from "../StatusTag";
 import {
@@ -151,6 +152,9 @@ export function buildTaskContextMenu<TTask extends OutlinerTaskItem>(params: {
     | undefined;
   onToggleArchive?: ((task: TTask) => Promise<void> | void) | undefined;
   onDeleteTask?: ((task: TTask) => Promise<void> | void) | undefined;
+  onConvertTaskToContext?:
+    | ((task: TTask, contextType: string) => Promise<void> | void)
+    | undefined;
 }): MenuProps {
   const {
     row,
@@ -166,6 +170,7 @@ export function buildTaskContextMenu<TTask extends OutlinerTaskItem>(params: {
     onMoveTask,
     onToggleArchive,
     onDeleteTask,
+    onConvertTaskToContext,
   } = params;
   const task = row.original.task;
   const nextStatuses = getAllowedNextStatuses
@@ -218,7 +223,7 @@ export function buildTaskContextMenu<TTask extends OutlinerTaskItem>(params: {
     editViewItems.push({
       key: "open-drawer",
       icon: <IconSidebar size={15} />,
-      label: "Open to the side (Drawer)",
+      label: "Open to the side",
       onClick: ({ domEvent }) => {
         domEvent.stopPropagation();
         onOpenInDrawer(task);
@@ -323,6 +328,26 @@ export function buildTaskContextMenu<TTask extends OutlinerTaskItem>(params: {
       },
     })),
   });
+  if (onConvertTaskToContext) {
+    hierarchyItems.push({
+      key: "convert-to-context",
+      icon: <KIND_ICONS.context size={15} />,
+      label: "Convert to Context",
+      children: [
+        { key: "convert:project", label: "Project" },
+        { key: "convert:episode", label: "Episode" },
+        { key: "convert:sequence", label: "Sequence" },
+        { key: "convert:shot", label: "Shot" },
+      ].map((opt) => ({
+        key: opt.key,
+        label: opt.label,
+        onClick: ({ domEvent }) => {
+          domEvent.stopPropagation();
+          void onConvertTaskToContext(task, opt.key.slice("convert:".length));
+        },
+      })),
+    });
+  }
   if (row.depth > 0 && onMoveTask) {
     hierarchyItems.push({
       key: "move-top",

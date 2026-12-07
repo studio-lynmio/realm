@@ -11,6 +11,7 @@ import type { TaskVisibilityFilter } from "../domain/taskAvailability";
 import { QUICK_TASK_FIELD_REGISTRY } from "../domain/taskFieldConfig";
 import { getContextBreadcrumbs, type TaskGroupBy } from "../domain/taskTree";
 import {
+  type ContextType,
   type RoleTier,
   TASK_TYPES,
   type Task,
@@ -251,10 +252,14 @@ export function WorkbenchPage({
     handleCopyEntityCode,
     handleOpenInNewTab,
     handleOpenInDrawer,
+    handleConvertTaskToContext,
   } = useWorkbenchActions({
     client,
     auth,
     groupBy,
+    relationships,
+    entityById,
+    selectContext,
     setSelectedEntityId,
     setDetailMode,
     setActiveKind,
@@ -790,6 +795,12 @@ export function WorkbenchPage({
                 });
               }}
               onMoveTask={handleMoveTask}
+              onConvertTaskToContext={(task, contextType) =>
+                void handleConvertTaskToContext(
+                  task,
+                  contextType as ContextType,
+                )
+              }
               onAssignTaskContext={(task, contextId, contextLabel) => {
                 updateEntityMutation.mutate({ entity: task, contextId });
                 if (contextLabel) {

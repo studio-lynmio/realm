@@ -102,6 +102,10 @@ export interface TaskOutlinerTableProps<
     contextId: string,
     contextLabel?: string,
   ) => Promise<void> | void;
+  onConvertTaskToContext?: (
+    task: TTask,
+    contextType: string,
+  ) => Promise<void> | void;
   subtasksDisplayMode?: "expanded" | "collapsed";
   dimUnavailable?: boolean;
   showNotes?: boolean;

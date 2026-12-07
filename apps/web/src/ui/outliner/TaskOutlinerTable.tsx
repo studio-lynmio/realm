@@ -83,6 +83,7 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
   onUpdateSchedule,
   onMoveTask,
   onAssignTaskContext,
+  onConvertTaskToContext,
   subtasksDisplayMode = "expanded",
   dimUnavailable = true,
   showNotes = true,
@@ -623,6 +624,7 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
                     onChangePriority={onChangePriority}
                     onUpdateSchedule={onUpdateSchedule}
                     onMoveTask={onMoveTask}
+                    onConvertTaskToContext={onConvertTaskToContext}
                     externalLinkRules={externalLinkRules}
                     onSaveExternalLinkRules={onSaveExternalLinkRules}
                     resolveTaskExternalLinks={resolveTaskExternalLinks}
