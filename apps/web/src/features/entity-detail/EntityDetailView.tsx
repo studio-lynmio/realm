@@ -1,0 +1,557 @@
+import { useQuery } from "@tanstack/react-query";
+import { Alert, App as AntdApp, Input } from "antd";
+import { useEffect, useMemo, useState } from "react";
+import type { AuthSessionContext, RealmDataClient } from "../../domain/client";
+import {
+  type ExternalLinkRule,
+  loadExternalLinkRules,
+  saveExternalLinkRules,
+} from "../../domain/externalLinks";
+import { canEditEntity } from "../../domain/stateMachine";
+import { getSubtreeForTask, getTaskBreadcrumbs } from "../../domain/taskTree";
+import type {
+  ProvActivity,
+  RealmEntity,
+  Relationship,
+  Task,
+  TaskPriority,
+} from "../../domain/types";
+import type { InlineTaskDraft } from "../../ui/InlineTaskComposer";
+import { EntityDetailHeader } from "./EntityDetailHeader";
+import {
+  DETAIL_MODE_STORAGE_KEY,
+  type DetailContainerMode,
+  EntityDetailShell,
+  RIGHT_COLLAPSED_STORAGE_KEY,
+  readStoredDetailMode,
+  readStoredRightCollapsed,
+} from "./EntityDetailShell";
+import { EntityIdentityBar } from "./EntityIdentityBar";
+import { EntityPropertyGrid } from "./EntityPropertyGrid";
+import { EntityRelationsSection } from "./EntityRelationsSection";
+import {
+  EntityFloatingRail,
+  EntityRightPanelContent,
+  type RightPanelTab,
+} from "./EntityRightRail";
+import { EntitySubtasksSection } from "./EntitySubtasksSection";
+import {
+  buildMoreMenuItems,
+  buildPriorityMenuItems,
+  buildStatusMenuItems,
+} from "./entityDetailMenus";
+import { useEntityDetailMutations } from "./useEntityDetailMutations";
+
+export type { DetailContainerMode };
+export { readStoredDetailMode };
+
+export interface EntityDetailViewProps {
+  entity: RealmEntity | null;
+  client: RealmDataClient;
+  auth: AuthSessionContext;
+  allTasks?: readonly Task[];
+  relationships?: readonly Relationship[];
+  containerMode?: DetailContainerMode;
+  onContainerModeChange?: (mode: DetailContainerMode) => void;
+  onClose: () => void;
+  onUpdated: (updated: RealmEntity) => void;
+  onSelectEntityId?: (id: string) => void;
+  onFocusTask?: (taskId: string) => void;
+  onCopyLink?: (entity: RealmEntity) => void;
+  onCopyMarkdownLink?: (entity: RealmEntity) => void;
+  onCopyCode?: (entity: RealmEntity) => void;
+  onOpenInNewTab?: (entity: RealmEntity) => void;
+  onOpenInDrawer?: (task: Task) => void;
+  onToggleArchive?: (entity: RealmEntity) => Promise<void> | void;
+  onDeleteEntity?: (entity: RealmEntity) => Promise<void> | void;
+  onRenameTask?: (task: Task, nextName: string) => Promise<void> | void;
+  onCreateSubtask?: (
+    parentTask: Task,
+    title: string,
+    draft?: InlineTaskDraft,
+  ) => Promise<void> | void;
+  composerVisibleFields?: readonly string[];
+  composerFieldOptions?: ReadonlyArray<{ key: string; label: string }>;
+  onChangeComposerFields?: (keys: string[]) => void;
+  taskTypeOptions?: readonly string[];
+  onTransitionTaskStatus?: (
+    task: Task,
+    toStatus: string,
+  ) => Promise<void> | void;
+  onChangeTaskPriority?: (task: Task, priority: string) => Promise<void> | void;
+  onMoveTask?: (
+    taskId: string,
+    newParentTaskId: string | null,
+    sortOrder: number,
+  ) => Promise<void> | void;
+  onRelationshipsChanged?: () => void;
+}
+
+export function EntityDetailView({
+  entity,
+  client,
+  auth,
+  allTasks = [],
+  relationships = [],
+  containerMode: controlledContainerMode,
+  onContainerModeChange,
+  onClose,
+  onUpdated,
+  onSelectEntityId,
+  onFocusTask,
+  onCopyLink,
+  onCopyMarkdownLink,
+  onCopyCode,
+  onOpenInNewTab,
+  onOpenInDrawer,
+  onToggleArchive,
+  onDeleteEntity,
+  onRenameTask,
+  onCreateSubtask,
+  composerVisibleFields = ["dates", "priority", "estimate"],
+  composerFieldOptions = [
+    { key: "dates", label: "Dates" },
+    { key: "priority", label: "Priority" },
+    { key: "estimate", label: "Estimate" },
+    { key: "taskType", label: "Task Type" },
+    { key: "taskKind", label: "Task Kind" },
+  ],
+  onChangeComposerFields,
+  taskTypeOptions,
+  onTransitionTaskStatus,
+  onChangeTaskPriority,
+  onMoveTask,
+  onRelationshipsChanged,
+}: EntityDetailViewProps) {
+  const { modal, message } = AntdApp.useApp();
+  const [internalContainerMode, setInternalContainerMode] =
+    useState<DetailContainerMode>(() => readStoredDetailMode());
+  const containerMode = controlledContainerMode ?? internalContainerMode;
+  const [rightCollapsed, setRightCollapsed] = useState<boolean>(() =>
+    readStoredRightCollapsed(),
+  );
+  const [rightTab, setRightTab] = useState<RightPanelTab>("activity");
+  const [name, setName] = useState("");
+  const [description, setDescription] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [externalLinkRules, setExternalLinkRules] = useState<
+    ExternalLinkRule[]
+  >(() => loadExternalLinkRules());
+
+  useEffect(() => {
+    setName(entity?.name ?? "");
+    setDescription(entity?.description ?? "");
+    setErrorMsg(null);
+  }, [entity?.name, entity?.description]);
+
+  const taskSubtree = useMemo(() => {
+    if (entity?.entityKind !== "task") {
+      return null;
+    }
+    return getSubtreeForTask(entity.id, allTasks, relationships);
+  }, [entity, allTasks, relationships]);
+
+  const parentBreadcrumbs = useMemo(() => {
+    if (entity?.entityKind !== "task") {
+      return [];
+    }
+    const chain = getTaskBreadcrumbs(entity.id, allTasks, relationships);
+    return chain.length > 1 ? chain.slice(0, -1) : [];
+  }, [entity, allTasks, relationships]);
+
+  const taskById = useMemo(() => {
+    const map = new Map<string, Task>();
+    for (const t of allTasks) {
+      map.set(t.id, t);
+    }
+    return map;
+  }, [allTasks]);
+
+  const entityRelationships = useMemo(() => {
+    if (!entity) {
+      return [];
+    }
+    return relationships.filter(
+      (r) => r.sourceId === entity.id || r.targetId === entity.id,
+    );
+  }, [entity, relationships]);
+
+  const { waitingOnTasks, blockingTasks } = useMemo(() => {
+    if (entity?.entityKind !== "task") {
+      return { waitingOnTasks: [] as Task[], blockingTasks: [] as Task[] };
+    }
+    const waitingOn: Task[] = [];
+    const blocking: Task[] = [];
+    for (const rel of relationships) {
+      if (rel.relationshipType !== "DEPENDS_ON") {
+        continue;
+      }
+      if (rel.sourceId === entity.id) {
+        const target = taskById.get(rel.targetId);
+        if (target && target.status !== "done") {
+          waitingOn.push(target);
+        }
+      }
+      if (entity.status !== "done" && rel.targetId === entity.id) {
+        const source = taskById.get(rel.sourceId);
+        if (
+          source &&
+          source.status !== "done" &&
+          source.status !== "cancelled"
+        ) {
+          blocking.push(source);
+        }
+      }
+    }
+    return { waitingOnTasks: waitingOn, blockingTasks: blocking };
+  }, [entity, relationships, taskById]);
+
+  const { data: provActivities = [] } = useQuery<ProvActivity[]>({
+    queryKey: ["prov", entity?.id ?? "none", auth.role, auth.sub],
+    queryFn: () =>
+      entity ? client.listProvActivities(entity.id, auth) : Promise.resolve([]),
+    enabled: Boolean(entity),
+  });
+
+  const editable = entity
+    ? canEditEntity({
+        role: auth.role,
+        sub: auth.sub,
+        actorId: auth.actorId,
+        entity,
+      })
+    : false;
+
+  const {
+    runEntityUpdate,
+    handleAutoSaveName,
+    handleAutoSaveDescription,
+    handleTransition,
+    handlePriorityChange,
+    handleTaskTypeChange,
+    handleTaskKindChange,
+    handleScheduleChange,
+  } = useEntityDetailMutations({
+    entity,
+    client,
+    auth,
+    editable,
+    name,
+    description,
+    setName,
+    setSaving,
+    setErrorMsg,
+    onUpdated,
+  });
+
+  if (!entity) {
+    return null;
+  }
+
+  const toggleContainerMode = () => {
+    const next: DetailContainerMode =
+      containerMode === "modal" ? "drawer" : "modal";
+    if (onContainerModeChange) {
+      onContainerModeChange(next);
+    } else {
+      setInternalContainerMode(next);
+    }
+    if (typeof window !== "undefined") {
+      try {
+        window.localStorage.setItem(DETAIL_MODE_STORAGE_KEY, next);
+      } catch {
+        // ignore storage errors
+      }
+    }
+  };
+
+  const toggleRightCollapsed = () => {
+    setRightCollapsed((prev) => {
+      const next = !prev;
+      if (typeof window !== "undefined") {
+        try {
+          window.localStorage.setItem(
+            RIGHT_COLLAPSED_STORAGE_KEY,
+            String(next),
+          );
+        } catch {
+          // ignore storage errors
+        }
+      }
+      return next;
+    });
+  };
+
+  const handleCopyId = () => {
+    if (onCopyCode) {
+      onCopyCode(entity);
+      return;
+    }
+    if (typeof window !== "undefined" && navigator.clipboard?.writeText) {
+      void navigator.clipboard.writeText(entity.code);
+    }
+    void message.success("ID copied");
+  };
+
+  const handlePopOutNewTab = () => {
+    if (onOpenInNewTab) {
+      onOpenInNewTab(entity);
+      return;
+    }
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      url.searchParams.set("kind", entity.entityKind);
+      url.searchParams.set("detail", entity.id);
+      window.open(url.toString(), "_blank", "noopener,noreferrer");
+    }
+  };
+
+  const statusMenuItems = buildStatusMenuItems({
+    entity,
+    auth,
+    onTransition: (status) => {
+      void handleTransition(status);
+    },
+  });
+
+  const priorityMenuItems = buildPriorityMenuItems({
+    entity,
+    onPriorityChange: (priority) => {
+      void handlePriorityChange(priority as TaskPriority);
+    },
+  });
+
+  const moreMenuItems = buildMoreMenuItems({
+    entity,
+    editable,
+    ...(onCopyLink ? { onCopyLink } : {}),
+    onCopyId: handleCopyId,
+    onPopOutNewTab: handlePopOutNewTab,
+    ...(onCopyMarkdownLink ? { onCopyMarkdownLink } : {}),
+    ...(onFocusTask ? { onFocusTask } : {}),
+    onClose,
+    onToggleArchive: () =>
+      void runEntityUpdate(() =>
+        client.setEntityArchived(entity.id, !entity.archivedAt, auth),
+      ),
+    ...(onDeleteEntity
+      ? {
+          onConfirmDelete: () =>
+            modal.confirm({
+              title: "Delete this item?",
+              content: `"${entity.name}" and any nested subtasks will be removed.`,
+              okText: "Delete",
+              okButtonProps: { danger: true },
+              cancelText: "Cancel",
+              onOk: () => onDeleteEntity(entity),
+            }),
+        }
+      : {}),
+  });
+
+  const subtaskGroups =
+    entity.entityKind === "task" && taskSubtree?.subRows
+      ? [
+          {
+            key: "subtasks",
+            label: "Subtasks",
+            nodes: taskSubtree.subRows,
+          },
+        ]
+      : [];
+
+  const headerTitle = (
+    <EntityDetailHeader
+      entity={entity}
+      editable={editable}
+      parentBreadcrumbs={parentBreadcrumbs}
+      allTasks={allTasks}
+      relationships={relationships}
+      moreMenuItems={moreMenuItems}
+      containerMode={containerMode}
+      onToggleContainerMode={toggleContainerMode}
+      {...(onSelectEntityId ? { onSelectEntityId } : {})}
+      {...(onMoveTask ? { onMoveTask } : {})}
+      {...(onFocusTask ? { onFocusTask } : {})}
+      onPopOutNewTab={handlePopOutNewTab}
+      onClose={onClose}
+    />
+  );
+
+  const leftWorkspace = (
+    <div
+      style={
+        containerMode === "modal"
+          ? {
+              height: "100%",
+              overflowY: "auto",
+              padding: "20px 28px",
+              display: "flex",
+              alignItems: "flex-start",
+              gap: 12,
+              backgroundColor: "#111111",
+            }
+          : { minWidth: 0 }
+      }
+    >
+      <div
+        style={{
+          flex: 1,
+          minWidth: 0,
+          maxWidth: 1020,
+          width: "100%",
+          margin: "0 auto",
+          padding: "8px 32px 24px",
+        }}
+      >
+        {errorMsg && (
+          <Alert
+            type="error"
+            showIcon
+            title={errorMsg}
+            style={{ marginBottom: 16 }}
+          />
+        )}
+
+        <EntityIdentityBar
+          entity={entity}
+          editable={editable}
+          externalLinkRules={externalLinkRules}
+          onChangeTaskKind={handleTaskKindChange}
+          onChangeTaskType={handleTaskTypeChange}
+          onCopyId={handleCopyId}
+          onSaveExternalLinks={(nextLinks) =>
+            runEntityUpdate(() =>
+              client.setEntityExternalLinks(entity.id, nextLinks, auth),
+            )
+          }
+          onSaveExternalLinkRules={(nextRules) => {
+            setExternalLinkRules(nextRules);
+            saveExternalLinkRules(nextRules);
+          }}
+        />
+
+        <Input
+          aria-label="Entity name"
+          variant="borderless"
+          value={name}
+          disabled={!editable || saving}
+          onChange={(e) => setName(e.target.value)}
+          onBlur={() => void handleAutoSaveName()}
+          onPressEnter={() => void handleAutoSaveName()}
+          style={{
+            fontSize: "var(--fs-title)",
+            fontWeight: 700,
+            color: "var(--text-1)",
+            padding: "2px 0",
+            marginBottom: 10,
+          }}
+        />
+
+        <EntityPropertyGrid
+          entity={entity}
+          editable={editable}
+          saving={saving}
+          statusMenuItems={statusMenuItems}
+          priorityMenuItems={priorityMenuItems}
+          waitingOnTasks={waitingOnTasks}
+          blockingTasks={blockingTasks}
+          onScheduleChange={handleScheduleChange}
+          {...(onSelectEntityId ? { onSelectEntityId } : {})}
+        />
+
+        <div style={{ marginBottom: 14 }}>
+          <Input.TextArea
+            aria-label="Entity description"
+            variant="borderless"
+            autoSize={{ minRows: 2, maxRows: 8 }}
+            value={description}
+            placeholder="Add description..."
+            disabled={!editable || saving}
+            onChange={(e) => setDescription(e.target.value)}
+            onBlur={() => void handleAutoSaveDescription()}
+            style={{
+              fontSize: "var(--fs-body)",
+              color: "var(--text-body)",
+              padding: "4px 0",
+            }}
+          />
+        </div>
+
+        {entity.entityKind === "task" && (
+          <EntitySubtasksSection
+            entity={entity}
+            auth={auth}
+            relationships={relationships}
+            subtaskGroups={subtaskGroups}
+            totalDescendants={taskSubtree?.totalDescendants ?? 0}
+            composerVisibleFields={composerVisibleFields}
+            composerFieldOptions={composerFieldOptions}
+            {...(onChangeComposerFields ? { onChangeComposerFields } : {})}
+            {...(taskTypeOptions ? { taskTypeOptions } : {})}
+            {...(onSelectEntityId ? { onSelectEntityId } : {})}
+            {...(onFocusTask ? { onFocusTask } : {})}
+            onClose={onClose}
+            {...(onCopyLink ? { onCopyLink } : {})}
+            {...(onCopyMarkdownLink ? { onCopyMarkdownLink } : {})}
+            {...(onCopyCode ? { onCopyCode } : {})}
+            {...(onOpenInNewTab ? { onOpenInNewTab } : {})}
+            {...(onOpenInDrawer ? { onOpenInDrawer } : {})}
+            {...(onToggleArchive ? { onToggleArchive } : {})}
+            {...(onDeleteEntity ? { onDeleteEntity } : {})}
+            {...(onRenameTask ? { onRenameTask } : {})}
+            {...(onCreateSubtask ? { onCreateSubtask } : {})}
+            {...(onTransitionTaskStatus ? { onTransitionTaskStatus } : {})}
+            {...(onChangeTaskPriority ? { onChangeTaskPriority } : {})}
+            {...(onMoveTask ? { onMoveTask } : {})}
+          />
+        )}
+
+        <EntityRelationsSection
+          entity={entity}
+          client={client}
+          auth={auth}
+          editable={editable}
+          allTasks={allTasks}
+          relationships={relationships}
+          {...(onSelectEntityId ? { onSelectEntityId } : {})}
+          {...(onRelationshipsChanged ? { onRelationshipsChanged } : {})}
+          onError={setErrorMsg}
+        />
+      </div>
+      {containerMode === "modal" && (
+        <EntityFloatingRail
+          rightCollapsed={rightCollapsed}
+          rightTab={rightTab}
+          onToggleRightCollapsed={toggleRightCollapsed}
+          onSelectRightTab={setRightTab}
+        />
+      )}
+    </div>
+  );
+
+  const rightPanelContent = (
+    <EntityRightPanelContent
+      entity={entity}
+      rightTab={rightTab}
+      provActivities={provActivities}
+      entityRelationships={entityRelationships}
+      taskById={taskById}
+      {...(onSelectEntityId ? { onSelectEntityId } : {})}
+    />
+  );
+
+  return (
+    <EntityDetailShell
+      containerMode={containerMode}
+      rightCollapsed={rightCollapsed}
+      rightTab={rightTab}
+      onSelectRightTab={setRightTab}
+      headerTitle={headerTitle}
+      leftWorkspace={leftWorkspace}
+      rightPanelContent={rightPanelContent}
+      onClose={onClose}
+    />
+  );
+}
