@@ -306,7 +306,7 @@ export function EntityRelationsSection({
   };
 
   return (
-    <div style={depCount > 0 || relCount > 0 ? { marginTop: 10 } : undefined}>
+    <div>
       {depCount === 0 && relCount === 0 ? (
         editable ? (
           <Popover
@@ -335,7 +335,6 @@ export function EntityRelationsSection({
             toggleAriaLabel={
               relationsCollapsed ? "Expand relations" : "Collapse relations"
             }
-            marginBottom={10}
             title={
               <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
                 {entity.entityKind === "task" && (
@@ -423,6 +422,7 @@ export function EntityRelationsSection({
                 display: "flex",
                 flexDirection: "column",
                 gap: 2,
+                marginTop: 6,
                 paddingLeft: "var(--detail-content-indent)",
               }}
             >

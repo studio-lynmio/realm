@@ -89,7 +89,7 @@ export function EntitySubtasksSection({
   const hasSubtasks = (subtaskGroups[0]?.nodes.length ?? 0) > 0;
 
   return (
-    <div style={hasSubtasks ? { marginBottom: 10 } : undefined}>
+    <div>
       {(hasSubtasks || addingRootSubtask) && (
         <DetailSectionHeader
           collapsed={subtasksCollapsed}
@@ -152,7 +152,7 @@ export function EntitySubtasksSection({
         !hasSubtasks &&
         addingRootSubtask &&
         onCreateSubtask && (
-          <div style={{ marginBottom: 8 }}>
+          <div style={{ marginTop: 6 }}>
             <InlineTaskComposer
               keepOpenOnSubmit
               visibleFields={composerVisibleFields}

@@ -62,4 +62,23 @@
 
 1. `task_type` 是否需要重命名或拆分为更通用的职能域 + 细分子工序（以自然承接 Discovery、GTM/Ops、TA/Engineering 任务，而不破坏 3D/VFX OMC 映射）？
 2. `stage / phase` 的最终字段命名、归属实体范围（仅 `Asset` / `Context`，还是全部 `Entity`），以及是否需要跨阶段的多维成熟度标记？
-3. 何时把 `0006`–`0009` 迁移与新本体决策一并回写进 `ontology/omc-profile.yaml` 并解除 LinkML 生成器冻结？
+3. 何时把 `0006`–`0010` 迁移与新本体决策一并回写进 `ontology/omc-profile.yaml` 并解除 LinkML 生成器冻结？
+
+## 5. 三层外链解析与继承模型（Own × Inherited × Class SOP Docs）
+
+无需为外部链接单独建表；依托已有的 `omc_core.entities.external_links`（JSONB 数组）与本体图谱，将外链按语义来源拆为**三层正交解析**（零数据复制，前端纯函数合并投影）：
+
+1. **Instance / Own（当前实例独有）**：
+   - 存储在当前实体自身的 `external_links` 中，单条结构扩展可选字段 `inherit?: boolean`（**默认 `false`**）。
+   - 通过 `Paste source` 粘贴进来的链接（如具体某条 Antigravity 对话、某个 GitHub PR、某张临时草图）默认 `inherit: false`，仅属于当前节点，绝不污染下级。
+2. **Hierarchy / Inherited（图谱向上继承）**：
+   - 当父任务、关联 `Asset` 或 `Context` 上某条链接显式开启 `inherit: true`（例如角色的 **Eagle 参考图文件夹**、项目的 Figma 规范）时，下级节点**不复制数据**；
+   - 解析引擎沿 `PART_OF`（父任务链）及 `context_id` / `INPUT_TO`（关联 Context / Asset）向上收集 `inherit: true` 的链接，按 URL 去重并标注来源 `from: <ParentName>`（子级界面中只读防误删）。
+   - _(若未来某个外部资料库需要跨无父子关系的 20+ 项目复用且单点维护，按 OMC 原生思路直接建一条 `Asset` 实体并用 `INPUT_TO` 关联即可。)_
+3. **Class / SOP Docs（类级规范自动注入，`rdfs:seeAlso`）**：
+   - 按实体类型或工序分类（例如 `taskType === "lookdev"`、`taskType === "rigging"`、`assetType === "character"`）自动挂载对应的 **`lynmio-docs` SOP / 管线指南链接**；
+   - 初期可放轻量配置表，待 LinkML 本体解封后直接作为 `see_also` 注解挂在 `ontology/omc-profile.yaml` 的枚举定义上，改一次文档地址全工作室任务同步生效。
+
+### UI 呈现约定
+
+- 在实体详情页的 `Open…` 下拉菜单中按三层清晰分组展示：`Own`（可增删、可切 `Inherit`） / `Inherited`（标明来源、只读可跳父级） / `SOP Docs`（按工序自动注入、只读）。

@@ -230,6 +230,10 @@
   grid-template-columns: var(--detail-icon-col) minmax(0, 1fr);
   column-gap: var(--detail-icon-gap);
   align-items: center;
+  min-height: 32px;
+  padding: 4px 0;
+  line-height: 24px;
+  font-size: var(--fs-section);
 }
 
 .realm-detail-row__icon {
@@ -237,7 +241,7 @@
   align-items: center;
   justify-content: center;
   width: var(--detail-icon-col);
-  height: 20px;
+  height: 24px;
 }
 
 .realm-outliner-group .realm-add-task-btn {
@@ -568,6 +572,13 @@ body {
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
 }
 
 code,

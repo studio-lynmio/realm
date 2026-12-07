@@ -493,7 +493,7 @@ export function EntityDetailView({
               width: "calc(100% + var(--detail-content-indent))",
               display: "flex",
               flexDirection: "column",
-              gap: 2,
+              gap: 8,
             }}
           >
             {entity.entityKind === "task" && (

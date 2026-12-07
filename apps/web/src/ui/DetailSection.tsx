@@ -8,7 +8,6 @@ export interface DetailSectionHeaderProps {
   collapsed?: boolean;
   onToggle?: () => void;
   toggleAriaLabel?: string;
-  marginBottom?: number;
 }
 
 export function DetailSectionHeader({
@@ -18,15 +17,9 @@ export function DetailSectionHeader({
   collapsed = false,
   onToggle,
   toggleAriaLabel = "Toggle section",
-  marginBottom = 8,
 }: DetailSectionHeaderProps) {
   return (
-    <div
-      className="realm-detail-row"
-      style={{
-        marginBottom: collapsed ? 0 : marginBottom,
-      }}
-    >
+    <div className="realm-detail-row">
       {onToggle ? (
         <button
           type="button"
@@ -100,10 +93,9 @@ export function DetailActionRow({
       style={{
         width: "100%",
         textAlign: "left",
-        fontSize: "var(--fs-section)",
         fontWeight: 500,
         color: "var(--text-2)",
-        padding: "6px 0",
+        padding: "4px 0",
         ...style,
       }}
       {...rest}
