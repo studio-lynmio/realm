@@ -32,7 +32,6 @@ import { buildOutlinerNameColumn } from "./outlinerColumns";
 import {
   type DropIndicator,
   getOutlinerColumnWidths,
-  OUTLINER_GUTTER_WIDTH,
   type OutlinerColumnWidths,
   type OutlinerTaskItem,
   type OutlinerTreeNode,
@@ -470,9 +469,6 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
               composerFieldOptions={composerFieldOptions}
               onChangeComposerFields={onChangeComposerFields}
               taskTypeOptions={taskTypeOptions}
-              gutterWidth={
-                dndEnabled || onToggleSelectTask ? OUTLINER_GUTTER_WIDTH : 0
-              }
               contextMenu={buildTaskMenu(row)}
               contextTopActions={[
                 ...(onCopyLink

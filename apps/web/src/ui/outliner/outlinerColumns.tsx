@@ -200,10 +200,15 @@ export function buildOutlinerNameColumn<TTask extends OutlinerTaskItem>(
             {gutterWidth > 0 && (
               <div
                 style={{
-                  width: gutterWidth,
-                  flexShrink: 0,
+                  position: "absolute",
+                  left: -OUTLINER_GUTTER_WIDTH,
+                  top: 0,
+                  height: compact ? 32 : 36,
+                  width: OUTLINER_GUTTER_WIDTH,
                   display: "flex",
                   alignItems: "center",
+                  justifyContent: "flex-end",
+                  paddingRight: 4,
                   gap: 4,
                 }}
               >
@@ -248,7 +253,6 @@ export function buildOutlinerNameColumn<TTask extends OutlinerTaskItem>(
                       style={{
                         position: "absolute",
                         left:
-                          gutterWidth +
                           depthLevel * indentPx +
                           OUTLINER_CARET_WIDTH +
                           (compact ? 6 : 8) +
@@ -581,7 +585,6 @@ export function buildOutlinerNameColumn<TTask extends OutlinerTaskItem>(
             <div
               style={{
                 paddingLeft:
-                  gutterWidth +
                   row.depth * indentPx +
                   OUTLINER_CARET_WIDTH +
                   (compact ? 6 : 8) +

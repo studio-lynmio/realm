@@ -232,17 +232,15 @@ export function computeOutlinerColumnWidths<
   };
 }
 
-export const OUTLINER_GUTTER_WIDTH = 44;
+export const OUTLINER_GUTTER_WIDTH = 38;
 export const OUTLINER_CARET_WIDTH = 22;
 
 export function getOutlinerGlyphOffset(
   compact: boolean,
-  hasGutter: boolean,
+  _hasGutter?: boolean,
 ): number {
-  const cellPadLeft = compact ? 4 : 8;
-  const gutter = hasGutter ? OUTLINER_GUTTER_WIDTH : 0;
   const gap = compact ? 6 : 8;
-  return cellPadLeft + gutter + OUTLINER_CARET_WIDTH + gap;
+  return OUTLINER_CARET_WIDTH + gap;
 }
 
 export type DropZone = "before" | "inside" | "after";

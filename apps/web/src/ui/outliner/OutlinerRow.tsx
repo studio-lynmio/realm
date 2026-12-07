@@ -51,7 +51,6 @@ export function OutlinerRow<TTask extends OutlinerTaskItem>({
   composerFieldOptions,
   onChangeComposerFields,
   taskTypeOptions,
-  gutterWidth,
   contextMenu,
   contextTopActions,
   onOpenDetail,
@@ -67,7 +66,6 @@ export function OutlinerRow<TTask extends OutlinerTaskItem>({
   composerFieldOptions: ReadonlyArray<{ key: string; label: string }>;
   onChangeComposerFields?: ((keys: string[]) => void) | undefined;
   taskTypeOptions?: readonly string[] | undefined;
-  gutterWidth: number;
   contextMenu: MenuProps;
   contextTopActions: ReadonlyArray<{
     key: string;
@@ -186,6 +184,7 @@ export function OutlinerRow<TTask extends OutlinerTaskItem>({
                 }
                 style={{
                   padding: tdPadding,
+                  ...(isNameCell ? { paddingLeft: 0 } : {}),
                   verticalAlign: "top",
                   ...(isNameCell
                     ? { cursor: isEditing ? "default" : "pointer" }
@@ -201,8 +200,6 @@ export function OutlinerRow<TTask extends OutlinerTaskItem>({
       {addingUnderId === task.id &&
         (() => {
           const childGlyphX =
-            (compact ? 4 : 8) +
-            gutterWidth +
             (row.depth + 1) * indentPx +
             OUTLINER_CARET_WIDTH +
             (compact ? 6 : 8);

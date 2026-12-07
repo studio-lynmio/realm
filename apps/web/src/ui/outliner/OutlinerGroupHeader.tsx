@@ -4,7 +4,11 @@ import { Tag, Tooltip, Typography } from "antd";
 import { useState } from "react";
 import { PriorityTag, StatusTag } from "../StatusTag";
 import { REALM_PALETTE, STATUS_COLOR_MAP, STATUS_LABELS } from "../theme";
-import type { OutlinerGroup, OutlinerTaskItem } from "./outlinerTypes";
+import {
+  OUTLINER_CARET_WIDTH,
+  type OutlinerGroup,
+  type OutlinerTaskItem,
+} from "./outlinerTypes";
 
 export function OutlinerGroupHeader<TTask extends OutlinerTaskItem>({
   group,
@@ -44,7 +48,7 @@ export function OutlinerGroupHeader<TTask extends OutlinerTaskItem>({
         alignItems: "center",
         justifyContent: "flex-start",
         gap: 8,
-        padding: "6px 4px",
+        padding: "6px 4px 6px 0",
         borderRadius: 6,
         backgroundColor: isOver ? REALM_PALETTE.accentSubtle : "transparent",
         boxShadow: isOver
@@ -69,7 +73,7 @@ export function OutlinerGroupHeader<TTask extends OutlinerTaskItem>({
       >
         <span
           style={{
-            width: 22,
+            width: OUTLINER_CARET_WIDTH,
             height: 22,
             display: "inline-flex",
             alignItems: "center",

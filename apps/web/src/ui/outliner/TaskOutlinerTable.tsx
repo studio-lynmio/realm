@@ -28,8 +28,6 @@ import {
   type DropIndicator,
   type DropZone,
   getOutlinerGlyphOffset,
-  OUTLINER_CARET_WIDTH,
-  OUTLINER_GUTTER_WIDTH,
   type OutlinerGroup,
   type OutlinerTaskItem,
   type OutlinerTreeNode,
@@ -557,8 +555,6 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
             setAddingGroupKey(null);
           };
 
-          const gutterWidth = hasGutter ? OUTLINER_GUTTER_WIDTH : 0;
-
           return (
             <div key={group.key} className="realm-outliner-group">
               {showGroupHeaders && (
@@ -634,7 +630,7 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
                     <div
                       style={{
                         padding: "6px 10px",
-                        paddingLeft: gutterWidth + 8 + OUTLINER_CARET_WIDTH + 6,
+                        paddingLeft: glyphOffset,
                         borderBottom: "1px solid rgba(255, 255, 255, 0.04)",
                       }}
                     >

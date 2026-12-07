@@ -585,7 +585,7 @@ export function WorkbenchPage({
         style={{
           flex: 1,
           minWidth: 0,
-          padding: "0 24px 24px",
+          padding: "0 24px 24px 44px",
           backgroundColor: "#0c0c0c",
           ...(isPlaceholderPerspective
             ? {
