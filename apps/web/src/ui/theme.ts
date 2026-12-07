@@ -235,7 +235,7 @@ export const HOURS_PER_WORKDAY = 8;
 export const ESTIMATE_DAY_PRESETS = [0.5, 1, 2, 3, 5] as const;
 
 export function hoursToDays(hours: number): number {
-  return Number((hours / HOURS_PER_WORKDAY).toFixed(2));
+  return Number((hours / HOURS_PER_WORKDAY).toFixed(1));
 }
 
 export function formatHoursAsDays(hours: number): string {
