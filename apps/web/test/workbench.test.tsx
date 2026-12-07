@@ -235,4 +235,50 @@ describe("Realm Workbench ClickUp-style Outliner + Detail View", () => {
       firstTask.name,
     );
   });
+
+  it("opens detail when clicking name cell blank space and toggles bulk action bar via gutter checkbox", async () => {
+    const client = new MockRealmClient();
+    const auth = {
+      role: "studio_director" as const,
+      sub: "director-test",
+      actorId: null,
+      accessToken: null,
+    };
+    const tasks = await client.listEntities("task", auth);
+    const firstTask = tasks[0];
+    expect(firstTask).toBeDefined();
+    if (!firstTask) {
+      throw new Error("Expected at least one fixture task");
+    }
+
+    window.history.replaceState(null, "", "/?kind=task&view=outliner");
+    render(<App client={client} auth={auth} />);
+
+    expect(
+      await screen.findByTestId("task-outliner-table"),
+    ).toBeInTheDocument();
+
+    // Selecting checkbox shows floating bulk action bar without opening detail
+    const checkbox = await screen.findByRole("checkbox", {
+      name: `Select ${firstTask.code}`,
+    });
+    fireEvent.click(checkbox);
+    expect(await screen.findByTestId("bulk-action-bar")).toBeInTheDocument();
+    expect(screen.getByText("1 selected")).toBeInTheDocument();
+    expect(screen.queryByTestId("entity-detail-modal")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+    expect(screen.queryByTestId("bulk-action-bar")).toBeNull();
+
+    // Clicking blank space in the Task cell opens detail modal
+    const blankAreaBtn = screen.getByLabelText(`Open ${firstTask.code} detail`);
+    fireEvent.click(blankAreaBtn);
+
+    expect(
+      await screen.findByTestId("entity-detail-modal"),
+    ).toBeInTheDocument();
+    expect(await screen.findByLabelText("Entity name")).toHaveValue(
+      firstTask.name,
+    );
+  });
 });

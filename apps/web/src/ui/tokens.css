@@ -14,11 +14,16 @@
   --accent-yellow-subtle: rgba(255, 239, 117, 0.08);
 
   /* 5-Step Text Luminance */
-  --text-primary: #f5f5f5;
-  --text-body: #dddcdc;
-  --text-secondary: #acacac;
-  --text-tertiary: #9f9f9f;
-  --text-muted: #808080;
+  --text-1: #f5f5f5;
+  --text-2: #dddcdc;
+  --text-3: #acacac;
+  --text-4: #9f9f9f;
+  --text-5: #808080;
+  --text-primary: var(--text-1);
+  --text-body: var(--text-2);
+  --text-secondary: var(--text-3);
+  --text-tertiary: var(--text-4);
+  --text-muted: var(--text-5);
 
   /* Typography */
   --font-sans:
@@ -70,7 +75,75 @@
 
 .realm-icon-btn:hover {
   background-color: rgba(255, 255, 255, 0.06);
-  color: var(--text-primary);
+  color: var(--text-1);
+}
+
+.realm-drag-handle {
+  width: 16px;
+  height: 18px;
+  border: none;
+  background: transparent;
+  color: var(--text-5);
+  cursor: grab;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  touch-action: none;
+  opacity: 0;
+  transition:
+    opacity 0.12s ease,
+    color 0.12s ease;
+}
+
+.realm-drag-handle--visible {
+  opacity: 0.75;
+}
+
+.realm-drag-handle:hover {
+  color: var(--text-2);
+  opacity: 1;
+}
+
+.realm-row-checkbox {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  border-radius: 3px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: transparent;
+  cursor: pointer;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  opacity: 0;
+  transition:
+    opacity 0.12s ease,
+    border-color 0.12s ease,
+    background-color 0.12s ease;
+}
+
+.realm-row-checkbox--visible {
+  opacity: 1;
+}
+
+.realm-row-checkbox:hover {
+  border-color: rgba(255, 255, 255, 0.45);
+}
+
+.realm-row-checkbox:checked {
+  opacity: 1;
+  border-color: var(--accent-yellow);
+  background-color: var(--accent-yellow);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none'%3E%3Cpath d='M2.5 6.2L4.9 8.6L9.5 3.6' stroke='%231c1c1c' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 11px 11px;
 }
 
 .ant-tooltip .ant-tooltip-inner {

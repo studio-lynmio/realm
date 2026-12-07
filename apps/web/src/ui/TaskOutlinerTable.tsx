@@ -99,6 +99,8 @@ export interface TaskOutlinerTableProps<
   onOpenInDrawer?: (task: TTask) => void;
   onToggleArchive?: (task: TTask) => Promise<void> | void;
   onDeleteTask?: (task: TTask) => Promise<void> | void;
+  selectedTaskIds?: ReadonlySet<string>;
+  onToggleSelectTask?: (task: TTask) => void;
   onRenameTask: (task: TTask, nextName: string) => Promise<void> | void;
   onCreateSubtask: (parentTask: TTask, title: string) => Promise<void> | void;
   onCreateTaskInGroup?: (
@@ -204,27 +206,16 @@ function DragHandleButton({
       ref={setNodeRef}
       type="button"
       aria-label={`Drag ${taskCode}`}
+      className={
+        visible
+          ? "realm-drag-handle realm-drag-handle--visible"
+          : "realm-drag-handle"
+      }
       {...attributes}
       {...listeners}
       onClick={(e) => e.stopPropagation()}
-      style={{
-        width: 16,
-        height: 18,
-        border: "none",
-        background: "transparent",
-        color: REALM_PALETTE.textSecondary,
-        cursor: "grab",
-        padding: 0,
-        display: "inline-flex",
-        alignItems: "center",
-        justifyContent: "center",
-        fontSize: 12,
-        opacity: visible ? 0.85 : 0,
-        flexShrink: 0,
-        touchAction: "none",
-      }}
     >
-      <DotsSixVertical size={14} weight="fill" />
+      <DotsSixVertical size={13} weight="bold" />
     </button>
   );
 }
@@ -541,6 +532,8 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
   onOpenInDrawer,
   onToggleArchive,
   onDeleteTask,
+  selectedTaskIds,
+  onToggleSelectTask,
   onRenameTask,
   onCreateSubtask,
   onTransitionStatus,
@@ -564,6 +557,8 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
   onOpenInDrawer?: ((task: TTask) => void) | undefined;
   onToggleArchive?: ((task: TTask) => Promise<void> | void) | undefined;
   onDeleteTask?: ((task: TTask) => Promise<void> | void) | undefined;
+  selectedTaskIds?: ReadonlySet<string> | undefined;
+  onToggleSelectTask?: ((task: TTask) => void) | undefined;
   onRenameTask: (task: TTask, nextName: string) => Promise<void> | void;
   onCreateSubtask: (parentTask: TTask, title: string) => Promise<void> | void;
   onTransitionStatus: (task: TTask, toStatus: string) => Promise<void> | void;
@@ -857,7 +852,10 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
           const task = node.task;
           const isHovered = hoveredRowId === task.id;
           const isEditing = editingRowId === task.id;
+          const isSelected = selectedTaskIds?.has(task.id) ?? false;
+          const hasAnySelection = (selectedTaskIds?.size ?? 0) > 0;
           const dotColor = STATUS_DOT_COLORS[task.status] ?? "#8b949e";
+          const gutterWidth = dndEnabled || onToggleSelectTask ? 44 : 0;
 
           return (
             <div
@@ -865,148 +863,208 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
                 position: "relative",
                 display: "flex",
                 alignItems: "center",
-                paddingLeft: row.depth * indentPx,
                 minHeight: compact ? 28 : 32,
-                gap: compact ? 6 : 8,
               }}
             >
-              {row.depth > 0 &&
-                Array.from({ length: row.depth }, (_, i) => i).map(
-                  (depthLevel) => (
-                    <span
-                      key={`${task.id}-guide-${depthLevel}`}
-                      aria-hidden="true"
-                      style={{
-                        position: "absolute",
-                        left: depthLevel * indentPx + 8,
-                        top: -4,
-                        bottom: -4,
-                        width: 1,
-                        backgroundColor: "rgba(255, 255, 255, 0.08)",
-                        pointerEvents: "none",
-                      }}
+              {gutterWidth > 0 && (
+                <div
+                  style={{
+                    width: gutterWidth,
+                    flexShrink: 0,
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 4,
+                  }}
+                >
+                  {dndEnabled ? (
+                    <DragHandleButton
+                      taskId={task.id}
+                      taskCode={task.code}
+                      visible={isHovered && !isEditing}
                     />
-                  ),
-                )}
-              {dndEnabled && (
-                <DragHandleButton
-                  taskId={task.id}
-                  taskCode={task.code}
-                  visible={isHovered && !isEditing}
-                />
+                  ) : (
+                    <span style={{ width: 16, flexShrink: 0 }} />
+                  )}
+                  {onToggleSelectTask && (
+                    <input
+                      type="checkbox"
+                      checked={isSelected}
+                      aria-label={`Select ${task.code}`}
+                      className={
+                        isHovered || isSelected || hasAnySelection
+                          ? "realm-row-checkbox realm-row-checkbox--visible"
+                          : "realm-row-checkbox"
+                      }
+                      onChange={() => onToggleSelectTask(task)}
+                      onClick={(e) => e.stopPropagation()}
+                    />
+                  )}
+                </div>
               )}
 
-              <button
-                type="button"
-                aria-label={row.getIsExpanded() ? "Collapse row" : "Expand row"}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  row.toggleExpanded();
-                }}
+              <div
                 style={{
-                  width: 18,
-                  height: 18,
-                  border: "none",
-                  background: "transparent",
-                  color: REALM_PALETTE.textSecondary,
-                  cursor: row.getCanExpand() ? "pointer" : "default",
-                  visibility: row.getCanExpand() ? "visible" : "hidden",
-                  padding: 0,
-                  display: "inline-flex",
+                  display: "flex",
                   alignItems: "center",
-                  justifyContent: "center",
-                  fontSize: 11,
-                  flexShrink: 0,
+                  flex: 1,
+                  minWidth: 0,
+                  paddingLeft: row.depth * indentPx,
+                  gap: compact ? 6 : 8,
                 }}
               >
-                <CaretRight
-                  size={12}
-                  weight="fill"
+                {row.depth > 0 &&
+                  Array.from({ length: row.depth }, (_, i) => i).map(
+                    (depthLevel) => (
+                      <span
+                        key={`${task.id}-guide-${depthLevel}`}
+                        aria-hidden="true"
+                        style={{
+                          position: "absolute",
+                          left: gutterWidth + depthLevel * indentPx + 8,
+                          top: -4,
+                          bottom: -4,
+                          width: 1,
+                          backgroundColor: "rgba(255, 255, 255, 0.08)",
+                          pointerEvents: "none",
+                        }}
+                      />
+                    ),
+                  )}
+
+                <button
+                  type="button"
+                  aria-label={
+                    row.getIsExpanded() ? "Collapse row" : "Expand row"
+                  }
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    row.toggleExpanded();
+                  }}
                   style={{
-                    transform: row.getIsExpanded()
-                      ? "rotate(90deg)"
-                      : "rotate(0deg)",
-                    transition: "transform 0.15s ease",
+                    width: 18,
+                    height: 18,
+                    border: "none",
+                    background: "transparent",
+                    color: "var(--text-4)",
+                    cursor: row.getCanExpand() ? "pointer" : "default",
+                    visibility: row.getCanExpand() ? "visible" : "hidden",
+                    padding: 0,
+                    display: "inline-flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    fontSize: 11,
+                    flexShrink: 0,
+                  }}
+                >
+                  <CaretRight
+                    size={12}
+                    weight="fill"
+                    style={{
+                      transform: row.getIsExpanded()
+                        ? "rotate(90deg)"
+                        : "rotate(0deg)",
+                      transition: "transform 0.15s ease",
+                    }}
+                  />
+                </button>
+
+                <span
+                  style={{
+                    width: 8,
+                    height: 8,
+                    borderRadius: "50%",
+                    backgroundColor: dotColor,
+                    flexShrink: 0,
                   }}
                 />
-              </button>
 
-              <span
-                style={{
-                  width: 8,
-                  height: 8,
-                  borderRadius: "50%",
-                  backgroundColor: dotColor,
-                  flexShrink: 0,
-                }}
-              />
-
-              {isEditing ? (
-                <Input
-                  size="small"
-                  autoFocus
-                  aria-label="Inline rename task"
-                  value={editingName}
-                  onChange={(e) => setEditingName(e.target.value)}
-                  onClick={(e) => e.stopPropagation()}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
+                {isEditing ? (
+                  <Input
+                    size="small"
+                    autoFocus
+                    aria-label="Inline rename task"
+                    value={editingName}
+                    onChange={(e) => setEditingName(e.target.value)}
+                    onClick={(e) => e.stopPropagation()}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        const trimmed = editingName.trim();
+                        setEditingRowId(null);
+                        if (trimmed && trimmed !== task.name) {
+                          void onRenameTask(task, trimmed);
+                        }
+                      } else if (e.key === "Escape") {
+                        setEditingRowId(null);
+                      }
+                    }}
+                    onBlur={() => {
                       const trimmed = editingName.trim();
                       setEditingRowId(null);
                       if (trimmed && trimmed !== task.name) {
                         void onRenameTask(task, trimmed);
                       }
-                    } else if (e.key === "Escape") {
-                      setEditingRowId(null);
-                    }
-                  }}
-                  onBlur={() => {
-                    const trimmed = editingName.trim();
-                    setEditingRowId(null);
-                    if (trimmed && trimmed !== task.name) {
-                      void onRenameTask(task, trimmed);
-                    }
-                  }}
-                  style={{ maxWidth: 320 }}
-                />
-              ) : (
-                <button
-                  type="button"
-                  title={`${task.code} · ${task.name}`}
-                  onClick={() => onOpenDetail(task)}
-                  style={{
-                    border: "none",
-                    background: "transparent",
-                    color: REALM_PALETTE.textPrimary,
-                    cursor: "pointer",
-                    padding: 0,
-                    textAlign: "left",
-                    fontSize: 13,
-                    fontWeight: 500,
-                    overflow: "hidden",
-                    textOverflow: "ellipsis",
-                    whiteSpace: "nowrap",
-                  }}
-                >
-                  {task.name}
-                </button>
-              )}
+                    }}
+                    style={{ maxWidth: 320 }}
+                  />
+                ) : (
+                  <button
+                    type="button"
+                    title={`${task.code} · ${task.name}`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onOpenDetail(task);
+                    }}
+                    style={{
+                      border: "none",
+                      background: "transparent",
+                      color: "var(--text-2)",
+                      cursor: "pointer",
+                      padding: 0,
+                      textAlign: "left",
+                      fontSize: 13,
+                      fontWeight: 500,
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    {task.name}
+                  </button>
+                )}
 
-              {node.totalDescendants > 0 && (
-                <span
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: 3,
-                    fontSize: 11,
-                    color: REALM_PALETTE.textTertiary,
-                    flexShrink: 0,
-                  }}
-                >
-                  <GitBranch size={12} weight="fill" />
-                  <span>{node.totalDescendants}</span>
-                </span>
-              )}
+                {node.totalDescendants > 0 && (
+                  <span
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 3,
+                      fontSize: 11,
+                      color: "var(--text-4)",
+                      flexShrink: 0,
+                    }}
+                  >
+                    <GitBranch size={12} weight="fill" />
+                    <span>{node.totalDescendants}</span>
+                  </span>
+                )}
+
+                {!isEditing && (
+                  <button
+                    type="button"
+                    aria-label={`Open ${task.code} detail`}
+                    onClick={() => onOpenDetail(task)}
+                    style={{
+                      flex: 1,
+                      minWidth: 16,
+                      minHeight: compact ? 28 : 32,
+                      border: "none",
+                      background: "transparent",
+                      cursor: "pointer",
+                      padding: 0,
+                    }}
+                  />
+                )}
+              </div>
 
               {isHovered && !isEditing && (
                 <div
@@ -1185,6 +1243,8 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
       onRenameTask,
       onTransitionStatus,
       onChangePriority,
+      selectedTaskIds,
+      onToggleSelectTask,
     ],
   );
 
@@ -1239,6 +1299,10 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
                 key={header.id}
                 style={{
                   padding: compact ? "6px 6px" : "8px 10px",
+                  paddingLeft:
+                    header.id === "name" && (dndEnabled || onToggleSelectTask)
+                      ? 44 + (compact ? 6 : 10)
+                      : undefined,
                   fontWeight: 500,
                   width:
                     header.id === "status"
@@ -1329,6 +1393,8 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
   onOpenInDrawer,
   onToggleArchive,
   onDeleteTask,
+  selectedTaskIds,
+  onToggleSelectTask,
   onRenameTask,
   onCreateSubtask,
   onCreateTaskInGroup,
@@ -1661,6 +1727,8 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
                     onOpenInDrawer={onOpenInDrawer}
                     onToggleArchive={onToggleArchive}
                     onDeleteTask={onDeleteTask}
+                    selectedTaskIds={selectedTaskIds}
+                    onToggleSelectTask={onToggleSelectTask}
                     onRenameTask={onRenameTask}
                     onCreateSubtask={onCreateSubtask}
                     onTransitionStatus={onTransitionStatus}

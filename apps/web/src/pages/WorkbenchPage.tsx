@@ -1,9 +1,12 @@
+import { Flag } from "@phosphor-icons/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Alert,
   Breadcrumb,
   Button,
+  Dropdown,
   Layout,
+  Modal,
   message,
   Segmented,
   Select,
@@ -33,6 +36,7 @@ import {
   type RealmEntity,
   type Relationship,
   type RoleTier,
+  TASK_PRIORITIES,
   type Task,
   type TaskPriority,
 } from "../domain/types";
@@ -52,8 +56,15 @@ import {
   type KanbanColumnDef,
   KanbanView,
 } from "../ui/KanbanView";
+import { StatusIcon } from "../ui/StatusTag";
 import { TaskOutlinerTable } from "../ui/TaskOutlinerTable";
-import { REALM_PALETTE, STATUS_LABELS } from "../ui/theme";
+import {
+  formatPriorityLabel,
+  PRIORITY_FLAG_COLORS,
+  REALM_PALETTE,
+  STATUS_ICON_COLORS,
+  STATUS_LABELS,
+} from "../ui/theme";
 
 type ViewMode = "outliner" | "grid" | "kanban";
 
@@ -187,6 +198,21 @@ export function WorkbenchPage({
   const [createParentTask, setCreateParentTask] =
     useState<ParentTaskRef | null>(null);
   const [boardRevision, setBoardRevision] = useState(0);
+  const [selectedTaskIds, setSelectedTaskIds] = useState<Set<string>>(
+    () => new Set(),
+  );
+
+  const handleToggleSelectTask = useCallback((task: Task) => {
+    setSelectedTaskIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(task.id)) {
+        next.delete(task.id);
+      } else {
+        next.add(task.id);
+      }
+      return next;
+    });
+  }, []);
 
   const queryClient = useQueryClient();
 
@@ -1042,6 +1068,8 @@ export function WorkbenchPage({
               onOpenInDrawer={handleOpenInDrawer}
               onToggleArchive={handleToggleArchive}
               onDeleteTask={handleDeleteEntity}
+              selectedTaskIds={selectedTaskIds}
+              onToggleSelectTask={handleToggleSelectTask}
               onRenameTask={(task, nextName) => {
                 updateEntityMutation.mutate({ entity: task, name: nextName });
               }}
@@ -1134,6 +1162,164 @@ export function WorkbenchPage({
           ]);
         }}
       />
+
+      {activeKind === "task" &&
+        viewMode === "outliner" &&
+        selectedTaskIds.size > 0 && (
+          <div
+            data-testid="bulk-action-bar"
+            style={{
+              position: "fixed",
+              bottom: 24,
+              left: "50%",
+              transform: "translateX(-50%)",
+              zIndex: 50,
+              backgroundColor: "#1b1b1b",
+              border: "1px solid rgba(255, 255, 255, 0.14)",
+              borderRadius: 6,
+              padding: "6px 12px",
+              boxShadow: "0 12px 32px rgba(0, 0, 0, 0.55)",
+              display: "flex",
+              alignItems: "center",
+              gap: 8,
+            }}
+          >
+            <Typography.Text
+              strong
+              style={{ fontSize: 12, color: "var(--text-1)" }}
+            >
+              {selectedTaskIds.size} selected
+            </Typography.Text>
+
+            <Dropdown
+              trigger={["click"]}
+              menu={{
+                items: STATUS_OPTIONS_BY_KIND.task.map((status) => ({
+                  key: status,
+                  label: (
+                    <span
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 8,
+                      }}
+                    >
+                      <StatusIcon
+                        status={status}
+                        size={13}
+                        color={STATUS_ICON_COLORS[status] ?? "#8e8e8e"}
+                      />
+                      <span>{STATUS_LABELS[status] ?? status}</span>
+                    </span>
+                  ),
+                })),
+                onClick: ({ key }) => {
+                  for (const id of selectedTaskIds) {
+                    const target = entityById.get(id);
+                    if (target && target.status !== key) {
+                      transitionMutation.mutate({
+                        entity: target,
+                        toStatus: key,
+                      });
+                    }
+                  }
+                  setSelectedTaskIds(new Set());
+                },
+              }}
+            >
+              <Button size="small">Status</Button>
+            </Dropdown>
+
+            <Dropdown
+              trigger={["click"]}
+              menu={{
+                items: TASK_PRIORITIES.map((p) => ({
+                  key: p,
+                  label: (
+                    <span
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 8,
+                      }}
+                    >
+                      <Flag
+                        size={13}
+                        weight="fill"
+                        color={PRIORITY_FLAG_COLORS[p] ?? "#71717a"}
+                      />
+                      <span>{formatPriorityLabel(p)}</span>
+                    </span>
+                  ),
+                })),
+                onClick: ({ key }) => {
+                  for (const id of selectedTaskIds) {
+                    const target = entityById.get(id);
+                    if (target?.entityKind === "task") {
+                      updateEntityMutation.mutate({
+                        entity: target,
+                        priority: key as TaskPriority,
+                      });
+                    }
+                  }
+                  setSelectedTaskIds(new Set());
+                },
+              }}
+            >
+              <Button size="small">Priority</Button>
+            </Dropdown>
+
+            <Button
+              size="small"
+              onClick={() => {
+                for (const id of selectedTaskIds) {
+                  const target = entityById.get(id);
+                  if (target) {
+                    archiveMutation.mutate({ entity: target, archived: true });
+                  }
+                }
+                setSelectedTaskIds(new Set());
+              }}
+            >
+              Archive
+            </Button>
+
+            <Button
+              size="small"
+              danger
+              onClick={() => {
+                const count = selectedTaskIds.size;
+                Modal.confirm({
+                  title: `Delete ${count} selected item${count > 1 ? "s" : ""}?`,
+                  content:
+                    "Selected items and nested subtasks will be removed.",
+                  okText: "Delete",
+                  okButtonProps: { danger: true },
+                  cancelText: "Cancel",
+                  onOk: () => {
+                    for (const id of selectedTaskIds) {
+                      const target = entityById.get(id);
+                      if (target) {
+                        deleteEntityMutation.mutate({ entity: target });
+                      }
+                    }
+                    setSelectedTaskIds(new Set());
+                  },
+                });
+              }}
+            >
+              Delete
+            </Button>
+
+            <Button
+              size="small"
+              type="text"
+              onClick={() => setSelectedTaskIds(new Set())}
+            >
+              Clear
+            </Button>
+          </div>
+        )}
     </Layout>
   );
 }
