@@ -1,0 +1,13 @@
+# Minimal migration runner container for Argo CD PreSync Job
+FROM node:24-alpine
+
+WORKDIR /app
+
+RUN npm install --no-save --omit=dev pg@8.23.1 \
+    && npm cache clean --force
+
+COPY scripts/db-migrate.ts ./scripts/db-migrate.ts
+COPY db/migrations ./db/migrations
+COPY db/functions ./db/functions
+
+ENTRYPOINT ["node", "--experimental-strip-types", "scripts/db-migrate.ts"]

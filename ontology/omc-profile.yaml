@@ -1,0 +1,824 @@
+id: https://lynmio.com/ontology/omc-profile
+name: lynmio_omc_profile
+title: Studio Lynmio OMC Virtual Production Profile
+description: >-
+  Studio Lynmio LinkML ontology profiling MovieLabs Ontology for Media Creation
+  (OMC) tailored exclusively for 3D animation and virtual production workflows,
+  with W3C PROV-O provenance and SKOS controlled vocabulary alignment.
+version: 1.0.0
+license: https://opensource.org/licenses/MIT
+default_prefix: lynmio
+default_range: string
+
+prefixes:
+  linkml: https://w3id.org/linkml/
+  lynmio: https://lynmio.com/ontology/
+  omc: https://movielabs.com/omc/rdf/
+  prov: http://www.w3.org/ns/prov#
+  skos: http://www.w3.org/2004/02/skos/core#
+  xsd: http://www.w3.org/2001/XMLSchema#
+  schema: http://schema.org/
+
+imports:
+  - linkml:types
+
+types:
+  Uuid:
+    typeof: string
+    base: str
+    uri: xsd:string
+    description: Canonical RFC 4122/9562 hyphenated 36-character UUID string.
+    pattern: "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+  JsonObject:
+    typeof: string
+    base: str
+    uri: xsd:string
+    description: Structured JSON object serialized as JSONB in PostgreSQL.
+  Sha256Hex:
+    typeof: string
+    base: str
+    uri: xsd:string
+    description: Lowercase 64-character hexadecimal SHA-256 content digest.
+    pattern: "^[0-9a-f]{64}$"
+
+enums:
+  EntityKind:
+    description: Top-level discriminator for concrete OMC entities managed in realm.
+    exact_mappings:
+      - omc:EntityType
+    permissible_values:
+      asset:
+        description: Digital 3D production asset or deliverable package.
+        exact_mappings:
+          - omc:Asset
+      task:
+        description: Production workflow task or pipeline step.
+        exact_mappings:
+          - omc:Task
+      context:
+        description: Creative hierarchy or virtual stage context.
+        exact_mappings:
+          - omc:Context
+      participant:
+        description: Studio artist, director, TD, admin, or automated pipeline tool.
+        exact_mappings:
+          - omc:Participant
+      distribution_channel:
+        description: Target publication or review distribution channel.
+        close_mappings:
+          - omc:DistributionTarget
+
+  AssetType:
+    description: 3D animation and virtual production digital asset subtypes.
+    exact_mappings:
+      - omc:AssetStructuralClass
+    permissible_values:
+      character:
+        description: Articulated or sculptable 3D character asset.
+      prop:
+        description: 3D scene prop asset.
+      environment:
+        description: 3D virtual environment or stage set asset.
+      rig:
+        description: Skeletal, facial, or deformation rig asset.
+      lookdev:
+        description: Look-development shader, material, and lighting preset asset.
+      texture:
+        description: PBR or UDIM texture map set.
+      groom:
+        description: Hair, fur, or feather groom cache or description.
+      animation_clip:
+        description: Keyframe or motion-capture animation clip.
+      camera_rig:
+        description: Virtual 3D camera rig and lens frustum preset.
+      fx_cache:
+        description: Simulation cache such as VDB, Alembic, or USD FX layers.
+      render_output:
+        description: Rendered image sequence, EXR AOVs, or editorial preview movie.
+      audio_stem:
+        description: Digital audio stem or spatial mix track.
+      distribution_package:
+        description: Packaged build or release bundle prepared for distribution.
+
+  DccSoftware:
+    description: Digital Content Creation (DCC) software tools used in 3D production.
+    permissible_values:
+      blender:
+        description: Blender 3D creation suite.
+      maya:
+        description: Autodesk Maya.
+      houdini:
+        description: SideFX Houdini.
+      unreal:
+        description: Epic Games Unreal Engine.
+      substance:
+        description: Adobe Substance 3D suite.
+      nuke:
+        description: Foundry Nuke compositing tool.
+      zbrush:
+        description: Maxon ZBrush digital sculpting tool.
+      marvelous:
+        description: CLO Virtual Fashion Marvelous Designer.
+      other:
+        description: Other specialized pipeline or DCC tool.
+
+  TaskType:
+    description: 3D animation and virtual production pipeline task categories.
+    permissible_values:
+      modeling:
+        description: 3D geometry modeling and topology work.
+      rigging:
+        description: Skeletal, muscle, and facial rigging work.
+      lookdev:
+        description: Shading, surfacing, and material look development.
+      layout:
+        description: Scene assembly, staging, and virtual camera blocking.
+      animation:
+        description: Character, prop, and virtual camera animation.
+      mocap_cleanup:
+        description: Motion-capture retargeting and keyframe cleanup.
+      lighting:
+        description: Virtual scene lighting and atmosphere setup.
+      fx:
+        description: Procedural simulation and visual effects authoring.
+      rendering:
+        description: Farm or real-time render pass execution.
+      compositing:
+        description: Multi-pass AOV compositing and color finishing.
+      review:
+        description: Creative or technical review checkpoint.
+      distribution:
+        description: Packaging and release delivery to a distribution channel.
+
+  TaskPriority:
+    description: Scheduling priority levels for production tasks.
+    permissible_values:
+      low:
+        description: Low priority backlog task.
+      medium:
+        description: Standard scheduled production priority.
+      high:
+        description: High priority milestone task.
+      urgent:
+        description: Critical path blocker requiring immediate attention.
+
+  ContextType:
+    description: Structural levels of the 3D animation production context hierarchy.
+    exact_mappings:
+      - omc:ContextType
+    permissible_values:
+      project:
+        description: Top-level animated feature, series, or virtual production project.
+      episode:
+        description: Episodic production container within a project.
+      sequence:
+        description: Narrative sequence grouping related shots.
+      shot:
+        description: Individual editorial shot with frame range and FPS.
+      virtual_stage:
+        description: Real-time virtual production LED volume or stage configuration.
+
+  ParticipantType:
+    description: Categories of human and automated production participants.
+    exact_mappings:
+      - omc:ParticipantType
+    permissible_values:
+      artist:
+        description: Creative 3D, lookdev, animation, or compositing artist.
+      director:
+        description: Creative or technical director with approval authority.
+      td:
+        description: Pipeline or technical director.
+      admin:
+        description: Studio administrator with system-wide governance privileges.
+      pipeline_tool:
+        description: Automated service account or DCC pipeline daemon.
+        exact_mappings:
+          - prov:SoftwareAgent
+
+  RoleTier:
+    description: PostgreSQL RBAC role tiers mapped from OIDC group claims.
+    permissible_values:
+      studio_anon:
+        description: Unauthenticated read-only tier without sensitive participant PII.
+      studio_artist:
+        description: Standard artist role with create and own-resource edit privileges.
+      studio_director:
+        description: Supervisory role with review approval and context creation privileges.
+      studio_admin:
+        description: Administrative role with participant governance and full access.
+
+  ChannelType:
+    description: Target publication and review channel categories.
+    permissible_values:
+      app_store:
+        description: Mobile or desktop application storefront.
+      web_portal:
+        description: Studio or public web portal.
+      streaming_platform:
+        description: Video-on-demand or streaming distribution platform.
+      social_video:
+        description: Social media video channel.
+      internal_review:
+        description: Internal dailies and stakeholder review portal.
+      package_registry:
+        description: Binary, USD, or software package registry.
+      other:
+        description: Other external or internal distribution destination.
+
+  RelationshipType:
+    description: Directed semantic relationship types linking realm entities.
+    exact_mappings:
+      - omc:RelationshipType
+    permissible_values:
+      DEPENDS_ON:
+        description: Source entity depends on target entity.
+      PART_OF:
+        description: Source entity is a structural part of target entity.
+        exact_mappings:
+          - skos:broader
+      INSTANCE_OF:
+        description: Source entity is a concrete instance of target entity.
+      DERIVED_FROM:
+        description: Source entity was derived from target entity.
+        exact_mappings:
+          - prov:wasDerivedFrom
+      INPUT_TO:
+        description: Source entity serves as input to target entity.
+        exact_mappings:
+          - prov:used
+      OUTPUT_OF:
+        description: Source entity was generated as output of target entity.
+        exact_mappings:
+          - prov:wasGeneratedBy
+      ASSIGNED_TO:
+        description: Source entity or task is assigned to target participant.
+        exact_mappings:
+          - prov:wasAssociatedWith
+      IN_CONTEXT:
+        description: Source entity belongs within target production context.
+      DELIVERED_TO:
+        description: Source distribution package is delivered to target channel.
+
+  ProvActivityType:
+    description: W3C PROV-O audit activity categories recorded by database RPCs.
+    permissible_values:
+      create:
+        description: Initial entity creation.
+      update:
+        description: Field or custom attribute update.
+      status_transition:
+        description: State-machine status transition.
+      clone:
+        description: Deep subtree clone of an asset and its dependencies.
+      attach_media:
+        description: Attachment of R2 binary media metadata to an asset.
+      relationship_link:
+        description: Creation of a directed relationship edge.
+      relationship_unlink:
+        description: Removal of a directed relationship edge.
+      legacy_import:
+        description: Idempotent batch import from legacy systems.
+      archive:
+        description: Archival or soft-deletion transition.
+
+  AssetStatus:
+    description: Lifecycle states for digital assets.
+    permissible_values:
+      draft:
+        description: Initial unpublished draft state.
+      in_progress:
+        description: Actively authored or modified by an artist.
+      in_review:
+        description: Submitted for director or TD review.
+      approved:
+        description: Approved for downstream consumption or publication.
+      published:
+        description: Published to pipeline or distribution release.
+      archived:
+        description: Retired and archived from active production.
+
+  TaskStatus:
+    description: Lifecycle states for production tasks.
+    permissible_values:
+      todo:
+        description: Scheduled and awaiting start.
+      in_progress:
+        description: Actively being executed.
+      blocked:
+        description: Blocked on an upstream dependency or review issue.
+      in_review:
+        description: Work completed and awaiting review sign-off.
+      done:
+        description: Approved and completed.
+      cancelled:
+        description: Cancelled and no longer scheduled.
+
+  ContextStatus:
+    description: Lifecycle states for production contexts.
+    permissible_values:
+      planned:
+        description: Planned context prior to kickoff.
+      active:
+        description: Currently active production context.
+      locked:
+        description: Editorial or technical lock preventing casual edits.
+      completed:
+        description: Completed production context.
+      archived:
+        description: Archived context retained for provenance.
+
+  DistributionStatus:
+    description: Lifecycle states for distribution channels.
+    permissible_values:
+      planned:
+        description: Planned channel not yet submitted.
+      submitted:
+        description: Submitted for platform review or onboarding.
+      live:
+        description: Actively receiving published releases.
+      deprecated:
+        description: Scheduled for retirement in favor of a newer channel.
+      archived:
+        description: Archived historical distribution channel.
+
+  ParticipantStatus:
+    description: Lifecycle states for studio participants.
+    permissible_values:
+      active:
+        description: Active studio participant.
+      inactive:
+        description: Temporarily inactive participant.
+      archived:
+        description: Archived historical participant record.
+
+slots:
+  id:
+    description: Primary UUID identifier of the record.
+    range: Uuid
+    identifier: true
+    required: true
+  entity_kind:
+    description: Concrete entity discriminator matching the subclass table.
+    range: EntityKind
+    required: true
+  code:
+    description: Unique human-readable studio code identifier.
+    range: string
+    required: true
+  name:
+    description: Display name of the entity or saved view.
+    range: string
+    required: true
+    exact_mappings:
+      - schema:name
+      - skos:prefLabel
+  description:
+    description: Detailed human-readable description.
+    range: string
+    required: true
+    exact_mappings:
+      - schema:description
+  status:
+    description: Lifecycle status string constrained per entity subclass.
+    range: string
+    required: true
+  custom_attrs:
+    description: Subtype-specific JSON attributes validated against custom_attrs.schema.json.
+    range: JsonObject
+    required: true
+  created_by:
+    description: OIDC subject identifier of the creating actor.
+    range: string
+    required: true
+    exact_mappings:
+      - prov:wasAttributedTo
+  created_at:
+    description: Timestamp when the record was created.
+    range: datetime
+    required: true
+    exact_mappings:
+      - prov:generatedAtTime
+  updated_at:
+    description: Timestamp when the record was last updated.
+    range: datetime
+    required: true
+  deleted_at:
+    description: Soft-deletion timestamp when archived or removed.
+    range: datetime
+    required: false
+
+  context_type:
+    description: Structural subtype of the production context.
+    range: ContextType
+    required: true
+  parent_context_id:
+    description: Optional parent context forming the project-episode-sequence-shot tree.
+    range: Context
+    required: false
+  frame_start:
+    description: Starting frame number for shot or sequence context.
+    range: integer
+    required: false
+  frame_end:
+    description: Ending frame number for shot or sequence context.
+    range: integer
+    required: false
+  fps:
+    description: Frames per second for the context timeline.
+    range: decimal
+    required: false
+    minimum_value: 1
+
+  participant_type:
+    description: Classification of the studio participant.
+    range: ParticipantType
+    required: true
+  oidc_sub:
+    description: Unique OIDC subject identifier from Authentik.
+    range: string
+    required: false
+  role_tier:
+    description: Assigned PostgreSQL RBAC role tier.
+    range: RoleTier
+    required: true
+  email:
+    description: Contact email address restricted from anonymous roles.
+    range: string
+    required: false
+  department:
+    description: Studio department or discipline name.
+    range: string
+    required: false
+  is_active:
+    description: Whether the participant account is active.
+    range: boolean
+    required: true
+
+  asset_type:
+    description: 3D animation asset subtype.
+    range: AssetType
+    required: true
+  version_label:
+    description: Immutable or rolling version label such as v001.
+    range: string
+    required: true
+  dcc_software:
+    description: Primary DCC software used to author the asset.
+    range: DccSoftware
+    required: false
+  usd_path:
+    description: Universal Scene Description layer or prim path.
+    range: string
+    required: false
+  r2_object_key:
+    description: Cloudflare R2 object key for stored media payload.
+    range: string
+    required: false
+  mime_type:
+    description: IANA media type of the stored asset payload.
+    range: string
+    required: false
+  byte_size:
+    description: Size of the stored asset payload in bytes.
+    range: integer
+    required: false
+    minimum_value: 0
+  checksum_sha256:
+    description: Lowercase hex SHA-256 checksum of the stored payload.
+    range: Sha256Hex
+    required: false
+  context_id:
+    description: Associated production context for the asset or task.
+    range: Context
+    required: false
+
+  task_type:
+    description: Pipeline discipline of the task.
+    range: TaskType
+    required: true
+  priority:
+    description: Scheduling priority of the task.
+    range: TaskPriority
+    required: true
+  assignee_id:
+    description: Participant assigned to execute the task.
+    range: Participant
+    required: false
+  start_at:
+    description: Planned or actual start timestamp for Gantt and Calendar scheduling.
+    range: datetime
+    required: false
+  due_at:
+    description: Target due timestamp for Gantt and Calendar scheduling.
+    range: datetime
+    required: false
+  estimated_hours:
+    description: Estimated effort in person-hours.
+    range: decimal
+    required: false
+    minimum_value: 0
+  actual_hours:
+    description: Recorded actual effort in person-hours.
+    range: decimal
+    required: false
+    minimum_value: 0
+  frame_range:
+    description: Frame range string associated with the task, e.g. 1001-1120.
+    range: string
+    required: false
+
+  channel_type:
+    description: Classification of the distribution channel.
+    range: ChannelType
+    required: true
+  platform:
+    description: Target platform or service name.
+    range: string
+    required: true
+  channel_url:
+    description: Canonical URL of the distribution destination.
+    range: uri
+    required: false
+  target_region:
+    description: Target geographic or storefront region code.
+    range: string
+    required: false
+  owner_id:
+    description: Participant responsible for managing the distribution channel.
+    range: Participant
+    required: false
+
+  source_id:
+    description: Source entity UUID in a directed relationship.
+    range: Entity
+    required: true
+  target_id:
+    description: Target entity UUID in a directed relationship.
+    range: Entity
+    required: true
+  relationship_type:
+    description: Controlled semantic predicate of the relationship edge.
+    range: RelationshipType
+    required: true
+  metadata:
+    description: Structured JSON metadata attached to the relationship edge.
+    range: JsonObject
+    required: true
+
+  activity_type:
+    description: Controlled provenance activity type.
+    range: ProvActivityType
+    required: true
+  entity_id:
+    description: Primary subject entity affected by the provenance activity.
+    range: Entity
+    required: false
+  actor_id:
+    description: Participant record corresponding to the initiating actor.
+    range: Participant
+    required: false
+  actor_sub:
+    description: OIDC subject string of the actor performing the activity.
+    range: string
+    required: true
+    exact_mappings:
+      - prov:wasAssociatedWith
+  used_entity_ids:
+    description: Entities consumed as inputs by the provenance activity.
+    range: Entity
+    multivalued: true
+    required: false
+    exact_mappings:
+      - prov:used
+  generated_entity_ids:
+    description: Entities generated or mutated by the provenance activity.
+    range: Entity
+    multivalued: true
+    required: false
+    exact_mappings:
+      - prov:generated
+  payload:
+    description: Structured JSON diff or audit context payload.
+    range: JsonObject
+    required: true
+  started_at:
+    description: Timestamp when the provenance activity started.
+    range: datetime
+    required: true
+    exact_mappings:
+      - prov:startedAtTime
+  ended_at:
+    description: Timestamp when the provenance activity ended.
+    range: datetime
+    required: true
+    exact_mappings:
+      - prov:endedAtTime
+
+  target_kind:
+    description: Target entity kind displayed by the saved workbench view.
+    range: EntityKind
+    required: true
+  owner_sub:
+    description: OIDC subject of the user who owns the saved view.
+    range: string
+    required: true
+  is_shared:
+    description: Whether the saved view is shared across the studio.
+    range: boolean
+    required: true
+  view_state:
+    description: Serialized JSON workbench view state (filters, sorting, viewMode).
+    range: JsonObject
+    required: true
+
+classes:
+  Entity:
+    description: Base class for all core OMC production entities stored via class-table inheritance.
+    class_uri: omc:Entity
+    exact_mappings:
+      - omc:Entity
+      - prov:Entity
+    slots:
+      - id
+      - entity_kind
+      - code
+      - name
+      - description
+      - status
+      - custom_attrs
+      - created_by
+      - created_at
+      - updated_at
+      - deleted_at
+    unique_keys:
+      entity_code_uk:
+        description: Unique business code across all entities.
+        unique_key_slots:
+          - code
+
+  Context:
+    description: Production context node such as project, episode, sequence, shot, or virtual stage.
+    is_a: Entity
+    class_uri: omc:Context
+    exact_mappings:
+      - omc:Context
+      - omc:CreativeWorkContext
+    slots:
+      - context_type
+      - parent_context_id
+      - frame_start
+      - frame_end
+      - fps
+    slot_usage:
+      entity_kind:
+        range: string
+        equals_string: context
+      status:
+        range: ContextStatus
+
+  Participant:
+    description: Studio person or automated pipeline software agent participating in production.
+    is_a: Entity
+    class_uri: omc:Participant
+    exact_mappings:
+      - omc:Participant
+      - prov:Agent
+    slots:
+      - participant_type
+      - oidc_sub
+      - role_tier
+      - email
+      - department
+      - is_active
+    slot_usage:
+      entity_kind:
+        range: string
+        equals_string: participant
+      status:
+        range: ParticipantStatus
+    unique_keys:
+      participant_oidc_sub_uk:
+        description: Unique OIDC subject identifier per participant.
+        unique_key_slots:
+          - oidc_sub
+
+  Asset:
+    description: Digital 3D animation asset, USD layer, render output, or distribution package.
+    is_a: Entity
+    class_uri: omc:Asset
+    exact_mappings:
+      - omc:Asset
+      - omc:DigitalAsset
+      - prov:Entity
+    slots:
+      - asset_type
+      - version_label
+      - dcc_software
+      - usd_path
+      - r2_object_key
+      - mime_type
+      - byte_size
+      - checksum_sha256
+      - context_id
+    slot_usage:
+      entity_kind:
+        range: string
+        equals_string: asset
+      status:
+        range: AssetStatus
+
+  Task:
+    description: Production workflow task scheduled across artists, contexts, and time ranges.
+    is_a: Entity
+    class_uri: omc:Task
+    exact_mappings:
+      - omc:Task
+      - prov:Activity
+    slots:
+      - task_type
+      - priority
+      - assignee_id
+      - context_id
+      - start_at
+      - due_at
+      - estimated_hours
+      - actual_hours
+      - frame_range
+    slot_usage:
+      entity_kind:
+        range: string
+        equals_string: task
+      status:
+        range: TaskStatus
+
+  DistributionChannel:
+    description: Target publication, storefront, streaming, or internal review distribution channel.
+    is_a: Entity
+    class_uri: lynmio:DistributionChannel
+    close_mappings:
+      - omc:Distribution
+      - schema:PublishAction
+    slots:
+      - channel_type
+      - platform
+      - channel_url
+      - target_region
+      - owner_id
+    slot_usage:
+      entity_kind:
+        range: string
+        equals_string: distribution_channel
+      status:
+        range: DistributionStatus
+
+  Relationship:
+    description: Directed typed edge connecting two entities in the studio ontology graph.
+    class_uri: lynmio:Relationship
+    exact_mappings:
+      - omc:Relationship
+    slots:
+      - id
+      - source_id
+      - target_id
+      - relationship_type
+      - metadata
+      - created_by
+      - created_at
+    unique_keys:
+      relationship_edge_uk:
+        description: Prevents duplicate edges with the same source, target, and type.
+        unique_key_slots:
+          - source_id
+          - target_id
+          - relationship_type
+
+  ProvActivity:
+    description: W3C PROV-O provenance audit activity capturing mutations and lineage.
+    class_uri: prov:Activity
+    exact_mappings:
+      - prov:Activity
+    slots:
+      - id
+      - activity_type
+      - entity_id
+      - actor_id
+      - actor_sub
+      - used_entity_ids
+      - generated_entity_ids
+      - payload
+      - started_at
+      - ended_at
+
+  SavedView:
+    description: Persisted workbench view configuration synchronized with URL query state.
+    class_uri: lynmio:SavedView
+    slots:
+      - id
+      - name
+      - target_kind
+      - owner_sub
+      - is_shared
+      - view_state
+      - created_at
+      - updated_at
