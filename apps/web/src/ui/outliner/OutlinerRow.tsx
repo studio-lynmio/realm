@@ -18,11 +18,9 @@ import {
 export function DragHandleButton({
   taskId,
   taskCode,
-  visible,
 }: {
   taskId: string;
   taskCode: string;
-  visible: boolean;
 }) {
   const { attributes, listeners, setNodeRef } = useDraggable({
     id: `task:${taskId}`,
@@ -33,11 +31,7 @@ export function DragHandleButton({
       ref={setNodeRef}
       type="button"
       aria-label={`Drag ${taskCode}`}
-      className={
-        visible
-          ? "realm-drag-handle realm-drag-handle--visible"
-          : "realm-drag-handle"
-      }
+      className="realm-drag-handle"
       {...attributes}
       {...listeners}
       onClick={(e) => e.stopPropagation()}
@@ -50,7 +44,6 @@ export function DragHandleButton({
 export function OutlinerRow<TTask extends OutlinerTaskItem>({
   row,
   compact,
-  isHovered,
   dropZone,
   addingUnderId,
   isEditing,
@@ -62,14 +55,11 @@ export function OutlinerRow<TTask extends OutlinerTaskItem>({
   contextMenu,
   contextTopActions,
   onOpenDetail,
-  onMouseEnter,
-  onMouseLeave,
   onSubmitQuickSubtask,
   onCancelQuickSubtask,
 }: {
   row: Row<OutlinerTreeNode<TTask>>;
   compact: boolean;
-  isHovered: boolean;
   dropZone: DropZone | null;
   addingUnderId: string | null;
   isEditing: boolean;
@@ -85,8 +75,6 @@ export function OutlinerRow<TTask extends OutlinerTaskItem>({
     onClick: () => void;
   }>;
   onOpenDetail: (task: TTask) => void;
-  onMouseEnter: () => void;
-  onMouseLeave: () => void;
   onSubmitQuickSubtask: (task: TTask, draft: InlineTaskDraft) => Promise<void>;
   onCancelQuickSubtask: () => void;
 }) {
@@ -143,19 +131,14 @@ export function OutlinerRow<TTask extends OutlinerTaskItem>({
       >
         <tr
           ref={setNodeRef}
-          onMouseEnter={onMouseEnter}
-          onMouseLeave={onMouseLeave}
-          style={{
-            borderBottom: "1px solid rgba(255, 255, 255, 0.06)",
-            backgroundColor:
-              dropZone === "inside"
-                ? REALM_PALETTE.accentSubtle
-                : isHovered
-                  ? REALM_PALETTE.bgHover
-                  : "transparent",
-            boxShadow: dropBoxShadow,
-            transition: "background-color 0.12s ease",
-          }}
+          className={[
+            "realm-outliner-row",
+            isEditing ? "realm-outliner-row--editing" : "",
+            dropZone === "inside" ? "realm-outliner-row--drop-inside" : "",
+          ]
+            .filter(Boolean)
+            .join(" ")}
+          style={dropBoxShadow ? { boxShadow: dropBoxShadow } : undefined}
         >
           {row.getVisibleCells().map((cell) => {
             const isCompactCell =

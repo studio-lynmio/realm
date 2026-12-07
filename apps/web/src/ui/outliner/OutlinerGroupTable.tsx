@@ -147,11 +147,6 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
   useEffect(() => {
     setExpanded(subtasksDisplayMode === "collapsed" ? {} : true);
   }, [subtasksDisplayMode]);
-  const [hoveredRowId, setHoveredRowId] = useState<string | null>(null);
-  const [openScheduleTaskId, setOpenScheduleTaskId] = useState<string | null>(
-    null,
-  );
-  const [openSourceTaskId, setOpenSourceTaskId] = useState<string | null>(null);
   const [editingRowId, setEditingRowId] = useState<string | null>(null);
   const [editingName, setEditingName] = useState("");
   const [addingUnderId, setAddingUnderId] = useState<string | null>(null);
@@ -204,7 +199,6 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
         compact,
         indentPx,
         dndEnabled,
-        hoveredRowId,
         addingUnderId,
         setAddingUnderId,
         editingRowId,
@@ -323,10 +317,6 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
             <SchedulePopover
               value={scheduleVal}
               placement="bottomRight"
-              open={openScheduleTaskId === task.id}
-              onOpenChange={(next) =>
-                setOpenScheduleTaskId(next ? task.id : null)
-              }
               onChange={(patch) => onUpdateSchedule(task, patch)}
             >
               {trigger}
@@ -351,11 +341,6 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
                     resolvedLinks={resolved}
                     rules={externalLinkRules}
                     editable={Boolean(onSaveTaskExternalLinks)}
-                    isHovered={hoveredRowId === task.id}
-                    open={openSourceTaskId === task.id}
-                    onOpenChange={(next) =>
-                      setOpenSourceTaskId(next ? task.id : null)
-                    }
                     onSaveLinks={(nextLinks) =>
                       onSaveTaskExternalLinks
                         ? onSaveTaskExternalLinks(task, nextLinks)
@@ -379,9 +364,6 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
       compact,
       indentPx,
       dndEnabled,
-      hoveredRowId,
-      openScheduleTaskId,
-      openSourceTaskId,
       addingUnderId,
       editingRowId,
       editingName,
@@ -452,7 +434,6 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
               key={row.id}
               row={row}
               compact={compact}
-              isHovered={hoveredRowId === task.id}
               dropZone={dropZone}
               addingUnderId={addingUnderId}
               isEditing={editingRowId === task.id}
@@ -493,11 +474,7 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
                     ]
                   : []),
               ]}
-              onMouseEnter={() => setHoveredRowId(task.id)}
               onOpenDetail={onOpenDetail}
-              onMouseLeave={() =>
-                setHoveredRowId((prev) => (prev === task.id ? null : prev))
-              }
               onSubmitQuickSubtask={submitQuickSubtask}
               onCancelQuickSubtask={() => setAddingUnderId(null)}
             />

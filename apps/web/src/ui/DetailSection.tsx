@@ -87,17 +87,10 @@ export function DetailActionRow({
       type={type}
       className={
         className
-          ? `realm-add-task-btn realm-detail-row ${className}`
-          : "realm-add-task-btn realm-detail-row"
+          ? `realm-detail-action-row ${className}`
+          : "realm-detail-action-row"
       }
-      style={{
-        width: "100%",
-        textAlign: "left",
-        fontWeight: 500,
-        color: "var(--text-2)",
-        padding: "4px 0",
-        ...style,
-      }}
+      style={style}
       {...rest}
     >
       <span className="realm-detail-row__icon">{icon}</span>

@@ -48,7 +48,6 @@ export interface ExternalLinksControlProps {
   rules: readonly ExternalLinkRuleView[];
   editable: boolean;
   variant?: "bar" | "add-row" | "cell";
-  isHovered?: boolean;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
   onSaveLinks: (nextLinks: ExternalLinkItemView[]) => Promise<void> | void;
@@ -63,7 +62,6 @@ export function ExternalLinksControl({
   rules,
   editable,
   variant = "bar",
-  isHovered = false,
   open,
   onOpenChange,
   onSaveLinks,
@@ -298,79 +296,86 @@ export function ExternalLinksControl({
               <IconChevronDown size={11} />
             </button>
           </Dropdown>
-        ) : !editable ? null : !isHovered && !addPopoverOpen ? (
-          <button
-            type="button"
-            aria-label="Add source"
-            className="realm-cell-trigger"
-            onClick={(e) => {
-              e.stopPropagation();
-              setAddPopoverOpen(true);
-            }}
-          >
-            <IconCopyLink size={14} color="var(--text-5)" />
-          </button>
-        ) : (
-          <fieldset
-            aria-label="Source actions"
-            onClick={(e) => e.stopPropagation()}
-            onKeyDown={(e) => e.stopPropagation()}
-            style={{
-              border: "none",
-              margin: 0,
-              display: "inline-flex",
-              alignItems: "center",
-              gap: 4,
-              padding: "0 4px",
-            }}
+        ) : !editable ? null : (
+          <div
+            className={
+              addPopoverOpen
+                ? "realm-source-cell realm-source-cell--open"
+                : "realm-source-cell"
+            }
           >
             <button
               type="button"
-              className="realm-id-btn"
-              disabled={saving}
-              style={{
-                padding: "2px 7px",
-                height: 24,
-                gap: 4,
-                fontSize: "var(--fs-meta)",
-              }}
+              aria-label="Add source"
+              className="realm-cell-trigger realm-source-cell__idle"
               onClick={(e) => {
                 e.stopPropagation();
-                void handlePasteSourceClick();
+                setAddPopoverOpen(true);
               }}
             >
-              <IconCopyLink size={12} />
-              <span>Paste source</span>
+              <IconCopyLink size={14} color="var(--text-5)" />
             </button>
-            <Popover
-              open={addPopoverOpen}
-              onOpenChange={setAddPopoverOpen}
-              trigger="click"
-              placement="bottomRight"
-              content={addPopoverContent}
+            <fieldset
+              aria-label="Source actions"
+              className="realm-source-cell__hover"
+              onClick={(e) => e.stopPropagation()}
+              onKeyDown={(e) => e.stopPropagation()}
+              style={{
+                border: "none",
+                margin: 0,
+                alignItems: "center",
+                gap: 4,
+                padding: "0 4px",
+              }}
             >
-              <Tooltip title="Add source" placement="top">
-                <button
-                  type="button"
-                  aria-label="Add source"
-                  className="realm-id-btn"
-                  disabled={saving}
-                  style={{
-                    width: 24,
-                    height: 24,
-                    padding: 0,
-                    justifyContent: "center",
-                  }}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setAddPopoverOpen(!addPopoverOpen);
-                  }}
-                >
-                  <IconAdd size={13} />
-                </button>
-              </Tooltip>
-            </Popover>
-          </fieldset>
+              <button
+                type="button"
+                className="realm-id-btn"
+                disabled={saving}
+                style={{
+                  padding: "2px 7px",
+                  height: 24,
+                  gap: 4,
+                  fontSize: "var(--fs-meta)",
+                }}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  void handlePasteSourceClick();
+                }}
+              >
+                <IconCopyLink size={12} />
+                <span>Paste source</span>
+              </button>
+              <Popover
+                open={addPopoverOpen}
+                onOpenChange={setAddPopoverOpen}
+                trigger="click"
+                placement="bottomRight"
+                content={addPopoverContent}
+              >
+                <Tooltip title="Add source" placement="top">
+                  <button
+                    type="button"
+                    aria-label="Add source"
+                    className="realm-id-btn"
+                    disabled={saving}
+                    style={{
+                      width: 24,
+                      height: 24,
+                      padding: 0,
+                      justifyContent: "center",
+                    }}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setAddPopoverOpen(!addPopoverOpen);
+                    }}
+                  >
+                    <IconAdd size={13} />
+                  </button>
+                </Tooltip>
+              </Popover>
+            </fieldset>
+          </div>
         )
       ) : variant === "add-row" ? (
         editable && resolvedLinks.length === 0 ? (

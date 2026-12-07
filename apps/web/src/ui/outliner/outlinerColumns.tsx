@@ -40,7 +40,6 @@ export interface BuildOutlinerNameColumnParams<TTask extends OutlinerTaskItem> {
   compact: boolean;
   indentPx: number;
   dndEnabled: boolean;
-  hoveredRowId: string | null;
   addingUnderId: string | null;
   setAddingUnderId: (
     updater: string | null | ((prev: string | null) => string | null),
@@ -73,7 +72,6 @@ export function buildOutlinerNameColumn<TTask extends OutlinerTaskItem>(
     compact,
     indentPx,
     dndEnabled,
-    hoveredRowId,
     addingUnderId,
     setAddingUnderId,
     editingRowId,
@@ -97,7 +95,6 @@ export function buildOutlinerNameColumn<TTask extends OutlinerTaskItem>(
     cell: ({ row }) => {
       const node = row.original;
       const task = node.task;
-      const isHovered = hoveredRowId === task.id;
       const isEditing = editingRowId === task.id;
       const isSelected = selectedTaskIds?.has(task.id) ?? false;
       const hasAnySelection = (selectedTaskIds?.size ?? 0) > 0;
@@ -124,11 +121,7 @@ export function buildOutlinerNameColumn<TTask extends OutlinerTaskItem>(
               }}
             >
               {dndEnabled ? (
-                <DragHandleButton
-                  taskId={task.id}
-                  taskCode={task.code}
-                  visible={isHovered && !isEditing}
-                />
+                <DragHandleButton taskId={task.id} taskCode={task.code} />
               ) : (
                 <span style={{ width: 16, flexShrink: 0 }} />
               )}
@@ -138,7 +131,7 @@ export function buildOutlinerNameColumn<TTask extends OutlinerTaskItem>(
                   checked={isSelected}
                   aria-label={`Select ${task.code}`}
                   className={
-                    isHovered || isSelected || hasAnySelection
+                    isSelected || hasAnySelection
                       ? "realm-row-checkbox realm-row-checkbox--visible"
                       : "realm-row-checkbox"
                   }
@@ -185,6 +178,11 @@ export function buildOutlinerNameColumn<TTask extends OutlinerTaskItem>(
 
             <button
               type="button"
+              className={
+                row.getCanExpand() || addingUnderId === task.id
+                  ? "realm-leaf-caret realm-leaf-caret--visible"
+                  : "realm-leaf-caret"
+              }
               aria-label={
                 row.getCanExpand()
                   ? row.getIsExpanded()
@@ -209,26 +207,11 @@ export function buildOutlinerNameColumn<TTask extends OutlinerTaskItem>(
                 background: "transparent",
                 color: "var(--text-3)",
                 cursor: "pointer",
-                opacity:
-                  row.getCanExpand() || isHovered || addingUnderId === task.id
-                    ? 1
-                    : 0,
-                pointerEvents:
-                  row.getCanExpand() || isHovered || addingUnderId === task.id
-                    ? "auto"
-                    : "none",
                 padding: 0,
                 display: "inline-flex",
                 alignItems: "center",
                 justifyContent: "center",
                 flexShrink: 0,
-                transition: "opacity 0.12s ease, color 0.12s ease",
-              }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.color = "var(--text-1)";
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.color = "var(--text-3)";
               }}
             >
               <CaretRight
@@ -424,8 +407,9 @@ export function buildOutlinerNameColumn<TTask extends OutlinerTaskItem>(
             )}
           </div>
 
-          {isHovered && !isEditing && (
+          {!isEditing && (
             <div
+              className="realm-row-actions"
               style={{
                 position: "absolute",
                 right: 4,
