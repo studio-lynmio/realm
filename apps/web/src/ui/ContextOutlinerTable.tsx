@@ -20,7 +20,14 @@ import {
   useReactTable,
 } from "@tanstack/react-table";
 import { App as AntdApp, Dropdown, Input, type MenuProps, Tooltip } from "antd";
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type CSSProperties,
+  Fragment,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   type ExternalLinkItemView,
   type ExternalLinkRuleView,
@@ -40,12 +47,25 @@ import {
   KIND_ICONS,
 } from "./icons";
 import { buildStatusMenuItems } from "./outliner/OutlinerMenus";
-import {
-  OUTLINER_CARET_WIDTH,
-  OUTLINER_GUTTER_WIDTH,
-} from "./outliner/outlinerTypes";
+import { OUTLINER_CARET_WIDTH } from "./outliner/outlinerTypes";
 import { StatusTag } from "./StatusTag";
 import { REALM_PALETTE, STATUS_LABELS } from "./theme";
+
+const actionBtnStyle: CSSProperties = {
+  width: 24,
+  height: 24,
+  borderRadius: 4,
+  border: `1px solid ${REALM_PALETTE.border}`,
+  backgroundColor: REALM_PALETTE.bgElevated,
+  color: REALM_PALETTE.textPrimary,
+  cursor: "pointer",
+  display: "inline-flex",
+  alignItems: "center",
+  justifyContent: "center",
+  fontSize: "var(--fs-meta)",
+  lineHeight: 1,
+  padding: 0,
+};
 
 export interface ContextOutlinerItem {
   id: string;
@@ -160,7 +180,7 @@ function ContextDragHandle({ id, code }: { id: string; code: string }) {
       ref={setNodeRef}
       type="button"
       aria-label={`Drag ${code}`}
-      className="realm-row-drag-handle"
+      className="realm-drag-handle"
       onClick={(e) => e.stopPropagation()}
       {...attributes}
       {...listeners}
@@ -260,7 +280,17 @@ function ContextOutlinerRow<TContext extends ContextOutlinerItem>({
                 isNameCell && !isEditing ? "realm-name-cell" : undefined
               }
               onClick={
-                isNameCell && !isEditing ? () => onOpenDetail(ctx) : undefined
+                isNameCell && !isEditing
+                  ? () => {
+                      if (
+                        typeof window !== "undefined" &&
+                        window.getSelection()?.toString()
+                      ) {
+                        return;
+                      }
+                      onOpenDetail(ctx);
+                    }
+                  : undefined
               }
               onKeyDown={
                 isNameCell && !isEditing
@@ -272,10 +302,10 @@ function ContextOutlinerRow<TContext extends ContextOutlinerItem>({
                   : undefined
               }
               style={{
-                padding: isNameCell ? "3px 8px" : "3px 0",
+                padding: isNameCell ? "3px 8px 3px 0" : "3px 0",
                 verticalAlign: "middle",
                 borderBottom: "1px solid rgba(255, 255, 255, 0.04)",
-                overflow: "hidden",
+                ...(isNameCell ? {} : { overflow: "hidden" }),
                 position: isNameCell ? "relative" : undefined,
                 cursor: isNameCell && !isEditing ? "pointer" : undefined,
               }}
@@ -363,8 +393,6 @@ export function ContextOutlinerTable<TContext extends ContextOutlinerItem>({
     };
   }, [nodes]);
 
-  const gutterWidth = dndEnabled ? OUTLINER_GUTTER_WIDTH : 0;
-
   const columns = useMemo<ColumnDef<ContextOutlinerNode<TContext>>[]>(
     () => [
       {
@@ -377,19 +405,25 @@ export function ContextOutlinerTable<TContext extends ContextOutlinerItem>({
           return (
             <div
               style={{
+                position: "relative",
                 display: "flex",
                 alignItems: "center",
+                minHeight: 36,
                 minWidth: 0,
-                gap: 6,
               }}
             >
               {dndEnabled && (
                 <div
                   style={{
-                    width: gutterWidth,
-                    display: "inline-flex",
+                    position: "absolute",
+                    left: -30,
+                    top: 0,
+                    height: 36,
+                    width: 30,
+                    display: "flex",
                     alignItems: "center",
-                    flexShrink: 0,
+                    justifyContent: "flex-end",
+                    paddingRight: 4,
                   }}
                 >
                   <ContextDragHandle id={ctx.id} code={ctx.code} />
@@ -413,11 +447,7 @@ export function ContextOutlinerTable<TContext extends ContextOutlinerItem>({
                         aria-hidden="true"
                         style={{
                           position: "absolute",
-                          left:
-                            gutterWidth +
-                            depthLevel * 20 +
-                            OUTLINER_CARET_WIDTH +
-                            18,
+                          left: depthLevel * 20 + OUTLINER_CARET_WIDTH + 18,
                           top: -4,
                           bottom: -4,
                           width: 1,
@@ -536,49 +566,68 @@ export function ContextOutlinerTable<TContext extends ContextOutlinerItem>({
                     <span>{node.totalDescendants}</span>
                   </span>
                 )}
-                <div className="realm-row-hover-actions">
-                  {onAddSubContext && (
-                    <Tooltip title="Add sub-context" placement="top">
+                {!isEditing && (
+                  <div
+                    className="realm-row-actions"
+                    style={{
+                      position: "absolute",
+                      right: 4,
+                      top: "50%",
+                      transform: "translateY(-50%)",
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 4,
+                      paddingLeft: 28,
+                      paddingRight: 4,
+                      background: `linear-gradient(to right, transparent, ${REALM_PALETTE.bgHover} 28%)`,
+                    }}
+                  >
+                    {onAddSubContext && (
+                      <Tooltip title="Add sub-context" placement="top">
+                        <button
+                          type="button"
+                          aria-label={`Add sub-context under ${ctx.code}`}
+                          style={actionBtnStyle}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onAddSubContext(ctx);
+                          }}
+                        >
+                          <IconAdd size={14} />
+                        </button>
+                      </Tooltip>
+                    )}
+                    <Tooltip title="Rename" placement="top">
                       <button
                         type="button"
-                        className="realm-row-action-btn"
+                        aria-label={`Rename ${ctx.code}`}
+                        style={actionBtnStyle}
                         onClick={(e) => {
                           e.stopPropagation();
-                          onAddSubContext(ctx);
+                          setEditingRowId(ctx.id);
+                          setEditingName(ctx.name);
                         }}
                       >
-                        <IconAdd size={14} />
+                        <IconRename size={14} />
                       </button>
                     </Tooltip>
-                  )}
-                  <Tooltip title="Rename" placement="top">
-                    <button
-                      type="button"
-                      className="realm-row-action-btn"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setEditingRowId(ctx.id);
-                        setEditingName(ctx.name);
-                      }}
-                    >
-                      <IconRename size={14} />
-                    </button>
-                  </Tooltip>
-                  {onCopyLink && (
-                    <Tooltip title="Copy link" placement="top">
-                      <button
-                        type="button"
-                        className="realm-row-action-btn"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onCopyLink(ctx);
-                        }}
-                      >
-                        <IconCopyLink size={14} />
-                      </button>
-                    </Tooltip>
-                  )}
-                </div>
+                    {onCopyLink && (
+                      <Tooltip title="Copy link" placement="top">
+                        <button
+                          type="button"
+                          aria-label={`Copy link ${ctx.code}`}
+                          style={actionBtnStyle}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onCopyLink(ctx);
+                          }}
+                        >
+                          <IconCopyLink size={14} />
+                        </button>
+                      </Tooltip>
+                    )}
+                  </div>
+                )}
               </div>
             </div>
           );
@@ -707,7 +756,6 @@ export function ContextOutlinerTable<TContext extends ContextOutlinerItem>({
       editingRowId,
       externalLinkRules,
       getAllowedNextStatuses,
-      gutterWidth,
       message,
       onAddSubContext,
       onCopyLink,
@@ -871,6 +919,9 @@ export function ContextOutlinerTable<TContext extends ContextOutlinerItem>({
                       style={{
                         textAlign: "left",
                         padding: idx === 0 ? "6px 8px" : "6px 0",
+                        ...(idx === 0
+                          ? { paddingLeft: OUTLINER_CARET_WIDTH + 8 }
+                          : {}),
                         fontSize: "var(--fs-meta)",
                         fontWeight: 500,
                         color: "var(--text-4)",

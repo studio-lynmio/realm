@@ -510,7 +510,9 @@ export function useWorkbenchData(params: {
         e.entityKind === "task" && !e.deletedAt && !e.archivedAt,
     );
     for (const task of tasksList) {
-      const isClosed = getStatusCategory("task", task.status) === "closed";
+      const category = getStatusCategory("task", task.status);
+      const isDone = category === "done";
+      const isFinished = category === "done" || category === "closed";
       const directIds = new Set<string>();
       if (task.contextId) directIds.add(task.contextId);
       for (const cid of extraContextsByTask.get(task.id) ?? []) {
@@ -529,9 +531,9 @@ export function useWorkbenchData(params: {
       for (const cid of ancestorIds) {
         const cur = counts.get(cid) ?? { total: 0, done: 0 };
         cur.total += 1;
-        if (isClosed) cur.done += 1;
+        if (isDone) cur.done += 1;
         counts.set(cid, cur);
-        if (!isClosed) {
+        if (!isFinished) {
           remaining.set(cid, (remaining.get(cid) ?? 0) + 1);
         }
       }
