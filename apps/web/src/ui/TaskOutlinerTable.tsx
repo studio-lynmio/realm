@@ -21,7 +21,15 @@ import {
   type Row,
   useReactTable,
 } from "@tanstack/react-table";
-import { Dropdown, Input, Space, Tag, Tooltip, Typography } from "antd";
+import {
+  Dropdown,
+  Input,
+  type MenuProps,
+  Space,
+  Tag,
+  Tooltip,
+  Typography,
+} from "antd";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { PriorityTag, StatusTag } from "./StatusTag";
 import { REALM_PALETTE, STATUS_COLOR_MAP, STATUS_LABELS } from "./theme";
@@ -33,6 +41,7 @@ export interface OutlinerTaskItem {
   status: string;
   priority: string;
   sortOrder?: number;
+  archivedAt?: string | null;
 }
 
 export interface OutlinerTreeNode<
@@ -67,6 +76,10 @@ export interface TaskOutlinerTableProps<
   onOpenDetail: (task: TTask) => void;
   onFocusTask: (task: TTask) => void;
   onCopyLink?: (task: TTask) => void;
+  onCopyCode?: (task: TTask) => void;
+  onOpenInNewTab?: (task: TTask) => void;
+  onOpenInDrawer?: (task: TTask) => void;
+  onToggleArchive?: (task: TTask) => Promise<void> | void;
   onRenameTask: (task: TTask, nextName: string) => Promise<void> | void;
   onCreateSubtask: (parentTask: TTask, title: string) => Promise<void> | void;
   onTransitionStatus: (task: TTask, toStatus: string) => Promise<void> | void;
@@ -201,6 +214,7 @@ function OutlinerRow<TTask extends OutlinerTaskItem>({
   addingUnderId,
   newSubtaskTitle,
   submittingSubtask,
+  contextMenu,
   onMouseEnter,
   onMouseLeave,
   onChangeNewSubtaskTitle,
@@ -214,6 +228,7 @@ function OutlinerRow<TTask extends OutlinerTaskItem>({
   addingUnderId: string | null;
   newSubtaskTitle: string;
   submittingSubtask: boolean;
+  contextMenu: MenuProps;
   onMouseEnter: () => void;
   onMouseLeave: () => void;
   onChangeNewSubtaskTitle: (val: string) => void;
@@ -239,28 +254,30 @@ function OutlinerRow<TTask extends OutlinerTaskItem>({
 
   return (
     <Fragment>
-      <tr
-        ref={setNodeRef}
-        onMouseEnter={onMouseEnter}
-        onMouseLeave={onMouseLeave}
-        style={{
-          borderBottom: `1px solid ${REALM_PALETTE.border}`,
-          backgroundColor:
-            dropZone === "inside"
-              ? "rgba(56, 139, 253, 0.16)"
-              : isHovered
-                ? REALM_PALETTE.bgHover
-                : "transparent",
-          boxShadow: dropBoxShadow,
-          transition: "background-color 0.12s ease",
-        }}
-      >
-        {row.getVisibleCells().map((cell) => (
-          <td key={cell.id} style={{ padding: cellPadding }}>
-            {flexRender(cell.column.columnDef.cell, cell.getContext())}
-          </td>
-        ))}
-      </tr>
+      <Dropdown trigger={["contextMenu"]} menu={contextMenu}>
+        <tr
+          ref={setNodeRef}
+          onMouseEnter={onMouseEnter}
+          onMouseLeave={onMouseLeave}
+          style={{
+            borderBottom: `1px solid ${REALM_PALETTE.border}`,
+            backgroundColor:
+              dropZone === "inside"
+                ? "rgba(56, 139, 253, 0.16)"
+                : isHovered
+                  ? REALM_PALETTE.bgHover
+                  : "transparent",
+            boxShadow: dropBoxShadow,
+            transition: "background-color 0.12s ease",
+          }}
+        >
+          {row.getVisibleCells().map((cell) => (
+            <td key={cell.id} style={{ padding: cellPadding }}>
+              {flexRender(cell.column.columnDef.cell, cell.getContext())}
+            </td>
+          ))}
+        </tr>
+      </Dropdown>
       {addingUnderId === task.id && (
         <tr
           style={{
@@ -360,6 +377,40 @@ function OutlinerGroupHeader<TTask extends OutlinerTaskItem>({
   );
 }
 
+function buildStatusMenuItems(
+  nextStatuses: readonly string[],
+  getStatusStage?: (status: string) => { key: string; label: string },
+): NonNullable<MenuProps["items"]> {
+  if (!getStatusStage) {
+    return nextStatuses.map((status) => ({
+      key: status,
+      label: STATUS_LABELS[status] ?? status,
+    }));
+  }
+  const grouped = new Map<
+    string,
+    { label: string; children: Array<{ key: string; label: string }> }
+  >();
+  for (const status of nextStatuses) {
+    const stage = getStatusStage(status);
+    const existing = grouped.get(stage.key) ?? {
+      label: stage.label,
+      children: [],
+    };
+    existing.children.push({
+      key: status,
+      label: STATUS_LABELS[status] ?? status,
+    });
+    grouped.set(stage.key, existing);
+  }
+  return Array.from(grouped.entries()).map(([stageKey, val]) => ({
+    type: "group" as const,
+    key: stageKey,
+    label: val.label,
+    children: val.children,
+  }));
+}
+
 function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
   nodes,
   compact,
@@ -370,10 +421,15 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
   onOpenDetail,
   onFocusTask,
   onCopyLink,
+  onCopyCode,
+  onOpenInNewTab,
+  onOpenInDrawer,
+  onToggleArchive,
   onRenameTask,
   onCreateSubtask,
   onTransitionStatus,
   onChangePriority,
+  onMoveTask,
 }: {
   nodes: readonly OutlinerTreeNode<TTask>[];
   compact: boolean;
@@ -386,10 +442,21 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
   onOpenDetail: (task: TTask) => void;
   onFocusTask: (task: TTask) => void;
   onCopyLink?: ((task: TTask) => void) | undefined;
+  onCopyCode?: ((task: TTask) => void) | undefined;
+  onOpenInNewTab?: ((task: TTask) => void) | undefined;
+  onOpenInDrawer?: ((task: TTask) => void) | undefined;
+  onToggleArchive?: ((task: TTask) => Promise<void> | void) | undefined;
   onRenameTask: (task: TTask, nextName: string) => Promise<void> | void;
   onCreateSubtask: (parentTask: TTask, title: string) => Promise<void> | void;
   onTransitionStatus: (task: TTask, toStatus: string) => Promise<void> | void;
   onChangePriority: (task: TTask, priority: string) => Promise<void> | void;
+  onMoveTask?:
+    | ((
+        taskId: string,
+        newParentTaskId: string | null,
+        sortOrder: number,
+      ) => Promise<void> | void)
+    | undefined;
 }) {
   const [expanded, setExpanded] = useState<ExpandedState>(true);
   const [hoveredRowId, setHoveredRowId] = useState<string | null>(null);
@@ -401,6 +468,167 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
 
   const data = useMemo(() => [...nodes], [nodes]);
   const indentPx = compact ? 16 : 20;
+
+  const buildTaskMenu = useMemo(
+    () =>
+      (row: Row<OutlinerTreeNode<TTask>>): MenuProps => {
+        const task = row.original.task;
+        const nextStatuses = getAllowedNextStatuses
+          ? getAllowedNextStatuses(task)
+          : [];
+
+        const topItems: NonNullable<MenuProps["items"]> = [];
+        if (onCopyLink) {
+          topItems.push({
+            key: "copy-link",
+            label: "Copy link",
+            onClick: ({ domEvent }) => {
+              domEvent.stopPropagation();
+              onCopyLink(task);
+            },
+          });
+        }
+        if (onCopyCode) {
+          topItems.push({
+            key: "copy-code",
+            label: "Copy Code",
+            onClick: ({ domEvent }) => {
+              domEvent.stopPropagation();
+              onCopyCode(task);
+            },
+          });
+        }
+        if (onOpenInNewTab) {
+          topItems.push({
+            key: "open-new-tab",
+            label: "Open in new tab",
+            onClick: ({ domEvent }) => {
+              domEvent.stopPropagation();
+              onOpenInNewTab(task);
+            },
+          });
+        }
+
+        const editViewItems: NonNullable<MenuProps["items"]> = [
+          {
+            key: "rename",
+            label: "Rename",
+            onClick: ({ domEvent }) => {
+              domEvent.stopPropagation();
+              setEditingRowId(task.id);
+              setEditingName(task.name);
+            },
+          },
+          {
+            key: "add-subtask",
+            label: "Add subtask",
+            onClick: ({ domEvent }) => {
+              domEvent.stopPropagation();
+              setAddingUnderId(task.id);
+              setNewSubtaskTitle("");
+              if (!row.getIsExpanded() && row.getCanExpand()) {
+                row.toggleExpanded(true);
+              }
+            },
+          },
+          {
+            key: "zoom-in",
+            label: "Zoom into task",
+            onClick: ({ domEvent }) => {
+              domEvent.stopPropagation();
+              onFocusTask(task);
+            },
+          },
+        ];
+        if (onOpenInDrawer) {
+          editViewItems.push({
+            key: "open-drawer",
+            label: "Open to the side (Drawer)",
+            onClick: ({ domEvent }) => {
+              domEvent.stopPropagation();
+              onOpenInDrawer(task);
+            },
+          });
+        }
+
+        const hierarchyItems: NonNullable<MenuProps["items"]> = [];
+        if (nextStatuses.length > 0) {
+          hierarchyItems.push({
+            key: "status",
+            label: "Status",
+            children: nextStatuses.map((status) => ({
+              key: `status:${status}`,
+              label: STATUS_LABELS[status] ?? status,
+              onClick: ({ domEvent }) => {
+                domEvent.stopPropagation();
+                void onTransitionStatus(task, status);
+              },
+            })),
+          });
+        }
+        hierarchyItems.push({
+          key: "priority",
+          label: "Priority",
+          children: PRIORITY_OPTIONS.map((p) => ({
+            key: `priority:${p}`,
+            label: p.toUpperCase(),
+            disabled: p === task.priority,
+            onClick: ({ domEvent }) => {
+              domEvent.stopPropagation();
+              if (p !== task.priority) {
+                void onChangePriority(task, p);
+              }
+            },
+          })),
+        });
+        if (row.depth > 0 && onMoveTask) {
+          hierarchyItems.push({
+            key: "move-top",
+            label: "Move to top level",
+            onClick: ({ domEvent }) => {
+              domEvent.stopPropagation();
+              void onMoveTask(task.id, null, task.sortOrder ?? 1000);
+            },
+          });
+        }
+
+        const items: NonNullable<MenuProps["items"]> = [
+          ...(topItems.length > 0
+            ? [...topItems, { type: "divider" as const }]
+            : []),
+          ...editViewItems,
+          { type: "divider" as const },
+          ...hierarchyItems,
+        ];
+        if (onToggleArchive) {
+          items.push(
+            { type: "divider" as const },
+            {
+              key: "toggle-archive",
+              label: task.archivedAt ? "Unarchive" : "Archive",
+              onClick: ({ domEvent }) => {
+                domEvent.stopPropagation();
+                void onToggleArchive(task);
+              },
+            },
+          );
+        }
+
+        return { items };
+      },
+    [
+      getAllowedNextStatuses,
+      onChangePriority,
+      onCopyCode,
+      onCopyLink,
+      onFocusTask,
+      onMoveTask,
+      onOpenInDrawer,
+      onOpenInNewTab,
+      onToggleArchive,
+      onTransitionStatus,
+    ],
+  );
 
   const columns = useMemo<ColumnDef<OutlinerTreeNode<TTask>>[]>(
     () => [
@@ -606,34 +834,18 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
                       ⌖
                     </button>
                   </Tooltip>
-                  <Tooltip title="Open detail">
-                    <button
-                      type="button"
-                      aria-label={`Open detail ${task.code}`}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onOpenDetail(task);
-                      }}
-                      style={actionBtnStyle}
-                    >
-                      ↗
-                    </button>
-                  </Tooltip>
-                  {onCopyLink && (
-                    <Tooltip title="Copy link">
+                  <Dropdown trigger={["click"]} menu={buildTaskMenu(row)}>
+                    <Tooltip title="More actions">
                       <button
                         type="button"
-                        aria-label={`Copy link ${task.code}`}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onCopyLink(task);
-                        }}
+                        aria-label={`More actions for ${task.code}`}
+                        onClick={(e) => e.stopPropagation()}
                         style={actionBtnStyle}
                       >
-                        🔗
+                        ⋯
                       </button>
                     </Tooltip>
-                  )}
+                  </Dropdown>
                 </div>
               )}
             </div>
@@ -651,36 +863,7 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
           if (nextStatuses.length === 0) {
             return <StatusTag status={task.status} />;
           }
-          const menuItems = (() => {
-            if (!getStatusStage) {
-              return nextStatuses.map((status) => ({
-                key: status,
-                label: STATUS_LABELS[status] ?? status,
-              }));
-            }
-            const grouped = new Map<
-              string,
-              { label: string; children: Array<{ key: string; label: string }> }
-            >();
-            for (const status of nextStatuses) {
-              const stage = getStatusStage(status);
-              const existing = grouped.get(stage.key) ?? {
-                label: stage.label,
-                children: [],
-              };
-              existing.children.push({
-                key: status,
-                label: STATUS_LABELS[status] ?? status,
-              });
-              grouped.set(stage.key, existing);
-            }
-            return Array.from(grouped.entries()).map(([stageKey, val]) => ({
-              type: "group" as const,
-              key: stageKey,
-              label: val.label,
-              children: val.children,
-            }));
-          })();
+          const menuItems = buildStatusMenuItems(nextStatuses, getStatusStage);
           return (
             <Dropdown
               trigger={["click"]}
@@ -743,6 +926,7 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
       },
     ],
     [
+      buildTaskMenu,
       compact,
       indentPx,
       dndEnabled,
@@ -753,7 +937,6 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
       getStatusStage,
       onOpenDetail,
       onFocusTask,
-      onCopyLink,
       onRenameTask,
       onTransitionStatus,
       onChangePriority,
@@ -847,6 +1030,7 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
               addingUnderId={addingUnderId}
               newSubtaskTitle={newSubtaskTitle}
               submittingSubtask={submittingSubtask}
+              contextMenu={buildTaskMenu(row)}
               onMouseEnter={() => setHoveredRowId(task.id)}
               onMouseLeave={() =>
                 setHoveredRowId((prev) => (prev === task.id ? null : prev))
@@ -893,6 +1077,10 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
   onOpenDetail,
   onFocusTask,
   onCopyLink,
+  onCopyCode,
+  onOpenInNewTab,
+  onOpenInDrawer,
+  onToggleArchive,
   onRenameTask,
   onCreateSubtask,
   onTransitionStatus,
@@ -1193,10 +1381,15 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
                   onOpenDetail={onOpenDetail}
                   onFocusTask={onFocusTask}
                   onCopyLink={onCopyLink}
+                  onCopyCode={onCopyCode}
+                  onOpenInNewTab={onOpenInNewTab}
+                  onOpenInDrawer={onOpenInDrawer}
+                  onToggleArchive={onToggleArchive}
                   onRenameTask={onRenameTask}
                   onCreateSubtask={onCreateSubtask}
                   onTransitionStatus={onTransitionStatus}
                   onChangePriority={onChangePriority}
+                  onMoveTask={onMoveTask}
                 />
               )}
             </div>

@@ -44,7 +44,7 @@ export type DetailContainerMode = "modal" | "drawer";
 
 const DETAIL_MODE_STORAGE_KEY = "realm.detailViewMode";
 
-function readStoredDetailMode(): DetailContainerMode {
+export function readStoredDetailMode(): DetailContainerMode {
   if (typeof window === "undefined") {
     return "modal";
   }
@@ -62,11 +62,17 @@ export interface EntityDetailViewProps {
   auth: AuthSessionContext;
   allTasks?: readonly Task[];
   relationships?: readonly Relationship[];
+  containerMode?: DetailContainerMode;
+  onContainerModeChange?: (mode: DetailContainerMode) => void;
   onClose: () => void;
   onUpdated: (updated: RealmEntity) => void;
   onSelectEntityId?: (id: string) => void;
   onFocusTask?: (taskId: string) => void;
   onCopyLink?: (entity: RealmEntity) => void;
+  onCopyCode?: (entity: RealmEntity) => void;
+  onOpenInNewTab?: (entity: RealmEntity) => void;
+  onOpenInDrawer?: (task: Task) => void;
+  onToggleArchive?: (entity: RealmEntity) => Promise<void> | void;
   onRenameTask?: (task: Task, nextName: string) => Promise<void> | void;
   onCreateSubtask?: (parentTask: Task, title: string) => Promise<void> | void;
   onTransitionTaskStatus?: (
@@ -87,20 +93,26 @@ export function EntityDetailView({
   auth,
   allTasks = [],
   relationships = [],
+  containerMode: controlledContainerMode,
+  onContainerModeChange,
   onClose,
   onUpdated,
   onSelectEntityId,
   onFocusTask,
   onCopyLink,
+  onCopyCode,
+  onOpenInNewTab,
+  onOpenInDrawer,
+  onToggleArchive,
   onRenameTask,
   onCreateSubtask,
   onTransitionTaskStatus,
   onChangeTaskPriority,
   onMoveTask,
 }: EntityDetailViewProps) {
-  const [containerMode, setContainerMode] = useState<DetailContainerMode>(() =>
-    readStoredDetailMode(),
-  );
+  const [internalContainerMode, setInternalContainerMode] =
+    useState<DetailContainerMode>(() => readStoredDetailMode());
+  const containerMode = controlledContainerMode ?? internalContainerMode;
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [saving, setSaving] = useState(false);
@@ -120,15 +132,18 @@ export function EntityDetailView({
   }, [entity]);
 
   const toggleContainerMode = () => {
-    setContainerMode((prev) => {
-      const next: DetailContainerMode = prev === "modal" ? "drawer" : "modal";
-      try {
-        window.localStorage.setItem(DETAIL_MODE_STORAGE_KEY, next);
-      } catch {
-        // ignore storage errors
-      }
-      return next;
-    });
+    const next: DetailContainerMode =
+      containerMode === "modal" ? "drawer" : "modal";
+    try {
+      window.localStorage.setItem(DETAIL_MODE_STORAGE_KEY, next);
+    } catch {
+      // ignore storage errors
+    }
+    if (onContainerModeChange) {
+      onContainerModeChange(next);
+    } else {
+      setInternalContainerMode(next);
+    }
   };
 
   const taskSubtree = useMemo(() => {
@@ -498,6 +513,10 @@ export function EntityDetailView({
                   onClose();
                 }}
                 {...(onCopyLink ? { onCopyLink } : {})}
+                {...(onCopyCode ? { onCopyCode } : {})}
+                {...(onOpenInNewTab ? { onOpenInNewTab } : {})}
+                {...(onOpenInDrawer ? { onOpenInDrawer } : {})}
+                {...(onToggleArchive ? { onToggleArchive } : {})}
                 onRenameTask={(task, nextName) => {
                   if (onRenameTask) {
                     return onRenameTask(task, nextName);

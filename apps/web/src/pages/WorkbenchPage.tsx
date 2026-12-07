@@ -41,7 +41,11 @@ import {
   CreateEntityModal,
   type ParentTaskRef,
 } from "../features/CreateEntityModal";
-import { EntityDetailView } from "../features/EntityDetailView";
+import {
+  type DetailContainerMode,
+  EntityDetailView,
+  readStoredDetailMode,
+} from "../features/EntityDetailView";
 import { type GridColumnDef, GridView } from "../ui/GridView";
 import {
   type KanbanCardItem,
@@ -176,6 +180,9 @@ export function WorkbenchPage({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [selectedEntityId, setSelectedEntityId] = useState<string | null>(
     initialUrlState.detail,
+  );
+  const [detailMode, setDetailMode] = useState<DetailContainerMode>(() =>
+    readStoredDetailMode(),
   );
   const [createOpen, setCreateOpen] = useState(false);
   const [createParentTask, setCreateParentTask] =
@@ -596,20 +603,94 @@ export function WorkbenchPage({
     setFocusedTaskId(taskId);
   }, []);
 
+  const buildEntityUrl = useCallback(
+    (entity: { id: string; entityKind: string }) => {
+      const url = new URL(window.location.href);
+      url.searchParams.set("kind", entity.entityKind);
+      url.searchParams.set("detail", entity.id);
+      return url.toString();
+    },
+    [],
+  );
+
   const handleCopyEntityLink = useCallback(
     (entity: { id: string; entityKind: string }) => {
       if (typeof window === "undefined") {
         return;
       }
-      const url = new URL(window.location.href);
-      url.searchParams.set("kind", entity.entityKind);
-      url.searchParams.set("detail", entity.id);
+      const targetUrl = buildEntityUrl(entity);
       if (navigator.clipboard?.writeText) {
-        void navigator.clipboard.writeText(url.toString());
+        void navigator.clipboard.writeText(targetUrl);
       }
       void message.success("已复制链接");
     },
-    [],
+    [buildEntityUrl],
+  );
+
+  const handleCopyEntityCode = useCallback((entity: { code: string }) => {
+    if (typeof window === "undefined") {
+      return;
+    }
+    if (navigator.clipboard?.writeText) {
+      void navigator.clipboard.writeText(entity.code);
+    }
+    void message.success("已复制编号");
+  }, []);
+
+  const handleOpenInNewTab = useCallback(
+    (entity: { id: string; entityKind: string }) => {
+      if (typeof window === "undefined") {
+        return;
+      }
+      window.open(buildEntityUrl(entity), "_blank", "noopener,noreferrer");
+    },
+    [buildEntityUrl],
+  );
+
+  const handleOpenInDrawer = useCallback((task: Task) => {
+    setDetailMode("drawer");
+    setSelectedEntityId(task.id);
+  }, []);
+
+  const archiveMutation = useMutation({
+    mutationFn: (vars: { entity: RealmEntity; archived: boolean }) =>
+      client.setEntityArchived(vars.entity.id, vars.archived, auth),
+    onMutate: async (vars) => {
+      setErrorMsg(null);
+      await queryClient.cancelQueries({ queryKey });
+      const previous = queryClient.getQueryData<RealmEntity[]>(queryKey);
+      const nextArchivedAt = vars.archived ? new Date().toISOString() : null;
+      queryClient.setQueryData<RealmEntity[]>(queryKey, (old = []) =>
+        old.map((item) =>
+          item.id === vars.entity.id
+            ? ({ ...item, archivedAt: nextArchivedAt } as RealmEntity)
+            : item,
+        ),
+      );
+      return { previous };
+    },
+    onError: (err, _vars, context) => {
+      if (context?.previous) {
+        queryClient.setQueryData(queryKey, context.previous);
+      }
+      setErrorMsg(
+        `归档操作失败（已回滚）：${err instanceof Error ? err.message : String(err)}`,
+      );
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: ["entities"] });
+      void queryClient.invalidateQueries({ queryKey: ["relationships"] });
+    },
+  });
+
+  const handleToggleArchive = useCallback(
+    (entity: RealmEntity) => {
+      archiveMutation.mutate({
+        entity,
+        archived: !entity.archivedAt,
+      });
+    },
+    [archiveMutation],
   );
 
   const viewOptions =
@@ -842,6 +923,10 @@ export function WorkbenchPage({
                 onOpenDetail={(task) => setSelectedEntityId(task.id)}
                 onFocusTask={(task) => handleFocusTask(task.id)}
                 onCopyLink={handleCopyEntityLink}
+                onCopyCode={handleCopyEntityCode}
+                onOpenInNewTab={handleOpenInNewTab}
+                onOpenInDrawer={handleOpenInDrawer}
+                onToggleArchive={handleToggleArchive}
                 onRenameTask={(task, nextName) => {
                   updateEntityMutation.mutate({ entity: task, name: nextName });
                 }}
@@ -888,11 +973,17 @@ export function WorkbenchPage({
         auth={auth}
         allTasks={allTaskEntities}
         relationships={relationships}
+        containerMode={detailMode}
+        onContainerModeChange={setDetailMode}
         onClose={() => setSelectedEntityId(null)}
         onUpdated={handleDrawerUpdated}
         onSelectEntityId={setSelectedEntityId}
         onFocusTask={handleFocusTask}
         onCopyLink={handleCopyEntityLink}
+        onCopyCode={handleCopyEntityCode}
+        onOpenInNewTab={handleOpenInNewTab}
+        onOpenInDrawer={handleOpenInDrawer}
+        onToggleArchive={handleToggleArchive}
         onRenameTask={(task, nextName) => {
           updateEntityMutation.mutate({ entity: task, name: nextName });
         }}
