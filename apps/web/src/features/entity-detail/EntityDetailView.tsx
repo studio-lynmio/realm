@@ -432,6 +432,7 @@ export function EntityDetailView({
             setExternalLinkRules(nextRules);
             saveExternalLinkRules(nextRules);
           }}
+          onNotifySuccess={(msg) => void message.success(msg)}
         />
 
         <Input
@@ -542,7 +543,7 @@ export function EntityDetailView({
                 (l) => resolveExternalLink(l, externalLinkRules) !== null,
               ) && (
                 <ExternalLinksControl
-                  variant="paste-row"
+                  variant="add-row"
                   rawLinks={entity.externalLinks ?? []}
                   resolvedLinks={[]}
                   rules={externalLinkRules}
@@ -556,13 +557,6 @@ export function EntityDetailView({
                     setExternalLinkRules(nextRules);
                     saveExternalLinkRules(nextRules);
                   }}
-                  resolveCandidateLink={(url) =>
-                    resolveExternalLink(
-                      { id: "preview", url },
-                      externalLinkRules,
-                    )
-                  }
-                  onNotifySuccess={(msg) => void message.success(msg)}
                 />
               )}
           </div>

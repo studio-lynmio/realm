@@ -41,6 +41,7 @@ export interface EntityIdentityBarProps {
     nextLinks: EntityExternalLink[],
   ) => Promise<void> | void;
   onSaveExternalLinkRules: (nextRules: ExternalLinkRule[]) => void;
+  onNotifySuccess?: (msg: string) => void;
 }
 
 export function EntityIdentityBar({
@@ -52,6 +53,7 @@ export function EntityIdentityBar({
   onCopyId,
   onSaveExternalLinks,
   onSaveExternalLinkRules,
+  onNotifySuccess,
 }: EntityIdentityBarProps) {
   return (
     <div
@@ -243,24 +245,20 @@ export function EntityIdentityBar({
         </button>
       </Tooltip>
 
-      {(() => {
-        const resolvedLinks = (entity.externalLinks ?? [])
+      <ExternalLinksControl
+        rawLinks={entity.externalLinks ?? []}
+        resolvedLinks={(entity.externalLinks ?? [])
           .map((l) => resolveExternalLink(l, externalLinkRules))
-          .filter((r): r is NonNullable<typeof r> => r !== null);
-        if (resolvedLinks.length === 0) {
-          return null;
+          .filter((r): r is NonNullable<typeof r> => r !== null)}
+        rules={externalLinkRules}
+        editable={editable}
+        onSaveLinks={onSaveExternalLinks}
+        onSaveRules={onSaveExternalLinkRules}
+        resolveCandidateLink={(url) =>
+          resolveExternalLink({ id: "preview", url }, externalLinkRules)
         }
-        return (
-          <ExternalLinksControl
-            rawLinks={entity.externalLinks ?? []}
-            resolvedLinks={resolvedLinks}
-            rules={externalLinkRules}
-            editable={editable}
-            onSaveLinks={onSaveExternalLinks}
-            onSaveRules={onSaveExternalLinkRules}
-          />
-        );
-      })()}
+        {...(onNotifySuccess ? { onNotifySuccess } : {})}
+      />
     </div>
   );
 }

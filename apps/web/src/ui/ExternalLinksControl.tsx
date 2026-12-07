@@ -47,7 +47,7 @@ export interface ExternalLinksControlProps {
   resolvedLinks: readonly ResolvedExternalLinkView[];
   rules: readonly ExternalLinkRuleView[];
   editable: boolean;
-  variant?: "bar" | "paste-row";
+  variant?: "bar" | "add-row";
   onSaveLinks: (nextLinks: ExternalLinkItemView[]) => Promise<void> | void;
   onSaveRules?: (nextRules: ExternalLinkRuleView[]) => void;
   resolveCandidateLink?: (url: string) => ResolvedExternalLinkView | null;
@@ -207,8 +207,24 @@ export function ExternalLinksControl({
 
   return (
     <>
-      {variant === "paste-row" ? (
+      {variant === "add-row" ? (
         editable && resolvedLinks.length === 0 ? (
+          <Popover
+            open={addPopoverOpen}
+            onOpenChange={setAddPopoverOpen}
+            trigger="click"
+            placement="bottomLeft"
+            content={<div style={{ width: 320 }}>{addLinkForm}</div>}
+          >
+            <DetailActionRow
+              icon={<IconCopyLink size={15} />}
+              label="Add source"
+              disabled={saving}
+            />
+          </Popover>
+        ) : null
+      ) : resolvedLinks.length === 0 ? (
+        editable ? (
           <Popover
             open={addPopoverOpen}
             onOpenChange={(next) => {
@@ -219,28 +235,20 @@ export function ExternalLinksControl({
             placement="bottomLeft"
             content={<div style={{ width: 320 }}>{addLinkForm}</div>}
           >
-            <DetailActionRow
-              icon={<IconCopyLink size={15} />}
-              label="Paste source"
-              disabled={saving}
-              onClick={() => void handlePasteSourceClick()}
-            />
+            <Tooltip title="Paste source link from clipboard" placement="top">
+              <button
+                type="button"
+                aria-label="Paste source"
+                className="realm-id-btn"
+                style={{ padding: "3px 9px", height: 26, gap: 5 }}
+                disabled={saving}
+                onClick={() => void handlePasteSourceClick()}
+              >
+                <IconCopyLink size={13} />
+                <span>Paste source</span>
+              </button>
+            </Tooltip>
           </Popover>
-        ) : null
-      ) : resolvedLinks.length === 0 ? (
-        editable ? (
-          <Tooltip title="Add external source link" placement="top">
-            <button
-              type="button"
-              aria-label="Add source"
-              className="realm-id-btn"
-              style={{ padding: "3px 9px", height: 26, gap: 5 }}
-              onClick={() => setLinksModalOpen(true)}
-            >
-              <IconAdd size={12} />
-              <span>Source</span>
-            </button>
-          </Tooltip>
         ) : null
       ) : resolvedLinks.length === 1 && resolvedLinks[0] ? (
         <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
