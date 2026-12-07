@@ -23,6 +23,7 @@ import type { AuthSessionContext, RealmDataClient } from "../domain/client";
 import {
   loadExternalLinkRules,
   resolveExternalLink,
+  saveExternalLinkRules,
 } from "../domain/externalLinks";
 import {
   getAllowedNextStatuses,
@@ -1407,12 +1408,22 @@ export function WorkbenchPage({
                 });
               }}
               onMoveTask={handleMoveTask}
+              externalLinkRules={loadExternalLinkRules()}
+              onSaveExternalLinkRules={(nextRules) =>
+                saveExternalLinkRules(nextRules)
+              }
               resolveTaskExternalLinks={(task) => {
                 const rules = loadExternalLinkRules();
                 return (task.externalLinks ?? [])
                   .map((l) => resolveExternalLink(l, rules))
                   .filter((r): r is NonNullable<typeof r> => r !== null);
               }}
+              resolveCandidateExternalLink={(url) =>
+                resolveExternalLink(
+                  { id: "preview", url },
+                  loadExternalLinkRules(),
+                )
+              }
               onSaveTaskExternalLinks={async (task, nextLinks) => {
                 await client.setEntityExternalLinks(task.id, nextLinks, auth);
                 await queryClient.invalidateQueries({ queryKey: ["entities"] });

@@ -1,5 +1,6 @@
 import type {
   ExternalLinkItemView,
+  ExternalLinkRuleView,
   ResolvedExternalLinkView,
 } from "../ExternalLinksControl";
 import type { InlineTaskDraft } from "../InlineTaskComposer";
@@ -96,9 +97,14 @@ export interface TaskOutlinerTableProps<
   subtasksDisplayMode?: "expanded" | "collapsed";
   dimUnavailable?: boolean;
   alignGlyphToCss?: string;
+  externalLinkRules?: readonly ExternalLinkRuleView[];
+  onSaveExternalLinkRules?: (nextRules: ExternalLinkRuleView[]) => void;
   resolveTaskExternalLinks?: (
     task: TTask,
   ) => readonly ResolvedExternalLinkView[];
+  resolveCandidateExternalLink?: (
+    url: string,
+  ) => ResolvedExternalLinkView | null;
   onSaveTaskExternalLinks?: (
     task: TTask,
     nextLinks: ExternalLinkItemView[],

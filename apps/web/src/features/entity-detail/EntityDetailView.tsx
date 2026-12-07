@@ -490,8 +490,6 @@ export function EntityDetailView({
         >
           <div
             style={{
-              marginLeft: "calc(-1 * var(--detail-content-indent))",
-              width: "calc(100% + var(--detail-content-indent))",
               display: "flex",
               flexDirection: "column",
               gap: 8,

@@ -85,7 +85,10 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
   subtasksDisplayMode = "expanded",
   dimUnavailable = true,
   alignGlyphToCss,
+  externalLinkRules,
+  onSaveExternalLinkRules,
   resolveTaskExternalLinks,
+  resolveCandidateExternalLink,
   onSaveTaskExternalLinks,
 }: TaskOutlinerTableProps<TTask>) {
   const [collapsedGroups, setCollapsedGroups] = useState<
@@ -505,7 +508,10 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
                     onChangePriority={onChangePriority}
                     onUpdateSchedule={onUpdateSchedule}
                     onMoveTask={onMoveTask}
+                    externalLinkRules={externalLinkRules}
+                    onSaveExternalLinkRules={onSaveExternalLinkRules}
                     resolveTaskExternalLinks={resolveTaskExternalLinks}
+                    resolveCandidateExternalLink={resolveCandidateExternalLink}
                     onSaveTaskExternalLinks={onSaveTaskExternalLinks}
                   />
                   {onCreateTaskInGroup && showGroupHeaders && (

@@ -47,7 +47,10 @@ export interface ExternalLinksControlProps {
   resolvedLinks: readonly ResolvedExternalLinkView[];
   rules: readonly ExternalLinkRuleView[];
   editable: boolean;
-  variant?: "bar" | "add-row";
+  variant?: "bar" | "add-row" | "cell";
+  isHovered?: boolean;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
   onSaveLinks: (nextLinks: ExternalLinkItemView[]) => Promise<void> | void;
   onSaveRules?: (nextRules: ExternalLinkRuleView[]) => void;
   resolveCandidateLink?: (url: string) => ResolvedExternalLinkView | null;
@@ -60,13 +63,24 @@ export function ExternalLinksControl({
   rules,
   editable,
   variant = "bar",
+  isHovered = false,
+  open,
+  onOpenChange,
   onSaveLinks,
   onSaveRules,
   resolveCandidateLink,
   onNotifySuccess,
 }: ExternalLinksControlProps) {
   const [linksModalOpen, setLinksModalOpen] = useState(false);
-  const [addPopoverOpen, setAddPopoverOpen] = useState(false);
+  const [internalAddPopoverOpen, setInternalAddPopoverOpen] = useState(false);
+  const addPopoverOpen = open ?? internalAddPopoverOpen;
+  const setAddPopoverOpen = (next: boolean) => {
+    if (onOpenChange) {
+      onOpenChange(next);
+    } else {
+      setInternalAddPopoverOpen(next);
+    }
+  };
   const [rulesModalOpen, setRulesModalOpen] = useState(false);
   const [newUrl, setNewUrl] = useState("");
   const [newLabel, setNewLabel] = useState("");
@@ -205,16 +219,167 @@ export function ExternalLinksControl({
     </div>
   );
 
+  const addPopoverContent = (
+    <fieldset
+      aria-label="Add external source"
+      onClick={(e) => e.stopPropagation()}
+      onMouseDown={(e) => e.stopPropagation()}
+      onKeyDown={(e) => e.stopPropagation()}
+      style={{ border: "none", margin: 0, padding: 0, width: 320 }}
+    >
+      {addLinkForm}
+    </fieldset>
+  );
+
   return (
     <>
-      {variant === "add-row" ? (
+      {variant === "cell" ? (
+        resolvedLinks.length === 1 && resolvedLinks[0] ? (
+          <a
+            href={resolvedLinks[0].href}
+            {...(resolvedLinks[0].isCustomScheme
+              ? {}
+              : { target: "_blank", rel: "noopener noreferrer" })}
+            className="realm-cell-trigger"
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              gap: 5,
+              textDecoration: "none",
+              color: "var(--text-2)",
+              fontSize: "var(--fs-pill)",
+              fontWeight: 500,
+            }}
+          >
+            <IconPopOut size={13} />
+            <span
+              style={{
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                whiteSpace: "nowrap",
+              }}
+            >
+              {resolvedLinks[0].displayLabel}
+            </span>
+          </a>
+        ) : resolvedLinks.length >= 2 ? (
+          <Dropdown
+            trigger={["click"]}
+            menu={{
+              items: resolvedLinks.map((link) => ({
+                key: link.id,
+                icon: <IconPopOut size={14} />,
+                label: (
+                  <a
+                    href={link.href}
+                    {...(link.isCustomScheme
+                      ? {}
+                      : { target: "_blank", rel: "noopener noreferrer" })}
+                    style={{ color: "inherit", textDecoration: "none" }}
+                  >
+                    {link.displayLabel}
+                  </a>
+                ),
+              })),
+            }}
+          >
+            <button
+              type="button"
+              className="realm-cell-trigger"
+              onClick={(e) => e.stopPropagation()}
+              style={{
+                gap: 5,
+                color: "var(--text-2)",
+                fontSize: "var(--fs-pill)",
+                fontWeight: 500,
+              }}
+            >
+              <IconPopOut size={13} />
+              <span>{`Open… (${resolvedLinks.length})`}</span>
+              <IconChevronDown size={11} />
+            </button>
+          </Dropdown>
+        ) : !editable ? null : !isHovered && !addPopoverOpen ? (
+          <button
+            type="button"
+            aria-label="Add source"
+            className="realm-cell-trigger"
+            onClick={(e) => {
+              e.stopPropagation();
+              setAddPopoverOpen(true);
+            }}
+          >
+            <IconCopyLink size={14} color="var(--text-5)" />
+          </button>
+        ) : (
+          <fieldset
+            aria-label="Source actions"
+            onClick={(e) => e.stopPropagation()}
+            onKeyDown={(e) => e.stopPropagation()}
+            style={{
+              border: "none",
+              margin: 0,
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 4,
+              padding: "0 4px",
+            }}
+          >
+            <button
+              type="button"
+              className="realm-id-btn"
+              disabled={saving}
+              style={{
+                padding: "2px 7px",
+                height: 24,
+                gap: 4,
+                fontSize: "var(--fs-meta)",
+              }}
+              onClick={(e) => {
+                e.stopPropagation();
+                void handlePasteSourceClick();
+              }}
+            >
+              <IconCopyLink size={12} />
+              <span>Paste source</span>
+            </button>
+            <Popover
+              open={addPopoverOpen}
+              onOpenChange={setAddPopoverOpen}
+              trigger="click"
+              placement="bottomRight"
+              content={addPopoverContent}
+            >
+              <Tooltip title="Add source" placement="top">
+                <button
+                  type="button"
+                  aria-label="Add source"
+                  className="realm-id-btn"
+                  disabled={saving}
+                  style={{
+                    width: 24,
+                    height: 24,
+                    padding: 0,
+                    justifyContent: "center",
+                  }}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setAddPopoverOpen(!addPopoverOpen);
+                  }}
+                >
+                  <IconAdd size={13} />
+                </button>
+              </Tooltip>
+            </Popover>
+          </fieldset>
+        )
+      ) : variant === "add-row" ? (
         editable && resolvedLinks.length === 0 ? (
           <Popover
             open={addPopoverOpen}
             onOpenChange={setAddPopoverOpen}
             trigger="click"
             placement="bottomLeft"
-            content={<div style={{ width: 320 }}>{addLinkForm}</div>}
+            content={addPopoverContent}
           >
             <DetailActionRow
               icon={<IconCopyLink size={15} />}
@@ -233,7 +398,7 @@ export function ExternalLinksControl({
               }
             }}
             placement="bottomLeft"
-            content={<div style={{ width: 320 }}>{addLinkForm}</div>}
+            content={addPopoverContent}
           >
             <Tooltip title="Paste source link from clipboard" placement="top">
               <button

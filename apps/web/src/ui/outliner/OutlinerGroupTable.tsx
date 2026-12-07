@@ -8,17 +8,14 @@ import {
 } from "@tanstack/react-table";
 import { App as AntdApp, Dropdown } from "antd";
 import { useEffect, useMemo, useState } from "react";
-import type {
-  ExternalLinkItemView,
-  ResolvedExternalLinkView,
+import {
+  type ExternalLinkItemView,
+  type ExternalLinkRuleView,
+  ExternalLinksControl,
+  type ResolvedExternalLinkView,
 } from "../ExternalLinksControl";
 import type { InlineTaskDraft } from "../InlineTaskComposer";
-import {
-  FIELD_ICONS,
-  IconChevronDown,
-  IconCopyLink,
-  IconPopOut,
-} from "../icons";
+import { FIELD_ICONS } from "../icons";
 import {
   formatScheduleSummary,
   type SchedulePatch,
@@ -72,7 +69,10 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
   onMoveTask,
   subtasksDisplayMode = "expanded",
   dimUnavailable = true,
+  externalLinkRules = [],
+  onSaveExternalLinkRules,
   resolveTaskExternalLinks,
+  resolveCandidateExternalLink,
   onSaveTaskExternalLinks,
 }: {
   nodes: readonly OutlinerTreeNode<TTask>[];
@@ -126,14 +126,21 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
     | undefined;
   subtasksDisplayMode?: "expanded" | "collapsed";
   dimUnavailable?: boolean;
+  externalLinkRules?: readonly ExternalLinkRuleView[] | undefined;
+  onSaveExternalLinkRules?:
+    | ((nextRules: ExternalLinkRuleView[]) => void)
+    | undefined;
   resolveTaskExternalLinks?:
     | ((task: TTask) => readonly ResolvedExternalLinkView[])
+    | undefined;
+  resolveCandidateExternalLink?:
+    | ((url: string) => ResolvedExternalLinkView | null)
     | undefined;
   onSaveTaskExternalLinks?:
     | ((task: TTask, nextLinks: ExternalLinkItemView[]) => Promise<void> | void)
     | undefined;
 }) {
-  const { modal } = AntdApp.useApp();
+  const { modal, message } = AntdApp.useApp();
   const [expanded, setExpanded] = useState<ExpandedState>(
     subtasksDisplayMode === "collapsed" ? {} : true,
   );
@@ -144,6 +151,7 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
   const [openScheduleTaskId, setOpenScheduleTaskId] = useState<string | null>(
     null,
   );
+  const [openSourceTaskId, setOpenSourceTaskId] = useState<string | null>(null);
   const [editingRowId, setEditingRowId] = useState<string | null>(null);
   const [editingName, setEditingName] = useState("");
   const [addingUnderId, setAddingUnderId] = useState<string | null>(null);
@@ -336,121 +344,31 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
                 const resolved = resolveTaskExternalLinks
                   ? resolveTaskExternalLinks(task)
                   : [];
-                if (resolved.length === 1 && resolved[0]) {
-                  const link = resolved[0];
-                  return (
-                    <a
-                      href={link.href}
-                      {...(link.isCustomScheme
-                        ? {}
-                        : { target: "_blank", rel: "noopener noreferrer" })}
-                      className="realm-cell-trigger"
-                      onClick={(e) => e.stopPropagation()}
-                      style={{
-                        gap: 5,
-                        textDecoration: "none",
-                        color: "var(--text-2)",
-                        fontSize: "var(--fs-pill)",
-                        fontWeight: 500,
-                      }}
-                    >
-                      <IconPopOut size={13} />
-                      <span
-                        style={{
-                          overflow: "hidden",
-                          textOverflow: "ellipsis",
-                          whiteSpace: "nowrap",
-                        }}
-                      >
-                        {link.displayLabel}
-                      </span>
-                    </a>
-                  );
-                }
-                if (resolved.length >= 2) {
-                  return (
-                    <Dropdown
-                      trigger={["click"]}
-                      menu={{
-                        items: resolved.map((link) => ({
-                          key: link.id,
-                          icon: <IconPopOut size={14} />,
-                          label: (
-                            <a
-                              href={link.href}
-                              {...(link.isCustomScheme
-                                ? {}
-                                : {
-                                    target: "_blank",
-                                    rel: "noopener noreferrer",
-                                  })}
-                              style={{
-                                color: "inherit",
-                                textDecoration: "none",
-                              }}
-                            >
-                              {link.displayLabel}
-                            </a>
-                          ),
-                        })),
-                      }}
-                    >
-                      <button
-                        type="button"
-                        className="realm-cell-trigger"
-                        onClick={(e) => e.stopPropagation()}
-                        style={{
-                          gap: 5,
-                          color: "var(--text-2)",
-                          fontSize: "var(--fs-pill)",
-                          fontWeight: 500,
-                        }}
-                      >
-                        <IconPopOut size={13} />
-                        <span>{`Open… (${resolved.length})`}</span>
-                        <IconChevronDown size={11} />
-                      </button>
-                    </Dropdown>
-                  );
-                }
                 return (
-                  <button
-                    type="button"
-                    aria-label={`Add source for ${task.code}`}
-                    className="realm-cell-trigger"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      if (!onSaveTaskExternalLinks) {
-                        onOpenDetail(task);
-                        return;
-                      }
-                      void (async () => {
-                        let text = "";
-                        if (
-                          typeof navigator !== "undefined" &&
-                          navigator.clipboard?.readText
-                        ) {
-                          try {
-                            text = (
-                              await navigator.clipboard.readText()
-                            ).trim();
-                          } catch {
-                            text = "";
-                          }
-                        }
-                        if (text && /^[a-z][a-z0-9+.-]*:\/\//i.test(text)) {
-                          await onSaveTaskExternalLinks(task, [
-                            ...(task.externalLinks ?? []),
-                            { id: `ext-${Date.now()}`, url: text },
-                          ]);
-                          return;
-                        }
-                        onOpenDetail(task);
-                      })();
-                    }}
-                  >
-                    <IconCopyLink size={14} color="var(--text-5)" />
-                  </button>
+                  <ExternalLinksControl
+                    variant="cell"
+                    rawLinks={task.externalLinks ?? []}
+                    resolvedLinks={resolved}
+                    rules={externalLinkRules}
+                    editable={Boolean(onSaveTaskExternalLinks)}
+                    isHovered={hoveredRowId === task.id}
+                    open={openSourceTaskId === task.id}
+                    onOpenChange={(next) =>
+                      setOpenSourceTaskId(next ? task.id : null)
+                    }
+                    onSaveLinks={(nextLinks) =>
+                      onSaveTaskExternalLinks
+                        ? onSaveTaskExternalLinks(task, nextLinks)
+                        : undefined
+                    }
+                    {...(onSaveExternalLinkRules
+                      ? { onSaveRules: onSaveExternalLinkRules }
+                      : {})}
+                    {...(resolveCandidateExternalLink
+                      ? { resolveCandidateLink: resolveCandidateExternalLink }
+                      : {})}
+                    onNotifySuccess={(msg) => void message.success(msg)}
+                  />
                 );
               },
             },
@@ -463,6 +381,7 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
       dndEnabled,
       hoveredRowId,
       openScheduleTaskId,
+      openSourceTaskId,
       addingUnderId,
       editingRowId,
       editingName,
@@ -478,8 +397,12 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
       onTransitionStatus,
       onChangePriority,
       onUpdateSchedule,
+      externalLinkRules,
+      onSaveExternalLinkRules,
       resolveTaskExternalLinks,
+      resolveCandidateExternalLink,
       onSaveTaskExternalLinks,
+      message,
       selectedTaskIds,
       onToggleSelectTask,
     ],
