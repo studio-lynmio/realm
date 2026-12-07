@@ -153,7 +153,7 @@ export function CreateEntityModal({
         <Alert
           type="error"
           showIcon
-          message={errorMsg}
+          title={errorMsg}
           style={{ marginBottom: 16 }}
         />
       )}

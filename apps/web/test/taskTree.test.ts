@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   buildTaskTree,
+  computeFractionalSortOrder,
   getSubtreeForTask,
   getTaskBreadcrumbs,
   groupTaskTreeNodes,
+  isDescendantTask,
 } from "../src/domain/taskTree";
 import type { Relationship, Task } from "../src/domain/types";
 
@@ -142,5 +144,17 @@ describe("taskTree pure helpers", () => {
     expect(
       getTaskBreadcrumbs("t4", tasks, cyclicRels).length,
     ).toBeLessThanOrEqual(3);
+  });
+
+  it("checks descendant relationships and computes fractional sortOrder", () => {
+    expect(isDescendantTask("t1", "t1", rels)).toBe(true);
+    expect(isDescendantTask("t1", "t4", rels)).toBe(true);
+    expect(isDescendantTask("t3", "t2", rels)).toBe(false);
+    expect(isDescendantTask("t4", "t1", rels)).toBe(false);
+
+    expect(computeFractionalSortOrder(1000, 2000)).toBe(1500);
+    expect(computeFractionalSortOrder(2000, null)).toBe(3000);
+    expect(computeFractionalSortOrder(null, 1000)).toBe(0);
+    expect(computeFractionalSortOrder(null, null)).toBe(1000);
   });
 });

@@ -1,13 +1,26 @@
 import {
+  DndContext,
+  type DragEndEvent,
+  type DragMoveEvent,
+  DragOverlay,
+  type DragStartEvent,
+  PointerSensor,
+  useDraggable,
+  useDroppable,
+  useSensor,
+  useSensors,
+} from "@dnd-kit/core";
+import {
   type ColumnDef,
   type ExpandedState,
   flexRender,
   getCoreRowModel,
   getExpandedRowModel,
+  type Row,
   useReactTable,
 } from "@tanstack/react-table";
 import { Dropdown, Input, Space, Tag, Tooltip, Typography } from "antd";
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useMemo, useRef, useState } from "react";
 import { PriorityTag, StatusTag } from "./StatusTag";
 import { REALM_PALETTE, STATUS_COLOR_MAP, STATUS_LABELS } from "./theme";
 
@@ -17,6 +30,7 @@ export interface OutlinerTaskItem {
   name: string;
   status: string;
   priority: string;
+  sortOrder?: number;
 }
 
 export interface OutlinerTreeNode<
@@ -42,8 +56,12 @@ export interface TaskOutlinerTableProps<
 > {
   groups: readonly OutlinerGroup<TTask>[];
   showGroupHeaders?: boolean;
+  groupByMode?: "status" | "stage" | "priority" | "none";
+  compact?: boolean;
+  rootTaskId?: string | null;
   getAllowedNextStatuses?: (task: TTask) => readonly string[];
   getStatusStage?: (status: string) => { key: string; label: string };
+  isDescendant?: (ancestorId: string, candidateId: string) => boolean;
   onOpenDetail: (task: TTask) => void;
   onFocusTask: (task: TTask) => void;
   onCopyLink?: (task: TTask) => void;
@@ -51,6 +69,26 @@ export interface TaskOutlinerTableProps<
   onCreateSubtask: (parentTask: TTask, title: string) => Promise<void> | void;
   onTransitionStatus: (task: TTask, toStatus: string) => Promise<void> | void;
   onChangePriority: (task: TTask, priority: string) => Promise<void> | void;
+  onMoveTask?: (
+    taskId: string,
+    newParentTaskId: string | null,
+    sortOrder: number,
+  ) => Promise<void> | void;
+}
+
+type DropZone = "before" | "inside" | "after";
+
+interface DropIndicator {
+  targetTaskId: string;
+  zone: DropZone;
+}
+
+interface TaskPlacement<TTask extends OutlinerTaskItem> {
+  task: TTask;
+  parentId: string | null;
+  prevOrder: number | null;
+  nextOrder: number | null;
+  lastChildOrder: number | null;
 }
 
 const PRIORITY_OPTIONS = ["urgent", "high", "medium", "low"] as const;
@@ -64,8 +102,266 @@ const STATUS_DOT_COLORS: Record<string, string> = {
   cancelled: "#bc8cff",
 };
 
+function computeDropSortOrder(
+  prevOrder: number | null,
+  nextOrder: number | null,
+): number {
+  if (prevOrder !== null && nextOrder !== null) {
+    return (prevOrder + nextOrder) / 2;
+  }
+  if (prevOrder !== null) {
+    return prevOrder + 1000;
+  }
+  if (nextOrder !== null) {
+    return nextOrder - 1000;
+  }
+  return 1000;
+}
+
+function buildPlacementMap<TTask extends OutlinerTaskItem>(
+  nodes: readonly OutlinerTreeNode<TTask>[],
+  parentId: string | null,
+  out: Map<string, TaskPlacement<TTask>>,
+): void {
+  for (let i = 0; i < nodes.length; i += 1) {
+    const node = nodes[i];
+    if (!node) {
+      continue;
+    }
+    const prevNode = i > 0 ? nodes[i - 1] : undefined;
+    const nextNode = i + 1 < nodes.length ? nodes[i + 1] : undefined;
+    const children = node.subRows ?? [];
+    const lastChild =
+      children.length > 0 ? children[children.length - 1] : undefined;
+
+    out.set(node.task.id, {
+      task: node.task,
+      parentId,
+      prevOrder: prevNode ? (prevNode.task.sortOrder ?? 1000) : null,
+      nextOrder: nextNode ? (nextNode.task.sortOrder ?? 1000) : null,
+      lastChildOrder: lastChild ? (lastChild.task.sortOrder ?? 1000) : null,
+    });
+
+    if (children.length > 0) {
+      buildPlacementMap(children, node.task.id, out);
+    }
+  }
+}
+
+function DragHandleButton({
+  taskId,
+  taskCode,
+  visible,
+}: {
+  taskId: string;
+  taskCode: string;
+  visible: boolean;
+}) {
+  const { attributes, listeners, setNodeRef } = useDraggable({
+    id: `task:${taskId}`,
+  });
+
+  return (
+    <button
+      ref={setNodeRef}
+      type="button"
+      aria-label={`Drag ${taskCode}`}
+      {...attributes}
+      {...listeners}
+      onClick={(e) => e.stopPropagation()}
+      style={{
+        width: 16,
+        height: 18,
+        border: "none",
+        background: "transparent",
+        color: REALM_PALETTE.textSecondary,
+        cursor: "grab",
+        padding: 0,
+        display: "inline-flex",
+        alignItems: "center",
+        justifyContent: "center",
+        fontSize: 12,
+        opacity: visible ? 0.85 : 0,
+        flexShrink: 0,
+      }}
+    >
+      ⋮⋮
+    </button>
+  );
+}
+
+function OutlinerRow<TTask extends OutlinerTaskItem>({
+  row,
+  compact,
+  isHovered,
+  dropZone,
+  addingUnderId,
+  newSubtaskTitle,
+  submittingSubtask,
+  onMouseEnter,
+  onMouseLeave,
+  onChangeNewSubtaskTitle,
+  onSubmitQuickSubtask,
+  onCancelQuickSubtask,
+}: {
+  row: Row<OutlinerTreeNode<TTask>>;
+  compact: boolean;
+  isHovered: boolean;
+  dropZone: DropZone | null;
+  addingUnderId: string | null;
+  newSubtaskTitle: string;
+  submittingSubtask: boolean;
+  onMouseEnter: () => void;
+  onMouseLeave: () => void;
+  onChangeNewSubtaskTitle: (val: string) => void;
+  onSubmitQuickSubtask: (task: TTask) => Promise<void>;
+  onCancelQuickSubtask: () => void;
+}) {
+  const task = row.original.task;
+  const { setNodeRef } = useDroppable({
+    id: `task:${task.id}`,
+  });
+
+  const dropBoxShadow =
+    dropZone === "before"
+      ? `inset 0 2px 0 0 ${REALM_PALETTE.accent}`
+      : dropZone === "after"
+        ? `inset 0 -2px 0 0 ${REALM_PALETTE.accent}`
+        : dropZone === "inside"
+          ? `inset 0 0 0 2px ${REALM_PALETTE.accent}`
+          : undefined;
+
+  const cellPadding = compact ? "2px 6px" : "4px 10px";
+  const indentPx = compact ? 16 : 20;
+
+  return (
+    <Fragment>
+      <tr
+        ref={setNodeRef}
+        onMouseEnter={onMouseEnter}
+        onMouseLeave={onMouseLeave}
+        style={{
+          borderBottom: `1px solid ${REALM_PALETTE.border}`,
+          backgroundColor:
+            dropZone === "inside"
+              ? "rgba(56, 139, 253, 0.12)"
+              : isHovered
+                ? REALM_PALETTE.bgHover
+                : "transparent",
+          boxShadow: dropBoxShadow,
+          transition: "background-color 0.12s ease",
+        }}
+      >
+        {row.getVisibleCells().map((cell) => (
+          <td key={cell.id} style={{ padding: cellPadding }}>
+            {flexRender(cell.column.columnDef.cell, cell.getContext())}
+          </td>
+        ))}
+      </tr>
+      {addingUnderId === task.id && (
+        <tr
+          style={{
+            borderBottom: `1px solid ${REALM_PALETTE.border}`,
+            backgroundColor: REALM_PALETTE.bgBase,
+          }}
+        >
+          <td
+            colSpan={3}
+            style={{
+              padding: compact ? "4px 6px" : "6px 10px",
+              paddingLeft: (row.depth + 1) * indentPx + 36,
+            }}
+          >
+            <Input
+              size="small"
+              autoFocus
+              disabled={submittingSubtask}
+              placeholder={`在 ${task.code} 下新建子任务（Enter 创建，Esc 取消）`}
+              value={newSubtaskTitle}
+              onChange={(e) => onChangeNewSubtaskTitle(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  void onSubmitQuickSubtask(task);
+                } else if (e.key === "Escape") {
+                  onCancelQuickSubtask();
+                }
+              }}
+              style={{ maxWidth: 420 }}
+            />
+          </td>
+        </tr>
+      )}
+    </Fragment>
+  );
+}
+
+function OutlinerGroupHeader<TTask extends OutlinerTaskItem>({
+  group,
+  isCollapsed,
+  droppableEnabled,
+  isOver,
+  onToggleCollapse,
+}: {
+  group: OutlinerGroup<TTask>;
+  isCollapsed: boolean;
+  droppableEnabled: boolean;
+  isOver: boolean;
+  onToggleCollapse: () => void;
+}) {
+  const { setNodeRef } = useDroppable({
+    id: `group:${group.key}`,
+    disabled: !droppableEnabled,
+  });
+
+  const pillColor = STATUS_COLOR_MAP[group.key] ?? "default";
+  const groupLabel = STATUS_LABELS[group.key] ?? group.label;
+
+  return (
+    <button
+      ref={setNodeRef}
+      type="button"
+      onClick={onToggleCollapse}
+      style={{
+        width: "100%",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "space-between",
+        padding: "8px 12px",
+        border: "none",
+        borderBottom: isCollapsed
+          ? "none"
+          : `1px solid ${REALM_PALETTE.border}`,
+        backgroundColor: isOver
+          ? "rgba(56, 139, 253, 0.14)"
+          : REALM_PALETTE.bgBase,
+        boxShadow: isOver
+          ? `inset 0 0 0 2px ${REALM_PALETTE.accent}`
+          : undefined,
+        color: REALM_PALETTE.textPrimary,
+        cursor: "pointer",
+        textAlign: "left",
+      }}
+    >
+      <Space size={8}>
+        <span style={{ fontSize: 11, color: REALM_PALETTE.textSecondary }}>
+          {isCollapsed ? "▸" : "▾"}
+        </span>
+        <Tag color={pillColor} style={{ margin: 0 }}>
+          {groupLabel}
+        </Tag>
+        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+          {group.nodes.length}
+        </Typography.Text>
+      </Space>
+    </button>
+  );
+}
+
 function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
   nodes,
+  compact,
+  dndEnabled,
+  dropIndicator,
   getAllowedNextStatuses,
   getStatusStage,
   onOpenDetail,
@@ -77,6 +373,9 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
   onChangePriority,
 }: {
   nodes: readonly OutlinerTreeNode<TTask>[];
+  compact: boolean;
+  dndEnabled: boolean;
+  dropIndicator: DropIndicator | null;
   getAllowedNextStatuses?: ((task: TTask) => readonly string[]) | undefined;
   getStatusStage?:
     | ((status: string) => { key: string; label: string })
@@ -98,6 +397,7 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
   const [submittingSubtask, setSubmittingSubtask] = useState(false);
 
   const data = useMemo(() => [...nodes], [nodes]);
+  const indentPx = compact ? 16 : 20;
 
   const columns = useMemo<ColumnDef<OutlinerTreeNode<TTask>>[]>(
     () => [
@@ -117,11 +417,19 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
                 position: "relative",
                 display: "flex",
                 alignItems: "center",
-                paddingLeft: row.depth * 20,
-                minHeight: 32,
-                gap: 8,
+                paddingLeft: row.depth * indentPx,
+                minHeight: compact ? 28 : 32,
+                gap: compact ? 6 : 8,
               }}
             >
+              {dndEnabled && (
+                <DragHandleButton
+                  taskId={task.id}
+                  taskCode={task.code}
+                  visible={isHovered && !isEditing}
+                />
+              )}
+
               <button
                 type="button"
                 aria-label={row.getIsExpanded() ? "Collapse row" : "Expand row"}
@@ -142,6 +450,7 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
                   alignItems: "center",
                   justifyContent: "center",
                   fontSize: 11,
+                  flexShrink: 0,
                 }}
               >
                 {row.getIsExpanded() ? "▾" : "▸"}
@@ -428,6 +737,9 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
       },
     ],
     [
+      compact,
+      indentPx,
+      dndEnabled,
       hoveredRowId,
       editingRowId,
       editingName,
@@ -491,13 +803,17 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
               <th
                 key={header.id}
                 style={{
-                  padding: "8px 10px",
+                  padding: compact ? "6px 6px" : "8px 10px",
                   fontWeight: 500,
                   width:
                     header.id === "status"
-                      ? 160
+                      ? compact
+                        ? 125
+                        : 160
                       : header.id === "priority"
-                        ? 110
+                        ? compact
+                          ? 90
+                          : 110
                         : undefined,
                 }}
               >
@@ -513,63 +829,29 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
       <tbody>
         {table.getRowModel().rows.map((row) => {
           const task = row.original.task;
-          const isHovered = hoveredRowId === task.id;
+          const dropZone =
+            dropIndicator?.targetTaskId === task.id ? dropIndicator.zone : null;
           return (
-            <Fragment key={row.id}>
-              <tr
-                onMouseEnter={() => setHoveredRowId(task.id)}
-                onMouseLeave={() =>
-                  setHoveredRowId((prev) => (prev === task.id ? null : prev))
-                }
-                style={{
-                  borderBottom: `1px solid ${REALM_PALETTE.border}`,
-                  backgroundColor: isHovered
-                    ? REALM_PALETTE.bgHover
-                    : "transparent",
-                  transition: "background-color 0.12s ease",
-                }}
-              >
-                {row.getVisibleCells().map((cell) => (
-                  <td key={cell.id} style={{ padding: "4px 10px" }}>
-                    {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                  </td>
-                ))}
-              </tr>
-              {addingUnderId === task.id && (
-                <tr
-                  style={{
-                    borderBottom: `1px solid ${REALM_PALETTE.border}`,
-                    backgroundColor: REALM_PALETTE.bgBase,
-                  }}
-                >
-                  <td
-                    colSpan={3}
-                    style={{
-                      padding: "6px 10px",
-                      paddingLeft: (row.depth + 1) * 20 + 36,
-                    }}
-                  >
-                    <Input
-                      size="small"
-                      autoFocus
-                      disabled={submittingSubtask}
-                      placeholder={`在 ${task.code} 下新建子任务（Enter 创建，Esc 取消）`}
-                      value={newSubtaskTitle}
-                      onChange={(e) => setNewSubtaskTitle(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") {
-                          void submitQuickSubtask(task);
-                        } else if (e.key === "Escape") {
-                          setAddingUnderId(null);
-                          setNewSubtaskTitle("");
-                        }
-                      }}
-                      style={{ maxWidth: 420 }}
-                    />
-                  </td>
-                </tr>
-              )}
-            </Fragment>
+            <OutlinerRow
+              key={row.id}
+              row={row}
+              compact={compact}
+              isHovered={hoveredRowId === task.id}
+              dropZone={dropZone}
+              addingUnderId={addingUnderId}
+              newSubtaskTitle={newSubtaskTitle}
+              submittingSubtask={submittingSubtask}
+              onMouseEnter={() => setHoveredRowId(task.id)}
+              onMouseLeave={() =>
+                setHoveredRowId((prev) => (prev === task.id ? null : prev))
+              }
+              onChangeNewSubtaskTitle={setNewSubtaskTitle}
+              onSubmitQuickSubtask={submitQuickSubtask}
+              onCancelQuickSubtask={() => {
+                setAddingUnderId(null);
+                setNewSubtaskTitle("");
+              }}
+            />
           );
         })}
       </tbody>
@@ -596,8 +878,12 @@ const actionBtnStyle: React.CSSProperties = {
 export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
   groups,
   showGroupHeaders = true,
+  groupByMode = "status",
+  compact = false,
+  rootTaskId = null,
   getAllowedNextStatuses,
   getStatusStage,
+  isDescendant,
   onOpenDetail,
   onFocusTask,
   onCopyLink,
@@ -605,17 +891,187 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
   onCreateSubtask,
   onTransitionStatus,
   onChangePriority,
+  onMoveTask,
 }: TaskOutlinerTableProps<TTask>) {
   const [collapsedGroups, setCollapsedGroups] = useState<
     Record<string, boolean>
   >({});
+  const [activeTaskId, setActiveTaskId] = useState<string | null>(null);
+  const [dropIndicator, setDropIndicator] = useState<DropIndicator | null>(
+    null,
+  );
+  const [overGroupKey, setOverGroupKey] = useState<string | null>(null);
+  const pointerYRef = useRef<number>(0);
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, {
+      activationConstraint: { distance: 5 },
+    }),
+  );
+
+  const placementMap = useMemo(() => {
+    const map = new Map<string, TaskPlacement<TTask>>();
+    for (const group of groups) {
+      buildPlacementMap(group.nodes, rootTaskId, map);
+    }
+    return map;
+  }, [groups, rootTaskId]);
+
+  const activeTask = activeTaskId
+    ? (placementMap.get(activeTaskId)?.task ?? null)
+    : null;
+
+  const updateDropTarget = (
+    overId: string | undefined,
+    overRect: { top: number; height: number } | undefined,
+    draggedId: string,
+  ) => {
+    if (!overId) {
+      setDropIndicator(null);
+      setOverGroupKey(null);
+      return;
+    }
+
+    if (
+      overId.startsWith("group:") &&
+      showGroupHeaders &&
+      groupByMode === "status"
+    ) {
+      setDropIndicator(null);
+      setOverGroupKey(overId.slice("group:".length));
+      return;
+    }
+
+    setOverGroupKey(null);
+
+    if (!overId.startsWith("task:") || !overRect) {
+      setDropIndicator(null);
+      return;
+    }
+
+    const targetId = overId.slice("task:".length);
+    if (
+      targetId === draggedId ||
+      (isDescendant && isDescendant(draggedId, targetId))
+    ) {
+      setDropIndicator(null);
+      return;
+    }
+
+    const ratio =
+      overRect.height > 0
+        ? (pointerYRef.current - overRect.top) / overRect.height
+        : 0.5;
+    const zone: DropZone =
+      ratio < 0.25 ? "before" : ratio > 0.75 ? "after" : "inside";
+    setDropIndicator({ targetTaskId: targetId, zone });
+  };
+
+  const handleDragStart = (event: DragStartEvent) => {
+    const rawId = String(event.active.id);
+    if (rawId.startsWith("task:")) {
+      setActiveTaskId(rawId.slice("task:".length));
+    }
+    if (
+      "clientY" in event.activatorEvent &&
+      typeof event.activatorEvent.clientY === "number"
+    ) {
+      pointerYRef.current = event.activatorEvent.clientY;
+    }
+  };
+
+  const handleDragMove = (event: DragMoveEvent) => {
+    if (!activeTaskId) {
+      return;
+    }
+    if (
+      "clientY" in event.activatorEvent &&
+      typeof event.activatorEvent.clientY === "number"
+    ) {
+      pointerYRef.current = event.activatorEvent.clientY + event.delta.y;
+    }
+    updateDropTarget(
+      event.over ? String(event.over.id) : undefined,
+      event.over?.rect,
+      activeTaskId,
+    );
+  };
+
+  const handleDragEnd = (_event: DragEndEvent) => {
+    const draggedId = activeTaskId;
+    const currentIndicator = dropIndicator;
+    const targetGroup = overGroupKey;
+
+    setActiveTaskId(null);
+    setDropIndicator(null);
+    setOverGroupKey(null);
+
+    if (!draggedId) {
+      return;
+    }
+
+    const draggedPlacement = placementMap.get(draggedId);
+    if (!draggedPlacement) {
+      return;
+    }
+
+    if (targetGroup && showGroupHeaders && groupByMode === "status") {
+      if (draggedPlacement.task.status !== targetGroup) {
+        void onTransitionStatus(draggedPlacement.task, targetGroup);
+      }
+      return;
+    }
+
+    if (!onMoveTask || !currentIndicator) {
+      return;
+    }
+
+    const { targetTaskId, zone } = currentIndicator;
+    if (
+      targetTaskId === draggedId ||
+      (isDescendant && isDescendant(draggedId, targetTaskId))
+    ) {
+      return;
+    }
+
+    const targetPlacement = placementMap.get(targetTaskId);
+    if (!targetPlacement) {
+      return;
+    }
+
+    const targetOrder = targetPlacement.task.sortOrder ?? 1000;
+    let newParentId: string | null = null;
+    let newSortOrder = 1000;
+
+    if (zone === "inside") {
+      newParentId = targetTaskId;
+      newSortOrder =
+        targetPlacement.lastChildOrder !== null
+          ? targetPlacement.lastChildOrder + 1000
+          : 1000;
+    } else if (zone === "before") {
+      newParentId = targetPlacement.parentId;
+      newSortOrder = computeDropSortOrder(
+        targetPlacement.prevOrder,
+        targetOrder,
+      );
+    } else {
+      newParentId = targetPlacement.parentId;
+      newSortOrder = computeDropSortOrder(
+        targetOrder,
+        targetPlacement.nextOrder,
+      );
+    }
+
+    void onMoveTask(draggedId, newParentId, newSortOrder);
+  };
 
   if (groups.length === 0) {
     return (
       <div
         data-testid="task-outliner-table"
         style={{
-          padding: 32,
+          padding: compact ? 16 : 32,
           textAlign: "center",
           color: REALM_PALETTE.textSecondary,
         }}
@@ -626,82 +1082,89 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
   }
 
   return (
-    <div
-      data-testid="task-outliner-table"
-      style={{ display: "flex", flexDirection: "column", gap: 16 }}
+    <DndContext
+      sensors={sensors}
+      onDragStart={handleDragStart}
+      onDragMove={handleDragMove}
+      onDragEnd={handleDragEnd}
+      onDragCancel={() => {
+        setActiveTaskId(null);
+        setDropIndicator(null);
+        setOverGroupKey(null);
+      }}
     >
-      {groups.map((group) => {
-        const isCollapsed = Boolean(collapsedGroups[group.key]);
-        const pillColor = STATUS_COLOR_MAP[group.key] ?? "default";
-        const groupLabel = STATUS_LABELS[group.key] ?? group.label;
-
-        return (
+      <div
+        data-testid="task-outliner-table"
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          gap: compact ? 8 : 16,
+        }}
+      >
+        {groups.map((group) => {
+          const isCollapsed = Boolean(collapsedGroups[group.key]);
+          return (
+            <div
+              key={group.key}
+              style={{
+                border: `1px solid ${REALM_PALETTE.border}`,
+                borderRadius: 8,
+                overflow: "hidden",
+                backgroundColor: REALM_PALETTE.bgElevated,
+              }}
+            >
+              {showGroupHeaders && (
+                <OutlinerGroupHeader
+                  group={group}
+                  isCollapsed={isCollapsed}
+                  droppableEnabled={groupByMode === "status"}
+                  isOver={overGroupKey === group.key}
+                  onToggleCollapse={() =>
+                    setCollapsedGroups((prev) => ({
+                      ...prev,
+                      [group.key]: !prev[group.key],
+                    }))
+                  }
+                />
+              )}
+              {!isCollapsed && (
+                <OutlinerGroupTable
+                  nodes={group.nodes}
+                  compact={compact}
+                  dndEnabled={Boolean(onMoveTask)}
+                  dropIndicator={dropIndicator}
+                  getAllowedNextStatuses={getAllowedNextStatuses}
+                  getStatusStage={getStatusStage}
+                  onOpenDetail={onOpenDetail}
+                  onFocusTask={onFocusTask}
+                  onCopyLink={onCopyLink}
+                  onRenameTask={onRenameTask}
+                  onCreateSubtask={onCreateSubtask}
+                  onTransitionStatus={onTransitionStatus}
+                  onChangePriority={onChangePriority}
+                />
+              )}
+            </div>
+          );
+        })}
+      </div>
+      <DragOverlay>
+        {activeTask ? (
           <div
-            key={group.key}
             style={{
-              border: `1px solid ${REALM_PALETTE.border}`,
-              borderRadius: 8,
-              overflow: "hidden",
+              padding: "4px 10px",
+              borderRadius: 6,
               backgroundColor: REALM_PALETTE.bgElevated,
+              border: `1px solid ${REALM_PALETTE.accent}`,
+              color: REALM_PALETTE.textPrimary,
+              fontSize: 12,
+              boxShadow: "0 4px 12px rgba(0, 0, 0, 0.45)",
             }}
           >
-            {showGroupHeaders && (
-              <button
-                type="button"
-                onClick={() =>
-                  setCollapsedGroups((prev) => ({
-                    ...prev,
-                    [group.key]: !prev[group.key],
-                  }))
-                }
-                style={{
-                  width: "100%",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  padding: "8px 12px",
-                  border: "none",
-                  borderBottom: isCollapsed
-                    ? "none"
-                    : `1px solid ${REALM_PALETTE.border}`,
-                  backgroundColor: REALM_PALETTE.bgBase,
-                  color: REALM_PALETTE.textPrimary,
-                  cursor: "pointer",
-                  textAlign: "left",
-                }}
-              >
-                <Space size={8}>
-                  <span
-                    style={{ fontSize: 11, color: REALM_PALETTE.textSecondary }}
-                  >
-                    {isCollapsed ? "▸" : "▾"}
-                  </span>
-                  <Tag color={pillColor} style={{ margin: 0 }}>
-                    {groupLabel}
-                  </Tag>
-                  <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                    {group.nodes.length}
-                  </Typography.Text>
-                </Space>
-              </button>
-            )}
-            {!isCollapsed && (
-              <OutlinerGroupTable
-                nodes={group.nodes}
-                getAllowedNextStatuses={getAllowedNextStatuses}
-                getStatusStage={getStatusStage}
-                onOpenDetail={onOpenDetail}
-                onFocusTask={onFocusTask}
-                onCopyLink={onCopyLink}
-                onRenameTask={onRenameTask}
-                onCreateSubtask={onCreateSubtask}
-                onTransitionStatus={onTransitionStatus}
-                onChangePriority={onChangePriority}
-              />
-            )}
+            {activeTask.code} · {activeTask.name}
           </div>
-        );
-      })}
-    </div>
+        ) : null}
+      </DragOverlay>
+    </DndContext>
   );
 }

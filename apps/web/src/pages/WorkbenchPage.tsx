@@ -25,6 +25,7 @@ import {
   buildTaskTree,
   getTaskBreadcrumbs,
   groupTaskTreeNodes,
+  isDescendantTask,
   type TaskGroupBy,
 } from "../domain/taskTree";
 import {
@@ -398,6 +399,77 @@ export function WorkbenchPage({
     },
   });
 
+  const moveTaskMutation = useMutation({
+    mutationFn: (vars: {
+      taskId: string;
+      newParentTaskId: string | null;
+      sortOrder: number;
+    }) =>
+      client.moveTask(vars.taskId, vars.newParentTaskId, vars.sortOrder, auth),
+    onMutate: async (vars) => {
+      setErrorMsg(null);
+      await Promise.all([
+        queryClient.cancelQueries({ queryKey }),
+        queryClient.cancelQueries({ queryKey: relationshipsQueryKey }),
+      ]);
+      const previousEntities =
+        queryClient.getQueryData<RealmEntity[]>(queryKey);
+      const previousRels = queryClient.getQueryData<Relationship[]>(
+        relationshipsQueryKey,
+      );
+
+      queryClient.setQueryData<RealmEntity[]>(queryKey, (old = []) =>
+        old.map((item) =>
+          item.id === vars.taskId && item.entityKind === "task"
+            ? ({ ...item, sortOrder: vars.sortOrder } as RealmEntity)
+            : item,
+        ),
+      );
+
+      queryClient.setQueryData<Relationship[]>(
+        relationshipsQueryKey,
+        (old = []) => {
+          const filtered = old.filter(
+            (r) =>
+              !(r.sourceId === vars.taskId && r.relationshipType === "PART_OF"),
+          );
+          if (!vars.newParentTaskId) {
+            return filtered;
+          }
+          return [
+            ...filtered,
+            {
+              id: `optimistic-${vars.taskId}`,
+              sourceId: vars.taskId,
+              targetId: vars.newParentTaskId,
+              relationshipType: "PART_OF",
+              metadata: {},
+              createdBy: auth.sub ?? `dev:${auth.role}`,
+              createdAt: new Date().toISOString(),
+            },
+          ];
+        },
+      );
+
+      return { previousEntities, previousRels };
+    },
+    onError: (err, _vars, context) => {
+      if (context?.previousEntities) {
+        queryClient.setQueryData(queryKey, context.previousEntities);
+      }
+      if (context?.previousRels) {
+        queryClient.setQueryData(relationshipsQueryKey, context.previousRels);
+      }
+      setErrorMsg(
+        `移动任务失败（已回滚）：${err instanceof Error ? err.message : String(err)}`,
+      );
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: ["entities"] });
+      void queryClient.invalidateQueries({ queryKey: ["relationships"] });
+    },
+  });
+
   const gridRows = useMemo(
     () =>
       visibleEntities.map((entity) => ({
@@ -482,14 +554,12 @@ export function WorkbenchPage({
     [queryClient, queryKey],
   );
 
-  const handleOpenAddSubtask = useCallback((parentTask: Task) => {
-    setCreateParentTask({
-      id: parentTask.id,
-      code: parentTask.code,
-      name: parentTask.name,
-    });
-    setCreateOpen(true);
-  }, []);
+  const handleMoveTask = useCallback(
+    (taskId: string, newParentTaskId: string | null, sortOrder: number) => {
+      moveTaskMutation.mutate({ taskId, newParentTaskId, sortOrder });
+    },
+    [moveTaskMutation],
+  );
 
   const handleQuickCreateSubtask = useCallback(
     async (parentTask: Task, title: string) => {
@@ -736,7 +806,7 @@ export function WorkbenchPage({
               showIcon
               closable
               onClose={() => setErrorMsg(null)}
-              message={displayError}
+              title={displayError}
               style={{ marginBottom: 16 }}
             />
           )}
@@ -752,6 +822,8 @@ export function WorkbenchPage({
               <TaskOutlinerTable<Task>
                 groups={taskTreeGroups}
                 showGroupHeaders={groupBy !== "none"}
+                groupByMode={groupBy}
+                rootTaskId={focusedTaskId}
                 getAllowedNextStatuses={(task) =>
                   getAllowedNextStatuses({
                     role: auth.role,
@@ -764,6 +836,9 @@ export function WorkbenchPage({
                   const cat = getStatusCategory("task", status);
                   return { key: cat, label: STATUS_CATEGORY_LABELS[cat] };
                 }}
+                isDescendant={(ancestorId, candidateId) =>
+                  isDescendantTask(ancestorId, candidateId, relationships)
+                }
                 onOpenDetail={(task) => setSelectedEntityId(task.id)}
                 onFocusTask={(task) => handleFocusTask(task.id)}
                 onCopyLink={handleCopyEntityLink}
@@ -780,6 +855,7 @@ export function WorkbenchPage({
                     priority: priority as TaskPriority,
                   });
                 }}
+                onMoveTask={handleMoveTask}
               />
             ) : viewMode === "grid" ? (
               <GridView
@@ -816,8 +892,21 @@ export function WorkbenchPage({
         onUpdated={handleDrawerUpdated}
         onSelectEntityId={setSelectedEntityId}
         onFocusTask={handleFocusTask}
-        onAddSubtask={handleOpenAddSubtask}
         onCopyLink={handleCopyEntityLink}
+        onRenameTask={(task, nextName) => {
+          updateEntityMutation.mutate({ entity: task, name: nextName });
+        }}
+        onCreateSubtask={handleQuickCreateSubtask}
+        onTransitionTaskStatus={(task, toStatus) => {
+          transitionMutation.mutate({ entity: task, toStatus });
+        }}
+        onChangeTaskPriority={(task, priority) => {
+          updateEntityMutation.mutate({
+            entity: task,
+            priority: priority as TaskPriority,
+          });
+        }}
+        onMoveTask={handleMoveTask}
       />
 
       <CreateEntityModal

@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import {
   Alert,
+  Breadcrumb,
   Button,
   Descriptions,
   Divider,
@@ -21,7 +22,11 @@ import {
   STATUS_CATEGORY_LABELS,
   STATUS_CATEGORY_ORDER,
 } from "../domain/stateMachine";
-import { getSubtreeForTask, type TaskTreeNode } from "../domain/taskTree";
+import {
+  getSubtreeForTask,
+  getTaskBreadcrumbs,
+  isDescendantTask,
+} from "../domain/taskTree";
 import {
   getEntitySubtype,
   type ProvActivity,
@@ -32,6 +37,7 @@ import {
   type TaskPriority,
 } from "../domain/types";
 import { KindBadge, PriorityTag, StatusTag } from "../ui/StatusTag";
+import { TaskOutlinerTable } from "../ui/TaskOutlinerTable";
 import { STATUS_LABELS } from "../ui/theme";
 
 export type DetailContainerMode = "modal" | "drawer";
@@ -60,69 +66,19 @@ export interface EntityDetailViewProps {
   onUpdated: (updated: RealmEntity) => void;
   onSelectEntityId?: (id: string) => void;
   onFocusTask?: (taskId: string) => void;
-  onAddSubtask?: (parentTask: Task) => void;
   onCopyLink?: (entity: RealmEntity) => void;
-}
-
-function SubtaskTreeList({
-  nodes,
-  depth,
-  onSelectEntityId,
-  onAddSubtask,
-}: {
-  nodes: readonly TaskTreeNode[];
-  depth: number;
-  onSelectEntityId?: ((id: string) => void) | undefined;
-  onAddSubtask?: ((parentTask: Task) => void) | undefined;
-}) {
-  return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-      {nodes.map((node) => (
-        <div key={node.task.id}>
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              paddingLeft: depth * 16,
-              gap: 8,
-            }}
-          >
-            <Space size={6} style={{ minWidth: 0 }}>
-              <Button
-                type="link"
-                size="small"
-                style={{ padding: 0, height: "auto" }}
-                onClick={() => onSelectEntityId?.(node.task.id)}
-              >
-                {node.task.code} · {node.task.name}
-              </Button>
-              <StatusTag status={node.task.status} />
-            </Space>
-            {onAddSubtask && (
-              <Button
-                size="small"
-                type="text"
-                onClick={() => onAddSubtask(node.task)}
-              >
-                + Subtask
-              </Button>
-            )}
-          </div>
-          {node.subRows && node.subRows.length > 0 && (
-            <div style={{ marginTop: 4 }}>
-              <SubtaskTreeList
-                nodes={node.subRows}
-                depth={depth + 1}
-                onSelectEntityId={onSelectEntityId}
-                onAddSubtask={onAddSubtask}
-              />
-            </div>
-          )}
-        </div>
-      ))}
-    </div>
-  );
+  onRenameTask?: (task: Task, nextName: string) => Promise<void> | void;
+  onCreateSubtask?: (parentTask: Task, title: string) => Promise<void> | void;
+  onTransitionTaskStatus?: (
+    task: Task,
+    toStatus: string,
+  ) => Promise<void> | void;
+  onChangeTaskPriority?: (task: Task, priority: string) => Promise<void> | void;
+  onMoveTask?: (
+    taskId: string,
+    newParentTaskId: string | null,
+    sortOrder: number,
+  ) => Promise<void> | void;
 }
 
 export function EntityDetailView({
@@ -135,8 +91,12 @@ export function EntityDetailView({
   onUpdated,
   onSelectEntityId,
   onFocusTask,
-  onAddSubtask,
   onCopyLink,
+  onRenameTask,
+  onCreateSubtask,
+  onTransitionTaskStatus,
+  onChangeTaskPriority,
+  onMoveTask,
 }: EntityDetailViewProps) {
   const [containerMode, setContainerMode] = useState<DetailContainerMode>(() =>
     readStoredDetailMode(),
@@ -145,12 +105,17 @@ export function EntityDetailView({
   const [description, setDescription] = useState("");
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [addingRootSubtask, setAddingRootSubtask] = useState(false);
+  const [rootSubtaskTitle, setRootSubtaskTitle] = useState("");
+  const [submittingRootSubtask, setSubmittingRootSubtask] = useState(false);
 
   useEffect(() => {
     if (entity) {
       setName(entity.name);
       setDescription(entity.description);
       setErrorMsg(null);
+      setAddingRootSubtask(false);
+      setRootSubtaskTitle("");
     }
   }, [entity]);
 
@@ -171,6 +136,14 @@ export function EntityDetailView({
       return null;
     }
     return getSubtreeForTask(entity.id, allTasks, relationships);
+  }, [entity, allTasks, relationships]);
+
+  const parentBreadcrumbs = useMemo(() => {
+    if (entity?.entityKind !== "task") {
+      return [];
+    }
+    const chain = getTaskBreadcrumbs(entity.id, allTasks, relationships);
+    return chain.length > 1 ? chain.slice(0, -1) : [];
   }, [entity, allTasks, relationships]);
 
   const { data: provActivities = [] } = useQuery<ProvActivity[]>({
@@ -282,54 +255,103 @@ export function EntityDetailView({
     }
   };
 
+  const submitRootSubtask = async () => {
+    if (entity.entityKind !== "task" || !onCreateSubtask) {
+      return;
+    }
+    const trimmed = rootSubtaskTitle.trim();
+    if (!trimmed || submittingRootSubtask) {
+      setAddingRootSubtask(false);
+      return;
+    }
+    setSubmittingRootSubtask(true);
+    try {
+      await onCreateSubtask(entity, trimmed);
+      setAddingRootSubtask(false);
+      setRootSubtaskTitle("");
+    } finally {
+      setSubmittingRootSubtask(false);
+    }
+  };
+
   const headerTitle = (
-    <div
-      style={{
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "space-between",
-        gap: 12,
-        paddingRight: 28,
-        flexWrap: "wrap",
-      }}
-    >
-      <Space>
-        <span>{entity.code}</span>
-        <KindBadge kind={entity.entityKind} />
-        <StatusTag status={entity.status} />
-        {entity.archivedAt && <Tag color="default">Archived</Tag>}
-      </Space>
-      <Space size={6}>
-        {onCopyLink && (
-          <Button size="small" onClick={() => onCopyLink(entity)}>
-            复制链接
+    <div style={{ paddingRight: 28 }}>
+      {parentBreadcrumbs.length > 0 && (
+        <div style={{ marginBottom: 4 }}>
+          <Breadcrumb
+            items={parentBreadcrumbs.map((crumb) => ({
+              title: (
+                <Button
+                  type="link"
+                  size="small"
+                  style={{ padding: 0, height: "auto", fontSize: 12 }}
+                  onClick={() => onSelectEntityId?.(crumb.id)}
+                >
+                  {crumb.code} · {crumb.name}
+                </Button>
+              ),
+            }))}
+          />
+        </div>
+      )}
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 12,
+          flexWrap: "wrap",
+        }}
+      >
+        <Space>
+          <span>{entity.code}</span>
+          <KindBadge kind={entity.entityKind} />
+          <StatusTag status={entity.status} />
+          {entity.archivedAt && <Tag color="default">Archived</Tag>}
+        </Space>
+        <Space size={6}>
+          {onCopyLink && (
+            <Button size="small" onClick={() => onCopyLink(entity)}>
+              复制链接
+            </Button>
+          )}
+          {editable && (
+            <Button
+              size="small"
+              loading={saving}
+              onClick={() => void handleToggleArchived()}
+            >
+              {entity.archivedAt ? "Unarchive" : "Archive"}
+            </Button>
+          )}
+          {closeTarget && (
+            <Button
+              size="small"
+              danger
+              loading={saving}
+              onClick={() => void handleTransition(closeTarget)}
+            >
+              {closeTarget === "cancelled" ? "取消任务" : "封板归档"}
+            </Button>
+          )}
+          <Button size="small" onClick={toggleContainerMode}>
+            {containerMode === "modal" ? "Modal ⇄ Drawer" : "Drawer ⇄ Modal"}
           </Button>
-        )}
-        {editable && (
-          <Button
-            size="small"
-            loading={saving}
-            onClick={() => void handleToggleArchived()}
-          >
-            {entity.archivedAt ? "Unarchive" : "Archive"}
-          </Button>
-        )}
-        {closeTarget && (
-          <Button
-            size="small"
-            danger
-            loading={saving}
-            onClick={() => void handleTransition(closeTarget)}
-          >
-            {closeTarget === "cancelled" ? "取消任务" : "封板归档"}
-          </Button>
-        )}
-        <Button size="small" onClick={toggleContainerMode}>
-          {containerMode === "modal" ? "Modal ⇄ Drawer" : "Drawer ⇄ Modal"}
-        </Button>
-      </Space>
+        </Space>
+      </div>
     </div>
   );
+
+  const subtaskGroups =
+    taskSubtree?.subRows && taskSubtree.subRows.length > 0
+      ? [
+          {
+            key: entity.id,
+            label: "Subtasks",
+            nodes: taskSubtree.subRows,
+          },
+        ]
+      : [];
 
   const detailContent = (
     <div>
@@ -337,7 +359,7 @@ export function EntityDetailView({
         <Alert
           type="error"
           showIcon
-          message={errorMsg}
+          title={errorMsg}
           style={{ marginBottom: 16 }}
         />
       )}
@@ -353,7 +375,7 @@ export function EntityDetailView({
         }}
       >
         <div>
-          <Space direction="vertical" style={{ width: "100%" }} size="middle">
+          <Space orientation="vertical" style={{ width: "100%" }} size="middle">
             <div>
               <Typography.Text strong>名称</Typography.Text>
               <Input
@@ -414,27 +436,90 @@ export function EntityDetailView({
                       聚焦
                     </Button>
                   )}
-                  {onAddSubtask && (
+                  {onCreateSubtask && (
                     <Button
                       size="small"
                       type="primary"
-                      onClick={() => onAddSubtask(entity)}
+                      onClick={() => {
+                        setAddingRootSubtask(true);
+                        setRootSubtaskTitle("");
+                      }}
                     >
                       + Subtask
                     </Button>
                   )}
                 </Space>
               </div>
-              {taskSubtree?.subRows && taskSubtree.subRows.length > 0 ? (
-                <SubtaskTreeList
-                  nodes={taskSubtree.subRows}
-                  depth={0}
-                  onSelectEntityId={onSelectEntityId}
-                  onAddSubtask={onAddSubtask}
-                />
-              ) : (
-                <Typography.Text type="secondary">暂无子任务</Typography.Text>
+
+              {addingRootSubtask && (
+                <div style={{ marginBottom: 8 }}>
+                  <Input
+                    size="small"
+                    autoFocus
+                    disabled={submittingRootSubtask}
+                    placeholder={`在 ${entity.code} 下新建子任务（Enter 创建，Esc 取消）`}
+                    value={rootSubtaskTitle}
+                    onChange={(e) => setRootSubtaskTitle(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        void submitRootSubtask();
+                      } else if (e.key === "Escape") {
+                        setAddingRootSubtask(false);
+                        setRootSubtaskTitle("");
+                      }
+                    }}
+                  />
+                </div>
               )}
+
+              <TaskOutlinerTable<Task>
+                compact
+                showGroupHeaders={false}
+                rootTaskId={entity.id}
+                groups={subtaskGroups}
+                getAllowedNextStatuses={(task) =>
+                  getAllowedNextStatuses({
+                    role: auth.role,
+                    sub: auth.sub,
+                    actorId: auth.actorId,
+                    entity: task,
+                  })
+                }
+                getStatusStage={(status) => {
+                  const cat = getStatusCategory("task", status);
+                  return { key: cat, label: STATUS_CATEGORY_LABELS[cat] };
+                }}
+                isDescendant={(ancestorId, candidateId) =>
+                  isDescendantTask(ancestorId, candidateId, relationships)
+                }
+                onOpenDetail={(task) => onSelectEntityId?.(task.id)}
+                onFocusTask={(task) => {
+                  onFocusTask?.(task.id);
+                  onClose();
+                }}
+                {...(onCopyLink ? { onCopyLink } : {})}
+                onRenameTask={(task, nextName) => {
+                  if (onRenameTask) {
+                    return onRenameTask(task, nextName);
+                  }
+                }}
+                onCreateSubtask={(parentTask, title) => {
+                  if (onCreateSubtask) {
+                    return onCreateSubtask(parentTask, title);
+                  }
+                }}
+                onTransitionStatus={(task, toStatus) => {
+                  if (onTransitionTaskStatus) {
+                    return onTransitionTaskStatus(task, toStatus);
+                  }
+                }}
+                onChangePriority={(task, priority) => {
+                  if (onChangeTaskPriority) {
+                    return onChangeTaskPriority(task, priority);
+                  }
+                }}
+                {...(onMoveTask ? { onMoveTask } : {})}
+              />
             </>
           )}
         </div>
@@ -447,7 +532,7 @@ export function EntityDetailView({
                 当前角色无可用状态流转
               </Typography.Text>
             ) : (
-              <Space direction="vertical" size={8} style={{ width: "100%" }}>
+              <Space orientation="vertical" size={8} style={{ width: "100%" }}>
                 {groupedNextStatuses.map((group) => (
                   <div key={group.category}>
                     <Typography.Text
@@ -572,7 +657,7 @@ export function EntityDetailView({
     return (
       <Drawer
         open
-        width={680}
+        size={680}
         onClose={onClose}
         title={headerTitle}
         data-testid="entity-detail-drawer"

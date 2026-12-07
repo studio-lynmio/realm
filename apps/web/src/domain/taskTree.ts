@@ -265,3 +265,53 @@ export function groupTaskTreeNodes(
     nodes: buckets.get(priority) ?? [],
   })).filter((group) => group.nodes.length > 0);
 }
+
+export function isDescendantTask(
+  ancestorId: string,
+  candidateId: string,
+  relationships: readonly Relationship[],
+): boolean {
+  if (ancestorId === candidateId) {
+    return true;
+  }
+  const parentByChild = new Map<string, string>();
+  for (const rel of relationships) {
+    if (
+      rel.relationshipType === "PART_OF" &&
+      !parentByChild.has(rel.sourceId)
+    ) {
+      parentByChild.set(rel.sourceId, rel.targetId);
+    }
+  }
+
+  let cursor: string | undefined = candidateId;
+  const visited = new Set<string>();
+  while (cursor && !visited.has(cursor)) {
+    visited.add(cursor);
+    const parent = parentByChild.get(cursor);
+    if (!parent) {
+      return false;
+    }
+    if (parent === ancestorId) {
+      return true;
+    }
+    cursor = parent;
+  }
+  return false;
+}
+
+export function computeFractionalSortOrder(
+  prevOrder: number | null,
+  nextOrder: number | null,
+): number {
+  if (prevOrder !== null && nextOrder !== null) {
+    return (prevOrder + nextOrder) / 2;
+  }
+  if (prevOrder !== null) {
+    return prevOrder + 1000;
+  }
+  if (nextOrder !== null) {
+    return nextOrder - 1000;
+  }
+  return 1000;
+}
