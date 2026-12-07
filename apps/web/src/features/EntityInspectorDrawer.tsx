@@ -8,26 +8,103 @@ import {
   Space,
   Typography,
 } from "antd";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { AuthSessionContext, RealmDataClient } from "../domain/client";
 import { canEditEntity, getAllowedNextStatuses } from "../domain/stateMachine";
-import { getEntitySubtype, type RealmEntity } from "../domain/types";
+import { getSubtreeForTask, type TaskTreeNode } from "../domain/taskTree";
+import {
+  getEntitySubtype,
+  type RealmEntity,
+  type Relationship,
+  type Task,
+} from "../domain/types";
 import { KindBadge, StatusTag } from "../ui/StatusTag";
 
 export interface EntityInspectorDrawerProps {
   entity: RealmEntity | null;
   client: RealmDataClient;
   auth: AuthSessionContext;
+  allTasks?: readonly Task[];
+  relationships?: readonly Relationship[];
   onClose: () => void;
   onUpdated: (updated: RealmEntity) => void;
+  onSelectEntityId?: (id: string) => void;
+  onFocusTask?: (taskId: string) => void;
+  onAddSubtask?: (parentTask: Task) => void;
+}
+
+function SubtaskTreeList({
+  nodes,
+  depth,
+  onSelectEntityId,
+  onAddSubtask,
+}: {
+  nodes: readonly TaskTreeNode[];
+  depth: number;
+  onSelectEntityId?: ((id: string) => void) | undefined;
+  onAddSubtask?: ((parentTask: Task) => void) | undefined;
+}) {
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+      {nodes.map((node) => (
+        <div key={node.task.id}>
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              paddingLeft: depth * 16,
+              gap: 8,
+            }}
+          >
+            <Space size={6} style={{ minWidth: 0 }}>
+              <Button
+                type="link"
+                size="small"
+                style={{ padding: 0, height: "auto" }}
+                onClick={() => onSelectEntityId?.(node.task.id)}
+              >
+                {node.task.code} · {node.task.name}
+              </Button>
+              <StatusTag status={node.task.status} />
+            </Space>
+            {onAddSubtask && (
+              <Button
+                size="small"
+                type="text"
+                onClick={() => onAddSubtask(node.task)}
+              >
+                + Subtask
+              </Button>
+            )}
+          </div>
+          {node.children && node.children.length > 0 && (
+            <div style={{ marginTop: 4 }}>
+              <SubtaskTreeList
+                nodes={node.children}
+                depth={depth + 1}
+                onSelectEntityId={onSelectEntityId}
+                onAddSubtask={onAddSubtask}
+              />
+            </div>
+          )}
+        </div>
+      ))}
+    </div>
+  );
 }
 
 export function EntityInspectorDrawer({
   entity,
   client,
   auth,
+  allTasks = [],
+  relationships = [],
   onClose,
   onUpdated,
+  onSelectEntityId,
+  onFocusTask,
+  onAddSubtask,
 }: EntityInspectorDrawerProps) {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
@@ -41,6 +118,13 @@ export function EntityInspectorDrawer({
       setErrorMsg(null);
     }
   }, [entity]);
+
+  const taskSubtree = useMemo(() => {
+    if (!entity || entity.entityKind !== "task") {
+      return null;
+    }
+    return getSubtreeForTask(entity.id, allTasks, relationships);
+  }, [entity, allTasks, relationships]);
 
   if (!entity) {
     return <Drawer open={false} onClose={onClose} title="实体检查器" />;
@@ -97,7 +181,7 @@ export function EntityInspectorDrawer({
   return (
     <Drawer
       open
-      width={440}
+      width={460}
       onClose={onClose}
       title={
         <Space>
@@ -188,6 +272,57 @@ export function EntityInspectorDrawer({
           </Space>
         )}
       </div>
+
+      {entity.entityKind === "task" && (
+        <>
+          <Divider />
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              marginBottom: 8,
+            }}
+          >
+            <Typography.Text strong>
+              Subtasks ({taskSubtree?.doneDescendants ?? 0}/
+              {taskSubtree?.totalDescendants ?? 0})
+            </Typography.Text>
+            <Space size={4}>
+              {onFocusTask && (
+                <Button
+                  size="small"
+                  onClick={() => {
+                    onFocusTask(entity.id);
+                    onClose();
+                  }}
+                >
+                  聚焦
+                </Button>
+              )}
+              {onAddSubtask && (
+                <Button
+                  size="small"
+                  type="primary"
+                  onClick={() => onAddSubtask(entity)}
+                >
+                  + Subtask
+                </Button>
+              )}
+            </Space>
+          </div>
+          {taskSubtree?.children && taskSubtree.children.length > 0 ? (
+            <SubtaskTreeList
+              nodes={taskSubtree.children}
+              depth={0}
+              onSelectEntityId={onSelectEntityId}
+              onAddSubtask={onAddSubtask}
+            />
+          ) : (
+            <Typography.Text type="secondary">暂无子任务</Typography.Text>
+          )}
+        </>
+      )}
     </Drawer>
   );
 }

@@ -5,12 +5,12 @@ import { App } from "../src/App";
 import { MockRealmClient } from "../src/domain/client";
 import { EntityInspectorDrawer } from "../src/features/EntityInspectorDrawer";
 
-describe("Realm Workbench SVAR + TanStack Query shell", () => {
+describe("Realm Workbench SVAR + TanStack Query + Task Outliner", () => {
   beforeEach(() => {
     window.history.replaceState(null, "", "/");
   });
 
-  it("switches between Grid/Kanban views, syncs URL params, and opens Create modal", async () => {
+  it("switches to Tasks Outliner by default, supports Kanban/Create, and syncs URL params", async () => {
     const client = new MockRealmClient();
     render(
       <App
@@ -29,12 +29,12 @@ describe("Realm Workbench SVAR + TanStack Query shell", () => {
     ).toBeInTheDocument();
     expect(await screen.findByTestId("svar-grid-view")).toBeInTheDocument();
 
-    // Switch to Kanban view
-    fireEvent.click(screen.getByText("Kanban"));
-    expect(await screen.findByTestId("svar-kanban-view")).toBeInTheDocument();
-
-    // Switch to Tasks tab and verify Kanban renders seeded task cards + URL synced
+    // Switch to Tasks tab -> defaults to Outliner
     fireEvent.click(screen.getByText("Tasks"));
+    expect(
+      await screen.findByTestId("task-outliner-table"),
+    ).toBeInTheDocument();
+
     const tasks = await client.listEntities("task", {
       role: "studio_director",
       sub: "director-test",
@@ -47,19 +47,40 @@ describe("Realm Workbench SVAR + TanStack Query shell", () => {
       throw new Error("Expected at least one fixture task");
     }
     await waitFor(() => {
-      expect(screen.getByText(new RegExp(firstTask.code))).toBeInTheDocument();
+      expect(screen.getByText(firstTask.code)).toBeInTheDocument();
       expect(window.location.search).toContain("kind=task");
-      expect(window.location.search).toContain("view=kanban");
+      expect(window.location.search).toContain("view=outliner");
     });
+
+    // Switch to Kanban view on Tasks tab
+    fireEvent.click(screen.getByText("Kanban"));
+    expect(await screen.findByTestId("svar-kanban-view")).toBeInTheDocument();
 
     // Open Create modal
     fireEvent.click(screen.getByRole("button", { name: /新\s*建/ }));
     expect(await screen.findByText("新建 Task")).toBeInTheDocument();
   });
 
-  it("restores initial kind and view from URL search params", async () => {
-    window.history.replaceState(null, "", "/?kind=context&view=kanban");
+  it("restores initial kind, view, and focus from URL search params", async () => {
     const client = new MockRealmClient();
+    const tasks = await client.listEntities("task", {
+      role: "studio_director",
+      sub: "director-test",
+      actorId: null,
+      accessToken: null,
+    });
+    const firstTask = tasks[0];
+    expect(firstTask).toBeDefined();
+    if (!firstTask) {
+      throw new Error("Expected at least one fixture task");
+    }
+
+    window.history.replaceState(
+      null,
+      "",
+      `/?kind=task&view=outliner&focus=${firstTask.id}`,
+    );
+
     render(
       <App
         client={client}
@@ -72,21 +93,13 @@ describe("Realm Workbench SVAR + TanStack Query shell", () => {
       />,
     );
 
-    expect(await screen.findByTestId("svar-kanban-view")).toBeInTheDocument();
-    const contexts = await client.listEntities("context", {
-      role: "studio_director",
-      sub: "director-test",
-      actorId: null,
-      accessToken: null,
-    });
-    const firstContext = contexts[0];
-    expect(firstContext).toBeDefined();
-    if (!firstContext) {
-      throw new Error("Expected at least one fixture context");
-    }
+    expect(
+      await screen.findByTestId("task-outliner-table"),
+    ).toBeInTheDocument();
     await waitFor(() => {
+      expect(screen.getByText("All Tasks")).toBeInTheDocument();
       expect(
-        screen.getByText(new RegExp(firstContext.code)),
+        screen.getByText(`${firstTask.code} · ${firstTask.name}`),
       ).toBeInTheDocument();
     });
   });

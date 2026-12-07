@@ -84,7 +84,12 @@ describe("GraphqlRealmClient <-> PostGraphile schema.graphql contract", () => {
       TEST_AUTH,
     );
     await client.createTask(
-      { code: "TSK-1", name: "Task 1", taskType: "modeling" },
+      {
+        code: "TSK-1",
+        name: "Task 1",
+        taskType: "modeling",
+        parentTaskId: dummyId,
+      },
       TEST_AUTH,
     );
     await client.createContext(

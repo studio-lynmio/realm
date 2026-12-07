@@ -1,26 +1,37 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Alert,
+  Breadcrumb,
   Button,
   Layout,
   Segmented,
   Select,
   Space,
   Spin,
+  Table,
   Tag,
   Typography,
 } from "antd";
+import type { ColumnsType } from "antd/es/table";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { AuthSessionContext, RealmDataClient } from "../domain/client";
 import { STATUS_OPTIONS_BY_KIND } from "../domain/stateMachine";
 import {
+  buildTaskTree,
+  getTaskBreadcrumbs,
+  type TaskTreeNode,
+} from "../domain/taskTree";
+import {
   getEntitySubtype,
   type RealmEntity,
+  type Relationship,
   type RoleTier,
+  type Task,
 } from "../domain/types";
 import {
   type CoreKind,
   CreateEntityModal,
+  type ParentTaskRef,
 } from "../features/CreateEntityModal";
 import { EntityInspectorDrawer } from "../features/EntityInspectorDrawer";
 import { type GridColumnDef, GridView } from "../ui/GridView";
@@ -29,10 +40,10 @@ import {
   type KanbanColumnDef,
   KanbanView,
 } from "../ui/KanbanView";
-import { PanelSurface } from "../ui/StatusTag";
+import { PanelSurface, PriorityTag, StatusTag } from "../ui/StatusTag";
 import { REALM_PALETTE, STATUS_LABELS } from "../ui/theme";
 
-type ViewMode = "grid" | "kanban";
+type ViewMode = "outliner" | "grid" | "kanban";
 
 const ROLE_OPTIONS: Array<{ label: string; value: RoleTier }> = [
   { label: "studio_admin", value: "studio_admin" },
@@ -62,20 +73,33 @@ function priorityToKanbanRank(priority: string): number {
   }
 }
 
-function readInitialUrlState(): { kind: CoreKind; view: ViewMode } {
+function readInitialUrlState(): {
+  kind: CoreKind;
+  view: ViewMode;
+  focus: string | null;
+} {
   if (typeof window === "undefined") {
-    return { kind: "asset", view: "grid" };
+    return { kind: "asset", view: "grid", focus: null };
   }
   const params = new URLSearchParams(window.location.search);
   const rawKind = params.get("kind");
   const rawView = params.get("view");
+  const rawFocus = params.get("focus");
   const kind: CoreKind =
     rawKind === "asset" || rawKind === "task" || rawKind === "context"
       ? rawKind
       : "asset";
-  const view: ViewMode =
-    rawView === "kanban" || rawView === "grid" ? rawView : "grid";
-  return { kind, view };
+  let view: ViewMode = "grid";
+  if (kind === "task") {
+    view =
+      rawView === "grid" || rawView === "kanban" || rawView === "outliner"
+        ? rawView
+        : "outliner";
+  } else {
+    view = rawView === "kanban" || rawView === "grid" ? rawView : "grid";
+  }
+  const focus = kind === "task" && rawFocus ? rawFocus : null;
+  return { kind, view, focus };
 }
 
 export interface WorkbenchPageProps {
@@ -96,9 +120,14 @@ export function WorkbenchPage({
   const initialUrlState = useMemo(() => readInitialUrlState(), []);
   const [activeKind, setActiveKind] = useState<CoreKind>(initialUrlState.kind);
   const [viewMode, setViewMode] = useState<ViewMode>(initialUrlState.view);
+  const [focusedTaskId, setFocusedTaskId] = useState<string | null>(
+    initialUrlState.focus,
+  );
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [selectedEntityId, setSelectedEntityId] = useState<string | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
+  const [createParentTask, setCreateParentTask] =
+    useState<ParentTaskRef | null>(null);
   const [boardRevision, setBoardRevision] = useState(0);
 
   const queryClient = useQueryClient();
@@ -108,7 +137,12 @@ export function WorkbenchPage({
     [activeKind, auth.role, auth.sub, isMockMode],
   );
 
-  // Sync activeKind & viewMode to URL search params
+  const relationshipsQueryKey = useMemo(
+    () => ["relationships", auth.role, auth.sub, isMockMode] as const,
+    [auth.role, auth.sub, isMockMode],
+  );
+
+  // Sync activeKind, viewMode, and focusedTaskId to URL search params
   useEffect(() => {
     if (typeof window === "undefined") {
       return;
@@ -116,12 +150,17 @@ export function WorkbenchPage({
     const url = new URL(window.location.href);
     url.searchParams.set("kind", activeKind);
     url.searchParams.set("view", viewMode);
+    if (activeKind === "task" && focusedTaskId) {
+      url.searchParams.set("focus", focusedTaskId);
+    } else {
+      url.searchParams.delete("focus");
+    }
     window.history.replaceState(
       null,
       "",
       `${url.pathname}${url.search}${url.hash}`,
     );
-  }, [activeKind, viewMode]);
+  }, [activeKind, viewMode, focusedTaskId]);
 
   const {
     data: entities = [],
@@ -131,6 +170,14 @@ export function WorkbenchPage({
   } = useQuery<RealmEntity[]>({
     queryKey,
     queryFn: () => client.listEntities(activeKind, auth),
+  });
+
+  const { data: relationships = [], isFetching: isFetchingRels } = useQuery<
+    Relationship[]
+  >({
+    queryKey: relationshipsQueryKey,
+    queryFn: () => client.listRelationships(auth),
+    enabled: activeKind === "task",
   });
 
   const entityById = useMemo(() => {
@@ -146,6 +193,25 @@ export function WorkbenchPage({
       selectedEntityId ? (entityById.get(selectedEntityId) ?? null) : null,
     [selectedEntityId, entityById],
   );
+
+  const taskEntities = useMemo<Task[]>(
+    () => entities.filter((e): e is Task => e.entityKind === "task"),
+    [entities],
+  );
+
+  const taskTreeNodes = useMemo<TaskTreeNode[]>(() => {
+    if (activeKind !== "task") {
+      return [];
+    }
+    return buildTaskTree(taskEntities, relationships, focusedTaskId);
+  }, [activeKind, taskEntities, relationships, focusedTaskId]);
+
+  const taskBreadcrumbs = useMemo<Task[]>(() => {
+    if (activeKind !== "task" || !focusedTaskId) {
+      return [];
+    }
+    return getTaskBreadcrumbs(focusedTaskId, taskEntities, relationships);
+  }, [activeKind, focusedTaskId, taskEntities, relationships]);
 
   const updateNameMutation = useMutation({
     mutationFn: (vars: { entity: RealmEntity; nextName: string }) =>
@@ -294,6 +360,104 @@ export function WorkbenchPage({
     [queryClient, queryKey],
   );
 
+  const handleOpenAddSubtask = useCallback((parentTask: Task) => {
+    setCreateParentTask({
+      id: parentTask.id,
+      code: parentTask.code,
+      name: parentTask.name,
+    });
+    setCreateOpen(true);
+  }, []);
+
+  const handleFocusTask = useCallback((taskId: string) => {
+    setActiveKind("task");
+    setViewMode("outliner");
+    setFocusedTaskId(taskId);
+  }, []);
+
+  const outlinerColumns: ColumnsType<TaskTreeNode> = useMemo(
+    () => [
+      {
+        title: "Code",
+        key: "code",
+        width: 180,
+        render: (_val, record) => (
+          <Typography.Text code>{record.task.code}</Typography.Text>
+        ),
+      },
+      {
+        title: "Name",
+        key: "name",
+        render: (_val, record) => (
+          <Button
+            type="link"
+            style={{ padding: 0, height: "auto" }}
+            onClick={() => setSelectedEntityId(record.task.id)}
+          >
+            {record.task.name}
+          </Button>
+        ),
+      },
+      {
+        title: "Status",
+        key: "status",
+        width: 140,
+        render: (_val, record) => <StatusTag status={record.task.status} />,
+      },
+      {
+        title: "Priority",
+        key: "priority",
+        width: 110,
+        render: (_val, record) => (
+          <PriorityTag priority={record.task.priority} />
+        ),
+      },
+      {
+        title: "子任务进度",
+        key: "progress",
+        width: 110,
+        render: (_val, record) =>
+          record.totalDescendants > 0
+            ? `${record.doneDescendants}/${record.totalDescendants}`
+            : "—",
+      },
+      {
+        title: "操作",
+        key: "actions",
+        width: 180,
+        render: (_val, record) => (
+          <Space size={4}>
+            <Button
+              size="small"
+              onClick={() => handleFocusTask(record.task.id)}
+            >
+              聚焦
+            </Button>
+            <Button
+              size="small"
+              onClick={() => handleOpenAddSubtask(record.task)}
+            >
+              + Subtask
+            </Button>
+          </Space>
+        ),
+      },
+    ],
+    [handleFocusTask, handleOpenAddSubtask],
+  );
+
+  const viewOptions =
+    activeKind === "task"
+      ? [
+          { label: "Outliner", value: "outliner" as const },
+          { label: "Grid", value: "grid" as const },
+          { label: "Kanban", value: "kanban" as const },
+        ]
+      : [
+          { label: "Grid", value: "grid" as const },
+          { label: "Kanban", value: "kanban" as const },
+        ];
+
   const displayError =
     errorMsg ??
     (queryError
@@ -376,23 +540,65 @@ export function WorkbenchPage({
                 onChange={(val) => {
                   setSelectedEntityId(null);
                   setErrorMsg(null);
+                  setFocusedTaskId(null);
                   setActiveKind(val);
+                  if (val === "task") {
+                    setViewMode("outliner");
+                  } else if (viewMode === "outliner") {
+                    setViewMode("grid");
+                  }
                 }}
               />
               <Segmented<ViewMode>
                 value={viewMode}
-                options={[
-                  { label: "Grid", value: "grid" },
-                  { label: "Kanban", value: "kanban" },
-                ]}
+                options={viewOptions}
                 onChange={setViewMode}
               />
             </Space>
 
-            <Button type="primary" onClick={() => setCreateOpen(true)}>
+            <Button
+              type="primary"
+              onClick={() => {
+                setCreateParentTask(null);
+                setCreateOpen(true);
+              }}
+            >
               新建
             </Button>
           </Space>
+
+          {activeKind === "task" && viewMode === "outliner" && (
+            <div style={{ marginBottom: 12 }}>
+              <Breadcrumb
+                items={[
+                  {
+                    title: (
+                      <Button
+                        type="link"
+                        size="small"
+                        style={{ padding: 0, height: "auto" }}
+                        onClick={() => setFocusedTaskId(null)}
+                      >
+                        All Tasks
+                      </Button>
+                    ),
+                  },
+                  ...taskBreadcrumbs.map((crumb) => ({
+                    title: (
+                      <Button
+                        type="link"
+                        size="small"
+                        style={{ padding: 0, height: "auto" }}
+                        onClick={() => setFocusedTaskId(crumb.id)}
+                      >
+                        {crumb.code} · {crumb.name}
+                      </Button>
+                    ),
+                  })),
+                ]}
+              />
+            </div>
+          )}
 
           {displayError && (
             <Alert
@@ -405,8 +611,24 @@ export function WorkbenchPage({
             />
           )}
 
-          <Spin spinning={isPending || isFetching}>
-            {viewMode === "grid" ? (
+          <Spin
+            spinning={
+              isPending ||
+              isFetching ||
+              (activeKind === "task" && isFetchingRels)
+            }
+          >
+            {activeKind === "task" && viewMode === "outliner" ? (
+              <Table<TaskTreeNode>
+                data-testid="task-outliner-table"
+                rowKey={(r) => r.task.id}
+                size="small"
+                columns={outlinerColumns}
+                dataSource={taskTreeNodes}
+                pagination={false}
+                expandable={{ defaultExpandAllRows: true }}
+              />
+            ) : viewMode === "grid" ? (
               <GridView
                 rows={gridRows}
                 columns={GRID_COLUMNS}
@@ -435,19 +657,31 @@ export function WorkbenchPage({
         entity={selectedEntity}
         client={client}
         auth={auth}
+        allTasks={taskEntities}
+        relationships={relationships}
         onClose={() => setSelectedEntityId(null)}
         onUpdated={handleDrawerUpdated}
+        onSelectEntityId={setSelectedEntityId}
+        onFocusTask={handleFocusTask}
+        onAddSubtask={handleOpenAddSubtask}
       />
 
       <CreateEntityModal
         open={createOpen}
         kind={activeKind}
+        parentTask={createParentTask}
         client={client}
         auth={auth}
-        onCancel={() => setCreateOpen(false)}
-        onCreated={() =>
-          queryClient.invalidateQueries({ queryKey: ["entities"] })
-        }
+        onCancel={() => {
+          setCreateOpen(false);
+          setCreateParentTask(null);
+        }}
+        onCreated={async () => {
+          await Promise.all([
+            queryClient.invalidateQueries({ queryKey: ["entities"] }),
+            queryClient.invalidateQueries({ queryKey: ["relationships"] }),
+          ]);
+        }}
       />
     </Layout>
   );

@@ -381,6 +381,32 @@ async function main(): Promise<void> {
         createdBy: "dev-director",
       },
       {
+        code: "TSK-STUFF-1",
+        name: "测量冰箱门宽",
+        description: "核对双开门开启角度与大象肩宽空间余量",
+        status: "done",
+        taskType: "layout",
+        priority: "high",
+        assigneeId: artist1Id,
+        contextId: shotIds.get("SH-020") ?? null,
+        frameRange: "201-240",
+        estimatedHours: 1.5,
+        createdBy: "dev-artist-1",
+      },
+      {
+        code: "TSK-STUFF-1A",
+        name: "调整大象进门姿势",
+        description: "收拢象鼻与前肢动作以通过冰箱门框",
+        status: "in_progress",
+        taskType: "animation",
+        priority: "medium",
+        assigneeId: artist1Id,
+        contextId: shotIds.get("SH-020") ?? null,
+        frameRange: "241-300",
+        estimatedHours: 2.5,
+        createdBy: "dev-artist-1",
+      },
+      {
         code: "TSK-CLOSE",
         name: "步骤三：关上冰箱门",
         description: "完成冰箱门闭合动作与镜头收尾卡点",
@@ -434,6 +460,8 @@ async function main(): Promise<void> {
     const kitchenId = assetIds.get("ENV-KITCHEN");
     const tskOpenId = taskIds.get("TSK-OPEN");
     const tskStuffId = taskIds.get("TSK-STUFF");
+    const tskStuff1Id = taskIds.get("TSK-STUFF-1");
+    const tskStuff1AId = taskIds.get("TSK-STUFF-1A");
     const tskCloseId = taskIds.get("TSK-CLOSE");
     const sh010Id = shotIds.get("SH-010");
     const sh020Id = shotIds.get("SH-020");
@@ -466,6 +494,8 @@ async function main(): Promise<void> {
       [tskOpenId, artist1Id, "ASSIGNED_TO"],
       [tskStuffId, artist1Id, "ASSIGNED_TO"],
       [tskCloseId, artist2Id, "ASSIGNED_TO"],
+      [tskStuff1Id, tskStuffId, "PART_OF"],
+      [tskStuff1AId, tskStuff1Id, "PART_OF"],
     ];
 
     for (const [src, tgt, relType] of edges) {

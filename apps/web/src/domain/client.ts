@@ -62,6 +62,7 @@ export interface CreateTaskInput {
   estimatedHours?: number | null;
   frameRange?: string | null;
   customAttrs?: Record<string, unknown>;
+  parentTaskId?: string | null;
 }
 
 export interface CreateContextInput {
@@ -320,6 +321,12 @@ export class MockRealmClient implements RealmDataClient {
     if (errs.length > 0) {
       throw new Error(errs.map((e) => e.message).join("; "));
     }
+    if (input.parentTaskId) {
+      const parent = this.entities.get(input.parentTaskId);
+      if (!parent || parent.entityKind !== "task" || parent.deletedAt) {
+        throw new Error(`Parent task ${input.parentTaskId} not found`);
+      }
+    }
     const now = new Date().toISOString();
     const created: Task = {
       id: makeUuid(),
@@ -345,6 +352,23 @@ export class MockRealmClient implements RealmDataClient {
     };
     this.entities.set(created.id, created);
     this.recordProv("create", created.id, auth, { code: created.code });
+    if (input.parentTaskId) {
+      const rel: Relationship = {
+        id: makeUuid(),
+        sourceId: created.id,
+        targetId: input.parentTaskId,
+        relationshipType: "PART_OF",
+        metadata: {},
+        createdBy: auth.sub ?? `dev:${auth.role}`,
+        createdAt: now,
+      };
+      this.relationships.push(rel);
+      this.recordProv("relationship_link", created.id, auth, {
+        relationship_id: rel.id,
+        relationship_type: "PART_OF",
+        target_id: input.parentTaskId,
+      });
+    }
     return structuredClone(created);
   }
 
@@ -1103,6 +1127,7 @@ export class GraphqlRealmClient implements RealmDataClient {
           pEstimatedHours: input.estimatedHours ?? null,
           pFrameRange: input.frameRange ?? null,
           pCustomAttrs: input.customAttrs ?? {},
+          pParentTaskId: input.parentTaskId ?? null,
         },
       },
       auth,

@@ -1,4 +1,4 @@
-import { Alert, Form, Input, Modal, Select } from "antd";
+import { Alert, Form, Input, Modal, Select, Tag } from "antd";
 import { useEffect, useState } from "react";
 import type { AuthSessionContext, RealmDataClient } from "../domain/client";
 import {
@@ -12,9 +12,16 @@ import {
 
 export type CoreKind = "asset" | "task" | "context";
 
+export interface ParentTaskRef {
+  id: string;
+  code: string;
+  name: string;
+}
+
 export interface CreateEntityModalProps {
   open: boolean;
   kind: CoreKind;
+  parentTask?: ParentTaskRef | null;
   client: RealmDataClient;
   auth: AuthSessionContext;
   onCancel: () => void;
@@ -41,6 +48,7 @@ function getSubtypeOptions(kind: CoreKind): readonly string[] {
 export function CreateEntityModal({
   open,
   kind,
+  parentTask,
   client,
   auth,
   onCancel,
@@ -91,6 +99,7 @@ export function CreateEntityModal({
             code,
             name,
             taskType: values.subtype as TaskType,
+            parentTaskId: parentTask?.id ?? null,
           },
           auth,
         );
@@ -117,10 +126,15 @@ export function CreateEntityModal({
     }
   };
 
+  const modalTitle =
+    kind === "task" && parentTask
+      ? `新建子任务 (${parentTask.code})`
+      : KIND_TITLE[kind];
+
   return (
     <Modal
       open={open}
-      title={KIND_TITLE[kind]}
+      title={modalTitle}
       okText="创建"
       cancelText="取消"
       confirmLoading={submitting}
@@ -128,6 +142,13 @@ export function CreateEntityModal({
       onOk={() => void handleOk()}
       destroyOnHidden
     >
+      {kind === "task" && parentTask && (
+        <div style={{ marginBottom: 12 }}>
+          <Tag color="blue">
+            父任务：{parentTask.code} · {parentTask.name}
+          </Tag>
+        </div>
+      )}
       {errorMsg && (
         <Alert
           type="error"
