@@ -4,6 +4,7 @@ import {
   ArrowsLeftRight,
   CalendarBlank,
   CaretDown,
+  Check,
   CopySimple,
   CrosshairSimple,
   Cube,
@@ -113,3 +114,4 @@ export const IconKanban = makeBoldIcon(Kanban, 15);
 export const IconCalendar = makeBoldIcon(CalendarBlank, 15);
 export const IconGroup = makeBoldIcon(Stack, 15);
 export const IconFilter = makeBoldIcon(FunnelSimple, 15);
+export const IconCheck = makeBoldIcon(Check, 13);

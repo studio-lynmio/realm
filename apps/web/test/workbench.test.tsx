@@ -60,7 +60,7 @@ describe("Realm Workbench ClickUp-style Outliner + Detail View", () => {
     expect(await screen.findByTestId("svar-kanban-view")).toBeInTheDocument();
 
     // Open Create modal
-    fireEvent.click(screen.getByRole("button", { name: "New" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add Task" }));
     expect(await screen.findByText("New Task")).toBeInTheDocument();
   });
 

@@ -2,6 +2,7 @@ import { Button, Dropdown } from "antd";
 import {
   IconArchive,
   IconCalendar,
+  IconCheck,
   IconFilter,
   IconGrid,
   IconGroup,
@@ -36,6 +37,7 @@ export interface ViewTopBarProps {
   onToggleShowClosed: () => void;
   showArchived: boolean;
   onToggleShowArchived: () => void;
+  newLabel?: string;
   onClickNew: () => void;
 }
 
@@ -70,6 +72,7 @@ export function ViewTopBar({
   onToggleShowClosed,
   showArchived,
   onToggleShowArchived,
+  newLabel = "New",
   onClickNew,
 }: ViewTopBarProps) {
   const currentGroupLabel =
@@ -178,45 +181,133 @@ export function ViewTopBar({
               trigger={["click"]}
               menu={{
                 selectedKeys: [visibility],
-                items: visibilityOptions.map((opt) => ({
-                  key: opt.value,
-                  label: opt.label,
-                })),
-                onClick: ({ key }) => onChangeVisibility(key),
+                items: [
+                  ...visibilityOptions.map((opt) => ({
+                    key: opt.value,
+                    label: (
+                      <span
+                        style={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          justifyContent: "space-between",
+                          gap: 16,
+                          width: "100%",
+                        }}
+                      >
+                        <span>{opt.label}</span>
+                        {opt.value === visibility && <IconCheck size={12} />}
+                      </span>
+                    ),
+                  })),
+                  { type: "divider" as const },
+                  {
+                    key: "toggle-archived",
+                    icon: <IconArchive size={14} />,
+                    label: (
+                      <span
+                        style={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          justifyContent: "space-between",
+                          gap: 16,
+                          width: "100%",
+                        }}
+                      >
+                        <span>Show Archived</span>
+                        {showArchived && <IconCheck size={12} />}
+                      </span>
+                    ),
+                  },
+                ],
+                onClick: ({ key }) => {
+                  if (key === "toggle-archived") {
+                    onToggleShowArchived();
+                  } else {
+                    onChangeVisibility(key);
+                  }
+                },
               }}
             >
               <button
                 type="button"
                 aria-label="Task visibility"
-                className={`realm-control-pill${visibility !== "remaining" ? " realm-control-pill--active" : ""}`}
+                className={`realm-control-pill${visibility !== "remaining" || showArchived ? " realm-control-pill--active" : ""}`}
               >
                 <IconFilter size={14} />
-                <span>{currentVisibilityLabel}</span>
+                <span>
+                  {showArchived
+                    ? `${currentVisibilityLabel} · Archived`
+                    : currentVisibilityLabel}
+                </span>
               </button>
             </Dropdown>
           ) : (
-            <button
-              type="button"
-              aria-label="Show Closed"
-              aria-pressed={showClosed}
-              className={`realm-control-pill${showClosed ? " realm-control-pill--active" : ""}`}
-              onClick={onToggleShowClosed}
+            <Dropdown
+              trigger={["click"]}
+              menu={{
+                items: [
+                  {
+                    key: "toggle-closed",
+                    label: (
+                      <span
+                        style={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          justifyContent: "space-between",
+                          gap: 16,
+                          width: "100%",
+                        }}
+                      >
+                        <span>Show Closed</span>
+                        {showClosed && <IconCheck size={12} />}
+                      </span>
+                    ),
+                  },
+                  {
+                    key: "toggle-archived",
+                    icon: <IconArchive size={14} />,
+                    label: (
+                      <span
+                        style={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          justifyContent: "space-between",
+                          gap: 16,
+                          width: "100%",
+                        }}
+                      >
+                        <span>Show Archived</span>
+                        {showArchived && <IconCheck size={12} />}
+                      </span>
+                    ),
+                  },
+                ],
+                onClick: ({ key }) => {
+                  if (key === "toggle-closed") {
+                    onToggleShowClosed();
+                  } else if (key === "toggle-archived") {
+                    onToggleShowArchived();
+                  }
+                },
+              }}
             >
-              <IconFilter size={14} />
-              <span>Closed</span>
-            </button>
+              <button
+                type="button"
+                aria-label="Filter"
+                className={`realm-control-pill${showClosed || showArchived ? " realm-control-pill--active" : ""}`}
+              >
+                <IconFilter size={14} />
+                <span>
+                  {[
+                    showClosed ? "Closed" : null,
+                    showArchived ? "Archived" : null,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ") || "Filter"}
+                </span>
+              </button>
+            </Dropdown>
           )}
-
-          <button
-            type="button"
-            aria-label="Show Archived"
-            aria-pressed={showArchived}
-            className={`realm-control-pill${showArchived ? " realm-control-pill--active" : ""}`}
-            onClick={onToggleShowArchived}
-          >
-            <IconArchive size={14} />
-            <span>Archived</span>
-          </button>
 
           <Button
             type="primary"
@@ -224,7 +315,7 @@ export function ViewTopBar({
             style={{ height: 28 }}
             onClick={onClickNew}
           >
-            New
+            {newLabel}
           </Button>
         </div>
       </div>

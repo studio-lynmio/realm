@@ -1165,6 +1165,13 @@ export function WorkbenchPage({
           onToggleShowClosed={() => setShowClosed((prev) => !prev)}
           showArchived={showArchived}
           onToggleShowArchived={() => setShowArchived((prev) => !prev)}
+          newLabel={
+            activeKind === "task"
+              ? "Add Task"
+              : activeKind === "asset"
+                ? "Add Asset"
+                : "Add Context"
+          }
           onClickNew={() => {
             setCreateParentTask(null);
             setCreateOpen(true);
