@@ -4,6 +4,7 @@ import {
   ArrowsLeftRight,
   CalendarBlank,
   CaretDown,
+  CaretRight,
   Check,
   CopySimple,
   CrosshairSimple,
@@ -111,6 +112,15 @@ export const IconMilestone = makeBoldIcon(Diamond, 15);
 export const IconServiceTask = makeBoldIcon(GearSix, 15);
 export const IconMarkdown = makeBoldIcon(FileText, 15);
 export const IconChevronDown = makeBoldIcon(CaretDown, 11);
+export function IconCaretRight({ size = 13, color }: RealmIconProps) {
+  return (
+    <CaretRight
+      size={size}
+      weight="fill"
+      {...(color !== undefined ? { color } : {})}
+    />
+  );
+}
 export const IconGrid = makeBoldIcon(Table, 15);
 export const IconKanban = makeBoldIcon(Kanban, 15);
 export const IconCalendar = makeBoldIcon(CalendarBlank, 15);

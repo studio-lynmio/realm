@@ -1465,6 +1465,10 @@ export function WorkbenchPage({
           });
         }}
         onMoveTask={handleMoveTask}
+        onRelationshipsChanged={() => {
+          void queryClient.invalidateQueries({ queryKey: ["relationships"] });
+          void queryClient.invalidateQueries({ queryKey: ["entities"] });
+        }}
         composerVisibleFields={composerFields}
         composerFieldOptions={QUICK_TASK_FIELD_REGISTRY}
         onChangeComposerFields={(keys) => {
