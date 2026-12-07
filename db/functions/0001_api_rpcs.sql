@@ -722,6 +722,12 @@ BEGIN
       USING ERRCODE = '42501';
   END IF;
 
+  IF p_relationship_type = 'ASSIGNED_TO'
+     AND NOT pg_has_role(v_role, 'studio_director', 'MEMBER') THEN
+    RAISE EXCEPTION 'Permission denied: studio_director or higher required to create ASSIGNED_TO relationship'
+      USING ERRCODE = '42501';
+  END IF;
+
   SELECT p.entity_id INTO v_actor_id
   FROM omc_core.participants p
   WHERE p.oidc_sub = v_sub
@@ -789,6 +795,12 @@ BEGIN
 
   IF NOT FOUND THEN
     RETURN false;
+  END IF;
+
+  IF v_rel_type = 'ASSIGNED_TO'
+     AND NOT pg_has_role(v_role, 'studio_director', 'MEMBER') THEN
+    RAISE EXCEPTION 'Permission denied: studio_director or higher required to unlink ASSIGNED_TO relationship'
+      USING ERRCODE = '42501';
   END IF;
 
   IF NOT (
