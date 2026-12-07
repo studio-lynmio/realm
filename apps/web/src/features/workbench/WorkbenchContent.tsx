@@ -17,6 +17,7 @@ import {
 import { QUICK_TASK_FIELD_REGISTRY } from "../../domain/taskFieldConfig";
 import { isDescendantTask, type TaskGroupBy } from "../../domain/taskTree";
 import {
+  type Context,
   type EntityExternalLink,
   type RealmEntity,
   type Relationship,
@@ -25,6 +26,11 @@ import {
   type TaskPriority,
 } from "../../domain/types";
 import { type CalendarScheduleItem, CalendarView } from "../../ui/CalendarView";
+import {
+  type ContextOutlinerNode,
+  ContextOutlinerTable,
+  type ContextTaskCount,
+} from "../../ui/ContextOutlinerTable";
 import { type GridColumnDef, GridView } from "../../ui/GridView";
 import type { InlineTaskDraft } from "../../ui/InlineTaskComposer";
 import {
@@ -57,6 +63,7 @@ export interface WorkbenchContentProps {
   groupBy: TaskGroupBy;
   subtasksDisplayMode: SubtasksDisplayMode;
   dimUnavailable: boolean;
+  showNotes: boolean;
   focusedTaskId: string | null;
   showClosed: boolean;
   boardRevision: number;
@@ -69,14 +76,15 @@ export interface WorkbenchContentProps {
   onToggleSelectTask: (task: Task) => void;
   onSelectEntityId: (id: string) => void;
   onFocusTask: (taskId: string) => void;
-  onCopyLink: (task: Task) => void;
+  onCopyLink: (entity: RealmEntity) => void;
   onCopyMarkdownLink: (task: Task) => void;
-  onCopyCode: (task: Task) => void;
-  onOpenInNewTab: (task: Task) => void;
+  onCopyCode: (entity: RealmEntity) => void;
+  onOpenInNewTab: (entity: RealmEntity) => void;
   onOpenInDrawer: (task: Task) => void;
-  onToggleArchive: (task: Task) => void;
-  onDeleteTask: (task: Task) => void;
+  onToggleArchive: (entity: RealmEntity) => void;
+  onDeleteTask: (entity: RealmEntity) => void;
   onRenameTask: (task: Task, nextName: string) => void;
+  onUpdateDescription: (task: Task, nextDescription: string) => void;
   onCreateSubtask: (
     parentTask: Task,
     title: string,
@@ -94,6 +102,11 @@ export interface WorkbenchContentProps {
     taskId: string,
     newParentTaskId: string | null,
     sortOrder: number,
+  ) => void;
+  onAssignTaskContext?: (
+    task: Task,
+    contextId: string,
+    contextLabel?: string,
   ) => void;
   externalLinkRules: readonly ExternalLinkRule[];
   onSaveExternalLinkRules: (nextRules: ExternalLinkRule[]) => void;
@@ -119,6 +132,21 @@ export interface WorkbenchContentProps {
   kanbanColumns: KanbanColumnDef[];
   kanbanCards: KanbanCardItem[];
   onMoveCard: (cardId: string, toColumn: string) => void;
+  contextTreeNodes: readonly ContextOutlinerNode<Context>[];
+  taskCountsByContextId: ReadonlyMap<string, ContextTaskCount>;
+  onOpenContextTasks: (ctx: Context) => void;
+  onAddSubContext: (parentCtx: Context) => void;
+  onRenameContext: (ctx: Context, nextName: string) => void;
+  onTransitionContextStatus: (ctx: Context, toStatus: string) => void;
+  onMoveContext: (
+    contextId: string,
+    newParentId: string | null,
+    sortOrder: number,
+  ) => void;
+  onSaveContextExternalLinks: (
+    ctx: Context,
+    nextLinks: EntityExternalLink[],
+  ) => Promise<void>;
 }
 
 export function WorkbenchContent({
@@ -129,6 +157,7 @@ export function WorkbenchContent({
   groupBy,
   subtasksDisplayMode,
   dimUnavailable,
+  showNotes,
   focusedTaskId,
   showClosed,
   boardRevision,
@@ -149,12 +178,14 @@ export function WorkbenchContent({
   onToggleArchive,
   onDeleteTask,
   onRenameTask,
+  onUpdateDescription,
   onCreateSubtask,
   onCreateTaskInGroup,
   onTransitionStatus,
   onChangePriority,
   onUpdateSchedule,
   onMoveTask,
+  onAssignTaskContext,
   externalLinkRules,
   onSaveExternalLinkRules,
   onSaveTaskExternalLinks,
@@ -170,6 +201,14 @@ export function WorkbenchContent({
   kanbanColumns,
   kanbanCards,
   onMoveCard,
+  contextTreeNodes,
+  taskCountsByContextId,
+  onOpenContextTasks,
+  onAddSubContext,
+  onRenameContext,
+  onTransitionContextStatus,
+  onMoveContext,
+  onSaveContextExternalLinks,
 }: WorkbenchContentProps) {
   return (
     <Spin spinning={spinning}>
@@ -180,6 +219,8 @@ export function WorkbenchContent({
           groupByMode={groupBy}
           subtasksDisplayMode={subtasksDisplayMode}
           dimUnavailable={dimUnavailable}
+          showNotes={showNotes}
+          onUpdateDescription={onUpdateDescription}
           rootTaskId={focusedTaskId}
           getAllowedNextStatuses={(task) =>
             getAllowedNextStatuses({
@@ -226,6 +267,7 @@ export function WorkbenchContent({
           }
           onUpdateSchedule={onUpdateSchedule}
           onMoveTask={onMoveTask}
+          {...(onAssignTaskContext ? { onAssignTaskContext } : {})}
           externalLinkRules={externalLinkRules}
           onSaveExternalLinkRules={onSaveExternalLinkRules}
           resolveTaskExternalLinks={(task) =>
@@ -237,6 +279,41 @@ export function WorkbenchContent({
             resolveExternalLink({ id: "preview", url }, externalLinkRules)
           }
           onSaveTaskExternalLinks={onSaveTaskExternalLinks}
+        />
+      ) : activeKind === "context" && viewMode === "outliner" ? (
+        <ContextOutlinerTable<Context>
+          nodes={contextTreeNodes}
+          taskCountsByContextId={taskCountsByContextId}
+          getAllowedNextStatuses={(ctx) =>
+            getAllowedNextStatuses({
+              role: auth.role,
+              sub: auth.sub,
+              actorId: auth.actorId,
+              entity: ctx,
+            })
+          }
+          onOpenDetail={(ctx) => onSelectEntityId(ctx.id)}
+          onOpenContextTasks={onOpenContextTasks}
+          onAddSubContext={onAddSubContext}
+          onRenameContext={onRenameContext}
+          onTransitionStatus={onTransitionContextStatus}
+          onMoveContext={onMoveContext}
+          onToggleArchive={onToggleArchive}
+          onDeleteContext={onDeleteTask}
+          onCopyLink={onCopyLink}
+          onCopyCode={onCopyCode}
+          onOpenInNewTab={onOpenInNewTab}
+          externalLinkRules={externalLinkRules}
+          onSaveExternalLinkRules={onSaveExternalLinkRules}
+          resolveContextExternalLinks={(ctx) =>
+            (ctx.externalLinks ?? [])
+              .map((l) => resolveExternalLink(l, externalLinkRules))
+              .filter((r): r is NonNullable<typeof r> => r !== null)
+          }
+          resolveCandidateExternalLink={(url) =>
+            resolveExternalLink({ id: "preview", url }, externalLinkRules)
+          }
+          onSaveContextExternalLinks={onSaveContextExternalLinks}
         />
       ) : viewMode === "grid" ? (
         <GridView

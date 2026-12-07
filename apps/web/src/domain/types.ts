@@ -265,6 +265,7 @@ export interface BaseEntity {
   deletedAt: string | null;
   archivedAt?: string | null;
   externalLinks?: EntityExternalLink[];
+  notes?: string;
 }
 
 export interface Asset extends BaseEntity {

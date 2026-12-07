@@ -32,6 +32,7 @@ export const ASSET_FIELDS = `
   checksumSha256
   contextId
   externalLinks
+  notes
 `;
 
 export const TASK_FIELDS = `
@@ -50,6 +51,7 @@ export const TASK_FIELDS = `
   sortOrder
   taskKind
   externalLinks
+  notes
 `;
 
 export const CONTEXT_FIELDS = `
@@ -61,6 +63,7 @@ export const CONTEXT_FIELDS = `
   fps
   sortOrder
   externalLinks
+  notes
 `;
 
 export const PARTICIPANT_FIELDS = `

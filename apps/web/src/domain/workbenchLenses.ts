@@ -117,7 +117,7 @@ export const WORK_DOMAINS: readonly WorkDomainSpec[] = [
         status: "ready",
         target: {
           kind: "context",
-          view: "grid",
+          view: "outliner",
           contextTypes: ["episode", "sequence", "shot"],
         },
       },
@@ -186,7 +186,7 @@ export const WORK_DOMAINS: readonly WorkDomainSpec[] = [
         id: "ontology_contexts",
         label: "Contexts",
         status: "ready",
-        target: { kind: "context", view: "grid" },
+        target: { kind: "context", view: "outliner" },
       },
     ],
   },

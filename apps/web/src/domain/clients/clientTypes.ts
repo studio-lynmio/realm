@@ -183,6 +183,11 @@ export interface RealmDataClient {
     links: readonly EntityExternalLink[],
     auth: AuthSessionContext,
   ): Promise<RealmEntity>;
+  setEntityNotes(
+    entityId: string,
+    notes: string,
+    auth: AuthSessionContext,
+  ): Promise<RealmEntity>;
   deleteEntity(entityId: string, auth: AuthSessionContext): Promise<boolean>;
   listRelationships(auth: AuthSessionContext): Promise<Relationship[]>;
   linkEntities(

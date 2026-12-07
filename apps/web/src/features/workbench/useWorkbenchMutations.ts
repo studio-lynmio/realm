@@ -43,7 +43,9 @@ export function useWorkbenchMutations(params: {
     mutationFn: (vars: {
       entity: RealmEntity;
       name?: string;
+      description?: string;
       priority?: TaskPriority;
+      contextId?: string | null;
       schedulePatch?: SchedulePatch;
     }) => {
       const sp = vars.schedulePatch;
@@ -52,7 +54,13 @@ export function useWorkbenchMutations(params: {
           id: vars.entity.id,
           entityKind: vars.entity.entityKind,
           ...(vars.name !== undefined ? { name: vars.name } : {}),
+          ...(vars.description !== undefined
+            ? { description: vars.description }
+            : {}),
           ...(vars.priority !== undefined ? { priority: vars.priority } : {}),
+          ...(vars.contextId !== undefined
+            ? { contextId: vars.contextId }
+            : {}),
           ...(sp?.deferUntil !== undefined
             ? sp.deferUntil === null
               ? { clearDeferUntil: true }
@@ -90,8 +98,15 @@ export function useWorkbenchMutations(params: {
           return {
             ...item,
             ...(vars.name !== undefined ? { name: vars.name } : {}),
+            ...(vars.description !== undefined
+              ? { description: vars.description }
+              : {}),
             ...(vars.priority !== undefined && item.entityKind === "task"
               ? { priority: vars.priority }
+              : {}),
+            ...(vars.contextId !== undefined &&
+            (item.entityKind === "task" || item.entityKind === "asset")
+              ? { contextId: vars.contextId }
               : {}),
             ...(sp && item.entityKind === "task"
               ? {
@@ -121,7 +136,7 @@ export function useWorkbenchMutations(params: {
       );
     },
     onSettled: () => {
-      void queryClient.invalidateQueries({ queryKey });
+      void queryClient.invalidateQueries({ queryKey: ["entities"] });
       void queryClient.invalidateQueries({ queryKey: ["relationships"] });
     },
   });
@@ -157,7 +172,7 @@ export function useWorkbenchMutations(params: {
       );
     },
     onSettled: () => {
-      void queryClient.invalidateQueries({ queryKey });
+      void queryClient.invalidateQueries({ queryKey: ["entities"] });
       void queryClient.invalidateQueries({ queryKey: ["relationships"] });
     },
   });

@@ -29,7 +29,9 @@
     "graphql": "^16.15.0",
     "oidc-client-ts": "^3.5.0",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "react-markdown": "^10.1.0",
+    "remark-gfm": "^4.0.1"
   },
   "devDependencies": {
     "@graphql-codegen/cli": "^8.0.0",

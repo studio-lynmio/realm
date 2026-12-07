@@ -80,6 +80,7 @@ export function WorkbenchPage({
     selectDomain,
     selectPerspective,
     selectContext,
+    openContextsOutliner,
     activeKind,
     setActiveKind,
     viewMode,
@@ -96,6 +97,8 @@ export function WorkbenchPage({
     setShowArchived,
     dimUnavailable,
     toggleDimUnavailable,
+    showNotes,
+    toggleShowNotes,
     subtasksDisplayMode,
     setSubtasksDisplayMode,
     composerFields,
@@ -106,7 +109,7 @@ export function WorkbenchPage({
     setDetailMode,
   } = useWorkbenchUrlState();
 
-  const { modal } = AntdApp.useApp();
+  const { modal, message } = AntdApp.useApp();
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [createKindOverride, setCreateKindOverride] = useState<
@@ -161,6 +164,8 @@ export function WorkbenchPage({
     allTaskEntities,
     taskTreeGroups,
     taskBreadcrumbs,
+    contextTreeNodes,
+    taskCountsByContextId,
     sidebarContextTree,
     gridRows,
     kanbanColumns,
@@ -259,10 +264,16 @@ export function WorkbenchPage({
           { label: "Kanban", value: "kanban" as const },
           { label: "Calendar", value: "calendar" as const },
         ]
-      : [
-          { label: "Grid", value: "grid" as const },
-          { label: "Kanban", value: "kanban" as const },
-        ];
+      : activeKind === "context"
+        ? [
+            { label: "Outliner", value: "outliner" as const },
+            { label: "Grid", value: "grid" as const },
+            { label: "Kanban", value: "kanban" as const },
+          ]
+        : [
+            { label: "Grid", value: "grid" as const },
+            { label: "Kanban", value: "kanban" as const },
+          ];
 
   const sidebarTreeSection: SidebarTreeSection | undefined =
     activeDomain === "opm" || activeDomain === "shots"
@@ -272,6 +283,8 @@ export function WorkbenchPage({
           nodes: sidebarContextTree,
           activeNodeId: selectedContextId,
           onSelectNode: (id) => selectContext(id),
+          onClickTitle: openContextsOutliner,
+          titleActive: activeKind === "context" && !selectedContextId,
           onMoveNode: handleMoveContext,
           onAdd: () => {
             setCreateKindOverride("context");
@@ -397,7 +410,9 @@ export function WorkbenchPage({
     (selectedEntityId ? (contextById.get(selectedEntityId) ?? null) : null);
 
   const effectivePerspectiveId =
-    (activeDomain === "opm" || activeDomain === "shots") && selectedContextId
+    ((activeDomain === "opm" || activeDomain === "shots") &&
+      selectedContextId) ||
+    (activeDomain === "opm" && activeKind === "context")
       ? ""
       : activePerspectiveId;
 
@@ -529,6 +544,8 @@ export function WorkbenchPage({
               onToggleShowArchived={() => setShowArchived((prev) => !prev)}
               dimUnavailable={dimUnavailable}
               onToggleDimUnavailable={toggleDimUnavailable}
+              showNotes={showNotes}
+              onToggleShowNotes={toggleShowNotes}
               newLabel={
                 activeKind === "task"
                   ? "Add Task"
@@ -576,6 +593,7 @@ export function WorkbenchPage({
               groupBy={groupBy}
               subtasksDisplayMode={subtasksDisplayMode}
               dimUnavailable={dimUnavailable}
+              showNotes={showNotes}
               focusedTaskId={focusedTaskId}
               showClosed={showClosed}
               boardRevision={boardRevision}
@@ -598,6 +616,12 @@ export function WorkbenchPage({
               onRenameTask={(task, nextName) => {
                 updateEntityMutation.mutate({ entity: task, name: nextName });
               }}
+              onUpdateDescription={(task, nextDescription) => {
+                updateEntityMutation.mutate({
+                  entity: task,
+                  description: nextDescription,
+                });
+              }}
               onCreateSubtask={handleQuickCreateSubtask}
               onCreateTaskInGroup={handleQuickCreateTaskInGroup}
               onTransitionStatus={(task, toStatus) => {
@@ -616,6 +640,12 @@ export function WorkbenchPage({
                 });
               }}
               onMoveTask={handleMoveTask}
+              onAssignTaskContext={(task, contextId, contextLabel) => {
+                updateEntityMutation.mutate({ entity: task, contextId });
+                if (contextLabel) {
+                  void message.success(`Moved to ${contextLabel}`);
+                }
+              }}
               externalLinkRules={externalLinkRules}
               onSaveExternalLinkRules={(nextRules) => {
                 setExternalLinkRules(nextRules);
@@ -637,6 +667,25 @@ export function WorkbenchPage({
               kanbanColumns={kanbanColumns}
               kanbanCards={kanbanCards}
               onMoveCard={handleMoveCard}
+              contextTreeNodes={contextTreeNodes}
+              taskCountsByContextId={taskCountsByContextId}
+              onOpenContextTasks={(ctx) => selectContext(ctx.id)}
+              onAddSubContext={(parentCtx) => {
+                setCreateKindOverride("context");
+                setCreateParentContextId(parentCtx.id);
+                setCreateOpen(true);
+              }}
+              onRenameContext={(ctx, nextName) => {
+                updateEntityMutation.mutate({ entity: ctx, name: nextName });
+              }}
+              onTransitionContextStatus={(ctx, toStatus) => {
+                transitionMutation.mutate({ entity: ctx, toStatus });
+              }}
+              onMoveContext={handleMoveContext}
+              onSaveContextExternalLinks={async (ctx, nextLinks) => {
+                await client.setEntityExternalLinks(ctx.id, nextLinks, auth);
+                await queryClient.invalidateQueries({ queryKey: ["entities"] });
+              }}
             />
           </>
         )}

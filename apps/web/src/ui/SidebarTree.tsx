@@ -22,6 +22,7 @@ export interface SidebarTreeNode {
   status?: string;
   kind?: "task" | "context";
   sortOrder?: number;
+  count?: number;
   children: readonly SidebarTreeNode[];
 }
 
@@ -31,6 +32,8 @@ export interface SidebarTreeSection {
   nodes: readonly SidebarTreeNode[];
   activeNodeId: string | null;
   onSelectNode: (id: string) => void;
+  onClickTitle?: () => void;
+  titleActive?: boolean;
   onAdd?: () => void;
   addLabel?: string;
   onMoveNode?: (
@@ -174,14 +177,22 @@ function SidebarTreeRow({
         setDragRef(el);
       }}
       {...(dndEnabled ? { ...attributes, ...listeners } : {})}
+      data-sidebar-context-id={node.kind === "context" ? node.id : undefined}
+      data-sidebar-context-label={
+        node.kind === "context" ? node.label : undefined
+      }
       className={`realm-sidebar-item${
         isActive ? " realm-sidebar-item--active" : ""
       }`}
       style={{
-        padding: "4px 6px",
+        boxSizing: "border-box",
+        width: "100%",
+        overflow: "hidden",
+        padding: "6px 8px",
         paddingLeft: 8 + depth * 14,
-        gap: 4,
-        fontSize: "var(--fs-pill)",
+        minHeight: 32,
+        gap: 6,
+        fontSize: "var(--fs-control)",
         opacity: isDragging ? 0.4 : 1,
         ...dropStyle,
       }}
@@ -225,6 +236,7 @@ function SidebarTreeRow({
         style={{
           flex: 1,
           minWidth: 0,
+          overflow: "hidden",
           padding: 0,
           border: "none",
           background: "transparent",
@@ -246,9 +258,9 @@ function SidebarTreeRow({
           }}
         >
           {node.status ? (
-            <StatusGlyph status={node.status} size={13} />
+            <StatusGlyph status={node.status} size={15} />
           ) : (
-            <KIND_ICONS.context size={14} />
+            <KIND_ICONS.context size={16} />
           )}
         </span>
         <span
@@ -261,6 +273,20 @@ function SidebarTreeRow({
         >
           {node.label}
         </span>
+        {node.count !== undefined && node.count > 0 && (
+          <span
+            style={{
+              marginLeft: "auto",
+              paddingLeft: 8,
+              fontSize: "var(--fs-pill)",
+              color: "var(--text-4)",
+              fontVariantNumeric: "tabular-nums",
+              flexShrink: 0,
+            }}
+          >
+            {node.count}
+          </span>
+        )}
       </button>
     </div>
   );

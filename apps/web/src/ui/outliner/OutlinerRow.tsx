@@ -160,7 +160,15 @@ export function OutlinerRow<TTask extends OutlinerTaskItem>({
                 }
                 onClick={
                   isNameCell && !isEditing
-                    ? () => onOpenDetail(task)
+                    ? () => {
+                        if (
+                          typeof window !== "undefined" &&
+                          window.getSelection()?.toString()
+                        ) {
+                          return;
+                        }
+                        onOpenDetail(task);
+                      }
                     : undefined
                 }
                 onKeyDown={
@@ -178,9 +186,10 @@ export function OutlinerRow<TTask extends OutlinerTaskItem>({
                 }
                 style={{
                   padding: tdPadding,
+                  verticalAlign: "top",
                   ...(isNameCell
                     ? { cursor: isEditing ? "default" : "pointer" }
-                    : {}),
+                    : { paddingTop: compact ? 5 : 6 }),
                 }}
               >
                 {flexRender(cell.column.columnDef.cell, cell.getContext())}

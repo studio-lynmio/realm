@@ -12,7 +12,7 @@ import {
 } from "@dnd-kit/core";
 import { Plus } from "@phosphor-icons/react";
 import { Tag } from "antd";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   InlineTaskComposer,
   type InlineTaskDraft,
@@ -83,8 +83,11 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
   onChangePriority,
   onUpdateSchedule,
   onMoveTask,
+  onAssignTaskContext,
   subtasksDisplayMode = "expanded",
   dimUnavailable = true,
+  showNotes = true,
+  onUpdateDescription,
   alignGlyphToCss,
   externalLinkRules,
   onSaveExternalLinkRules,
@@ -101,7 +104,66 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
     null,
   );
   const [overGroupKey, setOverGroupKey] = useState<string | null>(null);
+  const [hoveredSidebarCtxLabel, setHoveredSidebarCtxLabel] = useState<
+    string | null
+  >(null);
+  const pointerXRef = useRef<number>(0);
   const pointerYRef = useRef<number>(0);
+  const hoveredSidebarCtxRef = useRef<{
+    id: string;
+    label: string;
+    el: HTMLElement;
+  } | null>(null);
+
+  const onAssignTaskContextRef = useRef(onAssignTaskContext);
+  onAssignTaskContextRef.current = onAssignTaskContext;
+
+  const clearSidebarDropTarget = useCallback(() => {
+    if (hoveredSidebarCtxRef.current) {
+      hoveredSidebarCtxRef.current.el.removeAttribute("data-task-drop-hover");
+      hoveredSidebarCtxRef.current = null;
+    }
+    setHoveredSidebarCtxLabel(null);
+  }, []);
+
+  const updateSidebarDropTarget = useCallback(
+    (x: number, y: number) => {
+      if (!onAssignTaskContextRef.current) {
+        return false;
+      }
+      const elements = document.elementsFromPoint(x, y);
+      let matchedEl: HTMLElement | null = null;
+      for (const el of elements) {
+        const candidate = el.closest("[data-sidebar-context-id]");
+        if (candidate instanceof HTMLElement) {
+          matchedEl = candidate;
+          break;
+        }
+      }
+      if (!matchedEl) {
+        clearSidebarDropTarget();
+        return false;
+      }
+      const id = matchedEl.getAttribute("data-sidebar-context-id");
+      const label = matchedEl.getAttribute("data-sidebar-context-label") ?? "";
+      if (!id) {
+        clearSidebarDropTarget();
+        return false;
+      }
+      if (hoveredSidebarCtxRef.current?.el !== matchedEl) {
+        hoveredSidebarCtxRef.current?.el.removeAttribute(
+          "data-task-drop-hover",
+        );
+        matchedEl.setAttribute("data-task-drop-hover", "true");
+        hoveredSidebarCtxRef.current = { id, label, el: matchedEl };
+      }
+      setHoveredSidebarCtxLabel(label || null);
+      setDropIndicator(null);
+      setOverGroupKey(null);
+      return true;
+    },
+    [clearSidebarDropTarget],
+  );
 
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -117,7 +179,9 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
     document.body.style.userSelect = "none";
 
     const handlePointerMove = (e: PointerEvent) => {
+      pointerXRef.current = e.clientX;
       pointerYRef.current = e.clientY;
+      updateSidebarDropTarget(e.clientX, e.clientY);
     };
     window.addEventListener("pointermove", handlePointerMove, {
       passive: true,
@@ -127,7 +191,7 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
       document.body.style.userSelect = prevUserSelect;
       window.removeEventListener("pointermove", handlePointerMove);
     };
-  }, [activeTaskId]);
+  }, [activeTaskId, updateSidebarDropTarget]);
 
   const placementMap = useMemo(() => {
     const map = new Map<string, TaskPlacement<TTask>>();
@@ -219,10 +283,19 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
       return;
     }
     if (
+      "clientX" in event.activatorEvent &&
+      typeof event.activatorEvent.clientX === "number"
+    ) {
+      pointerXRef.current = event.activatorEvent.clientX + event.delta.x;
+    }
+    if (
       "clientY" in event.activatorEvent &&
       typeof event.activatorEvent.clientY === "number"
     ) {
       pointerYRef.current = event.activatorEvent.clientY + event.delta.y;
+    }
+    if (updateSidebarDropTarget(pointerXRef.current, pointerYRef.current)) {
+      return;
     }
     updateDropTarget(
       event.over ? String(event.over.id) : undefined,
@@ -236,10 +309,19 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
       return;
     }
     if (
+      "clientX" in event.activatorEvent &&
+      typeof event.activatorEvent.clientX === "number"
+    ) {
+      pointerXRef.current = event.activatorEvent.clientX + event.delta.x;
+    }
+    if (
       "clientY" in event.activatorEvent &&
       typeof event.activatorEvent.clientY === "number"
     ) {
       pointerYRef.current = event.activatorEvent.clientY + event.delta.y;
+    }
+    if (updateSidebarDropTarget(pointerXRef.current, pointerYRef.current)) {
+      return;
     }
     updateDropTarget(
       event.over ? String(event.over.id) : undefined,
@@ -252,7 +334,9 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
     const draggedId = activeTaskId;
     const currentIndicator = dropIndicator;
     const targetGroup = overGroupKey;
+    const sidebarTarget = hoveredSidebarCtxRef.current;
 
+    clearSidebarDropTarget();
     setActiveTaskId(null);
     setDropIndicator(null);
     setOverGroupKey(null);
@@ -263,6 +347,15 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
 
     const draggedPlacement = placementMap.get(draggedId);
     if (!draggedPlacement) {
+      return;
+    }
+
+    if (sidebarTarget && onAssignTaskContext) {
+      void onAssignTaskContext(
+        draggedPlacement.task,
+        sidebarTarget.id,
+        sidebarTarget.label,
+      );
       return;
     }
 
@@ -329,15 +422,17 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
     );
   }
 
-  const dropHint = overGroupKey
-    ? `→ ${STATUS_LABELS[overGroupKey] ?? overGroupKey}`
-    : dropIndicator?.zone === "before"
-      ? "↑ Above"
-      : dropIndicator?.zone === "after"
-        ? "↓ Below"
-        : dropIndicator?.zone === "inside"
-          ? "↳ Make subtask"
-          : null;
+  const dropHint = hoveredSidebarCtxLabel
+    ? `→ ${hoveredSidebarCtxLabel}`
+    : overGroupKey
+      ? `→ ${STATUS_LABELS[overGroupKey] ?? overGroupKey}`
+      : dropIndicator?.zone === "before"
+        ? "↑ Above"
+        : dropIndicator?.zone === "after"
+          ? "↓ Below"
+          : dropIndicator?.zone === "inside"
+            ? "↳ Make subtask"
+            : null;
 
   const hasGutter = Boolean(onMoveTask || onToggleSelectTask);
   const glyphOffset = getOutlinerGlyphOffset(compact, hasGutter);
@@ -357,6 +452,7 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
       onDragOver={handleDragOver}
       onDragEnd={handleDragEnd}
       onDragCancel={() => {
+        clearSidebarDropTarget();
         setActiveTaskId(null);
         setDropIndicator(null);
         setOverGroupKey(null);
@@ -499,6 +595,8 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
                     colWidths={colWidths}
                     subtasksDisplayMode={subtasksDisplayMode}
                     dimUnavailable={dimUnavailable}
+                    showNotes={showNotes}
+                    onUpdateDescription={onUpdateDescription}
                     dndEnabled={Boolean(onMoveTask)}
                     dropIndicator={dropIndicator}
                     getAllowedNextStatuses={getAllowedNextStatuses}

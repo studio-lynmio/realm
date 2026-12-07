@@ -671,6 +671,41 @@ export class MockRealmClient implements RealmDataClient {
     return structuredClone(updated);
   }
 
+  async setEntityNotes(
+    entityId: string,
+    notes: string,
+    auth: AuthSessionContext,
+  ): Promise<RealmEntity> {
+    const existing = this.entities.get(entityId);
+    if (!existing || existing.deletedAt) {
+      throw new Error(`Entity not found: ${entityId}`);
+    }
+    if (
+      !canEditEntity({
+        role: auth.role,
+        sub: auth.sub,
+        actorId: auth.actorId,
+        entity: existing,
+      })
+    ) {
+      throw new Error(
+        `Permission denied: caller cannot update notes for ${existing.entityKind} ${entityId}`,
+      );
+    }
+    const now = new Date().toISOString();
+    const updated: RealmEntity = {
+      ...existing,
+      notes,
+      updatedAt: now,
+    } as RealmEntity;
+    this.entities.set(entityId, updated);
+    this.recordProv("update", entityId, auth, {
+      action: "set_entity_notes",
+      notes_length: notes.length,
+    });
+    return structuredClone(updated);
+  }
+
   async deleteEntity(
     entityId: string,
     auth: AuthSessionContext,

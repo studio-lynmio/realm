@@ -96,6 +96,11 @@ function readInitialUrlState(): {
       rawView === "calendar"
         ? rawView
         : (resolvedPerspective?.target?.view ?? "outliner");
+  } else if (kind === "context") {
+    view =
+      rawView === "outliner" || rawView === "kanban" || rawView === "grid"
+        ? rawView
+        : (resolvedPerspective?.target?.view ?? "outliner");
   } else {
     view =
       rawView === "kanban" || rawView === "grid"
@@ -165,6 +170,17 @@ export function useWorkbenchUrlState() {
     }
     try {
       const saved = window.localStorage.getItem("realm.dimUnavailable");
+      return saved === null ? true : saved === "true";
+    } catch {
+      return true;
+    }
+  });
+  const [showNotes, setShowNotes] = useState<boolean>(() => {
+    if (typeof window === "undefined") {
+      return true;
+    }
+    try {
+      const saved = window.localStorage.getItem("realm.showNotes");
       return saved === null ? true : saved === "true";
     } catch {
       return true;
@@ -257,6 +273,18 @@ export function useWorkbenchUrlState() {
     });
   }, []);
 
+  const toggleShowNotes = useCallback(() => {
+    setShowNotes((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem("realm.showNotes", String(next));
+      } catch {
+        // ignore storage quota errors
+      }
+      return next;
+    });
+  }, []);
+
   const updateComposerFields = useCallback((keys: string[]) => {
     const typed = keys as QuickTaskFieldKey[];
     setComposerFields(typed);
@@ -337,6 +365,14 @@ export function useWorkbenchUrlState() {
     [viewMode],
   );
 
+  const openContextsOutliner = useCallback(() => {
+    setSelectedContextId(null);
+    setFocusedTaskId(null);
+    setSelectedEntityId(null);
+    setActiveKind("context");
+    setViewMode("outliner");
+  }, []);
+
   return {
     activeDomain,
     activePerspectiveId,
@@ -344,6 +380,7 @@ export function useWorkbenchUrlState() {
     selectDomain,
     selectPerspective,
     selectContext,
+    openContextsOutliner,
     activeKind,
     setActiveKind,
     viewMode,
@@ -360,6 +397,8 @@ export function useWorkbenchUrlState() {
     setShowArchived,
     dimUnavailable,
     toggleDimUnavailable,
+    showNotes,
+    toggleShowNotes,
     subtasksDisplayMode,
     setSubtasksDisplayMode,
     composerFields,

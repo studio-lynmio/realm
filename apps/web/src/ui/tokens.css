@@ -171,6 +171,7 @@
 }
 
 .realm-sidebar-item {
+  box-sizing: border-box;
   width: 100%;
   border: none;
   border-left: 2px solid transparent;
@@ -198,13 +199,13 @@
 }
 
 .realm-sidebar-item--active {
-  border-left-color: var(--accent-yellow);
-  background-color: rgba(255, 239, 117, 0.06);
+  border-left-color: rgba(255, 255, 255, 0.72);
+  background-color: rgba(255, 255, 255, 0.08);
   color: var(--text-1);
 }
 
 .realm-sidebar-item--active:hover {
-  background-color: rgba(255, 239, 117, 0.08);
+  background-color: rgba(255, 255, 255, 0.11);
   color: var(--text-1);
 }
 
@@ -252,7 +253,7 @@
 }
 
 .realm-rail-btn--active {
-  background-color: rgba(255, 239, 117, 0.1);
+  background-color: rgba(255, 255, 255, 0.1);
   color: var(--text-1);
 }
 
@@ -264,7 +265,7 @@
   bottom: 7px;
   width: 2px;
   border-radius: 1px;
-  background-color: var(--accent-yellow);
+  background-color: rgba(255, 255, 255, 0.72);
 }
 
 .realm-add-task-btn {
@@ -859,4 +860,119 @@ pre,
 td.realm-name-cell:hover .realm-task-title,
 td.realm-name-cell:hover .realm-task-title--dim {
   color: var(--accent-yellow);
+}
+
+.realm-sidebar-item[data-task-drop-hover="true"] {
+  background-color: var(--accent-yellow-subtle) !important;
+  box-shadow: inset 0 0 0 1px var(--accent-yellow);
+  color: var(--text-1);
+}
+
+.realm-markdown {
+  font-size: var(--fs-body);
+  line-height: 1.6;
+  color: var(--text-body);
+  word-break: break-word;
+}
+
+.realm-markdown > *:first-child {
+  margin-top: 0;
+}
+
+.realm-markdown > *:last-child {
+  margin-bottom: 0;
+}
+
+.realm-markdown h1,
+.realm-markdown h2,
+.realm-markdown h3,
+.realm-markdown h4 {
+  color: var(--text-1);
+  font-weight: 600;
+  margin: 14px 0 6px;
+  line-height: 1.35;
+}
+
+.realm-markdown h1 {
+  font-size: 17px;
+}
+
+.realm-markdown h2 {
+  font-size: 15px;
+}
+
+.realm-markdown h3,
+.realm-markdown h4 {
+  font-size: 14px;
+}
+
+.realm-markdown p {
+  margin: 0 0 8px;
+}
+
+.realm-markdown ul,
+.realm-markdown ol {
+  margin: 0 0 8px;
+  padding-left: 20px;
+}
+
+.realm-markdown li {
+  margin: 2px 0;
+}
+
+.realm-markdown a {
+  color: var(--accent-yellow);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.realm-markdown code {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  background-color: #181818;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 4px;
+  padding: 1px 5px;
+}
+
+.realm-markdown pre {
+  background-color: #181818;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 6px;
+  padding: 10px 12px;
+  overflow-x: auto;
+  margin: 8px 0;
+}
+
+.realm-markdown pre code {
+  background: transparent;
+  border: none;
+  padding: 0;
+}
+
+.realm-markdown blockquote {
+  margin: 8px 0;
+  padding: 2px 12px;
+  border-left: 2px solid rgba(255, 255, 255, 0.18);
+  color: var(--text-3);
+}
+
+.realm-markdown table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 8px 0;
+  font-size: var(--fs-pill);
+}
+
+.realm-markdown th,
+.realm-markdown td {
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  padding: 5px 8px;
+  text-align: left;
+}
+
+.realm-markdown th {
+  background-color: rgba(255, 255, 255, 0.04);
+  color: var(--text-1);
+  font-weight: 600;
 }

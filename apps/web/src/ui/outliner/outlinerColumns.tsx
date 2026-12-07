@@ -9,7 +9,7 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { Input, Tooltip } from "antd";
 import dayjs from "dayjs";
 import type { CSSProperties } from "react";
-import { IconBlocking, IconWaitingOn } from "../icons";
+import { IconBlocking, IconMarkdown, IconWaitingOn } from "../icons";
 import { StatusGlyph } from "../status-glyph";
 import { REALM_PALETTE } from "../theme";
 import { DragHandleButton } from "./OutlinerRow";
@@ -19,6 +19,56 @@ import {
   type OutlinerTaskItem,
   type OutlinerTreeNode,
 } from "./outlinerTypes";
+
+interface CaretPositionLike {
+  offsetNode: Node;
+  offset: number;
+}
+
+type DocumentWithCaretPosition = Document & {
+  caretPositionFromPoint?: (x: number, y: number) => CaretPositionLike | null;
+  caretRangeFromPoint?: (x: number, y: number) => Range | null;
+};
+
+function getClickCharOffset(
+  el: HTMLElement,
+  x: number,
+  y: number,
+): number | null {
+  if (typeof document === "undefined") {
+    return null;
+  }
+  const doc = document as DocumentWithCaretPosition;
+  let offsetNode: Node | null = null;
+  let offset = 0;
+
+  if (typeof doc.caretPositionFromPoint === "function") {
+    const pos = doc.caretPositionFromPoint(x, y);
+    if (pos) {
+      offsetNode = pos.offsetNode;
+      offset = pos.offset;
+    }
+  } else if (typeof doc.caretRangeFromPoint === "function") {
+    const range = doc.caretRangeFromPoint(x, y);
+    if (range) {
+      offsetNode = range.startContainer;
+      offset = range.startOffset;
+    }
+  }
+
+  if (!offsetNode || !el.contains(offsetNode)) {
+    return null;
+  }
+
+  try {
+    const preRange = document.createRange();
+    preRange.selectNodeContents(el);
+    preRange.setEnd(offsetNode, offset);
+    return preRange.toString().length;
+  } catch {
+    return null;
+  }
+}
 
 const actionBtnStyle: CSSProperties = {
   width: 24,
@@ -48,6 +98,16 @@ export interface BuildOutlinerNameColumnParams<TTask extends OutlinerTaskItem> {
   setEditingRowId: (id: string | null) => void;
   editingName: string;
   setEditingName: (name: string) => void;
+  showNotes: boolean;
+  editingNoteRowId: string | null;
+  setEditingNoteRowId: (id: string | null) => void;
+  editingNoteValue: string;
+  setEditingNoteValue: (val: string) => void;
+  editingNoteCaretOffset: number | null;
+  setEditingNoteCaretOffset: (offset: number | null) => void;
+  onUpdateDescription?:
+    | ((task: TTask, nextDescription: string) => Promise<void> | void)
+    | undefined;
   getTaskAvailability?:
     | ((
         task: TTask,
@@ -78,6 +138,14 @@ export function buildOutlinerNameColumn<TTask extends OutlinerTaskItem>(
     setEditingRowId,
     editingName,
     setEditingName,
+    showNotes,
+    editingNoteRowId,
+    setEditingNoteRowId,
+    editingNoteValue,
+    setEditingNoteValue,
+    editingNoteCaretOffset,
+    setEditingNoteCaretOffset,
+    onUpdateDescription,
     getTaskAvailability,
     getTaskDependencies,
     dimUnavailable,
@@ -96,377 +164,505 @@ export function buildOutlinerNameColumn<TTask extends OutlinerTaskItem>(
       const node = row.original;
       const task = node.task;
       const isEditing = editingRowId === task.id;
+      const isEditingNote = editingNoteRowId === task.id;
+      const trimmedNote = task.description?.trim() ?? "";
+      const hasNote = trimmedNote.length > 0;
       const isSelected = selectedTaskIds?.has(task.id) ?? false;
       const hasAnySelection = (selectedTaskIds?.size ?? 0) > 0;
       const gutterWidth =
         dndEnabled || onToggleSelectTask ? OUTLINER_GUTTER_WIDTH : 0;
+
+      const commitNote = () => {
+        const nextDesc = editingNoteValue.trim();
+        setEditingNoteRowId(null);
+        setEditingNoteCaretOffset(null);
+        if (nextDesc !== (task.description ?? "").trim()) {
+          void onUpdateDescription?.(task, nextDesc);
+        }
+      };
 
       return (
         <div
           style={{
             position: "relative",
             display: "flex",
-            alignItems: "center",
-            minHeight: compact ? 34 : 38,
+            flexDirection: "column",
           }}
         >
-          {gutterWidth > 0 && (
-            <div
-              style={{
-                width: gutterWidth,
-                flexShrink: 0,
-                display: "flex",
-                alignItems: "center",
-                gap: 4,
-              }}
-            >
-              {dndEnabled ? (
-                <DragHandleButton taskId={task.id} taskCode={task.code} />
-              ) : (
-                <span style={{ width: 16, flexShrink: 0 }} />
-              )}
-              {onToggleSelectTask && (
-                <input
-                  type="checkbox"
-                  checked={isSelected}
-                  aria-label={`Select ${task.code}`}
-                  className={
-                    isSelected || hasAnySelection
-                      ? "realm-row-checkbox realm-row-checkbox--visible"
-                      : "realm-row-checkbox"
-                  }
-                  onChange={() => onToggleSelectTask(task)}
-                  onClick={(e) => e.stopPropagation()}
-                />
-              )}
-            </div>
-          )}
-
           <div
             style={{
+              position: "relative",
               display: "flex",
               alignItems: "center",
-              flex: 1,
-              minWidth: 0,
-              paddingLeft: row.depth * indentPx,
-              gap: compact ? 6 : 8,
+              minHeight: compact ? 32 : 36,
             }}
           >
-            {row.depth > 0 &&
-              Array.from({ length: row.depth }, (_, i) => i).map(
-                (depthLevel) => (
-                  <span
-                    key={`${task.id}-guide-${depthLevel}`}
-                    aria-hidden="true"
-                    style={{
-                      position: "absolute",
-                      left:
-                        gutterWidth +
-                        depthLevel * indentPx +
-                        OUTLINER_CARET_WIDTH +
-                        (compact ? 6 : 8) +
-                        10,
-                      top: -4,
-                      bottom: -4,
-                      width: 1,
-                      backgroundColor: "rgba(255, 255, 255, 0.08)",
-                      pointerEvents: "none",
-                    }}
-                  />
-                ),
-              )}
-
-            <button
-              type="button"
-              className={
-                row.getCanExpand() || addingUnderId === task.id
-                  ? "realm-leaf-caret realm-leaf-caret--visible"
-                  : "realm-leaf-caret"
-              }
-              aria-label={
-                row.getCanExpand()
-                  ? row.getIsExpanded()
-                    ? "Collapse row"
-                    : "Expand row"
-                  : `Add subtask under ${task.code}`
-              }
-              onClick={(e) => {
-                e.stopPropagation();
-                if (row.getCanExpand()) {
-                  row.toggleExpanded();
-                } else {
-                  setAddingUnderId((prev) =>
-                    prev === task.id ? null : task.id,
-                  );
-                }
-              }}
-              style={{
-                width: OUTLINER_CARET_WIDTH,
-                height: OUTLINER_CARET_WIDTH,
-                border: "none",
-                background: "transparent",
-                cursor: "pointer",
-                padding: 0,
-                display: "inline-flex",
-                alignItems: "center",
-                justifyContent: "center",
-                flexShrink: 0,
-              }}
-            >
-              <CaretRight
-                size={13}
-                weight="fill"
+            {gutterWidth > 0 && (
+              <div
                 style={{
-                  transform: (
-                    row.getCanExpand()
-                      ? row.getIsExpanded()
-                      : addingUnderId === task.id
-                  )
-                    ? "rotate(90deg)"
-                    : "rotate(0deg)",
-                  transition: "transform 0.15s ease",
-                }}
-              />
-            </button>
-
-            <Tooltip title="Focus">
-              <button
-                type="button"
-                aria-label={`Focus ${task.code}`}
-                className="realm-bullet-focus"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onFocusTask(task);
+                  width: gutterWidth,
+                  flexShrink: 0,
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 4,
                 }}
               >
-                <StatusGlyph status={task.status} size={17} />
-              </button>
-            </Tooltip>
+                {dndEnabled ? (
+                  <DragHandleButton taskId={task.id} taskCode={task.code} />
+                ) : (
+                  <span style={{ width: 16, flexShrink: 0 }} />
+                )}
+                {onToggleSelectTask && (
+                  <input
+                    type="checkbox"
+                    checked={isSelected}
+                    aria-label={`Select ${task.code}`}
+                    className={
+                      isSelected || hasAnySelection
+                        ? "realm-row-checkbox realm-row-checkbox--visible"
+                        : "realm-row-checkbox"
+                    }
+                    onChange={() => onToggleSelectTask(task)}
+                    onClick={(e) => e.stopPropagation()}
+                  />
+                )}
+              </div>
+            )}
 
-            {isEditing ? (
-              <Input
-                size="small"
-                autoFocus
-                aria-label="Inline rename task"
-                value={editingName}
-                onChange={(e) => setEditingName(e.target.value)}
-                onClick={(e) => e.stopPropagation()}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                flex: 1,
+                minWidth: 0,
+                paddingLeft: row.depth * indentPx,
+                gap: compact ? 6 : 8,
+              }}
+            >
+              {row.depth > 0 &&
+                Array.from({ length: row.depth }, (_, i) => i).map(
+                  (depthLevel) => (
+                    <span
+                      key={`${task.id}-guide-${depthLevel}`}
+                      aria-hidden="true"
+                      style={{
+                        position: "absolute",
+                        left:
+                          gutterWidth +
+                          depthLevel * indentPx +
+                          OUTLINER_CARET_WIDTH +
+                          (compact ? 6 : 8) +
+                          10,
+                        top: -4,
+                        bottom: -4,
+                        width: 1,
+                        backgroundColor: "rgba(255, 255, 255, 0.08)",
+                        pointerEvents: "none",
+                      }}
+                    />
+                  ),
+                )}
+
+              <button
+                type="button"
+                className={
+                  row.getCanExpand() || addingUnderId === task.id
+                    ? "realm-leaf-caret realm-leaf-caret--visible"
+                    : "realm-leaf-caret"
+                }
+                aria-label={
+                  row.getCanExpand()
+                    ? row.getIsExpanded()
+                      ? "Collapse row"
+                      : "Expand row"
+                    : `Add subtask under ${task.code}`
+                }
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (row.getCanExpand()) {
+                    row.toggleExpanded();
+                  } else {
+                    setAddingUnderId((prev) =>
+                      prev === task.id ? null : task.id,
+                    );
+                  }
+                }}
+                style={{
+                  width: OUTLINER_CARET_WIDTH,
+                  height: OUTLINER_CARET_WIDTH,
+                  border: "none",
+                  background: "transparent",
+                  cursor: "pointer",
+                  padding: 0,
+                  display: "inline-flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  flexShrink: 0,
+                }}
+              >
+                <CaretRight
+                  size={13}
+                  weight="fill"
+                  style={{
+                    transform: (
+                      row.getCanExpand()
+                        ? row.getIsExpanded()
+                        : addingUnderId === task.id
+                    )
+                      ? "rotate(90deg)"
+                      : "rotate(0deg)",
+                    transition: "transform 0.15s ease",
+                  }}
+                />
+              </button>
+
+              <Tooltip title="Focus">
+                <button
+                  type="button"
+                  aria-label={`Focus ${task.code}`}
+                  className="realm-bullet-focus"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onFocusTask(task);
+                  }}
+                >
+                  <StatusGlyph status={task.status} size={17} />
+                </button>
+              </Tooltip>
+
+              {isEditing ? (
+                <Input
+                  size="small"
+                  autoFocus
+                  aria-label="Inline rename task"
+                  value={editingName}
+                  onChange={(e) => setEditingName(e.target.value)}
+                  onClick={(e) => e.stopPropagation()}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      const trimmed = editingName.trim();
+                      setEditingRowId(null);
+                      if (trimmed && trimmed !== task.name) {
+                        void onRenameTask(task, trimmed);
+                      }
+                    } else if (e.key === "Escape") {
+                      setEditingRowId(null);
+                    }
+                  }}
+                  onBlur={() => {
                     const trimmed = editingName.trim();
                     setEditingRowId(null);
                     if (trimmed && trimmed !== task.name) {
                       void onRenameTask(task, trimmed);
                     }
-                  } else if (e.key === "Escape") {
-                    setEditingRowId(null);
-                  }
-                }}
-                onBlur={() => {
-                  const trimmed = editingName.trim();
-                  setEditingRowId(null);
-                  if (trimmed && trimmed !== task.name) {
-                    void onRenameTask(task, trimmed);
-                  }
-                }}
-                style={{ maxWidth: 320 }}
-              />
-            ) : (
-              (() => {
-                const availability = getTaskAvailability?.(task);
-                const isUnavailable =
-                  availability === "deferred" ||
-                  availability === "blocked" ||
-                  availability === "paused";
-                const isClosed = availability === "closed";
+                  }}
+                  style={{ maxWidth: 320 }}
+                />
+              ) : (
+                (() => {
+                  const availability = getTaskAvailability?.(task);
+                  const isUnavailable =
+                    availability === "deferred" ||
+                    availability === "blocked" ||
+                    availability === "paused";
+                  const isClosed = availability === "closed";
+                  return (
+                    <button
+                      type="button"
+                      title={`${task.code} · ${task.name}`}
+                      className={
+                        (dimUnavailable && isUnavailable) || isClosed
+                          ? "realm-task-title realm-task-title--dim"
+                          : "realm-task-title"
+                      }
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onOpenDetail(task);
+                      }}
+                      style={{
+                        border: "none",
+                        background: "transparent",
+                        textDecoration: isClosed ? "line-through" : undefined,
+                        cursor: "pointer",
+                        padding: 0,
+                        textAlign: "left",
+                        fontSize: "var(--fs-body)",
+                        fontWeight: 500,
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
+                        whiteSpace: "nowrap",
+                      }}
+                    >
+                      {task.name}
+                    </button>
+                  );
+                })()
+              )}
+
+              {node.totalDescendants > 0 && (
+                <span
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 3,
+                    fontSize: "var(--fs-meta)",
+                    color: "var(--text-4)",
+                    flexShrink: 0,
+                  }}
+                >
+                  <GitBranch size={12} weight="bold" />
+                  <span>{node.totalDescendants}</span>
+                </span>
+              )}
+
+              {(() => {
+                const deps = getTaskDependencies?.(task);
+                if (!deps) {
+                  return null;
+                }
                 return (
-                  <button
-                    type="button"
-                    title={`${task.code} · ${task.name}`}
-                    className={
-                      (dimUnavailable && isUnavailable) || isClosed
-                        ? "realm-task-title realm-task-title--dim"
-                        : "realm-task-title"
-                    }
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onOpenDetail(task);
-                    }}
+                  <>
+                    {deps.waitingOn.length > 0 && (
+                      <Tooltip
+                        title={`Blocked by: ${deps.waitingOn.join(", ")}`}
+                        placement="top"
+                      >
+                        <span
+                          style={{
+                            display: "inline-flex",
+                            alignItems: "center",
+                            color: "var(--text-4)",
+                            flexShrink: 0,
+                          }}
+                        >
+                          <IconWaitingOn size={13} />
+                        </span>
+                      </Tooltip>
+                    )}
+                    {deps.blocking.length > 0 && (
+                      <Tooltip
+                        title={`Blocking: ${deps.blocking.join(", ")}`}
+                        placement="top"
+                      >
+                        <span
+                          style={{
+                            display: "inline-flex",
+                            alignItems: "center",
+                            color: "rgba(239, 68, 68, 0.78)",
+                            flexShrink: 0,
+                          }}
+                        >
+                          <IconBlocking size={13} />
+                        </span>
+                      </Tooltip>
+                    )}
+                  </>
+                );
+              })()}
+
+              {getTaskAvailability?.(task) === "deferred" &&
+                task.deferUntil && (
+                  <span
                     style={{
-                      border: "none",
-                      background: "transparent",
-                      textDecoration: isClosed ? "line-through" : undefined,
-                      cursor: "pointer",
-                      padding: 0,
-                      textAlign: "left",
-                      fontSize: "var(--fs-body)",
-                      fontWeight: 500,
-                      overflow: "hidden",
-                      textOverflow: "ellipsis",
+                      fontSize: "var(--fs-meta)",
+                      color: "var(--text-5)",
+                      flexShrink: 0,
                       whiteSpace: "nowrap",
                     }}
                   >
-                    {task.name}
-                  </button>
-                );
-              })()
-            )}
+                    Defer · {dayjs(task.deferUntil).format("MMM D")}
+                  </span>
+                )}
 
-            {node.totalDescendants > 0 && (
-              <span
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: 3,
-                  fontSize: "var(--fs-meta)",
-                  color: "var(--text-4)",
-                  flexShrink: 0,
-                }}
-              >
-                <GitBranch size={12} weight="bold" />
-                <span>{node.totalDescendants}</span>
-              </span>
-            )}
-
-            {(() => {
-              const deps = getTaskDependencies?.(task);
-              if (!deps) {
-                return null;
-              }
-              return (
-                <>
-                  {deps.waitingOn.length > 0 && (
-                    <Tooltip
-                      title={`Blocked by: ${deps.waitingOn.join(", ")}`}
-                      placement="top"
-                    >
-                      <span
-                        style={{
-                          display: "inline-flex",
-                          alignItems: "center",
-                          color: "var(--text-4)",
-                          flexShrink: 0,
-                        }}
-                      >
-                        <IconWaitingOn size={13} />
-                      </span>
-                    </Tooltip>
-                  )}
-                  {deps.blocking.length > 0 && (
-                    <Tooltip
-                      title={`Blocking: ${deps.blocking.join(", ")}`}
-                      placement="top"
-                    >
-                      <span
-                        style={{
-                          display: "inline-flex",
-                          alignItems: "center",
-                          color: "rgba(239, 68, 68, 0.78)",
-                          flexShrink: 0,
-                        }}
-                      >
-                        <IconBlocking size={13} />
-                      </span>
-                    </Tooltip>
-                  )}
-                </>
-              );
-            })()}
-
-            {getTaskAvailability?.(task) === "deferred" && task.deferUntil && (
-              <span
-                style={{
-                  fontSize: "var(--fs-meta)",
-                  color: "var(--text-5)",
-                  flexShrink: 0,
-                  whiteSpace: "nowrap",
-                }}
-              >
-                Defer · {dayjs(task.deferUntil).format("MMM D")}
-              </span>
-            )}
+              {!isEditing && (
+                <button
+                  type="button"
+                  aria-label={`Open ${task.code} detail`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onOpenDetail(task);
+                  }}
+                  style={{
+                    flex: 1,
+                    minWidth: 16,
+                    minHeight: compact ? 28 : 32,
+                    border: "none",
+                    background: "transparent",
+                    cursor: "pointer",
+                    padding: 0,
+                  }}
+                />
+              )}
+            </div>
 
             {!isEditing && (
-              <button
-                type="button"
-                aria-label={`Open ${task.code} detail`}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onOpenDetail(task);
-                }}
+              <div
+                className="realm-row-actions"
                 style={{
-                  flex: 1,
-                  minWidth: 16,
-                  minHeight: compact ? 28 : 32,
-                  border: "none",
-                  background: "transparent",
-                  cursor: "pointer",
-                  padding: 0,
+                  position: "absolute",
+                  right: 4,
+                  top: "50%",
+                  transform: "translateY(-50%)",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 4,
+                  paddingLeft: 28,
+                  paddingRight: 4,
+                  background: `linear-gradient(to right, transparent, ${REALM_PALETTE.bgHover} 28%)`,
                 }}
-              />
-            )}
-          </div>
-
-          {!isEditing && (
-            <div
-              className="realm-row-actions"
-              style={{
-                position: "absolute",
-                right: 4,
-                top: "50%",
-                transform: "translateY(-50%)",
-                display: "flex",
-                alignItems: "center",
-                gap: 4,
-                paddingLeft: 28,
-                paddingRight: 4,
-                background: `linear-gradient(to right, transparent, ${REALM_PALETTE.bgHover} 28%)`,
-              }}
-            >
-              <Tooltip title="Add subtask">
-                <button
-                  type="button"
-                  aria-label={`Add subtask to ${task.code}`}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setAddingUnderId(task.id);
-                    if (!row.getIsExpanded() && row.getCanExpand()) {
-                      row.toggleExpanded(true);
-                    }
-                  }}
-                  style={actionBtnStyle}
-                >
-                  <Plus size={14} weight="bold" />
-                </button>
-              </Tooltip>
-              <Tooltip title="Rename">
-                <button
-                  type="button"
-                  aria-label={`Edit name of ${task.code}`}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setEditingRowId(task.id);
-                    setEditingName(task.name);
-                  }}
-                  style={actionBtnStyle}
-                >
-                  <PencilSimple size={14} weight="bold" />
-                </button>
-              </Tooltip>
-              {onCopyLink && (
-                <Tooltip title="Copy link">
+              >
+                <Tooltip title="Add subtask">
                   <button
                     type="button"
-                    aria-label={`Copy link ${task.code}`}
+                    aria-label={`Add subtask to ${task.code}`}
                     onClick={(e) => {
                       e.stopPropagation();
-                      onCopyLink(task);
+                      setAddingUnderId(task.id);
+                      if (!row.getIsExpanded() && row.getCanExpand()) {
+                        row.toggleExpanded(true);
+                      }
                     }}
                     style={actionBtnStyle}
                   >
-                    <Link size={14} weight="bold" />
+                    <Plus size={14} weight="bold" />
                   </button>
                 </Tooltip>
+                <Tooltip title="Rename">
+                  <button
+                    type="button"
+                    aria-label={`Edit name of ${task.code}`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setEditingRowId(task.id);
+                      setEditingName(task.name);
+                    }}
+                    style={actionBtnStyle}
+                  >
+                    <PencilSimple size={14} weight="bold" />
+                  </button>
+                </Tooltip>
+                {onUpdateDescription && (
+                  <Tooltip title={hasNote ? "Edit note" : "Add note"}>
+                    <button
+                      type="button"
+                      aria-label={`${hasNote ? "Edit" : "Add"} note for ${task.code}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setEditingNoteCaretOffset(null);
+                        setEditingNoteRowId(task.id);
+                        setEditingNoteValue(task.description ?? "");
+                      }}
+                      style={actionBtnStyle}
+                    >
+                      <IconMarkdown size={14} />
+                    </button>
+                  </Tooltip>
+                )}
+                {onCopyLink && (
+                  <Tooltip title="Copy link">
+                    <button
+                      type="button"
+                      aria-label={`Copy link ${task.code}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onCopyLink(task);
+                      }}
+                      style={actionBtnStyle}
+                    >
+                      <Link size={14} weight="bold" />
+                    </button>
+                  </Tooltip>
+                )}
+              </div>
+            )}
+          </div>
+
+          {showNotes && (hasNote || isEditingNote) && (
+            <div
+              style={{
+                paddingLeft:
+                  gutterWidth +
+                  row.depth * indentPx +
+                  OUTLINER_CARET_WIDTH +
+                  (compact ? 6 : 8) +
+                  20 +
+                  (compact ? 6 : 8),
+                paddingRight: 16,
+                paddingBottom: 6,
+                marginTop: -2,
+              }}
+            >
+              {isEditingNote ? (
+                <Input.TextArea
+                  autoFocus
+                  autoSize={{ minRows: 1, maxRows: 4 }}
+                  aria-label={`Inline note for ${task.code}`}
+                  value={editingNoteValue}
+                  onFocus={(e) => {
+                    const pos =
+                      editingNoteCaretOffset ?? e.currentTarget.value.length;
+                    const clamped = Math.max(
+                      0,
+                      Math.min(pos, e.currentTarget.value.length),
+                    );
+                    e.currentTarget.setSelectionRange(clamped, clamped);
+                  }}
+                  onChange={(e) => setEditingNoteValue(e.target.value)}
+                  onClick={(e) => e.stopPropagation()}
+                  onKeyDown={(e) => {
+                    if (e.key === "Escape") {
+                      e.stopPropagation();
+                      setEditingNoteRowId(null);
+                      setEditingNoteCaretOffset(null);
+                    } else if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      commitNote();
+                    }
+                  }}
+                  onBlur={commitNote}
+                  style={{
+                    fontSize: "var(--fs-control)",
+                    lineHeight: "20px",
+                    color: "var(--text-body)",
+                    padding: "2px 4px",
+                    backgroundColor: "rgba(255, 255, 255, 0.03)",
+                    borderColor: "rgba(255, 255, 255, 0.14)",
+                  }}
+                />
+              ) : (
+                <button
+                  type="button"
+                  className="realm-inline-note"
+                  onClick={(e) => {
+                    if (onUpdateDescription) {
+                      e.stopPropagation();
+                      const offset = getClickCharOffset(
+                        e.currentTarget,
+                        e.clientX,
+                        e.clientY,
+                      );
+                      setEditingNoteCaretOffset(offset);
+                      setEditingNoteRowId(task.id);
+                      setEditingNoteValue(task.description ?? "");
+                    }
+                  }}
+                  style={{
+                    width: "100%",
+                    border: "none",
+                    background: "transparent",
+                    padding: 0,
+                    textAlign: "left",
+                    fontSize: "var(--fs-control)",
+                    lineHeight: "20px",
+                    color: "var(--text-body)",
+                    whiteSpace: "pre-line",
+                    wordBreak: "break-word",
+                    cursor: onUpdateDescription ? "text" : "pointer",
+                  }}
+                >
+                  {trimmedNote}
+                </button>
               )}
             </div>
           )}

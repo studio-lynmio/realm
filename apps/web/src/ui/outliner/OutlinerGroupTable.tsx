@@ -71,6 +71,8 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
   onMoveTask,
   subtasksDisplayMode = "expanded",
   dimUnavailable = true,
+  showNotes = true,
+  onUpdateDescription,
   externalLinkRules = [],
   onSaveExternalLinkRules,
   resolveTaskExternalLinks,
@@ -128,6 +130,10 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
     | undefined;
   subtasksDisplayMode?: "expanded" | "collapsed";
   dimUnavailable?: boolean;
+  showNotes?: boolean;
+  onUpdateDescription?:
+    | ((task: TTask, nextDescription: string) => Promise<void> | void)
+    | undefined;
   externalLinkRules?: readonly ExternalLinkRuleView[] | undefined;
   onSaveExternalLinkRules?:
     | ((nextRules: ExternalLinkRuleView[]) => void)
@@ -152,6 +158,11 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
   }, [subtasksDisplayMode]);
   const [editingRowId, setEditingRowId] = useState<string | null>(null);
   const [editingName, setEditingName] = useState("");
+  const [editingNoteRowId, setEditingNoteRowId] = useState<string | null>(null);
+  const [editingNoteValue, setEditingNoteValue] = useState("");
+  const [editingNoteCaretOffset, setEditingNoteCaretOffset] = useState<
+    number | null
+  >(null);
   const [addingUnderId, setAddingUnderId] = useState<string | null>(null);
 
   const data = useMemo(() => [...nodes], [nodes]);
@@ -208,6 +219,14 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
         setEditingRowId,
         editingName,
         setEditingName,
+        showNotes,
+        editingNoteRowId,
+        setEditingNoteRowId,
+        editingNoteValue,
+        setEditingNoteValue,
+        editingNoteCaretOffset,
+        setEditingNoteCaretOffset,
+        onUpdateDescription,
         getTaskAvailability,
         getTaskDependencies,
         dimUnavailable,
@@ -370,6 +389,11 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
       addingUnderId,
       editingRowId,
       editingName,
+      showNotes,
+      editingNoteRowId,
+      editingNoteValue,
+      editingNoteCaretOffset,
+      onUpdateDescription,
       getAllowedNextStatuses,
       getStatusStage,
       getTaskAvailability,
@@ -439,7 +463,9 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
               compact={compact}
               dropZone={dropZone}
               addingUnderId={addingUnderId}
-              isEditing={editingRowId === task.id}
+              isEditing={
+                editingRowId === task.id || editingNoteRowId === task.id
+              }
               composerVisibleFields={composerVisibleFields}
               composerFieldOptions={composerFieldOptions}
               onChangeComposerFields={onChangeComposerFields}

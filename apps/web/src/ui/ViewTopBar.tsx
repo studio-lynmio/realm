@@ -39,6 +39,8 @@ export interface ViewTopBarProps {
   onToggleShowArchived: () => void;
   dimUnavailable?: boolean;
   onToggleDimUnavailable?: () => void;
+  showNotes?: boolean;
+  onToggleShowNotes?: () => void;
   newLabel?: string;
   onClickNew: () => void;
 }
@@ -76,6 +78,8 @@ export function ViewTopBar({
   onToggleShowArchived,
   dimUnavailable = true,
   onToggleDimUnavailable,
+  showNotes = true,
+  onToggleShowNotes,
   newLabel = "New",
   onClickNew,
 }: ViewTopBarProps) {
@@ -239,12 +243,35 @@ export function ViewTopBar({
                       </span>
                     ),
                   },
+                  ...(onToggleShowNotes
+                    ? [
+                        {
+                          key: "toggle-show-notes",
+                          label: (
+                            <span
+                              style={{
+                                display: "inline-flex",
+                                alignItems: "center",
+                                justifyContent: "space-between",
+                                gap: 16,
+                                width: "100%",
+                              }}
+                            >
+                              <span>Show Notes</span>
+                              {showNotes && <IconCheck size={12} />}
+                            </span>
+                          ),
+                        },
+                      ]
+                    : []),
                 ],
                 onClick: ({ key }) => {
                   if (key === "toggle-archived") {
                     onToggleShowArchived();
                   } else if (key === "toggle-dim-unavailable") {
                     onToggleDimUnavailable?.();
+                  } else if (key === "toggle-show-notes") {
+                    onToggleShowNotes?.();
                   } else {
                     onChangeVisibility(key);
                   }

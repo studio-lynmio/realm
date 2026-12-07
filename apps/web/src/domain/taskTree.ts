@@ -356,3 +356,84 @@ export function getContextBreadcrumbs(
   chain.reverse();
   return chain;
 }
+
+export interface ContextTreeNode {
+  context: Context;
+  depth: number;
+  totalDescendants: number;
+  subRows?: ContextTreeNode[];
+}
+
+export function buildContextTree(
+  contexts: readonly Context[],
+  relationships: readonly Relationship[],
+): ContextTreeNode[] {
+  const byId = new Map<string, Context>();
+  for (const ctx of contexts) {
+    if (!ctx.deletedAt) {
+      byId.set(ctx.id, ctx);
+    }
+  }
+
+  const parentByChild = new Map<string, string>();
+  const childrenByParent = new Map<string, Context[]>();
+  const linkParent = (childId: string, parentId: string) => {
+    if (!byId.has(childId) || !byId.has(parentId) || childId === parentId) {
+      return;
+    }
+    if (parentByChild.has(childId)) {
+      return;
+    }
+    parentByChild.set(childId, parentId);
+    const list = childrenByParent.get(parentId) ?? [];
+    list.push(byId.get(childId)!);
+    childrenByParent.set(parentId, list);
+  };
+
+  for (const ctx of byId.values()) {
+    if (ctx.parentContextId) {
+      linkParent(ctx.id, ctx.parentContextId);
+    }
+  }
+  for (const rel of relationships) {
+    if (rel.relationshipType === "PART_OF") {
+      linkParent(rel.sourceId, rel.targetId);
+    }
+  }
+
+  const compareContexts = (a: Context, b: Context) => {
+    const orderDiff = (a.sortOrder ?? 1000) - (b.sortOrder ?? 1000);
+    return orderDiff !== 0 ? orderDiff : a.name.localeCompare(b.name);
+  };
+
+  const roots = Array.from(byId.values())
+    .filter((ctx) => !parentByChild.has(ctx.id))
+    .sort(compareContexts);
+
+  const buildNode = (
+    ctx: Context,
+    depth: number,
+    visited: Set<string>,
+  ): ContextTreeNode => {
+    const nextVisited = new Set(visited);
+    nextVisited.add(ctx.id);
+    const childContexts = (childrenByParent.get(ctx.id) ?? [])
+      .filter((child) => !nextVisited.has(child.id))
+      .sort(compareContexts);
+    const subRows = childContexts.map((child) =>
+      buildNode(child, depth + 1, nextVisited),
+    );
+    const totalDescendants = subRows.reduce(
+      (sum, row) => sum + 1 + row.totalDescendants,
+      0,
+    );
+    return {
+      context: ctx,
+      depth,
+      totalDescendants,
+      ...(subRows.length > 0 ? { subRows } : {}),
+    };
+  };
+
+  return roots.map((root) => buildNode(root, 0, new Set()));
+}

@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(31);
+SELECT plan(32);
 
 -- Seed test entities as superuser (realm)
 INSERT INTO omc_core.entities (id, entity_kind, code, name, status, created_by)
@@ -319,6 +319,15 @@ SELECT is(
   )).context_id),
   NULL::uuid,
   'update_task clears context_id when p_clear_context_id is true'
+);
+
+SELECT is(
+  (SELECT (api.set_entity_notes(
+    (SELECT id FROM api.v1_tasks WHERE code = 'TSK-OMNI-1'),
+    E'# Heading\n- [x] Done'
+  )).notes),
+  E'# Heading\n- [x] Done',
+  'set_entity_notes persists markdown notes text'
 );
 
 RESET ROLE;

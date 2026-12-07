@@ -338,11 +338,11 @@ export function AppSidebar({
         </div>
       </div>
 
-      {/* Sidebar 2: 200px collapsible perspective panel */}
+      {/* Sidebar 2: 228px collapsible perspective panel */}
       {!collapsed && currentDomain && (
         <div
           style={{
-            width: 200,
+            width: 228,
             flexShrink: 0,
             height: "100%",
             display: "flex",
@@ -448,7 +448,7 @@ export function AppSidebar({
               <div
                 style={{
                   padding: "2px 6px 6px 8px",
-                  fontSize: "var(--fs-meta)",
+                  fontSize: "var(--fs-pill)",
                   fontWeight: 500,
                   color: "var(--text-4)",
                   display: "flex",
@@ -457,7 +457,40 @@ export function AppSidebar({
                   flexShrink: 0,
                 }}
               >
-                <span>{treeSection.title}</span>
+                {treeSection.onClickTitle ? (
+                  <button
+                    type="button"
+                    onClick={treeSection.onClickTitle}
+                    style={{
+                      border: "none",
+                      background: "transparent",
+                      padding: "1px 4px",
+                      marginLeft: -4,
+                      borderRadius: 4,
+                      fontSize: "var(--fs-pill)",
+                      fontWeight: treeSection.titleActive ? 600 : 500,
+                      color: treeSection.titleActive
+                        ? "var(--accent-yellow)"
+                        : "var(--text-4)",
+                      cursor: "pointer",
+                      transition: "color 0.12s ease",
+                    }}
+                    onMouseEnter={(e) => {
+                      if (!treeSection.titleActive) {
+                        e.currentTarget.style.color = "var(--text-1)";
+                      }
+                    }}
+                    onMouseLeave={(e) => {
+                      if (!treeSection.titleActive) {
+                        e.currentTarget.style.color = "var(--text-4)";
+                      }
+                    }}
+                  >
+                    {treeSection.title}
+                  </button>
+                ) : (
+                  <span>{treeSection.title}</span>
+                )}
                 {treeSection.onAdd && (
                   <Tooltip
                     title={treeSection.addLabel ?? `Add ${treeSection.title}`}

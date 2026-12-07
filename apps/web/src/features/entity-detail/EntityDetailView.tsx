@@ -34,6 +34,7 @@ import {
   readStoredRightCollapsed,
 } from "./EntityDetailShell";
 import { EntityIdentityBar } from "./EntityIdentityBar";
+import { EntityNotesSection } from "./EntityNotesSection";
 import { EntityPropertyGrid } from "./EntityPropertyGrid";
 import { EntityRelationsSection } from "./EntityRelationsSection";
 import {
@@ -605,6 +606,16 @@ export function EntityDetailView({
               {...(onSelectEntityId ? { onSelectEntityId } : {})}
               {...(onRelationshipsChanged ? { onRelationshipsChanged } : {})}
               onError={setErrorMsg}
+            />
+
+            <EntityNotesSection
+              notes={entity.notes ?? ""}
+              editable={editable}
+              onSaveNotes={(nextNotes) =>
+                runEntityUpdate(() =>
+                  client.setEntityNotes(entity.id, nextNotes, auth),
+                )
+              }
             />
 
             {editable &&

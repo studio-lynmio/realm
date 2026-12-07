@@ -517,6 +517,36 @@ export class GraphqlRealmClient implements RealmDataClient {
     return refreshed;
   }
 
+  async setEntityNotes(
+    entityId: string,
+    notes: string,
+    auth: AuthSessionContext,
+  ): Promise<RealmEntity> {
+    await this.execute<{
+      setEntityNotes: {
+        result: { id: string; notes: string };
+      };
+    }>(
+      `mutation SetEntityNotes($input: SetEntityNotesInput!) {
+        setEntityNotes(input: $input) {
+          result { id: rowId notes }
+        }
+      }`,
+      {
+        input: {
+          pEntityId: entityId,
+          pNotes: notes,
+        },
+      },
+      auth,
+    );
+    const refreshed = await this.getEntityById(entityId, auth);
+    if (!refreshed) {
+      throw new Error(`Entity not found after notes update: ${entityId}`);
+    }
+    return refreshed;
+  }
+
   async deleteEntity(
     entityId: string,
     auth: AuthSessionContext,

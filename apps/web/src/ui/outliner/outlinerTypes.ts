@@ -11,6 +11,7 @@ export interface OutlinerTaskItem {
   id: string;
   code: string;
   name: string;
+  description?: string | null;
   status: string;
   priority: string;
   sortOrder?: number;
@@ -95,8 +96,18 @@ export interface TaskOutlinerTableProps<
     newParentTaskId: string | null,
     sortOrder: number,
   ) => Promise<void> | void;
+  onAssignTaskContext?: (
+    task: TTask,
+    contextId: string,
+    contextLabel?: string,
+  ) => Promise<void> | void;
   subtasksDisplayMode?: "expanded" | "collapsed";
   dimUnavailable?: boolean;
+  showNotes?: boolean;
+  onUpdateDescription?: (
+    task: TTask,
+    nextDescription: string,
+  ) => Promise<void> | void;
   alignGlyphToCss?: string;
   externalLinkRules?: readonly ExternalLinkRuleView[];
   onSaveExternalLinkRules?: (nextRules: ExternalLinkRuleView[]) => void;
