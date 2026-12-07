@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { Alert, App as AntdApp, Input } from "antd";
+import { Alert, App as AntdApp } from "antd";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { AuthSessionContext, RealmDataClient } from "../domain/client";
 import {
@@ -118,6 +118,9 @@ export function WorkbenchPage({
   const { modal, message } = AntdApp.useApp();
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [commandOpen, setCommandOpen] = useState(false);
+  const [renamingContextId, setRenamingContextId] = useState<string | null>(
+    null,
+  );
   const [createOpen, setCreateOpen] = useState(false);
   const [createKindOverride, setCreateKindOverride] = useState<
     "task" | "asset" | "context" | null
@@ -298,6 +301,15 @@ export function WorkbenchPage({
           onClickTitle: openContextsOutliner,
           titleActive: activeKind === "context" && !selectedContextId,
           onMoveNode: handleMoveContext,
+          renamingNodeId: renamingContextId,
+          onCommitRename: (id, nextName) => {
+            setRenamingContextId(null);
+            const target = contextById.get(id);
+            if (target) {
+              updateEntityMutation.mutate({ entity: target, name: nextName });
+            }
+          },
+          onCancelRename: () => setRenamingContextId(null),
           onAdd: () => {
             setCreateKindOverride("context");
             setCreateParentContextId(null);
@@ -365,31 +377,7 @@ export function WorkbenchPage({
                     setCreateParentContextId(ctx.id);
                     setCreateOpen(true);
                   } else if (key === "rename") {
-                    let nextName = ctx.name;
-                    modal.confirm({
-                      title: "Rename context",
-                      content: (
-                        <Input
-                          defaultValue={ctx.name}
-                          autoFocus
-                          aria-label="Context name"
-                          onChange={(e) => {
-                            nextName = e.target.value;
-                          }}
-                        />
-                      ),
-                      okText: "Save",
-                      cancelText: "Cancel",
-                      onOk: () => {
-                        const trimmed = nextName.trim();
-                        if (trimmed && trimmed !== ctx.name) {
-                          updateEntityMutation.mutate({
-                            entity: ctx,
-                            name: trimmed,
-                          });
-                        }
-                      },
-                    });
+                    setRenamingContextId(ctx.id);
                   } else if (key === "archive") {
                     handleToggleArchive(ctx);
                     if (!ctx.archivedAt && selectedContextId === ctx.id) {

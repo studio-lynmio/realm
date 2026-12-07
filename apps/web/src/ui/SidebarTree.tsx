@@ -11,7 +11,7 @@ import {
   useSensor,
   useSensors,
 } from "@dnd-kit/core";
-import { Dropdown, type MenuProps } from "antd";
+import { Dropdown, Input, type MenuProps } from "antd";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { IconCaretRight, KIND_ICONS } from "./icons";
 import { StatusGlyph } from "./status-glyph";
@@ -41,6 +41,9 @@ export interface SidebarTreeSection {
     newParentId: string | null,
     sortOrder: number,
   ) => Promise<void> | void;
+  renamingNodeId?: string | null;
+  onCommitRename?: (nodeId: string, nextName: string) => Promise<void> | void;
+  onCancelRename?: () => void;
   renderNodeContextMenu?: (node: SidebarTreeNode) => {
     menu: MenuProps;
     topActions?: ReadonlyArray<{
@@ -117,17 +120,21 @@ function SidebarTreeRow({
   hasChildren,
   isExpanded,
   isActive,
+  isRenaming,
   dndEnabled,
   dropZone,
   contextMenuData,
   onToggleExpand,
   onSelect,
+  onCommitRename,
+  onCancelRename,
 }: {
   node: SidebarTreeNode;
   depth: number;
   hasChildren: boolean;
   isExpanded: boolean;
   isActive: boolean;
+  isRenaming: boolean;
   dndEnabled: boolean;
   dropZone: TreeDropZone | null;
   contextMenuData?:
@@ -142,8 +149,18 @@ function SidebarTreeRow({
     | undefined;
   onToggleExpand: (id: string) => void;
   onSelect: (id: string) => void;
+  onCommitRename?:
+    | ((nodeId: string, nextName: string) => Promise<void> | void)
+    | undefined;
+  onCancelRename?: (() => void) | undefined;
 }) {
   const [ctxOpen, setCtxOpen] = useState(false);
+  const [renameValue, setRenameValue] = useState(node.label);
+  useEffect(() => {
+    if (isRenaming) {
+      setRenameValue(node.label);
+    }
+  }, [isRenaming, node.label]);
   const { setNodeRef: setDropRef } = useDroppable({
     id: node.id,
     disabled: !dndEnabled,
@@ -155,7 +172,7 @@ function SidebarTreeRow({
     isDragging,
   } = useDraggable({
     id: node.id,
-    disabled: !dndEnabled,
+    disabled: !dndEnabled || isRenaming,
   });
 
   const dropStyle =
@@ -176,7 +193,7 @@ function SidebarTreeRow({
         setDropRef(el);
         setDragRef(el);
       }}
-      {...(dndEnabled ? { ...attributes, ...listeners } : {})}
+      {...(dndEnabled && !isRenaming ? { ...attributes, ...listeners } : {})}
       data-sidebar-context-id={node.kind === "context" ? node.id : undefined}
       data-sidebar-context-label={
         node.kind === "context" ? node.label : undefined
@@ -229,65 +246,130 @@ function SidebarTreeRow({
           style={{ width: 16, height: 16, flexShrink: 0 }}
         />
       )}
-      <button
-        type="button"
-        aria-current={isActive ? "page" : undefined}
-        onClick={() => onSelect(node.id)}
-        style={{
-          flex: 1,
-          minWidth: 0,
-          overflow: "hidden",
-          padding: 0,
-          border: "none",
-          background: "transparent",
-          color: "inherit",
-          font: "inherit",
-          cursor: "pointer",
-          display: "inline-flex",
-          alignItems: "center",
-          gap: 6,
-          textAlign: "left",
-        }}
-      >
-        <span
+      {isRenaming ? (
+        <div
           style={{
-            display: "inline-flex",
-            alignItems: "center",
-            flexShrink: 0,
-            color: "var(--text-3)",
-          }}
-        >
-          {node.status ? (
-            <StatusGlyph status={node.status} size={16} />
-          ) : (
-            <KIND_ICONS.context size={17} />
-          )}
-        </span>
-        <span
-          style={{
+            flex: 1,
             minWidth: 0,
-            overflow: "hidden",
-            textOverflow: "ellipsis",
-            whiteSpace: "nowrap",
+            display: "flex",
+            alignItems: "center",
+            gap: 6,
           }}
         >
-          {node.label}
-        </span>
-        {node.count !== undefined && node.count > 0 && (
           <span
             style={{
-              marginLeft: "auto",
-              paddingLeft: 8,
-              fontSize: "var(--fs-control)",
-              color: "var(--text-4)",
-              fontVariantNumeric: "tabular-nums",
+              display: "inline-flex",
+              alignItems: "center",
               flexShrink: 0,
+              color: "var(--text-3)",
             }}
           >
-            {node.count}
+            {node.status ? (
+              <StatusGlyph status={node.status} size={16} />
+            ) : (
+              <KIND_ICONS.context size={17} />
+            )}
           </span>
-        )}
-      </button>
+          <Input
+            size="small"
+            autoFocus
+            aria-label={`Rename ${node.label}`}
+            value={renameValue}
+            onFocus={(e) => e.currentTarget.select()}
+            onChange={(e) => setRenameValue(e.target.value)}
+            onClick={(e) => e.stopPropagation()}
+            onPointerDown={(e) => e.stopPropagation()}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                e.stopPropagation();
+                const trimmed = renameValue.trim();
+                if (trimmed && trimmed !== node.label) {
+                  void onCommitRename?.(node.id, trimmed);
+                } else {
+                  onCancelRename?.();
+                }
+              } else if (e.key === "Escape") {
+                e.stopPropagation();
+                onCancelRename?.();
+              }
+            }}
+            onBlur={() => {
+              const trimmed = renameValue.trim();
+              if (trimmed && trimmed !== node.label) {
+                void onCommitRename?.(node.id, trimmed);
+              } else {
+                onCancelRename?.();
+              }
+            }}
+            style={{
+              flex: 1,
+              minWidth: 0,
+              fontSize: "var(--fs-body)",
+            }}
+          />
+        </div>
+      ) : (
+        <button
+          type="button"
+          aria-current={isActive ? "page" : undefined}
+          onClick={() => onSelect(node.id)}
+          style={{
+            flex: 1,
+            minWidth: 0,
+            overflow: "hidden",
+            padding: 0,
+            border: "none",
+            background: "transparent",
+            color: "inherit",
+            font: "inherit",
+            cursor: "pointer",
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 6,
+            textAlign: "left",
+          }}
+        >
+          <span
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              flexShrink: 0,
+              color: "var(--text-3)",
+            }}
+          >
+            {node.status ? (
+              <StatusGlyph status={node.status} size={16} />
+            ) : (
+              <KIND_ICONS.context size={17} />
+            )}
+          </span>
+          <span
+            style={{
+              minWidth: 0,
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap",
+            }}
+          >
+            {node.label}
+          </span>
+          {node.count !== undefined && node.count > 0 && (
+            <span
+              style={{
+                marginLeft: "auto",
+                paddingLeft: 8,
+                fontSize: "var(--fs-control)",
+                color: "var(--text-4)",
+                fontVariantNumeric: "tabular-nums",
+                flexShrink: 0,
+              }}
+            >
+              {node.count}
+            </span>
+          )}
+        </button>
+      )}
     </div>
   );
 
@@ -484,11 +566,14 @@ export function SidebarTreeList({ section }: { section: SidebarTreeSection }) {
             hasChildren={hasChildren}
             isExpanded={isExpanded}
             isActive={isActive}
+            isRenaming={section.renamingNodeId === node.id}
             dndEnabled={dndEnabled}
             dropZone={dropZone}
             contextMenuData={section.renderNodeContextMenu?.(node)}
             onToggleExpand={toggleTreeNode}
             onSelect={section.onSelectNode}
+            onCommitRename={section.onCommitRename}
+            onCancelRename={section.onCancelRename}
           />
           {isExpanded && renderNodes(node.children, depth + 1)}
         </div>

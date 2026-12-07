@@ -349,6 +349,7 @@ export function buildOutlinerNameColumn<TTask extends OutlinerTaskItem>(
                   autoFocus
                   aria-label="Inline rename task"
                   value={editingName}
+                  onFocus={(e) => e.currentTarget.select()}
                   onChange={(e) => setEditingName(e.target.value)}
                   onClick={(e) => e.stopPropagation()}
                   onKeyDown={(e) => {
