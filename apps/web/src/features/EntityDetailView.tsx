@@ -369,7 +369,7 @@ export function EntityDetailView({
           display: "grid",
           gridTemplateColumns:
             containerMode === "modal"
-              ? "minmax(0, 1.4fr) minmax(0, 1fr)"
+              ? "minmax(0, 1.6fr) minmax(0, 1fr)"
               : "1fr",
           gap: 20,
         }}
@@ -670,7 +670,7 @@ export function EntityDetailView({
   return (
     <Modal
       open
-      width={920}
+      width={1020}
       footer={null}
       onCancel={onClose}
       title={headerTitle}

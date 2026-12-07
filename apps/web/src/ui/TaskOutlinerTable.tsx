@@ -2,9 +2,11 @@ import {
   DndContext,
   type DragEndEvent,
   type DragMoveEvent,
+  type DragOverEvent,
   DragOverlay,
   type DragStartEvent,
   PointerSensor,
+  pointerWithin,
   useDraggable,
   useDroppable,
   useSensor,
@@ -20,7 +22,7 @@ import {
   useReactTable,
 } from "@tanstack/react-table";
 import { Dropdown, Input, Space, Tag, Tooltip, Typography } from "antd";
-import { Fragment, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { PriorityTag, StatusTag } from "./StatusTag";
 import { REALM_PALETTE, STATUS_COLOR_MAP, STATUS_LABELS } from "./theme";
 
@@ -183,6 +185,7 @@ function DragHandleButton({
         fontSize: 12,
         opacity: visible ? 0.85 : 0,
         flexShrink: 0,
+        touchAction: "none",
       }}
     >
       ⋮⋮
@@ -228,7 +231,7 @@ function OutlinerRow<TTask extends OutlinerTaskItem>({
       : dropZone === "after"
         ? `inset 0 -2px 0 0 ${REALM_PALETTE.accent}`
         : dropZone === "inside"
-          ? `inset 0 0 0 2px ${REALM_PALETTE.accent}`
+          ? `inset 3px 0 0 0 ${REALM_PALETTE.accent}, inset 0 0 0 1px ${REALM_PALETTE.accent}`
           : undefined;
 
   const cellPadding = compact ? "2px 6px" : "4px 10px";
@@ -244,7 +247,7 @@ function OutlinerRow<TTask extends OutlinerTaskItem>({
           borderBottom: `1px solid ${REALM_PALETTE.border}`,
           backgroundColor:
             dropZone === "inside"
-              ? "rgba(56, 139, 253, 0.12)"
+              ? "rgba(56, 139, 253, 0.16)"
               : isHovered
                 ? REALM_PALETTE.bgHover
                 : "transparent",
@@ -466,16 +469,18 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
                 }}
               />
 
-              <Typography.Text
-                code
-                style={{
-                  fontSize: 11,
-                  color: REALM_PALETTE.textSecondary,
-                  flexShrink: 0,
-                }}
-              >
-                {task.code}
-              </Typography.Text>
+              {!compact && (
+                <Typography.Text
+                  code
+                  style={{
+                    fontSize: 11,
+                    color: REALM_PALETTE.textSecondary,
+                    flexShrink: 0,
+                  }}
+                >
+                  {task.code}
+                </Typography.Text>
+              )}
 
               {isEditing ? (
                 <Input
@@ -508,6 +513,7 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
               ) : (
                 <button
                   type="button"
+                  title={`${task.code} · ${task.name}`}
                   onClick={() => onOpenDetail(task)}
                   style={{
                     border: "none",
@@ -909,6 +915,26 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
     }),
   );
 
+  useEffect(() => {
+    if (!activeTaskId) {
+      return;
+    }
+    const prevUserSelect = document.body.style.userSelect;
+    document.body.style.userSelect = "none";
+
+    const handlePointerMove = (e: PointerEvent) => {
+      pointerYRef.current = e.clientY;
+    };
+    window.addEventListener("pointermove", handlePointerMove, {
+      passive: true,
+    });
+
+    return () => {
+      document.body.style.userSelect = prevUserSelect;
+      window.removeEventListener("pointermove", handlePointerMove);
+    };
+  }, [activeTaskId]);
+
   const placementMap = useMemo(() => {
     const map = new Map<string, TaskPlacement<TTask>>();
     for (const group of groups) {
@@ -981,6 +1007,23 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
   };
 
   const handleDragMove = (event: DragMoveEvent) => {
+    if (!activeTaskId) {
+      return;
+    }
+    if (
+      "clientY" in event.activatorEvent &&
+      typeof event.activatorEvent.clientY === "number"
+    ) {
+      pointerYRef.current = event.activatorEvent.clientY + event.delta.y;
+    }
+    updateDropTarget(
+      event.over ? String(event.over.id) : undefined,
+      event.over?.rect,
+      activeTaskId,
+    );
+  };
+
+  const handleDragOver = (event: DragOverEvent) => {
     if (!activeTaskId) {
       return;
     }
@@ -1081,11 +1124,23 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
     );
   }
 
+  const dropHint = overGroupKey
+    ? `→ ${STATUS_LABELS[overGroupKey] ?? overGroupKey}`
+    : dropIndicator?.zone === "before"
+      ? "↑ 上方"
+      : dropIndicator?.zone === "after"
+        ? "↓ 下方"
+        : dropIndicator?.zone === "inside"
+          ? "↳ 设为子任务"
+          : null;
+
   return (
     <DndContext
       sensors={sensors}
+      collisionDetection={pointerWithin}
       onDragStart={handleDragStart}
       onDragMove={handleDragMove}
+      onDragOver={handleDragOver}
       onDragEnd={handleDragEnd}
       onDragCancel={() => {
         setActiveTaskId(null);
@@ -1148,20 +1203,33 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
           );
         })}
       </div>
-      <DragOverlay>
+      <DragOverlay dropAnimation={null}>
         {activeTask ? (
           <div
             style={{
-              padding: "4px 10px",
+              width: "max-content",
+              whiteSpace: "nowrap",
+              pointerEvents: "none",
+              padding: "5px 12px",
               borderRadius: 6,
               backgroundColor: REALM_PALETTE.bgElevated,
               border: `1px solid ${REALM_PALETTE.accent}`,
               color: REALM_PALETTE.textPrimary,
               fontSize: 12,
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 8,
               boxShadow: "0 4px 12px rgba(0, 0, 0, 0.45)",
             }}
           >
-            {activeTask.code} · {activeTask.name}
+            <span>
+              {activeTask.code} · {activeTask.name}
+            </span>
+            {dropHint && (
+              <Tag color="blue" style={{ margin: 0, fontSize: 11 }}>
+                {dropHint}
+              </Tag>
+            )}
           </div>
         ) : null}
       </DragOverlay>
