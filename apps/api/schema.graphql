@@ -821,6 +821,16 @@ type Query implements Node {
     pRelationshipTypes: [String]
     pRootId: UUID
   ): GetEntityNeighborhoodConnection
+  getEntityNeighborhoodList(
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Skip the first `n` values."""
+    offset: Int
+    pMaxHops: Int
+    pRelationshipTypes: [String]
+    pRootId: UUID
+  ): [GetEntityNeighborhoodRecord]
 
   """
   The root query type must be a `Node` to work well with Relay 1 mutations. This just resolves to `query`.
@@ -877,6 +887,23 @@ type Query implements Node {
     orderBy: [V1AssetOrderBy!] = [PRIMARY_KEY_ASC]
   ): V1AssetConnection
 
+  """Reads a set of `V1Asset`."""
+  v1AssetsList(
+    """
+    A condition to be used in determining which values should be returned by the collection.
+    """
+    condition: V1AssetCondition
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Skip the first `n` values."""
+    offset: Int
+
+    """The method to use when ordering `V1Asset`."""
+    orderBy: [V1AssetOrderBy!]
+  ): [V1Asset!]
+
   """Get a single `V1Context`."""
   v1Context(rowId: UUID!): V1Context
 
@@ -914,6 +941,23 @@ type Query implements Node {
     """The method to use when ordering `V1Context`."""
     orderBy: [V1ContextOrderBy!] = [PRIMARY_KEY_ASC]
   ): V1ContextConnection
+
+  """Reads a set of `V1Context`."""
+  v1ContextsList(
+    """
+    A condition to be used in determining which values should be returned by the collection.
+    """
+    condition: V1ContextCondition
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Skip the first `n` values."""
+    offset: Int
+
+    """The method to use when ordering `V1Context`."""
+    orderBy: [V1ContextOrderBy!]
+  ): [V1Context!]
 
   """Get a single `V1DistributionChannel`."""
   v1DistributionChannel(rowId: UUID!): V1DistributionChannel
@@ -955,6 +999,23 @@ type Query implements Node {
     orderBy: [V1DistributionChannelOrderBy!] = [PRIMARY_KEY_ASC]
   ): V1DistributionChannelConnection
 
+  """Reads a set of `V1DistributionChannel`."""
+  v1DistributionChannelsList(
+    """
+    A condition to be used in determining which values should be returned by the collection.
+    """
+    condition: V1DistributionChannelCondition
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Skip the first `n` values."""
+    offset: Int
+
+    """The method to use when ordering `V1DistributionChannel`."""
+    orderBy: [V1DistributionChannelOrderBy!]
+  ): [V1DistributionChannel!]
+
   """Reads and enables pagination through a set of `V1Entity`."""
   v1Entities(
     """Read all values in the set after (below) this cursor."""
@@ -983,6 +1044,23 @@ type Query implements Node {
     """The method to use when ordering `V1Entity`."""
     orderBy: [V1EntityOrderBy!] = [PRIMARY_KEY_ASC]
   ): V1EntityConnection
+
+  """Reads a set of `V1Entity`."""
+  v1EntitiesList(
+    """
+    A condition to be used in determining which values should be returned by the collection.
+    """
+    condition: V1EntityCondition
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Skip the first `n` values."""
+    offset: Int
+
+    """The method to use when ordering `V1Entity`."""
+    orderBy: [V1EntityOrderBy!]
+  ): [V1Entity!]
 
   """Get a single `V1Entity`."""
   v1Entity(rowId: UUID!): V1Entity
@@ -1033,6 +1111,23 @@ type Query implements Node {
     orderBy: [V1ParticipantOrderBy!] = [PRIMARY_KEY_ASC]
   ): V1ParticipantConnection
 
+  """Reads a set of `V1Participant`."""
+  v1ParticipantsList(
+    """
+    A condition to be used in determining which values should be returned by the collection.
+    """
+    condition: V1ParticipantCondition
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Skip the first `n` values."""
+    offset: Int
+
+    """The method to use when ordering `V1Participant`."""
+    orderBy: [V1ParticipantOrderBy!]
+  ): [V1Participant!]
+
   """Reads and enables pagination through a set of `V1ProvActivity`."""
   v1ProvActivities(
     """Read all values in the set after (below) this cursor."""
@@ -1061,6 +1156,23 @@ type Query implements Node {
     """The method to use when ordering `V1ProvActivity`."""
     orderBy: [V1ProvActivityOrderBy!] = [PRIMARY_KEY_ASC]
   ): V1ProvActivityConnection
+
+  """Reads a set of `V1ProvActivity`."""
+  v1ProvActivitiesList(
+    """
+    A condition to be used in determining which values should be returned by the collection.
+    """
+    condition: V1ProvActivityCondition
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Skip the first `n` values."""
+    offset: Int
+
+    """The method to use when ordering `V1ProvActivity`."""
+    orderBy: [V1ProvActivityOrderBy!]
+  ): [V1ProvActivity!]
 
   """Get a single `V1ProvActivity`."""
   v1ProvActivity(rowId: UUID!): V1ProvActivity
@@ -1113,6 +1225,23 @@ type Query implements Node {
     orderBy: [V1RelationshipOrderBy!] = [PRIMARY_KEY_ASC]
   ): V1RelationshipConnection
 
+  """Reads a set of `V1Relationship`."""
+  v1RelationshipsList(
+    """
+    A condition to be used in determining which values should be returned by the collection.
+    """
+    condition: V1RelationshipCondition
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Skip the first `n` values."""
+    offset: Int
+
+    """The method to use when ordering `V1Relationship`."""
+    orderBy: [V1RelationshipOrderBy!]
+  ): [V1Relationship!]
+
   """Get a single `V1SavedView`."""
   v1SavedView(rowId: UUID!): V1SavedView
 
@@ -1153,6 +1282,23 @@ type Query implements Node {
     orderBy: [V1SavedViewOrderBy!] = [PRIMARY_KEY_ASC]
   ): V1SavedViewConnection
 
+  """Reads a set of `V1SavedView`."""
+  v1SavedViewsList(
+    """
+    A condition to be used in determining which values should be returned by the collection.
+    """
+    condition: V1SavedViewCondition
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Skip the first `n` values."""
+    offset: Int
+
+    """The method to use when ordering `V1SavedView`."""
+    orderBy: [V1SavedViewOrderBy!]
+  ): [V1SavedView!]
+
   """Get a single `V1Task`."""
   v1Task(rowId: UUID!): V1Task
 
@@ -1190,6 +1336,23 @@ type Query implements Node {
     """The method to use when ordering `V1Task`."""
     orderBy: [V1TaskOrderBy!] = [PRIMARY_KEY_ASC]
   ): V1TaskConnection
+
+  """Reads a set of `V1Task`."""
+  v1TasksList(
+    """
+    A condition to be used in determining which values should be returned by the collection.
+    """
+    condition: V1TaskCondition
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Skip the first `n` values."""
+    offset: Int
+
+    """The method to use when ordering `V1Task`."""
+    orderBy: [V1TaskOrderBy!]
+  ): [V1Task!]
 }
 
 """All input for the `transitionEntityStatus` mutation."""
@@ -1818,6 +1981,23 @@ type V1Context implements Node {
     orderBy: [V1AssetOrderBy!] = [PRIMARY_KEY_ASC]
   ): V1AssetConnection!
 
+  """Reads and enables pagination through a set of `V1Asset`."""
+  v1AssetsByContextIdList(
+    """
+    A condition to be used in determining which values should be returned by the collection.
+    """
+    condition: V1AssetCondition
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Skip the first `n` values."""
+    offset: Int
+
+    """The method to use when ordering `V1Asset`."""
+    orderBy: [V1AssetOrderBy!]
+  ): [V1Asset!]!
+
   """Reads and enables pagination through a set of `V1Context`."""
   v1ContextsByParentContextId(
     """Read all values in the set after (below) this cursor."""
@@ -1847,6 +2027,23 @@ type V1Context implements Node {
     orderBy: [V1ContextOrderBy!] = [PRIMARY_KEY_ASC]
   ): V1ContextConnection!
 
+  """Reads and enables pagination through a set of `V1Context`."""
+  v1ContextsByParentContextIdList(
+    """
+    A condition to be used in determining which values should be returned by the collection.
+    """
+    condition: V1ContextCondition
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Skip the first `n` values."""
+    offset: Int
+
+    """The method to use when ordering `V1Context`."""
+    orderBy: [V1ContextOrderBy!]
+  ): [V1Context!]!
+
   """Reads and enables pagination through a set of `V1Task`."""
   v1TasksByContextId(
     """Read all values in the set after (below) this cursor."""
@@ -1875,6 +2072,23 @@ type V1Context implements Node {
     """The method to use when ordering `V1Task`."""
     orderBy: [V1TaskOrderBy!] = [PRIMARY_KEY_ASC]
   ): V1TaskConnection!
+
+  """Reads and enables pagination through a set of `V1Task`."""
+  v1TasksByContextIdList(
+    """
+    A condition to be used in determining which values should be returned by the collection.
+    """
+    condition: V1TaskCondition
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Skip the first `n` values."""
+    offset: Int
+
+    """The method to use when ordering `V1Task`."""
+    orderBy: [V1TaskOrderBy!]
+  ): [V1Task!]!
 }
 
 """
@@ -2183,6 +2397,23 @@ type V1Entity implements Node {
     orderBy: [V1ProvActivityOrderBy!] = [PRIMARY_KEY_ASC]
   ): V1ProvActivityConnection!
 
+  """Reads and enables pagination through a set of `V1ProvActivity`."""
+  v1ProvActivitiesByEntityIdList(
+    """
+    A condition to be used in determining which values should be returned by the collection.
+    """
+    condition: V1ProvActivityCondition
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Skip the first `n` values."""
+    offset: Int
+
+    """The method to use when ordering `V1ProvActivity`."""
+    orderBy: [V1ProvActivityOrderBy!]
+  ): [V1ProvActivity!]!
+
   """Reads and enables pagination through a set of `V1Relationship`."""
   v1RelationshipsBySourceId(
     """Read all values in the set after (below) this cursor."""
@@ -2213,6 +2444,23 @@ type V1Entity implements Node {
   ): V1RelationshipConnection!
 
   """Reads and enables pagination through a set of `V1Relationship`."""
+  v1RelationshipsBySourceIdList(
+    """
+    A condition to be used in determining which values should be returned by the collection.
+    """
+    condition: V1RelationshipCondition
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Skip the first `n` values."""
+    offset: Int
+
+    """The method to use when ordering `V1Relationship`."""
+    orderBy: [V1RelationshipOrderBy!]
+  ): [V1Relationship!]!
+
+  """Reads and enables pagination through a set of `V1Relationship`."""
   v1RelationshipsByTargetId(
     """Read all values in the set after (below) this cursor."""
     after: Cursor
@@ -2240,6 +2488,23 @@ type V1Entity implements Node {
     """The method to use when ordering `V1Relationship`."""
     orderBy: [V1RelationshipOrderBy!] = [PRIMARY_KEY_ASC]
   ): V1RelationshipConnection!
+
+  """Reads and enables pagination through a set of `V1Relationship`."""
+  v1RelationshipsByTargetIdList(
+    """
+    A condition to be used in determining which values should be returned by the collection.
+    """
+    condition: V1RelationshipCondition
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Skip the first `n` values."""
+    offset: Int
+
+    """The method to use when ordering `V1Relationship`."""
+    orderBy: [V1RelationshipOrderBy!]
+  ): [V1Relationship!]!
 }
 
 """
@@ -2414,6 +2679,23 @@ type V1Participant implements Node {
     orderBy: [V1DistributionChannelOrderBy!] = [PRIMARY_KEY_ASC]
   ): V1DistributionChannelConnection!
 
+  """Reads and enables pagination through a set of `V1DistributionChannel`."""
+  v1DistributionChannelsByOwnerIdList(
+    """
+    A condition to be used in determining which values should be returned by the collection.
+    """
+    condition: V1DistributionChannelCondition
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Skip the first `n` values."""
+    offset: Int
+
+    """The method to use when ordering `V1DistributionChannel`."""
+    orderBy: [V1DistributionChannelOrderBy!]
+  ): [V1DistributionChannel!]!
+
   """Reads and enables pagination through a set of `V1ProvActivity`."""
   v1ProvActivitiesByActorId(
     """Read all values in the set after (below) this cursor."""
@@ -2443,6 +2725,23 @@ type V1Participant implements Node {
     orderBy: [V1ProvActivityOrderBy!] = [PRIMARY_KEY_ASC]
   ): V1ProvActivityConnection!
 
+  """Reads and enables pagination through a set of `V1ProvActivity`."""
+  v1ProvActivitiesByActorIdList(
+    """
+    A condition to be used in determining which values should be returned by the collection.
+    """
+    condition: V1ProvActivityCondition
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Skip the first `n` values."""
+    offset: Int
+
+    """The method to use when ordering `V1ProvActivity`."""
+    orderBy: [V1ProvActivityOrderBy!]
+  ): [V1ProvActivity!]!
+
   """Reads and enables pagination through a set of `V1Task`."""
   v1TasksByAssigneeId(
     """Read all values in the set after (below) this cursor."""
@@ -2471,6 +2770,23 @@ type V1Participant implements Node {
     """The method to use when ordering `V1Task`."""
     orderBy: [V1TaskOrderBy!] = [PRIMARY_KEY_ASC]
   ): V1TaskConnection!
+
+  """Reads and enables pagination through a set of `V1Task`."""
+  v1TasksByAssigneeIdList(
+    """
+    A condition to be used in determining which values should be returned by the collection.
+    """
+    condition: V1TaskCondition
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Skip the first `n` values."""
+    offset: Int
+
+    """The method to use when ordering `V1Task`."""
+    orderBy: [V1TaskOrderBy!]
+  ): [V1Task!]!
 }
 
 """

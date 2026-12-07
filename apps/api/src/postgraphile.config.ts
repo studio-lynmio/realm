@@ -80,6 +80,9 @@ export function buildPostGraphilePreset(
     extends: [PostGraphileAmberPreset, PgSimplifyInflectionPreset],
     plugins: isProd ? [DisableIntrospectionPlugin] : [],
     pgServices: [makePgService(pgServiceOptions)],
+    schema: {
+      defaultBehavior: "+list",
+    },
     grafserv: {
       graphqlPath: "/graphql",
       graphqlOverGET: false,

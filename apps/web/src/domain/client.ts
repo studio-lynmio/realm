@@ -864,7 +864,7 @@ interface GraphqlResponse<TData> {
 }
 
 const ENTITY_BASE_FIELDS = `
-  id
+  id: rowId
   entityKind
   code
   name
@@ -1284,7 +1284,7 @@ export class GraphqlRealmClient implements RealmDataClient {
     }>(
       `mutation TransitionStatus($input: TransitionEntityStatusInput!) {
         transitionEntityStatus(input: $input) {
-          v1Entity { id status updatedAt }
+          v1Entity { id: rowId status updatedAt }
         }
       }`,
       {
@@ -1307,7 +1307,7 @@ export class GraphqlRealmClient implements RealmDataClient {
     const data = await this.execute<{ v1RelationshipsList: Relationship[] }>(
       `query ListRelationships {
         v1RelationshipsList {
-          id sourceId targetId relationshipType metadata createdBy createdAt
+          id: rowId sourceId targetId relationshipType metadata createdBy createdAt
         }
       }`,
       {},
@@ -1328,7 +1328,7 @@ export class GraphqlRealmClient implements RealmDataClient {
       `mutation LinkEntities($input: LinkEntitiesInput!) {
         linkEntities(input: $input) {
           v1Relationship {
-            id sourceId targetId relationshipType metadata createdBy createdAt
+            id: rowId sourceId targetId relationshipType metadata createdBy createdAt
           }
         }
       }`,
@@ -1436,7 +1436,7 @@ export class GraphqlRealmClient implements RealmDataClient {
     const data = await this.execute<{ v1ProvActivitiesList: ProvActivity[] }>(
       `query ListProv($entityId: UUID!) {
         v1ProvActivitiesList(condition: { entityId: $entityId }) {
-          id activityType entityId actorId actorSub usedEntityIds generatedEntityIds payload startedAt endedAt
+          id: rowId activityType entityId actorId actorSub usedEntityIds generatedEntityIds payload startedAt endedAt
         }
       }`,
       { entityId },
@@ -1493,7 +1493,7 @@ export class GraphqlRealmClient implements RealmDataClient {
     const data = await this.execute<{ v1SavedViewsList: SavedView[] }>(
       `query ListSavedViews {
         v1SavedViewsList {
-          id name targetKind ownerSub isShared viewState createdAt updatedAt
+          id: rowId name targetKind ownerSub isShared viewState createdAt updatedAt
         }
       }`,
       {},
@@ -1512,7 +1512,7 @@ export class GraphqlRealmClient implements RealmDataClient {
       `mutation UpsertSavedView($input: UpsertSavedViewInput!) {
         upsertSavedView(input: $input) {
           v1SavedView {
-            id name targetKind ownerSub isShared viewState createdAt updatedAt
+            id: rowId name targetKind ownerSub isShared viewState createdAt updatedAt
           }
         }
       }`,
