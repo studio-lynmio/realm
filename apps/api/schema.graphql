@@ -552,6 +552,39 @@ type LinkEntitiesPayload {
   ): V1RelationshipEdge
 }
 
+"""All input for the `moveTask` mutation."""
+input MoveTaskInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  pNewParentTaskId: UUID
+  pSortOrder: Float
+  pTaskId: UUID
+}
+
+"""The output of our `moveTask` mutation."""
+type MoveTaskPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+  result: V1Task
+
+  """An edge for our `V1Task`. May be used by Relay 1."""
+  v1TaskEdge(
+    """The method to use when ordering `V1Task`."""
+    orderBy: [V1TaskOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): V1TaskEdge
+}
+
 """
 The root mutation type which contains root level fields which mutate data.
 """
@@ -676,6 +709,12 @@ type Mutation {
     """
     input: LinkEntitiesInput!
   ): LinkEntitiesPayload
+  moveTask(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: MoveTaskInput!
+  ): MoveTaskPayload
   transitionEntityStatus(
     """
     The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
@@ -3287,6 +3326,7 @@ type V1Task implements Node {
   name: String
   priority: String
   rowId: UUID!
+  sortOrder: Float
   startAt: Datetime
   status: String
   taskType: String
@@ -3341,6 +3381,9 @@ input V1TaskCondition {
 
   """Checks for equality with the object’s `rowId` field."""
   rowId: UUID
+
+  """Checks for equality with the object’s `sortOrder` field."""
+  sortOrder: Float
 
   """Checks for equality with the object’s `startAt` field."""
   startAt: Datetime
@@ -3416,6 +3459,8 @@ enum V1TaskOrderBy {
   PRIORITY_DESC
   ROW_ID_ASC
   ROW_ID_DESC
+  SORT_ORDER_ASC
+  SORT_ORDER_DESC
   START_AT_ASC
   START_AT_DESC
   STATUS_ASC

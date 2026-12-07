@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(14);
+SELECT plan(18);
 
 -- Create asset & task as studio_artist
 SET LOCAL ROLE studio_artist;
@@ -156,6 +156,44 @@ SELECT throws_ok(
   'P0002',
   NULL,
   'api.create_task throws P0002 when p_parent_task_id does not exist'
+);
+
+-- 15-18: api.move_task re-parents, updates sort_order, blocks cycles (22023), and blocks unauthorized artist (42501)
+SELECT throws_ok(
+  $$SELECT api.move_task(
+    (SELECT id FROM api.v1_tasks WHERE code = 'TSK-SM1'),
+    (SELECT id FROM api.v1_tasks WHERE code = 'TSK-SUB1'),
+    500
+  )$$,
+  '22023',
+  NULL,
+  'api.move_task rejects moving parent task under its descendant'
+);
+
+SELECT is(
+  (SELECT (api.move_task(
+    (SELECT id FROM api.v1_tasks WHERE code = 'TSK-SUB1'),
+    NULL,
+    250.5
+  )).sort_order),
+  250.5::double precision,
+  'api.move_task promotes subtask to top-level and updates sort_order'
+);
+
+SELECT is(
+  (SELECT count(*)::int FROM api.v1_relationships r
+   JOIN api.v1_tasks child ON child.id = r.source_id
+   WHERE child.code = 'TSK-SUB1' AND r.relationship_type = 'PART_OF'),
+  0,
+  'api.move_task removes old PART_OF edge when p_new_parent_task_id is NULL'
+);
+
+SELECT set_config('jwt.claims.sub', 'artist-other', true);
+SELECT throws_ok(
+  $$SELECT api.move_task((SELECT id FROM api.v1_tasks WHERE code = 'TSK-SM1'), NULL, 100)$$,
+  '42501',
+  NULL,
+  'api.move_task rejects unauthorized artist'
 );
 
 RESET ROLE;

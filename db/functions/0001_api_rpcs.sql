@@ -954,6 +954,157 @@ AS $$
 $$;
 
 -- ---------------------------------------------------------------------------
+-- 10b. api.move_task
+-- ---------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION api.move_task(
+  p_task_id uuid,
+  p_new_parent_task_id uuid DEFAULT NULL,
+  p_sort_order double precision DEFAULT NULL
+)
+RETURNS api.v1_tasks
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = api, omc_core, public, pg_temp
+AS $$
+DECLARE
+  v_role text := omc_core.current_caller_role();
+  v_sub text := omc_core.current_caller_sub();
+  v_actor_sub text := COALESCE(v_sub, v_role);
+  v_actor_id uuid;
+  v_created_by text;
+  v_assignee_id uuid;
+  v_allowed boolean := false;
+  v_is_cycle boolean := false;
+  v_row api.v1_tasks;
+BEGIN
+  IF NOT pg_has_role(v_role, 'studio_artist', 'MEMBER') THEN
+    RAISE EXCEPTION 'Permission denied: studio_artist or higher required to move task'
+      USING ERRCODE = '42501';
+  END IF;
+
+  SELECT e.created_by, t.assignee_id
+    INTO v_created_by, v_assignee_id
+  FROM omc_core.entities e
+  JOIN omc_core.tasks t ON t.entity_id = e.id
+  WHERE e.id = p_task_id AND e.entity_kind = 'task' AND e.deleted_at IS NULL;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Task % not found', p_task_id USING ERRCODE = 'P0002';
+  END IF;
+
+  SELECT p.entity_id INTO v_actor_id
+  FROM omc_core.participants p
+  WHERE p.oidc_sub = v_sub
+  LIMIT 1;
+
+  IF pg_has_role(v_role, 'studio_director', 'MEMBER') THEN
+    v_allowed := true;
+  ELSIF v_sub IS NOT NULL AND (
+    v_created_by = v_sub
+    OR (v_actor_id IS NOT NULL AND v_assignee_id = v_actor_id)
+    OR EXISTS (
+      SELECT 1
+      FROM omc_core.relationships r
+      JOIN omc_core.participants p ON p.entity_id = r.target_id
+      WHERE r.source_id = p_task_id
+        AND r.relationship_type = 'ASSIGNED_TO'
+        AND p.oidc_sub = v_sub
+    )
+  ) THEN
+    v_allowed := true;
+  END IF;
+
+  IF NOT v_allowed THEN
+    RAISE EXCEPTION 'Permission denied: caller cannot move task %', p_task_id
+      USING ERRCODE = '42501';
+  END IF;
+
+  IF p_new_parent_task_id IS NOT NULL THEN
+    IF p_new_parent_task_id = p_task_id THEN
+      RAISE EXCEPTION 'Cannot move task % under itself', p_task_id
+        USING ERRCODE = '22023';
+    END IF;
+
+    PERFORM 1
+    FROM omc_core.entities e
+    WHERE e.id = p_new_parent_task_id
+      AND e.entity_kind = 'task'
+      AND e.deleted_at IS NULL;
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'Target parent task % not found', p_new_parent_task_id
+        USING ERRCODE = 'P0002';
+    END IF;
+
+    WITH RECURSIVE descendants AS (
+      SELECT r.source_id AS id, ARRAY[p_task_id, r.source_id] AS path
+      FROM omc_core.relationships r
+      WHERE r.target_id = p_task_id
+        AND r.relationship_type = 'PART_OF'
+
+      UNION ALL
+
+      SELECT r.source_id AS id, d.path || r.source_id
+      FROM descendants d
+      JOIN omc_core.relationships r
+        ON r.target_id = d.id
+       AND r.relationship_type = 'PART_OF'
+      WHERE NOT (r.source_id = ANY(d.path))
+    )
+    SELECT EXISTS (
+      SELECT 1 FROM descendants WHERE id = p_new_parent_task_id
+    ) INTO v_is_cycle;
+
+    IF v_is_cycle THEN
+      RAISE EXCEPTION 'Cycle detected: cannot move task % under its descendant %', p_task_id, p_new_parent_task_id
+        USING ERRCODE = '22023';
+    END IF;
+  END IF;
+
+  IF p_sort_order IS NOT NULL THEN
+    UPDATE omc_core.tasks
+    SET sort_order = p_sort_order
+    WHERE entity_id = p_task_id;
+  END IF;
+
+  DELETE FROM omc_core.relationships
+  WHERE source_id = p_task_id
+    AND relationship_type = 'PART_OF';
+
+  IF p_new_parent_task_id IS NOT NULL THEN
+    INSERT INTO omc_core.relationships (
+      source_id, target_id, relationship_type, metadata, created_by
+    )
+    VALUES (
+      p_task_id, p_new_parent_task_id, 'PART_OF', '{}'::jsonb, v_actor_sub
+    );
+  END IF;
+
+  INSERT INTO omc_core.prov_activities (
+    activity_type, entity_id, actor_id, actor_sub, used_entity_ids, payload
+  )
+  VALUES (
+    'update',
+    p_task_id,
+    v_actor_id,
+    v_actor_sub,
+    CASE
+      WHEN p_new_parent_task_id IS NOT NULL THEN ARRAY[p_task_id, p_new_parent_task_id]
+      ELSE ARRAY[p_task_id]
+    END,
+    jsonb_build_object(
+      'entity_kind', 'task',
+      'action', 'move_task',
+      'new_parent_task_id', p_new_parent_task_id,
+      'sort_order', p_sort_order
+    )
+  );
+
+  SELECT * INTO v_row FROM api.v1_tasks WHERE id = p_task_id;
+  RETURN v_row;
+END;
+$$;
+
+-- ---------------------------------------------------------------------------
 -- Function Execute Grants
 -- ---------------------------------------------------------------------------
 REVOKE ALL ON FUNCTION api.create_asset(text, text, text, text, text, text, uuid, jsonb) FROM PUBLIC;
@@ -966,6 +1117,7 @@ REVOKE ALL ON FUNCTION api.transition_entity_status(uuid, text, text) FROM PUBLI
 REVOKE ALL ON FUNCTION api.link_entities(uuid, uuid, text, jsonb) FROM PUBLIC;
 REVOKE ALL ON FUNCTION api.unlink_entities(uuid) FROM PUBLIC;
 REVOKE ALL ON FUNCTION api.get_entity_neighborhood(uuid, int, text[]) FROM PUBLIC;
+REVOKE ALL ON FUNCTION api.move_task(uuid, uuid, double precision) FROM PUBLIC;
 
 GRANT EXECUTE ON FUNCTION api.create_asset(text, text, text, text, text, text, uuid, jsonb)
   TO studio_artist, studio_director, studio_admin;
@@ -987,3 +1139,5 @@ GRANT EXECUTE ON FUNCTION api.unlink_entities(uuid)
   TO studio_artist, studio_director, studio_admin;
 GRANT EXECUTE ON FUNCTION api.get_entity_neighborhood(uuid, int, text[])
   TO studio_anon, studio_artist, studio_director, studio_admin;
+GRANT EXECUTE ON FUNCTION api.move_task(uuid, uuid, double precision)
+  TO studio_artist, studio_director, studio_admin;
