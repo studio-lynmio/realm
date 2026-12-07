@@ -190,9 +190,9 @@ function SidebarTreeRow({
         overflow: "hidden",
         padding: "6px 8px",
         paddingLeft: 8 + depth * 14,
-        minHeight: 32,
+        minHeight: 34,
         gap: 6,
-        fontSize: "var(--fs-control)",
+        fontSize: "var(--fs-body)",
         opacity: isDragging ? 0.4 : 1,
         ...dropStyle,
       }}
@@ -221,7 +221,7 @@ function SidebarTreeRow({
             transition: "transform 0.12s ease",
           }}
         >
-          <IconCaretRight size={11} />
+          <IconCaretRight size={12} />
         </button>
       ) : (
         <span
@@ -258,9 +258,9 @@ function SidebarTreeRow({
           }}
         >
           {node.status ? (
-            <StatusGlyph status={node.status} size={15} />
+            <StatusGlyph status={node.status} size={16} />
           ) : (
-            <KIND_ICONS.context size={16} />
+            <KIND_ICONS.context size={17} />
           )}
         </span>
         <span
@@ -278,7 +278,7 @@ function SidebarTreeRow({
             style={{
               marginLeft: "auto",
               paddingLeft: 8,
-              fontSize: "var(--fs-pill)",
+              fontSize: "var(--fs-control)",
               color: "var(--text-4)",
               fontVariantNumeric: "tabular-nums",
               flexShrink: 0,

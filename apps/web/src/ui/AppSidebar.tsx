@@ -338,11 +338,11 @@ export function AppSidebar({
         </div>
       </div>
 
-      {/* Sidebar 2: 228px collapsible perspective panel */}
+      {/* Sidebar 2: 240px collapsible perspective panel */}
       {!collapsed && currentDomain && (
         <div
           style={{
-            width: 228,
+            width: 240,
             flexShrink: 0,
             height: "100%",
             display: "flex",
@@ -362,7 +362,7 @@ export function AppSidebar({
           >
             <span
               style={{
-                fontSize: "var(--fs-section)",
+                fontSize: 16,
                 fontWeight: 600,
                 color: "var(--text-1)",
                 whiteSpace: "nowrap",
@@ -448,7 +448,7 @@ export function AppSidebar({
               <div
                 style={{
                   padding: "2px 6px 6px 8px",
-                  fontSize: "var(--fs-pill)",
+                  fontSize: "var(--fs-control)",
                   fontWeight: 500,
                   color: "var(--text-4)",
                   display: "flex",
@@ -467,7 +467,7 @@ export function AppSidebar({
                       padding: "1px 4px",
                       marginLeft: -4,
                       borderRadius: 4,
-                      fontSize: "var(--fs-pill)",
+                      fontSize: "var(--fs-control)",
                       fontWeight: treeSection.titleActive ? 600 : 500,
                       color: treeSection.titleActive
                         ? "var(--accent-yellow)"
