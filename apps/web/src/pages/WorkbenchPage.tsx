@@ -229,6 +229,17 @@ export function WorkbenchPage({
   const [showArchived, setShowArchived] = useState<boolean>(
     initialUrlState.showArchived,
   );
+  const [dimUnavailable, setDimUnavailable] = useState<boolean>(() => {
+    if (typeof window === "undefined") {
+      return true;
+    }
+    try {
+      const saved = window.localStorage.getItem("realm.dimUnavailable");
+      return saved === null ? true : saved === "true";
+    } catch {
+      return true;
+    }
+  });
   const [subtasksDisplayMode, setSubtasksDisplayMode] =
     useState<SubtasksDisplayMode>("expanded");
   const [composerFields, setComposerFields] = useState<QuickTaskFieldKey[]>(
@@ -1205,6 +1216,21 @@ export function WorkbenchPage({
           onToggleShowClosed={() => setShowClosed((prev) => !prev)}
           showArchived={showArchived}
           onToggleShowArchived={() => setShowArchived((prev) => !prev)}
+          dimUnavailable={dimUnavailable}
+          onToggleDimUnavailable={() => {
+            setDimUnavailable((prev) => {
+              const next = !prev;
+              try {
+                window.localStorage.setItem(
+                  "realm.dimUnavailable",
+                  String(next),
+                );
+              } catch {
+                // ignore storage quota errors
+              }
+              return next;
+            });
+          }}
           newLabel={
             activeKind === "task"
               ? "Add Task"
@@ -1314,6 +1340,7 @@ export function WorkbenchPage({
               showGroupHeaders={groupBy !== "none"}
               groupByMode={groupBy}
               subtasksDisplayMode={subtasksDisplayMode}
+              dimUnavailable={dimUnavailable}
               rootTaskId={focusedTaskId}
               getAllowedNextStatuses={(task) =>
                 getAllowedNextStatuses({

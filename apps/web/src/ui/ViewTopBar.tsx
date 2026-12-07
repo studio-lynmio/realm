@@ -37,6 +37,8 @@ export interface ViewTopBarProps {
   onToggleShowClosed: () => void;
   showArchived: boolean;
   onToggleShowArchived: () => void;
+  dimUnavailable?: boolean;
+  onToggleDimUnavailable?: () => void;
   newLabel?: string;
   onClickNew: () => void;
 }
@@ -72,6 +74,8 @@ export function ViewTopBar({
   onToggleShowClosed,
   showArchived,
   onToggleShowArchived,
+  dimUnavailable = true,
+  onToggleDimUnavailable,
   newLabel = "New",
   onClickNew,
 }: ViewTopBarProps) {
@@ -218,10 +222,29 @@ export function ViewTopBar({
                       </span>
                     ),
                   },
+                  {
+                    key: "toggle-dim-unavailable",
+                    label: (
+                      <span
+                        style={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          justifyContent: "space-between",
+                          gap: 16,
+                          width: "100%",
+                        }}
+                      >
+                        <span>Dim Unavailable</span>
+                        {dimUnavailable && <IconCheck size={12} />}
+                      </span>
+                    ),
+                  },
                 ],
                 onClick: ({ key }) => {
                   if (key === "toggle-archived") {
                     onToggleShowArchived();
+                  } else if (key === "toggle-dim-unavailable") {
+                    onToggleDimUnavailable?.();
                   } else {
                     onChangeVisibility(key);
                   }

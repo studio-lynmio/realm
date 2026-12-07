@@ -159,6 +159,7 @@ export interface TaskOutlinerTableProps<
     sortOrder: number,
   ) => Promise<void> | void;
   subtasksDisplayMode?: "expanded" | "collapsed";
+  dimUnavailable?: boolean;
 }
 
 type DropZone = "before" | "inside" | "after";
@@ -679,6 +680,7 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
   onUpdateSchedule,
   onMoveTask,
   subtasksDisplayMode = "expanded",
+  dimUnavailable = true,
 }: {
   nodes: readonly OutlinerTreeNode<TTask>[];
   compact: boolean;
@@ -730,6 +732,7 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
       ) => Promise<void> | void)
     | undefined;
   subtasksDisplayMode?: "expanded" | "collapsed";
+  dimUnavailable?: boolean;
 }) {
   const { modal } = AntdApp.useApp();
   const [expanded, setExpanded] = useState<ExpandedState>(
@@ -1206,7 +1209,7 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
                           border: "none",
                           background: "transparent",
                           color:
-                            isUnavailable || isClosed
+                            (dimUnavailable && isUnavailable) || isClosed
                               ? "var(--text-5)"
                               : "var(--text-2)",
                           textDecoration: isClosed ? "line-through" : undefined,
@@ -1553,6 +1556,7 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
       getStatusStage,
       getTaskAvailability,
       getTaskDependencies,
+      dimUnavailable,
       onOpenDetail,
       onFocusTask,
       onCopyLink,
@@ -1716,6 +1720,7 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
   onUpdateSchedule,
   onMoveTask,
   subtasksDisplayMode = "expanded",
+  dimUnavailable = true,
 }: TaskOutlinerTableProps<TTask>) {
   const [collapsedGroups, setCollapsedGroups] = useState<
     Record<string, boolean>
@@ -2094,6 +2099,7 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
                     nodes={group.nodes}
                     compact={compact}
                     subtasksDisplayMode={subtasksDisplayMode}
+                    dimUnavailable={dimUnavailable}
                     dndEnabled={Boolean(onMoveTask)}
                     dropIndicator={dropIndicator}
                     getAllowedNextStatuses={getAllowedNextStatuses}

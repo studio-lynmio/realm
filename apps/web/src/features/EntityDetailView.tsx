@@ -2454,7 +2454,7 @@ export function EntityDetailView({
                       {entity.entityKind === "task" && (
                         <button
                           type="button"
-                          className={`realm-view-tab${relationsTab === "dependencies" ? " realm-view-tab--active" : ""}`}
+                          className={`realm-view-tab realm-view-tab--neutral${relationsTab === "dependencies" ? " realm-view-tab--active" : ""}`}
                           style={{ height: 30, fontSize: "var(--fs-control)" }}
                           onClick={() => {
                             setRelationsCollapsed(false);
@@ -2466,7 +2466,7 @@ export function EntityDetailView({
                       )}
                       <button
                         type="button"
-                        className={`realm-view-tab${relationsTab === "related" ? " realm-view-tab--active" : ""}`}
+                        className={`realm-view-tab realm-view-tab--neutral${relationsTab === "related" ? " realm-view-tab--active" : ""}`}
                         style={{ height: 30, fontSize: "var(--fs-control)" }}
                         onClick={() => {
                           setRelationsCollapsed(false);
