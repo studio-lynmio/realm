@@ -60,8 +60,8 @@ describe("Realm Workbench ClickUp-style Outliner + Detail View", () => {
     expect(await screen.findByTestId("svar-kanban-view")).toBeInTheDocument();
 
     // Open Create modal
-    fireEvent.click(screen.getByRole("button", { name: /新\s*建/ }));
-    expect(await screen.findByText("新建 Task")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "New" }));
+    expect(await screen.findByText("New Task")).toBeInTheDocument();
   });
 
   it("restores initial kind, view, focus, and detail modal from URL search params", async () => {
@@ -102,7 +102,7 @@ describe("Realm Workbench ClickUp-style Outliner + Detail View", () => {
     await waitFor(() => {
       expect(screen.getByText("All Tasks")).toBeInTheDocument();
     });
-    expect(await screen.findByLabelText("实体名称")).toHaveValue(
+    expect(await screen.findByLabelText("Entity name")).toHaveValue(
       firstTask.name,
     );
   });
@@ -145,7 +145,7 @@ describe("Realm Workbench ClickUp-style Outliner + Detail View", () => {
       </QueryClientProvider>,
     );
 
-    expect(await screen.findByLabelText("实体名称")).toHaveValue(
+    expect(await screen.findByLabelText("Entity name")).toHaveValue(
       firstAsset.name,
     );
     expect(screen.getByTestId("entity-activity-rail")).toBeInTheDocument();
@@ -155,7 +155,7 @@ describe("Realm Workbench ClickUp-style Outliner + Detail View", () => {
     fireEvent.click(screen.getByText("Modal ⇄ Drawer"));
     expect(await screen.findByText("Drawer ⇄ Modal")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByLabelText("变更状态"));
+    fireEvent.click(screen.getByLabelText("Change status"));
     const menuItems = await screen.findAllByRole("menuitem");
     const firstTransitionItem = menuItems[0];
     expect(firstTransitionItem).toBeDefined();
@@ -215,6 +215,7 @@ describe("Realm Workbench ClickUp-style Outliner + Detail View", () => {
     expect(screen.getByText("Zoom into task")).toBeInTheDocument();
     expect(screen.getByText("Open to the side (Drawer)")).toBeInTheDocument();
     expect(screen.getByText("Archive")).toBeInTheDocument();
+    expect(screen.getByText("Delete")).toBeInTheDocument();
 
     fireEvent.click(screen.getByText("Copy Markdown link"));
     expect(writeText).toHaveBeenCalledWith(
@@ -225,7 +226,7 @@ describe("Realm Workbench ClickUp-style Outliner + Detail View", () => {
     fireEvent.click(await screen.findByText("Open to the side (Drawer)"));
 
     expect(await screen.findByText("Drawer ⇄ Modal")).toBeInTheDocument();
-    expect(await screen.findByLabelText("实体名称")).toHaveValue(
+    expect(await screen.findByLabelText("Entity name")).toHaveValue(
       firstTask.name,
     );
   });

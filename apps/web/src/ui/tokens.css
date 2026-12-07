@@ -27,6 +27,40 @@
   --font-mono:
     "JetBrains Mono", "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo,
     Monaco, Consolas, monospace;
+
+  /* Sharp Radii (aligned with lynmio-www) */
+  --radius-badge: 4px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+}
+
+.realm-cell-trigger {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  padding: 3px 6px;
+  border-radius: var(--radius-sm);
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  transition: background-color 0.12s ease;
+}
+
+.realm-cell-trigger:hover {
+  background-color: rgba(255, 255, 255, 0.05);
+}
+
+.ant-dropdown .ant-dropdown-menu {
+  border-radius: var(--radius-md);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  padding: 4px;
+}
+
+.ant-dropdown .ant-dropdown-menu .ant-dropdown-menu-item,
+.ant-dropdown .ant-dropdown-menu .ant-dropdown-menu-submenu-title {
+  border-radius: var(--radius-sm);
+  padding: 5px 10px;
 }
 
 html,

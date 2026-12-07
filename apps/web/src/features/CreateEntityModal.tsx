@@ -29,9 +29,9 @@ export interface CreateEntityModalProps {
 }
 
 const KIND_TITLE: Record<CoreKind, string> = {
-  asset: "新建 Asset",
-  task: "新建 Task",
-  context: "新建 Context",
+  asset: "New Asset",
+  task: "New Task",
+  context: "New Context",
 };
 
 function getSubtypeOptions(kind: CoreKind): readonly string[] {
@@ -128,15 +128,15 @@ export function CreateEntityModal({
 
   const modalTitle =
     kind === "task" && parentTask
-      ? `新建子任务 (${parentTask.code})`
+      ? `New Subtask (${parentTask.code})`
       : KIND_TITLE[kind];
 
   return (
     <Modal
       open={open}
       title={modalTitle}
-      okText="创建"
-      cancelText="取消"
+      okText="Create"
+      cancelText="Cancel"
       confirmLoading={submitting}
       onCancel={onCancel}
       onOk={() => void handleOk()}
@@ -145,7 +145,7 @@ export function CreateEntityModal({
       {kind === "task" && parentTask && (
         <div style={{ marginBottom: 12 }}>
           <Tag color="blue">
-            父任务：{parentTask.code} · {parentTask.name}
+            Parent: {parentTask.code} · {parentTask.name}
           </Tag>
         </div>
       )}
@@ -161,21 +161,26 @@ export function CreateEntityModal({
         <Form.Item
           name="code"
           label="Code"
-          rules={[{ required: true, message: "请输入唯一 Code（如 CHR-NEW）" }]}
+          rules={[
+            {
+              required: true,
+              message: "Please enter a unique code (e.g. CHR-NEW)",
+            },
+          ]}
         >
-          <Input placeholder="例如 CHR-MOUSE" />
+          <Input placeholder="e.g. CHR-MOUSE" />
         </Form.Item>
         <Form.Item
           name="name"
-          label="名称"
-          rules={[{ required: true, message: "请输入实体名称" }]}
+          label="Name"
+          rules={[{ required: true, message: "Please enter a name" }]}
         >
-          <Input placeholder="例如 小老鼠角色" />
+          <Input placeholder="e.g. Mouse Character" />
         </Form.Item>
         <Form.Item
           name="subtype"
-          label="子类型"
-          rules={[{ required: true, message: "请选择子类型" }]}
+          label="Subtype"
+          rules={[{ required: true, message: "Please select a subtype" }]}
         >
           <Select
             options={subtypeOptions.map((opt) => ({ label: opt, value: opt }))}

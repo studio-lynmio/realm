@@ -169,6 +169,7 @@ export interface RealmDataClient {
     archived: boolean,
     auth: AuthSessionContext,
   ): Promise<RealmEntity>;
+  deleteEntity(entityId: string, auth: AuthSessionContext): Promise<boolean>;
   listRelationships(auth: AuthSessionContext): Promise<Relationship[]>;
   linkEntities(
     sourceId: string,
@@ -688,6 +689,64 @@ export class MockRealmClient implements RealmDataClient {
     this.entities.set(entityId, updated);
     this.recordProv("archive", entityId, auth, { archived });
     return structuredClone(updated);
+  }
+
+  async deleteEntity(
+    entityId: string,
+    auth: AuthSessionContext,
+  ): Promise<boolean> {
+    const existing = this.entities.get(entityId);
+    if (!existing || existing.deletedAt) {
+      throw new Error(`Entity not found: ${entityId}`);
+    }
+    if (
+      !canEditEntity({
+        role: auth.role,
+        sub: auth.sub,
+        actorId: auth.actorId,
+        entity: existing,
+      })
+    ) {
+      throw new Error(
+        `Permission denied: caller cannot delete ${existing.entityKind} ${entityId}`,
+      );
+    }
+
+    const toDelete = new Set<string>([entityId]);
+    const queue = [entityId];
+    while (queue.length > 0) {
+      const current = queue.shift();
+      if (!current) {
+        continue;
+      }
+      for (const rel of this.relationships) {
+        if (rel.relationshipType === "PART_OF" && rel.targetId === current) {
+          if (!toDelete.has(rel.sourceId)) {
+            toDelete.add(rel.sourceId);
+            queue.push(rel.sourceId);
+          }
+        }
+      }
+    }
+
+    const now = new Date().toISOString();
+    for (const id of toDelete) {
+      const item = this.entities.get(id);
+      if (item && !item.deletedAt) {
+        this.entities.set(id, {
+          ...item,
+          deletedAt: now,
+          updatedAt: now,
+        } as RealmEntity);
+      }
+    }
+
+    this.recordProv("archive", entityId, auth, {
+      action: "soft_delete",
+      entity_kind: existing.entityKind,
+      deleted_count: toDelete.size,
+    });
+    return true;
   }
 
   async listRelationships(_auth: AuthSessionContext): Promise<Relationship[]> {
@@ -1498,6 +1557,28 @@ export class GraphqlRealmClient implements RealmDataClient {
       throw new Error(`Entity not found after archive toggle: ${entityId}`);
     }
     return refreshed;
+  }
+
+  async deleteEntity(
+    entityId: string,
+    auth: AuthSessionContext,
+  ): Promise<boolean> {
+    const data = await this.execute<{
+      softDeleteEntity: { result: boolean };
+    }>(
+      `mutation SoftDeleteEntity($input: SoftDeleteEntityInput!) {
+        softDeleteEntity(input: $input) {
+          result
+        }
+      }`,
+      {
+        input: {
+          pEntityId: entityId,
+        },
+      },
+      auth,
+    );
+    return data.softDeleteEntity.result;
   }
 
   async listRelationships(auth: AuthSessionContext): Promise<Relationship[]> {

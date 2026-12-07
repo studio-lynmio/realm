@@ -1,4 +1,4 @@
-import { CopySimple, Plus } from "@phosphor-icons/react";
+import { CopySimple, Flag, Plus } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
 import {
   Alert,
@@ -38,9 +38,14 @@ import {
   type Task,
   type TaskPriority,
 } from "../domain/types";
-import { KindBadge, PriorityTag, StatusTag } from "../ui/StatusTag";
+import { KindBadge, PriorityTag, StatusIcon, StatusTag } from "../ui/StatusTag";
 import { TaskOutlinerTable } from "../ui/TaskOutlinerTable";
-import { REALM_PALETTE, STATUS_LABELS } from "../ui/theme";
+import {
+  formatPriorityLabel,
+  PRIORITY_FLAG_COLORS,
+  REALM_PALETTE,
+  STATUS_LABELS,
+} from "../ui/theme";
 
 export type DetailContainerMode = "modal" | "drawer";
 
@@ -76,34 +81,42 @@ function formatProvActivity(act: ProvActivity): string {
 
   switch (act.activityType) {
     case "create":
-      return `${actor} 创建了此项`;
+      return `${actor} created this item`;
     case "status_transition":
       if (fromStatus && toStatus) {
-        return `${actor} 将状态从 ${fromStatus} 改为 ${toStatus}`;
+        const fromLabel = STATUS_LABELS[fromStatus] ?? fromStatus;
+        const toLabel = STATUS_LABELS[toStatus] ?? toStatus;
+        return `${actor} changed status from ${fromLabel} to ${toLabel}`;
       }
       if (toStatus) {
-        return `${actor} 将状态改为 ${toStatus}`;
+        const toLabel = STATUS_LABELS[toStatus] ?? toStatus;
+        return `${actor} changed status to ${toLabel}`;
       }
-      return `${actor} 更新了状态`;
+      return `${actor} updated status`;
     case "archive":
-      return `${actor} 归档了此项`;
+      if (payload.action === "soft_delete") {
+        return `${actor} deleted this item`;
+      }
+      return payload.archived === false
+        ? `${actor} unarchived this item`
+        : `${actor} archived this item`;
     case "update":
       if (payload.archived === true) {
-        return `${actor} 归档了此项`;
+        return `${actor} archived this item`;
       }
       if (payload.archived === false) {
-        return `${actor} 取消归档了此项`;
+        return `${actor} unarchived this item`;
       }
       if (
         payload.action === "move_task" ||
         "parent_task_id" in payload ||
         "sort_order" in payload
       ) {
-        return `${actor} 调整了任务层级/顺序`;
+        return `${actor} moved this task`;
       }
-      return `${actor} 更新了字段详情`;
+      return `${actor} updated details`;
     default:
-      return `${actor} 执行了 ${act.activityType}`;
+      return `${actor} performed ${act.activityType}`;
   }
 }
 
@@ -125,6 +138,7 @@ export interface EntityDetailViewProps {
   onOpenInNewTab?: (entity: RealmEntity) => void;
   onOpenInDrawer?: (task: Task) => void;
   onToggleArchive?: (entity: RealmEntity) => Promise<void> | void;
+  onDeleteEntity?: (entity: RealmEntity) => Promise<void> | void;
   onRenameTask?: (task: Task, nextName: string) => Promise<void> | void;
   onCreateSubtask?: (parentTask: Task, title: string) => Promise<void> | void;
   onTransitionTaskStatus?: (
@@ -157,6 +171,7 @@ export function EntityDetailView({
   onOpenInNewTab,
   onOpenInDrawer,
   onToggleArchive,
+  onDeleteEntity,
   onRenameTask,
   onCreateSubtask,
   onTransitionTaskStatus,
@@ -348,6 +363,20 @@ export function EntityDetailView({
     }
   };
 
+  const handleDeleteConfirm = () => {
+    if (!onDeleteEntity) {
+      return;
+    }
+    Modal.confirm({
+      title: "Delete this item?",
+      content: `"${entity.name}" and any nested subtasks will be removed.`,
+      okText: "Delete",
+      okButtonProps: { danger: true },
+      cancelText: "Cancel",
+      onOk: () => onDeleteEntity(entity),
+    });
+  };
+
   const handleCopyId = () => {
     if (onCopyCode) {
       onCopyCode(entity);
@@ -356,7 +385,7 @@ export function EntityDetailView({
     if (typeof window !== "undefined" && navigator.clipboard?.writeText) {
       void navigator.clipboard.writeText(entity.code);
     }
-    void message.success("已复制编号");
+    void message.success("ID copied");
   };
 
   const submitRootSubtask = async () => {
@@ -385,6 +414,7 @@ export function EntityDetailView({
       label: group.label,
       children: group.statuses.map((status) => ({
         key: status,
+        icon: <StatusIcon status={status} size={12} />,
         label: STATUS_LABELS[status] ?? status,
         onClick: () => void handleTransition(status),
       })),
@@ -393,7 +423,14 @@ export function EntityDetailView({
   const priorityMenuItems: NonNullable<MenuProps["items"]> =
     TASK_PRIORITIES.map((p) => ({
       key: p,
-      label: p.toUpperCase(),
+      icon: (
+        <Flag
+          size={13}
+          weight="fill"
+          color={PRIORITY_FLAG_COLORS[p] ?? "#71717a"}
+        />
+      ),
+      label: formatPriorityLabel(p),
       disabled: entity.entityKind === "task" && p === entity.priority,
       onClick: () => void handlePriorityChange(p),
     }));
@@ -463,17 +500,21 @@ export function EntityDetailView({
               <span>ID</span>
             </button>
           </Tooltip>
-          {entity.archivedAt && <Tag color="default">Archived</Tag>}
+          {entity.archivedAt && (
+            <Tag color="default" style={{ borderRadius: 4 }}>
+              Archived
+            </Tag>
+          )}
         </Space>
         <Space size={6}>
           {onCopyLink && (
             <Button size="small" onClick={() => onCopyLink(entity)}>
-              复制链接
+              Copy link
             </Button>
           )}
           {onCopyMarkdownLink && (
             <Button size="small" onClick={() => onCopyMarkdownLink(entity)}>
-              复制 MD
+              Copy Markdown
             </Button>
           )}
           {editable && (
@@ -483,6 +524,16 @@ export function EntityDetailView({
               onClick={() => void handleToggleArchived()}
             >
               {entity.archivedAt ? "Unarchive" : "Archive"}
+            </Button>
+          )}
+          {editable && onDeleteEntity && (
+            <Button
+              size="small"
+              danger
+              loading={saving}
+              onClick={handleDeleteConfirm}
+            >
+              Delete
             </Button>
           )}
           <Button size="small" onClick={toggleContainerMode}>
@@ -518,7 +569,7 @@ export function EntityDetailView({
         {/* Left Workspace */}
         <div style={{ minWidth: 0 }}>
           <Input
-            aria-label="实体名称"
+            aria-label="Entity name"
             variant="borderless"
             value={name}
             disabled={!editable || saving}
@@ -558,13 +609,9 @@ export function EntityDetailView({
                 >
                   <button
                     type="button"
-                    aria-label="变更状态"
-                    style={{
-                      border: "none",
-                      background: "transparent",
-                      padding: 0,
-                      cursor: "pointer",
-                    }}
+                    aria-label="Change status"
+                    className="realm-cell-trigger"
+                    style={{ width: "auto" }}
                   >
                     <StatusTag status={entity.status} />
                   </button>
@@ -585,13 +632,9 @@ export function EntityDetailView({
                   >
                     <button
                       type="button"
-                      aria-label="变更优先级"
-                      style={{
-                        border: "none",
-                        background: "transparent",
-                        padding: 0,
-                        cursor: "pointer",
-                      }}
+                      aria-label="Change priority"
+                      className="realm-cell-trigger"
+                      style={{ width: "auto" }}
                     >
                       <PriorityTag priority={entity.priority} />
                     </button>
@@ -620,10 +663,10 @@ export function EntityDetailView({
           {/* Description */}
           <div style={{ marginBottom: 16 }}>
             <Input.TextArea
-              aria-label="实体描述"
+              aria-label="Entity description"
               variant="borderless"
               autoSize={{ minRows: 2, maxRows: 8 }}
-              placeholder="添加描述（失焦自动保存）..."
+              placeholder="Add description..."
               value={description}
               disabled={!editable || saving}
               onChange={(e) => setDescription(e.target.value)}
@@ -664,7 +707,7 @@ export function EntityDetailView({
                         onClose();
                       }}
                     >
-                      聚焦
+                      Focus
                     </Button>
                   )}
                   {onCreateSubtask && (
@@ -689,7 +732,7 @@ export function EntityDetailView({
                     size="small"
                     autoFocus
                     disabled={submittingRootSubtask}
-                    placeholder={`在 ${entity.code} 下新建子任务（Enter 创建，Esc 取消）`}
+                    placeholder={`Add subtask under ${entity.code} (Enter to create, Esc to cancel)`}
                     value={rootSubtaskTitle}
                     onChange={(e) => setRootSubtaskTitle(e.target.value)}
                     onKeyDown={(e) => {
@@ -735,6 +778,7 @@ export function EntityDetailView({
                 {...(onOpenInNewTab ? { onOpenInNewTab } : {})}
                 {...(onOpenInDrawer ? { onOpenInDrawer } : {})}
                 {...(onToggleArchive ? { onToggleArchive } : {})}
+                {...(onDeleteEntity ? { onDeleteTask: onDeleteEntity } : {})}
                 onRenameTask={(task, nextName) => {
                   if (onRenameTask) {
                     return onRenameTask(task, nextName);
@@ -791,7 +835,7 @@ export function EntityDetailView({
             <Typography.Text
               style={{ fontSize: 11, color: REALM_PALETTE.textTertiary }}
             >
-              创建于 {entity.createdAt.slice(0, 10)}
+              Created {entity.createdAt.slice(0, 10)}
             </Typography.Text>
           </div>
 
@@ -806,7 +850,7 @@ export function EntityDetailView({
           >
             {provActivities.length === 0 ? (
               <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                暂无审计记录
+                No activity yet
               </Typography.Text>
             ) : (
               provActivities.slice(0, 20).map((act) => (

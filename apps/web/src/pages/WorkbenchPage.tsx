@@ -66,7 +66,7 @@ const ROLE_OPTIONS: Array<{ label: string; value: RoleTier }> = [
 
 const GROUP_BY_OPTIONS: Array<{ label: string; value: TaskGroupBy }> = [
   { label: "Status", value: "status" },
-  { label: "Stage (阶段)", value: "stage" },
+  { label: "Stage", value: "stage" },
   { label: "Priority", value: "priority" },
   { label: "None", value: "none" },
 ];
@@ -268,6 +268,9 @@ export function WorkbenchPage({
 
   const visibleEntities = useMemo(() => {
     return entities.filter((entity) => {
+      if (entity.deletedAt) {
+        return false;
+      }
       if (!showArchived && entity.archivedAt) {
         return false;
       }
@@ -301,7 +304,10 @@ export function WorkbenchPage({
   );
 
   const allTaskEntities = useMemo<Task[]>(
-    () => entities.filter((e): e is Task => e.entityKind === "task"),
+    () =>
+      entities.filter(
+        (e): e is Task => e.entityKind === "task" && !e.deletedAt,
+      ),
     [entities],
   );
 
@@ -360,7 +366,7 @@ export function WorkbenchPage({
         queryClient.setQueryData(queryKey, context.previous);
       }
       setErrorMsg(
-        `更新失败（已恢复原值）：${err instanceof Error ? err.message : String(err)}`,
+        `Update failed (reverted): ${err instanceof Error ? err.message : String(err)}`,
       );
     },
     onSettled: () => {
@@ -396,7 +402,7 @@ export function WorkbenchPage({
       }
       setBoardRevision((r) => r + 1);
       setErrorMsg(
-        `状态流转失败（已回滚）：${err instanceof Error ? err.message : String(err)}`,
+        `Status transition failed (reverted): ${err instanceof Error ? err.message : String(err)}`,
       );
     },
     onSettled: () => {
@@ -467,7 +473,7 @@ export function WorkbenchPage({
         queryClient.setQueryData(relationshipsQueryKey, context.previousRels);
       }
       setErrorMsg(
-        `移动任务失败（已回滚）：${err instanceof Error ? err.message : String(err)}`,
+        `Move failed (reverted): ${err instanceof Error ? err.message : String(err)}`,
       );
     },
     onSettled: () => {
@@ -589,7 +595,7 @@ export function WorkbenchPage({
         ]);
       } catch (err) {
         setErrorMsg(
-          `创建子任务失败：${err instanceof Error ? err.message : String(err)}`,
+          `Failed to create subtask: ${err instanceof Error ? err.message : String(err)}`,
         );
       }
     },
@@ -621,7 +627,7 @@ export function WorkbenchPage({
       if (navigator.clipboard?.writeText) {
         void navigator.clipboard.writeText(targetUrl);
       }
-      void message.success("已复制链接");
+      void message.success("Link copied");
     },
     [buildEntityUrl],
   );
@@ -635,7 +641,7 @@ export function WorkbenchPage({
       if (navigator.clipboard?.writeText) {
         void navigator.clipboard.writeText(`[${entity.name}](${targetUrl})`);
       }
-      void message.success("已复制 Markdown 链接");
+      void message.success("Markdown link copied");
     },
     [buildEntityUrl],
   );
@@ -665,7 +671,7 @@ export function WorkbenchPage({
             );
           } catch {
             void message.info(
-              "任务已创建在 todo（状态机不允许直接流转至该状态）",
+              "Task created in Todo (direct transition to this status is disallowed)",
             );
           }
         }
@@ -675,7 +681,7 @@ export function WorkbenchPage({
         ]);
       } catch (err) {
         setErrorMsg(
-          `创建任务失败：${err instanceof Error ? err.message : String(err)}`,
+          `Failed to create task: ${err instanceof Error ? err.message : String(err)}`,
         );
       }
     },
@@ -689,7 +695,7 @@ export function WorkbenchPage({
     if (navigator.clipboard?.writeText) {
       void navigator.clipboard.writeText(entity.code);
     }
-    void message.success("已复制编号");
+    void message.success("ID copied");
   }, []);
 
   const handleOpenInNewTab = useCallback(
@@ -729,7 +735,7 @@ export function WorkbenchPage({
         queryClient.setQueryData(queryKey, context.previous);
       }
       setErrorMsg(
-        `归档操作失败（已回滚）：${err instanceof Error ? err.message : String(err)}`,
+        `Archive failed (reverted): ${err instanceof Error ? err.message : String(err)}`,
       );
     },
     onSettled: () => {
@@ -746,6 +752,63 @@ export function WorkbenchPage({
       });
     },
     [archiveMutation],
+  );
+
+  const deleteEntityMutation = useMutation({
+    mutationFn: (vars: { entity: RealmEntity }) =>
+      client.deleteEntity(vars.entity.id, auth),
+    onMutate: async (vars) => {
+      setErrorMsg(null);
+      await queryClient.cancelQueries({ queryKey });
+      const previous = queryClient.getQueryData<RealmEntity[]>(queryKey);
+      const toRemove = new Set<string>([vars.entity.id]);
+      if (vars.entity.entityKind === "task") {
+        const queue = [vars.entity.id];
+        while (queue.length > 0) {
+          const current = queue.shift();
+          if (!current) {
+            continue;
+          }
+          for (const rel of relationships) {
+            if (
+              rel.relationshipType === "PART_OF" &&
+              rel.targetId === current
+            ) {
+              if (!toRemove.has(rel.sourceId)) {
+                toRemove.add(rel.sourceId);
+                queue.push(rel.sourceId);
+              }
+            }
+          }
+        }
+      }
+      queryClient.setQueryData<RealmEntity[]>(queryKey, (old = []) =>
+        old.filter((item) => !toRemove.has(item.id)),
+      );
+      if (selectedEntityId && toRemove.has(selectedEntityId)) {
+        setSelectedEntityId(null);
+      }
+      return { previous };
+    },
+    onError: (err, _vars, context) => {
+      if (context?.previous) {
+        queryClient.setQueryData(queryKey, context.previous);
+      }
+      setErrorMsg(
+        `Delete failed (reverted): ${err instanceof Error ? err.message : String(err)}`,
+      );
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: ["entities"] });
+      void queryClient.invalidateQueries({ queryKey: ["relationships"] });
+    },
+  });
+
+  const handleDeleteEntity = useCallback(
+    (entity: RealmEntity) => {
+      deleteEntityMutation.mutate({ entity });
+    },
+    [deleteEntityMutation],
   );
 
   const viewOptions =
@@ -896,7 +959,7 @@ export function WorkbenchPage({
               setCreateOpen(true);
             }}
           >
-            新建
+            New
           </Button>
         </Space>
 
@@ -978,6 +1041,7 @@ export function WorkbenchPage({
               onOpenInNewTab={handleOpenInNewTab}
               onOpenInDrawer={handleOpenInDrawer}
               onToggleArchive={handleToggleArchive}
+              onDeleteTask={handleDeleteEntity}
               onRenameTask={(task, nextName) => {
                 updateEntityMutation.mutate({ entity: task, name: nextName });
               }}
@@ -1036,6 +1100,7 @@ export function WorkbenchPage({
         onOpenInNewTab={handleOpenInNewTab}
         onOpenInDrawer={handleOpenInDrawer}
         onToggleArchive={handleToggleArchive}
+        onDeleteEntity={handleDeleteEntity}
         onRenameTask={(task, nextName) => {
           updateEntityMutation.mutate({ entity: task, name: nextName });
         }}

@@ -19,10 +19,10 @@ export const STATUS_CATEGORY_ORDER: readonly StatusCategory[] = [
 ] as const;
 
 export const STATUS_CATEGORY_LABELS: Record<StatusCategory, string> = {
-  not_started: "未开始 (Not Started)",
-  active: "进行中 (Active)",
-  done: "已完成 (Done)",
-  closed: "已关闭 (Closed)",
+  not_started: "Not Started",
+  active: "Active",
+  done: "Done",
+  closed: "Closed",
 };
 
 const STATUS_CATEGORY_MAP: Record<

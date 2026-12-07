@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(22);
+SELECT plan(26);
 
 -- Create asset & task as studio_artist
 SET LOCAL ROLE studio_artist;
@@ -221,6 +221,46 @@ SELECT is(
   (SELECT (api.set_entity_archived((SELECT id FROM api.v1_tasks WHERE code = 'TSK-SM1'), false)).archived_at IS NULL),
   true,
   'api.set_entity_archived clears archived_at on unarchive'
+);
+
+-- 23-26: api.soft_delete_entity cascades PART_OF descendants, logs PROV-O soft_delete, and blocks unauthorized artist
+SELECT lives_ok(
+  $$SELECT api.create_task(
+    'TSK-DEL-CHILD',
+    'Child To Cascade Delete',
+    'modeling',
+    'medium',
+    NULL,
+    NULL,
+    NULL,
+    NULL,
+    NULL,
+    NULL,
+    '{}'::jsonb,
+    (SELECT id FROM api.v1_tasks WHERE code = 'TSK-SM1')
+  )$$,
+  'artist creates child task under TSK-SM1 for cascade delete test'
+);
+
+SELECT set_config('jwt.claims.sub', 'artist-other', true);
+SELECT throws_ok(
+  $$SELECT api.soft_delete_entity((SELECT id FROM api.v1_tasks WHERE code = 'TSK-SM1'))$$,
+  '42501',
+  NULL,
+  'api.soft_delete_entity rejects unauthorized artist'
+);
+
+SELECT set_config('jwt.claims.sub', 'artist-sm', true);
+SELECT is(
+  (SELECT api.soft_delete_entity((SELECT id FROM api.v1_tasks WHERE code = 'TSK-SM1'))),
+  true,
+  'api.soft_delete_entity soft-deletes task and descendants for authorized owner'
+);
+
+SELECT is(
+  (SELECT count(*)::int FROM api.v1_tasks WHERE code IN ('TSK-SM1', 'TSK-DEL-CHILD')),
+  0,
+  'api.soft_delete_entity hides both parent and cascaded child from api.v1_tasks'
 );
 
 RESET ROLE;

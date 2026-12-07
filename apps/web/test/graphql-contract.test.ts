@@ -61,6 +61,7 @@ describe("GraphqlRealmClient <-> PostGraphile schema.graphql contract", () => {
               updateContext: { result: {} },
               moveTask: { result: {} },
               setEntityArchived: { result: {} },
+              softDeleteEntity: { result: true },
               transitionEntityStatus: { result: {} },
               linkEntities: { result: {} },
               unlinkEntities: { result: true },
@@ -112,6 +113,7 @@ describe("GraphqlRealmClient <-> PostGraphile schema.graphql contract", () => {
     );
     await client.moveTask(dummyId, dummyId, 500, TEST_AUTH);
     await client.setEntityArchived(dummyId, true, TEST_AUTH);
+    await client.deleteEntity(dummyId, TEST_AUTH);
     await client.transitionEntityStatus(
       dummyId,
       "in_progress",

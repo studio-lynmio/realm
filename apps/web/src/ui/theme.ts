@@ -36,7 +36,9 @@ export const REALM_ANTD_THEME: ThemeConfig = {
     colorTextSecondary: "#acacac",
     colorTextTertiary: "#9f9f9f",
     colorTextQuaternary: "#808080",
-    borderRadius: 6,
+    borderRadius: 4,
+    borderRadiusLG: 8,
+    borderRadiusSM: 4,
     fontFamily:
       '"IBM Plex Sans", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
     fontFamilyCode:
@@ -83,24 +85,24 @@ export const STATUS_COLOR_MAP: Record<string, string> = {
 };
 
 export const STATUS_LABELS: Record<string, string> = {
-  draft: "草稿 (Draft)",
-  todo: "待办 (Todo)",
-  planned: "规划中 (Planned)",
-  in_progress: "进行中 (In Progress)",
-  active: "激活 (Active)",
-  submitted: "已提交 (Submitted)",
-  blocked: "阻塞 (Blocked)",
-  in_review: "审核中 (In Review)",
-  locked: "已锁定 (Locked)",
-  approved: "已批准 (Approved)",
-  done: "已完成 (Done)",
-  completed: "已完结 (Completed)",
-  published: "已发布 (Published)",
-  live: "已上线 (Live)",
-  deprecated: "已弃用 (Deprecated)",
-  cancelled: "已取消 (Cancelled)",
-  inactive: "未激活 (Inactive)",
-  archived: "已归档 (Archived)",
+  draft: "Draft",
+  todo: "Todo",
+  planned: "Planned",
+  in_progress: "In Progress",
+  active: "Active",
+  submitted: "Submitted",
+  blocked: "Blocked",
+  in_review: "In Review",
+  locked: "Locked",
+  approved: "Approved",
+  done: "Done",
+  completed: "Completed",
+  published: "Published",
+  live: "Live",
+  deprecated: "Deprecated",
+  cancelled: "Cancelled",
+  inactive: "Inactive",
+  archived: "Archived",
 };
 
 export const KIND_COLOR_MAP: Record<string, string> = {
@@ -112,12 +114,24 @@ export const KIND_COLOR_MAP: Record<string, string> = {
 };
 
 export const KIND_LABELS: Record<string, string> = {
-  asset: "资产 Asset",
-  task: "任务 Task",
-  context: "上下文 Context",
-  participant: "参与者 Participant",
-  distribution_channel: "分发渠道 Channel",
+  asset: "Asset",
+  task: "Task",
+  context: "Context",
+  participant: "Participant",
+  distribution_channel: "Channel",
 };
+
+export const PRIORITY_LABELS: Record<string, string> = {
+  urgent: "Urgent",
+  high: "High",
+  medium: "Medium",
+  low: "Low",
+};
+
+export function formatPriorityLabel(priority: string): string {
+  const normalized = priority.toLowerCase();
+  return PRIORITY_LABELS[normalized] ?? priority;
+}
 
 export const PRIORITY_COLOR_MAP: Record<string, string> = {
   low: "default",

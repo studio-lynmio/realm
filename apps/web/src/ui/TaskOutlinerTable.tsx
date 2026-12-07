@@ -15,6 +15,7 @@ import {
 import {
   CaretRight,
   DotsSixVertical,
+  Flag,
   GitBranch,
   Link,
   PencilSimple,
@@ -33,13 +34,20 @@ import {
   Dropdown,
   Input,
   type MenuProps,
+  Modal,
   Tag,
   Tooltip,
   Typography,
 } from "antd";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import { PriorityTag, StatusTag } from "./StatusTag";
-import { REALM_PALETTE, STATUS_COLOR_MAP, STATUS_LABELS } from "./theme";
+import { PriorityTag, StatusIcon, StatusTag } from "./StatusTag";
+import {
+  formatPriorityLabel,
+  PRIORITY_FLAG_COLORS,
+  REALM_PALETTE,
+  STATUS_COLOR_MAP,
+  STATUS_LABELS,
+} from "./theme";
 
 export interface OutlinerTaskItem {
   id: string;
@@ -88,6 +96,7 @@ export interface TaskOutlinerTableProps<
   onOpenInNewTab?: (task: TTask) => void;
   onOpenInDrawer?: (task: TTask) => void;
   onToggleArchive?: (task: TTask) => Promise<void> | void;
+  onDeleteTask?: (task: TTask) => Promise<void> | void;
   onRenameTask: (task: TTask, nextName: string) => Promise<void> | void;
   onCreateSubtask: (parentTask: TTask, title: string) => Promise<void> | void;
   onCreateTaskInGroup?: (
@@ -308,7 +317,7 @@ function OutlinerRow<TTask extends OutlinerTaskItem>({
               size="small"
               autoFocus
               disabled={submittingSubtask}
-              placeholder={`在 ${task.code} 下新建子任务（Enter 创建，Esc 取消）`}
+              placeholder={`Add subtask under ${task.code} (Enter to create, Esc to cancel)`}
               value={newSubtaskTitle}
               onChange={(e) => onChangeNewSubtaskTitle(e.target.value)}
               onKeyDown={(e) => {
@@ -452,12 +461,20 @@ function buildStatusMenuItems(
   if (!getStatusStage) {
     return nextStatuses.map((status) => ({
       key: status,
+      icon: <StatusIcon status={status} size={12} />,
       label: STATUS_LABELS[status] ?? status,
     }));
   }
   const grouped = new Map<
     string,
-    { label: string; children: Array<{ key: string; label: string }> }
+    {
+      label: string;
+      children: Array<{
+        key: string;
+        icon: React.ReactNode;
+        label: string;
+      }>;
+    }
   >();
   for (const status of nextStatuses) {
     const stage = getStatusStage(status);
@@ -467,6 +484,7 @@ function buildStatusMenuItems(
     };
     existing.children.push({
       key: status,
+      icon: <StatusIcon status={status} size={12} />,
       label: STATUS_LABELS[status] ?? status,
     });
     grouped.set(stage.key, existing);
@@ -494,6 +512,7 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
   onOpenInNewTab,
   onOpenInDrawer,
   onToggleArchive,
+  onDeleteTask,
   onRenameTask,
   onCreateSubtask,
   onTransitionStatus,
@@ -516,6 +535,7 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
   onOpenInNewTab?: ((task: TTask) => void) | undefined;
   onOpenInDrawer?: ((task: TTask) => void) | undefined;
   onToggleArchive?: ((task: TTask) => Promise<void> | void) | undefined;
+  onDeleteTask?: ((task: TTask) => Promise<void> | void) | undefined;
   onRenameTask: (task: TTask, nextName: string) => Promise<void> | void;
   onCreateSubtask: (parentTask: TTask, title: string) => Promise<void> | void;
   onTransitionStatus: (task: TTask, toStatus: string) => Promise<void> | void;
@@ -638,6 +658,7 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
             label: "Status",
             children: nextStatuses.map((status) => ({
               key: `status:${status}`,
+              icon: <StatusIcon status={status} size={12} />,
               label: STATUS_LABELS[status] ?? status,
               onClick: ({ domEvent }) => {
                 domEvent.stopPropagation();
@@ -651,7 +672,14 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
           label: "Priority",
           children: PRIORITY_OPTIONS.map((p) => ({
             key: `priority:${p}`,
-            label: p.toUpperCase(),
+            icon: (
+              <Flag
+                size={13}
+                weight="fill"
+                color={PRIORITY_FLAG_COLORS[p] ?? "#71717a"}
+              />
+            ),
+            label: formatPriorityLabel(p),
             disabled: p === task.priority,
             onClick: ({ domEvent }) => {
               domEvent.stopPropagation();
@@ -680,18 +708,36 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
           { type: "divider" as const },
           ...hierarchyItems,
         ];
+        if (onToggleArchive || onDeleteTask) {
+          items.push({ type: "divider" as const });
+        }
         if (onToggleArchive) {
-          items.push(
-            { type: "divider" as const },
-            {
-              key: "toggle-archive",
-              label: task.archivedAt ? "Unarchive" : "Archive",
-              onClick: ({ domEvent }) => {
-                domEvent.stopPropagation();
-                void onToggleArchive(task);
-              },
+          items.push({
+            key: "toggle-archive",
+            label: task.archivedAt ? "Unarchive" : "Archive",
+            onClick: ({ domEvent }) => {
+              domEvent.stopPropagation();
+              void onToggleArchive(task);
             },
-          );
+          });
+        }
+        if (onDeleteTask) {
+          items.push({
+            key: "delete",
+            label: "Delete",
+            danger: true,
+            onClick: ({ domEvent }) => {
+              domEvent.stopPropagation();
+              Modal.confirm({
+                title: "Delete this item?",
+                content: `"${task.name}" and any nested subtasks will be removed.`,
+                okText: "Delete",
+                okButtonProps: { danger: true },
+                cancelText: "Cancel",
+                onOk: () => onDeleteTask(task),
+              });
+            },
+          });
         }
 
         return { items };
@@ -702,6 +748,7 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
       onCopyCode,
       onCopyLink,
       onCopyMarkdownLink,
+      onDeleteTask,
       onFocusTask,
       onMoveTask,
       onOpenInDrawer,
@@ -809,7 +856,7 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
                 <Input
                   size="small"
                   autoFocus
-                  aria-label="行内编辑任务名"
+                  aria-label="Inline rename task"
                   value={editingName}
                   onChange={(e) => setEditingName(e.target.value)}
                   onClick={(e) => e.stopPropagation()}
@@ -963,15 +1010,7 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
                 },
               }}
             >
-              <button
-                type="button"
-                style={{
-                  border: "none",
-                  background: "transparent",
-                  padding: 0,
-                  cursor: "pointer",
-                }}
-              >
+              <button type="button" className="realm-cell-trigger">
                 <StatusTag status={task.status} />
               </button>
             </Dropdown>
@@ -989,7 +1028,14 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
               menu={{
                 items: PRIORITY_OPTIONS.map((p) => ({
                   key: p,
-                  label: p.toUpperCase(),
+                  icon: (
+                    <Flag
+                      size={13}
+                      weight="fill"
+                      color={PRIORITY_FLAG_COLORS[p] ?? "#71717a"}
+                    />
+                  ),
+                  label: formatPriorityLabel(p),
                 })),
                 onClick: ({ key }) => {
                   if (key !== task.priority) {
@@ -998,15 +1044,7 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
                 },
               }}
             >
-              <button
-                type="button"
-                style={{
-                  border: "none",
-                  background: "transparent",
-                  padding: 0,
-                  cursor: "pointer",
-                }}
-              >
+              <button type="button" className="realm-cell-trigger">
                 <PriorityTag priority={task.priority} />
               </button>
             </Dropdown>
@@ -1072,10 +1110,8 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
             style={{
               borderBottom: `1px solid ${REALM_PALETTE.border}`,
               color: REALM_PALETTE.textTertiary,
-              fontSize: 11,
-              fontWeight: 700,
-              letterSpacing: "0.08em",
-              textTransform: "uppercase",
+              fontSize: 12,
+              fontWeight: 500,
               textAlign: "left",
             }}
           >
@@ -1084,7 +1120,7 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
                 key={header.id}
                 style={{
                   padding: compact ? "6px 6px" : "8px 10px",
-                  fontWeight: 700,
+                  fontWeight: 500,
                   width:
                     header.id === "status"
                       ? compact
@@ -1143,7 +1179,7 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
 const actionBtnStyle: React.CSSProperties = {
   width: 24,
   height: 24,
-  borderRadius: 6,
+  borderRadius: 4,
   border: `1px solid ${REALM_PALETTE.border}`,
   backgroundColor: REALM_PALETTE.bgElevated,
   color: REALM_PALETTE.textPrimary,
@@ -1173,6 +1209,7 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
   onOpenInNewTab,
   onOpenInDrawer,
   onToggleArchive,
+  onDeleteTask,
   onRenameTask,
   onCreateSubtask,
   onCreateTaskInGroup,
@@ -1403,7 +1440,7 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
           color: REALM_PALETTE.textSecondary,
         }}
       >
-        暂无任务数据
+        No tasks
       </div>
     );
   }
@@ -1411,11 +1448,11 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
   const dropHint = overGroupKey
     ? `→ ${STATUS_LABELS[overGroupKey] ?? overGroupKey}`
     : dropIndicator?.zone === "before"
-      ? "↑ 上方"
+      ? "↑ Above"
       : dropIndicator?.zone === "after"
-        ? "↓ 下方"
+        ? "↓ Below"
         : dropIndicator?.zone === "inside"
-          ? "↳ 设为子任务"
+          ? "↳ Make subtask"
           : null;
 
   return (
@@ -1504,6 +1541,7 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
                     onOpenInNewTab={onOpenInNewTab}
                     onOpenInDrawer={onOpenInDrawer}
                     onToggleArchive={onToggleArchive}
+                    onDeleteTask={onDeleteTask}
                     onRenameTask={onRenameTask}
                     onCreateSubtask={onCreateSubtask}
                     onTransitionStatus={onTransitionStatus}
@@ -1522,7 +1560,7 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
                           size="small"
                           autoFocus
                           disabled={submittingGroupTask}
-                          placeholder="新任务标题（Enter 创建，Esc 取消）"
+                          placeholder="Task name..."
                           value={newGroupTaskTitle}
                           onChange={(e) => setNewGroupTaskTitle(e.target.value)}
                           onKeyDown={(e) => {
