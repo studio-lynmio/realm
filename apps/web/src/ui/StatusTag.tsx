@@ -1,7 +1,7 @@
 import { Flag } from "@phosphor-icons/react";
 import { Tag } from "antd";
 import type { CSSProperties, ReactNode } from "react";
-import { resolveStatusGlyph, StatusGlyph } from "./status-glyph";
+import { StatusGlyph } from "./status-glyph";
 import {
   formatPriorityLabel,
   KIND_COLOR_MAP,
@@ -18,15 +18,9 @@ export interface StatusIconProps {
   color?: string;
 }
 
-export function StatusIcon({ status, size = 14, color }: StatusIconProps) {
-  const preset = resolveStatusGlyph(status);
+export function StatusIcon({ status, size = 16, color }: StatusIconProps) {
   return (
-    <StatusGlyph
-      ring={preset.ring}
-      glyph={preset.glyph}
-      color={color ?? preset.color}
-      size={size}
-    />
+    <StatusGlyph status={status} size={size} {...(color ? { color } : {})} />
   );
 }
 
@@ -57,7 +51,7 @@ export function StatusTag({ status }: StatusTagProps) {
         color: palette.fg,
       }}
     >
-      <StatusIcon status={status} size={13} color="currentColor" />
+      <StatusIcon status={status} size={15} color="currentColor" />
       <span>{label}</span>
     </span>
   );

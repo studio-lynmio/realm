@@ -1,0 +1,137 @@
+import type { StatusComposeOp, StatusInner, StatusRing } from "./StatusGlyph";
+
+export interface StatusGlyphMeta {
+  ring: StatusRing;
+  op: StatusComposeOp;
+  inner: StatusInner;
+  color: string;
+}
+
+export const STATUS_GLYPH_REGISTRY: Record<string, StatusGlyphMeta> = {
+  todo: {
+    ring: "dashed",
+    op: "add",
+    inner: { kind: "none" },
+    color: "#8e8e8e",
+  },
+  draft: {
+    ring: "dashed",
+    op: "add",
+    inner: { kind: "none" },
+    color: "#8e8e8e",
+  },
+  planned: {
+    ring: "dashed",
+    op: "add",
+    inner: { kind: "none" },
+    color: "#8e8e8e",
+  },
+  in_progress: {
+    ring: "solid",
+    op: "add",
+    inner: { kind: "pie", progress: 0.35 },
+    color: "#3b82f6",
+  },
+  active: {
+    ring: "solid",
+    op: "add",
+    inner: { kind: "pie", progress: 0.35 },
+    color: "#3b82f6",
+  },
+  submitted: {
+    ring: "solid",
+    op: "add",
+    inner: { kind: "pie", progress: 0.35 },
+    color: "#3b82f6",
+  },
+  in_review: {
+    ring: "solid",
+    op: "add",
+    inner: { kind: "pie", progress: 0.75 },
+    color: "#ffef75",
+  },
+  locked: {
+    ring: "solid",
+    op: "add",
+    inner: { kind: "pie", progress: 0.75 },
+    color: "#ffef75",
+  },
+  blocked: {
+    ring: "solid",
+    op: "add",
+    inner: { kind: "icon", name: "pause" },
+    color: "#ef4444",
+  },
+  done: {
+    ring: "filled",
+    op: "subtract",
+    inner: { kind: "icon", name: "check" },
+    color: "#22c55e",
+  },
+  approved: {
+    ring: "filled",
+    op: "subtract",
+    inner: { kind: "icon", name: "check" },
+    color: "#22c55e",
+  },
+  published: {
+    ring: "filled",
+    op: "subtract",
+    inner: { kind: "icon", name: "check" },
+    color: "#22c55e",
+  },
+  completed: {
+    ring: "filled",
+    op: "subtract",
+    inner: { kind: "icon", name: "check" },
+    color: "#22c55e",
+  },
+  live: {
+    ring: "filled",
+    op: "subtract",
+    inner: { kind: "icon", name: "check" },
+    color: "#22c55e",
+  },
+  cancelled: {
+    ring: "filled",
+    op: "subtract",
+    inner: { kind: "icon", name: "x" },
+    color: "#71717a",
+  },
+  archived: {
+    ring: "filled",
+    op: "subtract",
+    inner: { kind: "icon", name: "x" },
+    color: "#71717a",
+  },
+  deprecated: {
+    ring: "filled",
+    op: "subtract",
+    inner: { kind: "icon", name: "x" },
+    color: "#71717a",
+  },
+  inactive: {
+    ring: "filled",
+    op: "subtract",
+    inner: { kind: "icon", name: "x" },
+    color: "#71717a",
+  },
+};
+
+const DEFAULT_STATUS_META: StatusGlyphMeta = {
+  ring: "dashed",
+  op: "add",
+  inner: { kind: "none" },
+  color: "#8e8e8e",
+};
+
+export function resolveStatusGlyph(
+  status: string,
+  overrides?: Record<string, StatusGlyphMeta>,
+): StatusGlyphMeta {
+  const key = status.toLowerCase();
+  if (overrides?.[key]) {
+    return overrides[key];
+  }
+  return STATUS_GLYPH_REGISTRY[key] ?? DEFAULT_STATUS_META;
+}

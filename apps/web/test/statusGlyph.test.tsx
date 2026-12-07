@@ -1,56 +1,107 @@
 import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { resolveStatusGlyph, StatusGlyph } from "../src/ui/status-glyph";
+import {
+  describePieSectorPath,
+  resolveStatusGlyph,
+  STATUS_GLYPH_REGISTRY,
+  StatusGlyph,
+} from "../src/ui/status-glyph";
 
-describe("StatusGlyph composable icon module", () => {
-  it("renders dashed ring for Not Started statuses", () => {
-    const { container } = render(
-      <StatusGlyph ring="dashed" glyph="none" color="#8e8e8e" size={16} />,
-    );
-    const circle = container.querySelector("circle");
-    expect(circle).not.toBeNull();
-    expect(circle?.getAttribute("stroke-dasharray")).toBe("2.4 2.1");
-    expect(container.querySelector("mask")).toBeNull();
+describe("StatusGlyph algorithmic boolean-composed engine", () => {
+  it("computes continuous clockwise pie sector paths", () => {
+    expect(describePieSectorPath(10, 10, 5, 0)).toBe("");
+    const q1 = describePieSectorPath(10, 10, 5, 0.35);
+    expect(q1).toContain("M 10 10 L 10 5 A 5 5 0 0 1");
+    const q3 = describePieSectorPath(10, 10, 5, 0.75);
+    expect(q3).toContain("A 5 5 0 1 1 5 10 Z");
+    const full = describePieSectorPath(10, 10, 5, 1);
+    expect(full).toContain("A 5 5 0 1 1 10 15 A 5 5 0 1 1 10 5 Z");
   });
 
-  it("renders solid ring with inner glyph for Active statuses", () => {
-    const { container } = render(
-      <StatusGlyph ring="solid" glyph="pie-50" color="#3b82f6" size={16} />,
+  it("renders additive dashed and solid+pie rings without mask", () => {
+    const { container: dashed } = render(
+      <StatusGlyph
+        ring="dashed"
+        op="add"
+        inner={{ kind: "none" }}
+        color="#8e8e8e"
+        size={16}
+      />,
     );
-    const circle = container.querySelector("circle");
-    expect(circle).not.toBeNull();
-    expect(circle?.getAttribute("stroke-dasharray")).toBeNull();
-    expect(container.querySelector("path")).not.toBeNull();
+    expect(
+      dashed.querySelector("circle")?.getAttribute("stroke-dasharray"),
+    ).toBe("2.8 2.2");
+    expect(dashed.querySelector("mask")).toBeNull();
+
+    const { container: pie } = render(
+      <StatusGlyph
+        ring="solid"
+        op="add"
+        inner={{ kind: "pie", progress: 0.35 }}
+        color="#3b82f6"
+        size={16}
+      />,
+    );
+    expect(pie.querySelector("circle")?.getAttribute("stroke")).toBe("#3b82f6");
+    expect(pie.querySelector("path")?.getAttribute("fill")).toBe("#3b82f6");
+    expect(pie.querySelector("mask")).toBeNull();
   });
 
-  it("renders filled circle with SVG mask negative cutout for Done/Closed statuses", () => {
+  it("renders subtractive filled circle using SVG mask negative cutout", () => {
     const { container } = render(
-      <StatusGlyph ring="filled" glyph="check" color="#22c55e" size={16} />,
+      <StatusGlyph
+        ring="filled"
+        op="subtract"
+        inner={{ kind: "icon", name: "check" }}
+        color="#22c55e"
+        size={16}
+      />,
     );
     const mask = container.querySelector("mask");
     expect(mask).not.toBeNull();
     const maskId = mask?.getAttribute("id");
     expect(maskId).toBeTruthy();
 
-    const circles = container.querySelectorAll("circle");
-    const mainCircle = circles[circles.length - 1];
-    expect(mainCircle?.getAttribute("fill")).toBe("#22c55e");
-    expect(mainCircle?.getAttribute("mask")).toBe(`url(#${maskId})`);
+    const g = container.querySelector("g");
+    expect(g?.getAttribute("mask")).toBe(`url(#${maskId})`);
+    const circle = g?.querySelector("circle");
+    expect(circle?.getAttribute("fill")).toBe("#22c55e");
   });
 
-  it("resolves built-in presets and supports custom preset overrides", () => {
-    expect(resolveStatusGlyph("in_progress")).toEqual({
+  it("supports ring='none' for standalone inner glyphs", () => {
+    const { container } = render(
+      <StatusGlyph
+        ring="none"
+        op="add"
+        inner={{ kind: "icon", name: "pause" }}
+        color="#ef4444"
+        size={16}
+      />,
+    );
+    expect(container.querySelector("circle")).toBeNull();
+    expect(container.querySelectorAll("rect").length).toBe(2);
+  });
+
+  it("resolves registry metadata and supports custom overrides", () => {
+    expect(STATUS_GLYPH_REGISTRY.in_progress).toEqual({
       ring: "solid",
-      glyph: "pie-50",
+      op: "add",
+      inner: { kind: "pie", progress: 0.35 },
       color: "#3b82f6",
     });
 
     const custom = resolveStatusGlyph("paused", {
-      paused: { ring: "solid", glyph: "pause", color: "#a855f7" },
+      paused: {
+        ring: "solid",
+        op: "add",
+        inner: { kind: "icon", name: "pause" },
+        color: "#a855f7",
+      },
     });
     expect(custom).toEqual({
       ring: "solid",
-      glyph: "pause",
+      op: "add",
+      inner: { kind: "icon", name: "pause" },
       color: "#a855f7",
     });
   });

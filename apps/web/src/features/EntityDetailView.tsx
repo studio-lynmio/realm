@@ -57,7 +57,6 @@ import {
   formatPriorityLabel,
   PRIORITY_FLAG_COLORS,
   REALM_PALETTE,
-  STATUS_ICON_COLORS,
   STATUS_LABELS,
 } from "../ui/theme";
 
@@ -506,11 +505,7 @@ export function EntityDetailView({
             <span
               style={{ display: "inline-flex", alignItems: "center", gap: 8 }}
             >
-              <StatusIcon
-                status={status}
-                size={13}
-                color={STATUS_ICON_COLORS[status] ?? "#8e8e8e"}
-              />
+              <StatusIcon status={status} size={16} />
               <span>{STATUS_LABELS[status] ?? status}</span>
             </span>
             {status === entity.status && (

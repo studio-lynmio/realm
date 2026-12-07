@@ -42,13 +42,12 @@ import {
 } from "antd";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { PriorityTag, StatusIcon, StatusTag } from "./StatusTag";
-import { resolveStatusGlyph, StatusGlyph } from "./status-glyph";
+import { StatusGlyph } from "./status-glyph";
 import {
   formatPriorityLabel,
   PRIORITY_FLAG_COLORS,
   REALM_PALETTE,
   STATUS_COLOR_MAP,
-  STATUS_ICON_COLORS,
   STATUS_LABELS,
 } from "./theme";
 
@@ -456,11 +455,7 @@ function buildStatusMenuItems(
       }}
     >
       <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
-        <StatusIcon
-          status={status}
-          size={13}
-          color={STATUS_ICON_COLORS[status] ?? "#8e8e8e"}
-        />
+        <StatusIcon status={status} size={16} />
         <span>{STATUS_LABELS[status] ?? status}</span>
       </span>
       {status === currentStatus && (
@@ -692,11 +687,7 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
                         gap: 8,
                       }}
                     >
-                      <StatusIcon
-                        status={status}
-                        size={13}
-                        color={STATUS_ICON_COLORS[status] ?? "#8e8e8e"}
-                      />
+                      <StatusIcon status={status} size={16} />
                       <span>{STATUS_LABELS[status] ?? status}</span>
                     </span>
                     {status === task.status && (
@@ -847,6 +838,9 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
           const isSelected = selectedTaskIds?.has(task.id) ?? false;
           const hasAnySelection = (selectedTaskIds?.size ?? 0) > 0;
           const gutterWidth = dndEnabled || onToggleSelectTask ? 44 : 0;
+          const nextStatuses = getAllowedNextStatuses
+            ? getAllowedNextStatuses(task)
+            : [];
 
           return (
             <div
@@ -959,7 +953,43 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
                   />
                 </button>
 
-                <StatusGlyph {...resolveStatusGlyph(task.status)} size={15} />
+                {nextStatuses.length > 0 ? (
+                  <Dropdown
+                    trigger={["click"]}
+                    menu={{
+                      items: buildStatusMenuItems(
+                        task.status,
+                        nextStatuses,
+                        getStatusStage,
+                      ),
+                      onClick: ({ key, domEvent }) => {
+                        domEvent.stopPropagation();
+                        if (key !== task.status) {
+                          void onTransitionStatus(task, key);
+                        }
+                      },
+                    }}
+                  >
+                    <button
+                      type="button"
+                      aria-label={`Change status of ${task.code}`}
+                      onClick={(e) => e.stopPropagation()}
+                      style={{
+                        border: "none",
+                        background: "transparent",
+                        padding: 0,
+                        cursor: "pointer",
+                        display: "inline-flex",
+                        alignItems: "center",
+                        flexShrink: 0,
+                      }}
+                    >
+                      <StatusGlyph status={task.status} size={16} />
+                    </button>
+                  </Dropdown>
+                ) : (
+                  <StatusGlyph status={task.status} size={16} />
+                )}
 
                 {isEditing ? (
                   <Input

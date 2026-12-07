@@ -1,11 +1,14 @@
-export { type GlyphName, renderInnerGlyph } from "./glyphs";
+export { describePieSectorPath } from "./geometry";
+export { renderInnerIcon, type StatusInnerIconName } from "./glyphs";
 export {
   resolveStatusGlyph,
-  STATUS_GLYPH_PRESETS,
-  type StatusGlyphPreset,
-} from "./presets";
+  STATUS_GLYPH_REGISTRY,
+  type StatusGlyphMeta,
+} from "./registry";
 export {
-  type RingStyle,
+  type StatusComposeOp,
   StatusGlyph,
   type StatusGlyphProps,
+  type StatusInner,
+  type StatusRing,
 } from "./StatusGlyph";

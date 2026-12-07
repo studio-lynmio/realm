@@ -1,11 +1,7 @@
 import type { ReactNode } from "react";
 
-export type GlyphName =
-  | "none"
+export type StatusInnerIconName =
   | "dot"
-  | "pie-25"
-  | "pie-50"
-  | "pie-75"
   | "pause"
   | "exclamation"
   | "eye"
@@ -13,43 +9,31 @@ export type GlyphName =
   | "x"
   | "minus";
 
-export function renderInnerGlyph(
-  glyph: GlyphName,
-  fillOrStroke: string,
+export function renderInnerIcon(
+  name: StatusInnerIconName,
+  color: string,
 ): ReactNode {
-  switch (glyph) {
-    case "none":
-      return null;
+  switch (name) {
     case "dot":
-      return <circle cx="8" cy="8" r="2.5" fill={fillOrStroke} />;
-    case "pie-25":
-      return (
-        <path d="M8 8 L8 3.5 A4.5 4.5 0 0 1 12.5 8 Z" fill={fillOrStroke} />
-      );
-    case "pie-50":
-      return <path d="M8 3.5 A4.5 4.5 0 0 1 8 12.5 Z" fill={fillOrStroke} />;
-    case "pie-75":
-      return (
-        <path d="M8 8 L8 3.5 A4.5 4.5 0 1 1 3.5 8 Z" fill={fillOrStroke} />
-      );
+      return <circle cx="10" cy="10" r="3" fill={color} />;
     case "pause":
       return (
         <>
           <rect
-            x="5.75"
-            y="5"
-            width="1.6"
-            height="6"
-            rx="0.6"
-            fill={fillOrStroke}
+            x="7.3"
+            y="6.4"
+            width="1.9"
+            height="7.2"
+            rx="0.7"
+            fill={color}
           />
           <rect
-            x="8.65"
-            y="5"
-            width="1.6"
-            height="6"
-            rx="0.6"
-            fill={fillOrStroke}
+            x="10.8"
+            y="6.4"
+            width="1.9"
+            height="7.2"
+            rx="0.7"
+            fill={color}
           />
         </>
       );
@@ -57,36 +41,36 @@ export function renderInnerGlyph(
       return (
         <>
           <rect
-            x="7.2"
-            y="4.2"
-            width="1.6"
-            height="4.6"
-            rx="0.7"
-            fill={fillOrStroke}
+            x="9.1"
+            y="5.5"
+            width="1.8"
+            height="5.5"
+            rx="0.8"
+            fill={color}
           />
-          <circle cx="8" cy="11" r="0.95" fill={fillOrStroke} />
+          <circle cx="10" cy="13.5" r="1.1" fill={color} />
         </>
       );
     case "eye":
       return (
         <>
           <path
-            d="M3.6 8 C4.9 5.9 6.35 5.1 8 5.1 C9.65 5.1 11.1 5.9 12.4 8 C11.1 10.1 9.65 10.9 8 10.9 C6.35 10.9 4.9 10.1 3.6 8 Z"
+            d="M4.8 10 C6.3 7.5 8.1 6.5 10 6.5 C11.9 6.5 13.7 7.5 15.2 10 C13.7 12.5 11.9 13.5 10 13.5 C8.1 13.5 6.3 12.5 4.8 10 Z"
             fill="none"
-            stroke={fillOrStroke}
-            strokeWidth="1.25"
+            stroke={color}
+            strokeWidth="1.5"
             strokeLinejoin="round"
           />
-          <circle cx="8" cy="8" r="1.45" fill={fillOrStroke} />
+          <circle cx="10" cy="10" r="1.75" fill={color} />
         </>
       );
     case "check":
       return (
         <path
-          d="M4.8 8.2 L7.0 10.4 L11.4 5.6"
+          d="M6.2 10.3 L8.8 12.9 L13.8 7.3"
           fill="none"
-          stroke={fillOrStroke}
-          strokeWidth="1.8"
+          stroke={color}
+          strokeWidth="2.1"
           strokeLinecap="round"
           strokeLinejoin="round"
         />
@@ -94,20 +78,20 @@ export function renderInnerGlyph(
     case "x":
       return (
         <path
-          d="M5.4 5.4 L10.6 10.6 M10.6 5.4 L5.4 10.6"
+          d="M6.9 6.9 L13.1 13.1 M13.1 6.9 L6.9 13.1"
           fill="none"
-          stroke={fillOrStroke}
-          strokeWidth="1.7"
+          stroke={color}
+          strokeWidth="2"
           strokeLinecap="round"
         />
       );
     case "minus":
       return (
         <path
-          d="M5 8 L11 8"
+          d="M6.4 10 L13.6 10"
           fill="none"
-          stroke={fillOrStroke}
-          strokeWidth="1.8"
+          stroke={color}
+          strokeWidth="2.1"
           strokeLinecap="round"
         />
       );
