@@ -205,7 +205,6 @@ export function buildOutlinerNameColumn<TTask extends OutlinerTaskItem>(
                 height: OUTLINER_CARET_WIDTH,
                 border: "none",
                 background: "transparent",
-                color: "var(--text-3)",
                 cursor: "pointer",
                 padding: 0,
                 display: "inline-flex",

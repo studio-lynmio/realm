@@ -358,6 +358,7 @@ tr.realm-outliner-row:hover .realm-row-checkbox {
 }
 
 .realm-leaf-caret {
+  color: var(--text-3);
   opacity: 0;
   pointer-events: none;
   transition:

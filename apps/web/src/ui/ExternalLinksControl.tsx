@@ -367,7 +367,6 @@ export function ExternalLinksControl({
                     }}
                     onClick={(e) => {
                       e.stopPropagation();
-                      setAddPopoverOpen(!addPopoverOpen);
                     }}
                   >
                     <IconAdd size={13} />
