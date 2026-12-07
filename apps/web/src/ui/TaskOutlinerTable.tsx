@@ -915,9 +915,7 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
                   }}
                 >
                   <GitBranch size={12} weight="fill" />
-                  <span>
-                    {node.doneDescendants}/{node.totalDescendants}
-                  </span>
+                  <span>{node.totalDescendants}</span>
                 </span>
               )}
 

@@ -151,9 +151,14 @@ describe("Realm Workbench ClickUp-style Outliner + Detail View", () => {
     expect(screen.getByTestId("entity-activity-rail")).toBeInTheDocument();
     expect(screen.getByText("Activity")).toBeInTheDocument();
 
+    fireEvent.click(screen.getByLabelText("Show Relationships"));
+    expect(
+      await screen.findByTestId("entity-relationships-rail"),
+    ).toBeInTheDocument();
+
     // Toggle Modal -> Drawer
-    fireEvent.click(screen.getByText("Modal ⇄ Drawer"));
-    expect(await screen.findByText("Drawer ⇄ Modal")).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText("Switch to Drawer"));
+    expect(await screen.findByLabelText("Switch to Modal")).toBeInTheDocument();
 
     fireEvent.click(screen.getByLabelText("Change status"));
     const menuItems = await screen.findAllByRole("menuitem");
@@ -225,7 +230,7 @@ describe("Realm Workbench ClickUp-style Outliner + Detail View", () => {
     fireEvent.contextMenu(row);
     fireEvent.click(await screen.findByText("Open to the side (Drawer)"));
 
-    expect(await screen.findByText("Drawer ⇄ Modal")).toBeInTheDocument();
+    expect(await screen.findByLabelText("Switch to Modal")).toBeInTheDocument();
     expect(await screen.findByLabelText("Entity name")).toHaveValue(
       firstTask.name,
     );
