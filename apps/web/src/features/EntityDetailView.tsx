@@ -53,13 +53,29 @@ import {
   type Relationship,
   TASK_PRIORITIES,
   type Task,
+  type TaskKind,
   type TaskPriority,
 } from "../domain/types";
 import {
   InlineTaskComposer,
   type InlineTaskDraft,
 } from "../ui/InlineTaskComposer";
-import { FIELD_ICONS, IconAdd, IconSubtasks, KIND_ICONS } from "../ui/icons";
+import {
+  FIELD_ICONS,
+  IconAdd,
+  IconArchive,
+  IconChevronDown,
+  IconCopyId,
+  IconCopyLink,
+  IconFocus,
+  IconMarkdown,
+  IconMilestone,
+  IconPopOut,
+  IconServiceTask,
+  IconSubtasks,
+  IconTrash,
+  KIND_ICONS,
+} from "../ui/icons";
 import { KindBadge, PriorityTag, StatusIcon, StatusTag } from "../ui/StatusTag";
 import { StatusGlyph } from "../ui/status-glyph";
 import { TaskOutlinerTable } from "../ui/TaskOutlinerTable";
@@ -440,6 +456,29 @@ export function EntityDetailView({
     }
   };
 
+  const handleTaskKindChange = async (taskKind: TaskKind) => {
+    if (entity.entityKind !== "task" || !editable) {
+      return;
+    }
+    setSaving(true);
+    setErrorMsg(null);
+    try {
+      const updated = await client.updateEntity(
+        {
+          id: entity.id,
+          entityKind: "task",
+          taskKind,
+        },
+        auth,
+      );
+      onUpdated(updated);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : String(err));
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const handleToggleArchived = async () => {
     setSaving(true);
     setErrorMsg(null);
@@ -583,23 +622,27 @@ export function EntityDetailView({
   if (onCopyLink) {
     moreMenuItems.push({
       key: "copy-link",
+      icon: <IconCopyLink size={15} />,
       label: "Copy link",
       onClick: () => onCopyLink(entity),
     });
   }
   moreMenuItems.push({
     key: "copy-id",
+    icon: <IconCopyId size={15} />,
     label: "Copy ID",
     onClick: handleCopyId,
   });
   moreMenuItems.push({
     key: "new-tab",
+    icon: <IconPopOut size={15} />,
     label: "New tab",
     onClick: handlePopOutNewTab,
   });
   if (onCopyMarkdownLink) {
     moreMenuItems.push({
       key: "copy-md",
+      icon: <IconMarkdown size={15} />,
       label: "Copy Markdown",
       onClick: () => onCopyMarkdownLink(entity),
     });
@@ -609,6 +652,7 @@ export function EntityDetailView({
       { type: "divider" },
       {
         key: "focus",
+        icon: <IconFocus size={15} />,
         label: "Focus",
         onClick: () => {
           onFocusTask(entity.id);
@@ -622,6 +666,7 @@ export function EntityDetailView({
       { type: "divider" },
       {
         key: "archive",
+        icon: <IconArchive size={15} />,
         label: entity.archivedAt ? "Unarchive" : "Archive",
         onClick: () => void handleToggleArchived(),
       },
@@ -629,6 +674,7 @@ export function EntityDetailView({
     if (onDeleteEntity) {
       moreMenuItems.push({
         key: "delete",
+        icon: <IconTrash size={15} />,
         label: "Delete",
         danger: true,
         onClick: handleDeleteConfirm,
@@ -1017,7 +1063,96 @@ export function EntityDetailView({
             marginBottom: 10,
           }}
         >
-          <KindBadge kind={entity.entityKind} />
+          {entity.entityKind === "task" && editable ? (
+            <Dropdown
+              trigger={["click"]}
+              menu={{
+                items: (
+                  [
+                    {
+                      key: "task",
+                      label: "Task",
+                      icon: <KIND_ICONS.task size={15} />,
+                    },
+                    {
+                      key: "milestone",
+                      label: "Milestone",
+                      icon: <IconMilestone size={15} />,
+                    },
+                    {
+                      key: "service_task",
+                      label: "Service Task",
+                      icon: <IconServiceTask size={15} />,
+                    },
+                  ] as const
+                ).map((opt) => {
+                  const isCurrent = (entity.taskKind ?? "task") === opt.key;
+                  return {
+                    key: opt.key,
+                    disabled: isCurrent,
+                    icon: opt.icon,
+                    label: (
+                      <span
+                        style={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          justifyContent: "space-between",
+                          gap: 16,
+                          width: "100%",
+                        }}
+                      >
+                        <span>{opt.label}</span>
+                        {isCurrent && (
+                          <Check
+                            size={12}
+                            weight="bold"
+                            color={REALM_PALETTE.textTertiary}
+                          />
+                        )}
+                      </span>
+                    ),
+                    onClick: () => {
+                      if (!isCurrent) {
+                        void handleTaskKindChange(opt.key);
+                      }
+                    },
+                  };
+                }),
+              }}
+            >
+              <button
+                type="button"
+                aria-label="Task kind"
+                className="realm-id-btn"
+                style={{
+                  padding: "3px 9px",
+                  height: 26,
+                  fontSize: "var(--fs-pill)",
+                  fontWeight: 500,
+                  color: "var(--text-2)",
+                  gap: 6,
+                }}
+              >
+                {entity.taskKind === "milestone" ? (
+                  <IconMilestone size={14} />
+                ) : entity.taskKind === "service_task" ? (
+                  <IconServiceTask size={14} />
+                ) : (
+                  <KIND_ICONS.task size={14} />
+                )}
+                <span>
+                  {entity.taskKind === "milestone"
+                    ? "Milestone"
+                    : entity.taskKind === "service_task"
+                      ? "Service Task"
+                      : "Task"}
+                </span>
+                <IconChevronDown size={11} />
+              </button>
+            </Dropdown>
+          ) : (
+            <KindBadge kind={entity.entityKind} />
+          )}
           <Tooltip title={`Copy ID: ${entity.code}`}>
             <button
               type="button"

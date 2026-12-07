@@ -342,8 +342,24 @@
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
 }
 
+.ant-dropdown .ant-dropdown-menu {
+  max-height: calc(100vh - 24px);
+  overflow-y: auto;
+}
+
 .ant-dropdown .ant-dropdown-menu .ant-dropdown-menu-item,
-.ant-dropdown .ant-dropdown-menu .ant-dropdown-menu-submenu-title,
+.ant-dropdown .ant-dropdown-menu .ant-dropdown-menu-submenu-title {
+  min-height: 28px;
+  border-radius: var(--radius-sm);
+  padding: 3px 10px;
+  line-height: 22px;
+  font-size: var(--fs-control);
+  color: #dddcdc;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .ant-select-dropdown .ant-select-item {
   min-height: 32px;
   border-radius: var(--radius-sm);
@@ -353,6 +369,69 @@
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+.ant-dropdown .ant-dropdown-menu .ant-dropdown-menu-item-divider {
+  margin: 3px 0;
+}
+
+.realm-ctx-popup {
+  background: #181818;
+  border-radius: var(--radius-md);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+  max-height: calc(100vh - 24px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.realm-ctx-popup .ant-dropdown-menu {
+  border: none;
+  box-shadow: none;
+  border-radius: 0;
+  background: transparent;
+  max-height: none;
+}
+
+.realm-ctx-top-bar {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  margin: 6px 6px 2px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.realm-ctx-top-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  padding: 0 10px;
+  border: none;
+  border-right: 1px solid rgba(255, 255, 255, 0.1);
+  background: transparent;
+  color: #dddcdc;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 0.12s ease,
+    color 0.12s ease;
+}
+
+.realm-ctx-top-btn:last-child {
+  border-right: none;
+}
+
+.realm-ctx-top-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
 }
 
 .ant-dropdown .ant-dropdown-menu .ant-dropdown-menu-item:hover,

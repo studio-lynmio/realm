@@ -213,7 +213,7 @@ describe("Realm Workbench ClickUp-style Outliner + Detail View", () => {
     expect(await screen.findByText("Copy link")).toBeInTheDocument();
     expect(screen.getByText("Copy Markdown link")).toBeInTheDocument();
     expect(screen.getByText("Copy ID")).toBeInTheDocument();
-    expect(screen.getByText("Open in new tab")).toBeInTheDocument();
+    expect(screen.getByText("New tab")).toBeInTheDocument();
     expect(screen.getByText("Rename")).toBeInTheDocument();
     expect(screen.getByText("Add subtask")).toBeInTheDocument();
     expect(screen.getByText("Zoom into task")).toBeInTheDocument();

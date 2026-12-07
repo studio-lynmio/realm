@@ -1,12 +1,16 @@
 import {
+  Archive,
   ArrowSquareOut,
   ArrowsLeftRight,
   CalendarBlank,
+  CaretDown,
   CopySimple,
   CrosshairSimple,
   Cube,
+  Diamond,
   DotsSixVertical,
   DotsThree,
+  FileText,
   Flag,
   Folders,
   GearSix,
@@ -21,6 +25,7 @@ import {
   SignOut,
   Tag,
   Target,
+  Trash,
   User,
   X,
 } from "@phosphor-icons/react";
@@ -93,3 +98,9 @@ export const IconClose = makeBoldIcon(X, 16);
 export const IconDrag = makeBoldIcon(DotsSixVertical, 14);
 export const IconSubtasks = makeBoldIcon(GitBranch, 12);
 export const IconGear = makeBoldIcon(GearSix, 14);
+export const IconArchive = makeBoldIcon(Archive, 15);
+export const IconTrash = makeBoldIcon(Trash, 15);
+export const IconMilestone = makeBoldIcon(Diamond, 15);
+export const IconServiceTask = makeBoldIcon(GearSix, 15);
+export const IconMarkdown = makeBoldIcon(FileText, 15);
+export const IconChevronDown = makeBoldIcon(CaretDown, 11);
