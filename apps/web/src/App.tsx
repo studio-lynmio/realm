@@ -6,14 +6,35 @@ import {
   MockRealmClient,
   type RealmDataClient,
 } from "./domain/client";
+import type { RoleTier } from "./domain/types";
 import { WorkbenchPage } from "./pages/WorkbenchPage";
 import { REALM_ANTD_THEME } from "./ui/theme";
 
-const DEFAULT_AUTH: AuthSessionContext = {
-  role: "studio_director",
-  sub: "local-dev-director",
-  actorId: null,
-  accessToken: null,
+const DEV_AUTH_PRESETS: Record<RoleTier, AuthSessionContext> = {
+  studio_admin: {
+    role: "studio_admin",
+    sub: "dev-admin",
+    actorId: null,
+    accessToken: null,
+  },
+  studio_director: {
+    role: "studio_director",
+    sub: "dev-director",
+    actorId: null,
+    accessToken: null,
+  },
+  studio_artist: {
+    role: "studio_artist",
+    sub: "dev-artist-1",
+    actorId: null,
+    accessToken: null,
+  },
+  studio_anon: {
+    role: "studio_anon",
+    sub: null,
+    actorId: null,
+    accessToken: null,
+  },
 };
 
 export interface AppProps {
@@ -22,12 +43,11 @@ export interface AppProps {
   initialUseMock?: boolean;
 }
 
-export function App({
-  client,
-  auth = DEFAULT_AUTH,
-  initialUseMock = false,
-}: AppProps) {
+export function App({ client, auth, initialUseMock = false }: AppProps) {
   const [useMock, setUseMock] = useState(initialUseMock);
+  const [devRole, setDevRole] = useState<RoleTier>("studio_director");
+
+  const activeAuth = auth ?? DEV_AUTH_PRESETS[devRole];
 
   const activeClient = useMemo<RealmDataClient>(() => {
     if (client) {
@@ -40,9 +60,10 @@ export function App({
     <ConfigProvider theme={REALM_ANTD_THEME}>
       <WorkbenchPage
         client={activeClient}
-        auth={auth}
+        auth={activeAuth}
         isMockMode={useMock}
         {...(client ? {} : { onToggleMockMode: setUseMock })}
+        {...(auth ? {} : { onChangeRole: setDevRole })}
       />
     </ConfigProvider>
   );

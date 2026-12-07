@@ -929,6 +929,21 @@ const CHANNEL_FIELDS = `
   ownerId
 `;
 
+function buildAuthHeaders(auth: AuthSessionContext): Record<string, string> {
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+  };
+  if (auth.accessToken) {
+    headers.Authorization = `Bearer ${auth.accessToken}`;
+  } else if (import.meta.env.DEV) {
+    headers["x-dev-role"] = auth.role;
+    if (auth.sub) {
+      headers["x-dev-sub"] = auth.sub;
+    }
+  }
+  return headers;
+}
+
 export class GraphqlRealmClient implements RealmDataClient {
   private readonly baseUrl: string;
 
@@ -941,12 +956,7 @@ export class GraphqlRealmClient implements RealmDataClient {
     variables: Record<string, unknown>,
     auth: AuthSessionContext,
   ): Promise<TData> {
-    const headers: Record<string, string> = {
-      "Content-Type": "application/json",
-    };
-    if (auth.accessToken) {
-      headers.Authorization = `Bearer ${auth.accessToken}`;
-    }
+    const headers = buildAuthHeaders(auth);
 
     const res = await fetch(`${this.baseUrl}/graphql`, {
       method: "POST",
@@ -1439,12 +1449,7 @@ export class GraphqlRealmClient implements RealmDataClient {
     req: PresignUploadRequest,
     auth: AuthSessionContext,
   ): Promise<PresignUploadResponse> {
-    const headers: Record<string, string> = {
-      "Content-Type": "application/json",
-    };
-    if (auth.accessToken) {
-      headers.Authorization = `Bearer ${auth.accessToken}`;
-    }
+    const headers = buildAuthHeaders(auth);
     const res = await fetch(`${this.baseUrl}/ext/presign-upload`, {
       method: "POST",
       headers,

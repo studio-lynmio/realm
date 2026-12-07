@@ -1,19 +1,40 @@
-import { Alert, Layout, Segmented, Space, Table, Tag, Typography } from "antd";
+import {
+  Alert,
+  Layout,
+  Segmented,
+  Select,
+  Space,
+  Table,
+  Tag,
+  Typography,
+} from "antd";
 import type { ColumnsType } from "antd/es/table";
 import { useCallback, useEffect, useState } from "react";
 import type { AuthSessionContext, RealmDataClient } from "../domain/client";
-import { getEntitySubtype, type RealmEntity } from "../domain/types";
+import {
+  getEntitySubtype,
+  type RealmEntity,
+  type RoleTier,
+} from "../domain/types";
 import { EntityInspectorDrawer } from "../features/EntityInspectorDrawer";
 import { PanelSurface, StatusTag } from "../ui/StatusTag";
 import { REALM_PALETTE } from "../ui/theme";
 
 type CoreKind = "asset" | "task" | "context";
 
+const ROLE_OPTIONS: Array<{ label: string; value: RoleTier }> = [
+  { label: "studio_admin", value: "studio_admin" },
+  { label: "studio_director", value: "studio_director" },
+  { label: "studio_artist", value: "studio_artist" },
+  { label: "studio_anon", value: "studio_anon" },
+];
+
 export interface WorkbenchPageProps {
   client: RealmDataClient;
   auth: AuthSessionContext;
   isMockMode?: boolean;
   onToggleMockMode?: ((useMock: boolean) => void) | undefined;
+  onChangeRole?: ((role: RoleTier) => void) | undefined;
 }
 
 export function WorkbenchPage({
@@ -21,6 +42,7 @@ export function WorkbenchPage({
   auth,
   isMockMode = false,
   onToggleMockMode,
+  onChangeRole,
 }: WorkbenchPageProps) {
   const [activeKind, setActiveKind] = useState<CoreKind>("asset");
   const [entities, setEntities] = useState<RealmEntity[]>([]);
@@ -112,7 +134,18 @@ export function WorkbenchPage({
           Studio Lynmio — Realm
         </Typography.Title>
         <Space>
-          <Tag color="blue">{auth.role}</Tag>
+          {onChangeRole ? (
+            <Select<RoleTier>
+              aria-label="开发角色切换"
+              size="small"
+              value={auth.role}
+              options={ROLE_OPTIONS}
+              onChange={onChangeRole}
+              style={{ width: 150 }}
+            />
+          ) : (
+            <Tag color="blue">{auth.role}</Tag>
+          )}
           {onToggleMockMode && (
             <Segmented
               size="small"

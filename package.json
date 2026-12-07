@@ -12,6 +12,7 @@
     "db:up": "docker compose up -d",
     "db:down": "docker compose down",
     "db:migrate": "node --experimental-strip-types scripts/db-migrate.ts",
+    "db:seed:demo": "node --experimental-strip-types scripts/db-seed-demo.ts",
     "test:db": "node --experimental-strip-types scripts/db-test.ts",
     "etl:import": "node --experimental-strip-types scripts/etl-import.ts",
     "test": "turbo run test && vitest run scripts/etl-import.test.ts",
