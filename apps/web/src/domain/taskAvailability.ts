@@ -76,6 +76,49 @@ export function getTaskAvailability(
   return "available";
 }
 
+export interface TaskDependencySummary {
+  waitingOn: string[];
+  blocking: string[];
+}
+
+export function getTaskDependencySummary(
+  task: Task,
+  allTasks: readonly Task[],
+  relationships: readonly Relationship[],
+): TaskDependencySummary {
+  const taskById = new Map<string, Task>();
+  for (const t of allTasks) {
+    taskById.set(t.id, t);
+  }
+
+  const waitingOn: string[] = [];
+  const blocking: string[] = [];
+
+  for (const rel of relationships) {
+    if (rel.relationshipType !== "DEPENDS_ON") {
+      continue;
+    }
+    if (rel.sourceId === task.id) {
+      const upstream = taskById.get(rel.targetId);
+      if (upstream && upstream.status !== "done") {
+        waitingOn.push(upstream.name);
+      }
+    }
+    if (task.status !== "done" && rel.targetId === task.id) {
+      const downstream = taskById.get(rel.sourceId);
+      if (
+        downstream &&
+        downstream.status !== "done" &&
+        downstream.status !== "cancelled"
+      ) {
+        blocking.push(downstream.name);
+      }
+    }
+  }
+
+  return { waitingOn, blocking };
+}
+
 export function filterTasksByVisibility(
   tasks: readonly Task[],
   relationships: readonly Relationship[],

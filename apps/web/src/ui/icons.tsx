@@ -21,6 +21,7 @@ import {
   Kanban,
   Link,
   ListChecks,
+  MinusCircle,
   PencilSimple,
   Plus,
   Pulse,
@@ -32,6 +33,7 @@ import {
   Target,
   Trash,
   User,
+  Warning,
   X,
 } from "@phosphor-icons/react";
 import type { ComponentType } from "react";
@@ -115,3 +117,5 @@ export const IconCalendar = makeBoldIcon(CalendarBlank, 15);
 export const IconGroup = makeBoldIcon(Stack, 15);
 export const IconFilter = makeBoldIcon(FunnelSimple, 15);
 export const IconCheck = makeBoldIcon(Check, 13);
+export const IconWaitingOn = makeBoldIcon(Warning, 13);
+export const IconBlocking = makeBoldIcon(MinusCircle, 13);

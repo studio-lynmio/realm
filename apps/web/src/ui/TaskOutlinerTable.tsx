@@ -46,6 +46,7 @@ import { InlineTaskComposer, type InlineTaskDraft } from "./InlineTaskComposer";
 import {
   FIELD_ICONS,
   IconArchive,
+  IconBlocking,
   IconFocus,
   IconMarkdown,
   IconMove,
@@ -53,6 +54,7 @@ import {
   IconSidebar,
   IconSubtasks,
   IconTrash,
+  IconWaitingOn,
 } from "./icons";
 import { PriorityTag, StatusIcon, StatusTag } from "./StatusTag";
 import { StatusGlyph } from "./status-glyph";
@@ -106,6 +108,10 @@ export interface TaskOutlinerTableProps<
   getTaskAvailability?: (
     task: TTask,
   ) => "available" | "deferred" | "blocked" | "paused" | "closed";
+  getTaskDependencies?: (task: TTask) => {
+    waitingOn: string[];
+    blocking: string[];
+  };
   isDescendant?: (ancestorId: string, candidateId: string) => boolean;
   composerVisibleFields?: readonly string[];
   composerFieldOptions?: ReadonlyArray<{ key: string; label: string }>;
@@ -636,6 +642,7 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
   getAllowedNextStatuses,
   getStatusStage,
   getTaskAvailability,
+  getTaskDependencies,
   composerVisibleFields,
   composerFieldOptions,
   onChangeComposerFields,
@@ -670,6 +677,9 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
     | ((
         task: TTask,
       ) => "available" | "deferred" | "blocked" | "paused" | "closed")
+    | undefined;
+  getTaskDependencies?:
+    | ((task: TTask) => { waitingOn: string[]; blocking: string[] })
     | undefined;
   composerVisibleFields: readonly string[];
   composerFieldOptions: ReadonlyArray<{ key: string; label: string }>;
@@ -1214,6 +1224,51 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
                   </span>
                 )}
 
+                {(() => {
+                  const deps = getTaskDependencies?.(task);
+                  if (!deps) {
+                    return null;
+                  }
+                  return (
+                    <>
+                      {deps.waitingOn.length > 0 && (
+                        <Tooltip
+                          title={`Waiting on: ${deps.waitingOn.join(", ")}`}
+                          placement="top"
+                        >
+                          <span
+                            style={{
+                              display: "inline-flex",
+                              alignItems: "center",
+                              color: "var(--text-4)",
+                              flexShrink: 0,
+                            }}
+                          >
+                            <IconWaitingOn size={13} />
+                          </span>
+                        </Tooltip>
+                      )}
+                      {deps.blocking.length > 0 && (
+                        <Tooltip
+                          title={`Blocking: ${deps.blocking.join(", ")}`}
+                          placement="top"
+                        >
+                          <span
+                            style={{
+                              display: "inline-flex",
+                              alignItems: "center",
+                              color: "rgba(239, 68, 68, 0.78)",
+                              flexShrink: 0,
+                            }}
+                          >
+                            <IconBlocking size={13} />
+                          </span>
+                        </Tooltip>
+                      )}
+                    </>
+                  );
+                })()}
+
                 {getTaskAvailability?.(task) === "deferred" &&
                   task.deferUntil && (
                     <span
@@ -1429,6 +1484,7 @@ function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
       getAllowedNextStatuses,
       getStatusStage,
       getTaskAvailability,
+      getTaskDependencies,
       onOpenDetail,
       onFocusTask,
       onCopyLink,
@@ -1559,6 +1615,7 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
   getAllowedNextStatuses,
   getStatusStage,
   getTaskAvailability,
+  getTaskDependencies,
   isDescendant,
   composerVisibleFields = ["dates", "priority", "estimate"],
   composerFieldOptions = [
@@ -1962,6 +2019,7 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
                     getAllowedNextStatuses={getAllowedNextStatuses}
                     getStatusStage={getStatusStage}
                     getTaskAvailability={getTaskAvailability}
+                    getTaskDependencies={getTaskDependencies}
                     composerVisibleFields={composerVisibleFields}
                     composerFieldOptions={composerFieldOptions}
                     onChangeComposerFields={onChangeComposerFields}

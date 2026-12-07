@@ -29,6 +29,7 @@ import {
 import {
   filterTasksByVisibility,
   getTaskAvailability,
+  getTaskDependencySummary,
   type TaskVisibilityFilter,
 } from "../domain/taskAvailability";
 import {
@@ -1289,6 +1290,9 @@ export function WorkbenchPage({
               }}
               getTaskAvailability={(task) =>
                 getTaskAvailability(task, allTaskEntities, relationships)
+              }
+              getTaskDependencies={(task) =>
+                getTaskDependencySummary(task, allTaskEntities, relationships)
               }
               composerVisibleFields={composerFields}
               composerFieldOptions={QUICK_TASK_FIELD_REGISTRY}
