@@ -2455,7 +2455,6 @@ export async function runEtlImport(
   } else {
     try {
       await dbExecutor.query("BEGIN");
-      await dbExecutor.query("SET LOCAL ROLE studio_admin");
       await dbExecutor.query(
         "SELECT set_config('jwt.claims.sub', 'system:etl', true)",
       );

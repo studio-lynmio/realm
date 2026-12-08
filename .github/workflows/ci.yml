@@ -45,7 +45,7 @@ jobs:
       - name: Setup uv and Python 3.12 (for LinkML)
         uses: astral-sh/setup-uv@v5
         with:
-          enable-cache: true
+          enable-cache: false
 
       - name: Install Python 3.12 via uv
         run: uv python install 3.12

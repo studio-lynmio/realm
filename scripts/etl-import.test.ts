@@ -442,7 +442,7 @@ describe("ETL Importer (Track E)", () => {
     );
   });
 
-  it("executes double-run idempotent import with SET LOCAL ROLE studio_admin and PROV-O legacy_import", async () => {
+  it("executes double-run idempotent import with transaction audit sub and PROV-O legacy_import", async () => {
     const db = new InMemoryEtlDbExecutor();
     const studioFixture = resolve(FIXTURES_DIR, "studio-production.json");
 
@@ -475,8 +475,7 @@ describe("ETL Importer (Track E)", () => {
 
     // Verify transaction-scoped privilege elevation was executed before upserts
     expect(db.executedSql[0]).toBe("BEGIN");
-    expect(db.executedSql[1]).toBe("SET LOCAL ROLE studio_admin");
-    expect(db.executedSql[2]).toContain(
+    expect(db.executedSql[1]).toContain(
       "set_config('jwt.claims.sub', 'system:etl', true)",
     );
 
