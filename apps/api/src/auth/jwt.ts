@@ -61,9 +61,36 @@ export function isRealmRole(value: string): value is RealmRole {
   return (REALM_ROLES as readonly string[]).includes(value);
 }
 
+function normalizeRoleAlias(raw: string): RealmRole | null {
+  const normalized = raw
+    .trim()
+    .toLowerCase()
+    .replace(/[\s-]+/g, "_");
+  if (normalized === "studio_admin" || normalized === "studio_admins") {
+    return "studio_admin";
+  }
+  if (normalized === "studio_director" || normalized === "studio_directors") {
+    return "studio_director";
+  }
+  if (normalized === "studio_artist" || normalized === "studio_artists") {
+    return "studio_artist";
+  }
+  if (normalized === "studio_anon") {
+    return "studio_anon";
+  }
+  return null;
+}
+
 export function resolveHighestRole(groups: readonly string[]): RealmRole {
+  const mapped = new Set<RealmRole>();
+  for (const group of groups) {
+    const role = normalizeRoleAlias(group);
+    if (role) {
+      mapped.add(role);
+    }
+  }
   for (const candidate of ROLE_PRECEDENCE) {
-    if (groups.includes(candidate)) {
+    if (mapped.has(candidate)) {
       return candidate;
     }
   }

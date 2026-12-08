@@ -4,20 +4,54 @@ import type { AuthSessionContext } from "../../domain/client";
 import type { RoleTier } from "../../domain/types";
 import type { RealmRuntimeConfig } from "./runtimeConfig";
 
-function extractClaimTokens(raw: unknown): string[] {
+function normalizeRoleAlias(raw: string): RoleTier | null {
+  const normalized = raw
+    .trim()
+    .toLowerCase()
+    .replace(/[\s-]+/g, "_");
+  if (normalized === "studio_admin" || normalized === "studio_admins") {
+    return "studio_admin";
+  }
+  if (normalized === "studio_director" || normalized === "studio_directors") {
+    return "studio_director";
+  }
+  if (normalized === "studio_artist" || normalized === "studio_artists") {
+    return "studio_artist";
+  }
+  if (normalized === "studio_anon") {
+    return "studio_anon";
+  }
+  return null;
+}
+
+function extractClaimRoles(raw: unknown): RoleTier[] {
+  const roles: RoleTier[] = [];
+  const pushEntry = (entry: string) => {
+    const direct = normalizeRoleAlias(entry);
+    if (direct) {
+      roles.push(direct);
+      return;
+    }
+    for (const part of entry.split(/[\s,]+/)) {
+      const mapped = normalizeRoleAlias(part);
+      if (mapped) {
+        roles.push(mapped);
+      }
+    }
+  };
+
   if (Array.isArray(raw)) {
-    return raw
-      .filter((item): item is string => typeof item === "string")
-      .map((item) => item.trim().toLowerCase())
-      .filter(Boolean);
+    for (const item of raw) {
+      if (typeof item === "string") {
+        pushEntry(item);
+      }
+    }
+  } else if (typeof raw === "string") {
+    for (const segment of raw.split(",")) {
+      pushEntry(segment);
+    }
   }
-  if (typeof raw === "string") {
-    return raw
-      .split(/[\s,]+/)
-      .map((item) => item.trim().toLowerCase())
-      .filter(Boolean);
-  }
-  return [];
+  return roles;
 }
 
 export function resolveRoleFromClaims(
@@ -26,17 +60,17 @@ export function resolveRoleFromClaims(
   if (!profile) {
     return "studio_anon";
   }
-  const tokens = new Set([
-    ...extractClaimTokens(profile.groups),
-    ...extractClaimTokens(profile.roles),
+  const roles = new Set<RoleTier>([
+    ...extractClaimRoles(profile.groups),
+    ...extractClaimRoles(profile.roles),
   ]);
-  if (tokens.has("studio_admin")) {
+  if (roles.has("studio_admin")) {
     return "studio_admin";
   }
-  if (tokens.has("studio_director")) {
+  if (roles.has("studio_director")) {
     return "studio_director";
   }
-  if (tokens.has("studio_artist")) {
+  if (roles.has("studio_artist")) {
     return "studio_artist";
   }
   return "studio_anon";
@@ -106,7 +140,7 @@ export function useOidcAuth(config: RealmRuntimeConfig): OidcAuthState {
       redirect_uri: `${window.location.origin}/auth/callback`,
       post_logout_redirect_uri: `${window.location.origin}/`,
       response_type: "code",
-      scope: config.oidcScope ?? "openid profile email groups",
+      scope: config.oidcScope ?? "openid profile email",
       automaticSilentRenew: true,
       userStore: new WebStorageStateStore({ store: window.sessionStorage }),
     });
