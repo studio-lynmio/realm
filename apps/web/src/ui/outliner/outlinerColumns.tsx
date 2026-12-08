@@ -129,6 +129,7 @@ export interface BuildOutlinerNameColumnParams<TTask extends OutlinerTaskItem> {
   showContextBadge?: boolean | undefined;
   showDependencyBadges?: boolean | undefined;
   showSubtaskBadge?: boolean | undefined;
+  monochromeBullets?: boolean | undefined;
   onToggleCollapseTask?:
     | ((taskId: string, recursive?: boolean) => void)
     | undefined;
@@ -171,6 +172,7 @@ export function buildOutlinerNameColumn<TTask extends OutlinerTaskItem>(
     showContextBadge = true,
     showDependencyBadges = true,
     showSubtaskBadge = true,
+    monochromeBullets = false,
     onToggleCollapseTask,
     selectedTaskIds,
     onToggleSelectTask,
@@ -373,7 +375,11 @@ export function buildOutlinerNameColumn<TTask extends OutlinerTaskItem>(
                     onFocusTask(task);
                   }}
                 >
-                  <StatusGlyph status={task.status} size={17} />
+                  <StatusGlyph
+                    status={task.status}
+                    size={17}
+                    monochrome={monochromeBullets}
+                  />
                 </button>
               </Tooltip>
 

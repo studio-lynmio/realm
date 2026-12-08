@@ -18,10 +18,10 @@ export const BUILT_IN_VIEW_PRESETS: Record<
   engage: {
     id: "engage",
     name: "Engage",
-    summary: "Priority · Available",
+    summary: "Status · Priority · Available",
     isBuiltIn: true,
     options: {
-      groupBy: "priority",
+      groupBy: "status",
       visibility: "available",
       showArchived: false,
       showClosed: false,
@@ -30,6 +30,9 @@ export const BUILT_IN_VIEW_PRESETS: Record<
       showContextBadge: true,
       showDependencyBadges: false,
       showSubtaskBadge: true,
+      sortBy: "priority",
+      sortDir: "desc",
+      monochromeBullets: false,
     },
   },
   triage: {
@@ -47,12 +50,15 @@ export const BUILT_IN_VIEW_PRESETS: Record<
       showContextBadge: true,
       showDependencyBadges: true,
       showSubtaskBadge: true,
+      sortBy: "manual",
+      sortDir: "desc",
+      monochromeBullets: false,
     },
   },
   organize: {
     id: "organize",
     name: "Organize",
-    summary: "Outline · Remaining",
+    summary: "Outline · Monochrome",
     isBuiltIn: true,
     options: {
       groupBy: "none",
@@ -64,16 +70,19 @@ export const BUILT_IN_VIEW_PRESETS: Record<
       showContextBadge: true,
       showDependencyBadges: true,
       showSubtaskBadge: true,
+      sortBy: "manual",
+      sortDir: "desc",
+      monochromeBullets: true,
     },
   },
   reflect: {
     id: "reflect",
     name: "Reflect",
-    summary: "Context · All · Compact",
+    summary: "Completed · Chronological",
     isBuiltIn: true,
     options: {
-      groupBy: "context",
-      visibility: "all",
+      groupBy: "none",
+      visibility: "completed",
       showArchived: false,
       showClosed: true,
       showDescriptions: false,
@@ -81,6 +90,9 @@ export const BUILT_IN_VIEW_PRESETS: Record<
       showContextBadge: false,
       showDependencyBadges: true,
       showSubtaskBadge: true,
+      sortBy: "completed_at",
+      sortDir: "desc",
+      monochromeBullets: false,
     },
   },
 };
@@ -99,6 +111,16 @@ export function doesViewOptionsMatchPreset(
   current: ViewOptions,
   presetOptions: ViewOptions,
 ): boolean {
+  // If comparing against reflect, ignore sortDir so toggling between Newest / Oldest
+  // doesn't unmatch reflect and turn into custom!
+  const isReflectPreset =
+    presetOptions.visibility === "completed" &&
+    presetOptions.sortBy === "completed_at";
+
+  const sortDirMatches = isReflectPreset
+    ? true
+    : current.sortDir === presetOptions.sortDir;
+
   return (
     current.groupBy === presetOptions.groupBy &&
     current.visibility === presetOptions.visibility &&
@@ -108,7 +130,10 @@ export function doesViewOptionsMatchPreset(
     current.showContextBadge === presetOptions.showContextBadge &&
     current.showDependencyBadges === presetOptions.showDependencyBadges &&
     current.showSubtaskBadge === presetOptions.showSubtaskBadge &&
-    current.dimUnavailable === presetOptions.dimUnavailable
+    current.dimUnavailable === presetOptions.dimUnavailable &&
+    current.sortBy === presetOptions.sortBy &&
+    current.monochromeBullets === presetOptions.monochromeBullets &&
+    sortDirMatches
   );
 }
 

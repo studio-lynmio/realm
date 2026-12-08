@@ -502,7 +502,13 @@ export interface SavedViewConfig {
   showSubtaskBadge?: boolean;
   columnPresetId?: string;
   pinCustom?: boolean;
+  sortBy?: TaskSortBy;
+  sortDir?: SortDirection;
+  monochromeBullets?: boolean;
 }
+
+export type TaskSortBy = "manual" | "priority" | "completed_at";
+export type SortDirection = "asc" | "desc";
 
 export interface ViewConfigRecord {
   scopeKey: string;

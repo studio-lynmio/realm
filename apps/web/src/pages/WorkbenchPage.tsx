@@ -19,9 +19,11 @@ import {
 import {
   type ContextType,
   type RoleTier,
+  type SortDirection,
   TASK_TYPES,
   type Task,
   type TaskPriority,
+  type TaskSortBy,
 } from "../domain/types";
 import {
   buildViewScopeKey,
@@ -211,6 +213,17 @@ export function WorkbenchPage({
     useState<boolean>(true);
   const [showSubtaskBadge, setShowSubtaskBadge] = useState<boolean>(true);
   const [columnPresetId, setColumnPresetId] = useState<string>("default");
+  const [sortBy, setSortBy] = useState<TaskSortBy>("manual");
+  const [sortDir, setSortDir] = useState<SortDirection>("desc");
+  const [monochromeBullets, setMonochromeBullets] = useState<boolean>(false);
+
+  const handleToggleSortDir = useCallback(() => {
+    setSortDir((prev) => (prev === "asc" ? "desc" : "asc"));
+  }, []);
+
+  const handleToggleMonochromeBullets = useCallback(() => {
+    setMonochromeBullets((prev) => !prev);
+  }, []);
 
   const [pasteModalOpen, setPasteModalOpen] = useState(false);
   const [pushModalOpen, setPushModalOpen] = useState(false);
@@ -274,6 +287,8 @@ export function WorkbenchPage({
     showClosed,
     showArchived,
     selectedEntityId,
+    sortBy,
+    sortDir,
   });
 
   const {
@@ -409,6 +424,12 @@ export function WorkbenchPage({
     setShowSubtaskBadge,
     columnPresetId,
     setColumnPresetId,
+    sortBy,
+    setSortBy,
+    sortDir,
+    setSortDir,
+    monochromeBullets,
+    setMonochromeBullets,
   });
 
   const {
@@ -1067,6 +1088,7 @@ export function WorkbenchPage({
                 visibilityOptions={[
                   { label: "Available", value: "available" },
                   { label: "Remaining", value: "remaining" },
+                  { label: "Completed", value: "completed" },
                   { label: "All", value: "all" },
                 ]}
                 onChangeVisibility={(next) =>
@@ -1092,6 +1114,10 @@ export function WorkbenchPage({
                 onToggleShowSubtaskBadge={() =>
                   setShowSubtaskBadge((prev) => !prev)
                 }
+                sortDir={sortDir}
+                onToggleSortDir={handleToggleSortDir}
+                monochromeBullets={monochromeBullets}
+                onToggleMonochromeBullets={handleToggleMonochromeBullets}
                 isViewDirty={isViewDirty}
                 autosaveView={autosaveView}
                 onSaveView={saveCurrentView}
@@ -1180,6 +1206,7 @@ export function WorkbenchPage({
                 showContextBadge={showContextBadge}
                 showDependencyBadges={showDependencyBadges}
                 showSubtaskBadge={showSubtaskBadge}
+                monochromeBullets={monochromeBullets}
                 onExpandAll={expandAll}
                 onCollapseAll={() => collapseAll(allParentTaskIds)}
                 visibleColumns={visibleColumns}

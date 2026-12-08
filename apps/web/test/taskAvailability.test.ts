@@ -122,8 +122,9 @@ describe("taskAvailability OmniFocus engine", () => {
     const deferred = makeTask("d", { deferUntil: "2026-12-20T00:00:00Z" });
     const paused = makeTask("p", { status: "paused" });
     const done = makeTask("x", { status: "completed" });
+    const cancelled = makeTask("c", { status: "cancelled" });
 
-    const tasks = [avail, deferred, paused, done];
+    const tasks = [avail, deferred, paused, done, cancelled];
 
     expect(
       filterTasksByVisibility(tasks, [], "available", now).map((t) => t.id),
@@ -132,7 +133,20 @@ describe("taskAvailability OmniFocus engine", () => {
       filterTasksByVisibility(tasks, [], "remaining", now).map((t) => t.id),
     ).toEqual(["a", "d", "p"]);
     expect(
-      filterTasksByVisibility(tasks, [], "all", now).map((t) => t.id),
+      filterTasksByVisibility(tasks, [], "completed", now, false).map(
+        (t) => t.id,
+      ),
+    ).toEqual(["x"]);
+    expect(
+      filterTasksByVisibility(tasks, [], "completed", now, true).map(
+        (t) => t.id,
+      ),
+    ).toEqual(["x", "c"]);
+    expect(
+      filterTasksByVisibility(tasks, [], "all", now, false).map((t) => t.id),
     ).toEqual(["a", "d", "p", "x"]);
+    expect(
+      filterTasksByVisibility(tasks, [], "all", now, true).map((t) => t.id),
+    ).toEqual(["a", "d", "p", "x", "c"]);
   });
 });

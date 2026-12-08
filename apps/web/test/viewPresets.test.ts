@@ -18,7 +18,7 @@ describe("domain/viewPresets", () => {
   it("exports built-in cognitive presets conforming to SDD 005", () => {
     expect(BUILT_IN_VIEW_PRESET_LIST).toHaveLength(4);
     expect(BUILT_IN_VIEW_PRESETS.engage.options).toEqual({
-      groupBy: "priority",
+      groupBy: "status",
       visibility: "available",
       showArchived: false,
       showClosed: false,
@@ -27,6 +27,9 @@ describe("domain/viewPresets", () => {
       showContextBadge: true,
       showDependencyBadges: false,
       showSubtaskBadge: true,
+      sortBy: "priority",
+      sortDir: "desc",
+      monochromeBullets: false,
     });
 
     expect(BUILT_IN_VIEW_PRESETS.triage.options).toEqual({
@@ -39,6 +42,9 @@ describe("domain/viewPresets", () => {
       showContextBadge: true,
       showDependencyBadges: true,
       showSubtaskBadge: true,
+      sortBy: "manual",
+      sortDir: "desc",
+      monochromeBullets: false,
     });
 
     expect(BUILT_IN_VIEW_PRESETS.organize.options).toEqual({
@@ -51,11 +57,14 @@ describe("domain/viewPresets", () => {
       showContextBadge: true,
       showDependencyBadges: true,
       showSubtaskBadge: true,
+      sortBy: "manual",
+      sortDir: "desc",
+      monochromeBullets: true,
     });
 
     expect(BUILT_IN_VIEW_PRESETS.reflect.options).toEqual({
-      groupBy: "context",
-      visibility: "all",
+      groupBy: "none",
+      visibility: "completed",
       showArchived: false,
       showClosed: true,
       showDescriptions: false,
@@ -63,6 +72,9 @@ describe("domain/viewPresets", () => {
       showContextBadge: false,
       showDependencyBadges: true,
       showSubtaskBadge: true,
+      sortBy: "completed_at",
+      sortDir: "desc",
+      monochromeBullets: false,
     });
   });
 
@@ -89,10 +101,19 @@ describe("domain/viewPresets", () => {
 
     expect(
       doesViewOptionsMatchPreset(
-        { ...engageOptions, groupBy: "status" },
+        { ...engageOptions, groupBy: "context" },
         engageOptions,
       ),
     ).toBe(false);
+
+    // Reflect preset tolerates sortDir toggle without unmatching
+    const reflectOptions = BUILT_IN_VIEW_PRESETS.reflect.options;
+    expect(
+      doesViewOptionsMatchPreset(
+        { ...reflectOptions, sortDir: "asc" },
+        reflectOptions,
+      ),
+    ).toBe(true);
   });
 
   it("loads and saves activePresetId to localStorage with fallback", () => {

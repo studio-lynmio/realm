@@ -81,6 +81,7 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
   showContextBadge = true,
   showDependencyBadges = true,
   showSubtaskBadge = true,
+  monochromeBullets = false,
   visibleColumns,
   collapsedTaskIds,
   onToggleCollapseTask,
@@ -157,6 +158,7 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
   showContextBadge?: boolean | undefined;
   showDependencyBadges?: boolean | undefined;
   showSubtaskBadge?: boolean | undefined;
+  monochromeBullets?: boolean | undefined;
   visibleColumns?: readonly string[] | undefined;
   collapsedTaskIds?: ReadonlySet<string> | undefined;
   onToggleCollapseTask?:
@@ -297,6 +299,7 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
         showContextBadge,
         showDependencyBadges,
         showSubtaskBadge,
+        monochromeBullets,
         onToggleCollapseTask,
         selectedTaskIds,
         onToggleSelectTask,
@@ -491,6 +494,7 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
       selectedTaskIds,
       onToggleSelectTask,
       insetGutter,
+      monochromeBullets,
     ],
   );
 

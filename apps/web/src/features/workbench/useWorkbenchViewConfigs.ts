@@ -3,7 +3,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { AuthSessionContext, RealmDataClient } from "../../domain/client";
 import type { TaskVisibilityFilter } from "../../domain/taskAvailability";
 import type { TaskGroupBy } from "../../domain/taskTree";
-import type { SavedViewConfig, ViewConfigRecord } from "../../domain/types";
+import type {
+  SavedViewConfig,
+  SortDirection,
+  TaskSortBy,
+  ViewConfigRecord,
+} from "../../domain/types";
 import {
   type ActiveViewPresetId,
   type CustomViewPreset,
@@ -60,6 +65,9 @@ function normalizeConfig(
     showSubtaskBadge: raw?.showSubtaskBadge ?? defaults.showSubtaskBadge,
     columnPresetId: raw?.columnPresetId ?? defaults.columnPresetId,
     pinCustom: raw?.pinCustom ?? defaults.pinCustom,
+    sortBy: raw?.sortBy ?? defaults.sortBy,
+    sortDir: raw?.sortDir ?? defaults.sortDir,
+    monochromeBullets: raw?.monochromeBullets ?? defaults.monochromeBullets,
   };
 }
 
@@ -77,7 +85,10 @@ function configsEqual(
     a.showContextBadge === b.showContextBadge &&
     a.showDependencyBadges === b.showDependencyBadges &&
     a.showSubtaskBadge === b.showSubtaskBadge &&
-    a.columnPresetId === b.columnPresetId
+    a.columnPresetId === b.columnPresetId &&
+    a.sortBy === b.sortBy &&
+    a.sortDir === b.sortDir &&
+    a.monochromeBullets === b.monochromeBullets
   );
 }
 
@@ -112,6 +123,12 @@ export function useWorkbenchViewConfigs(params: {
   setShowSubtaskBadge: (show: boolean) => void;
   columnPresetId: string;
   setColumnPresetId: (id: string) => void;
+  sortBy: TaskSortBy;
+  setSortBy: (sortBy: TaskSortBy) => void;
+  sortDir: SortDirection;
+  setSortDir: (sortDir: SortDirection) => void;
+  monochromeBullets: boolean;
+  setMonochromeBullets: (monochrome: boolean) => void;
 }) {
   const {
     client,
@@ -143,6 +160,12 @@ export function useWorkbenchViewConfigs(params: {
     setShowSubtaskBadge,
     columnPresetId,
     setColumnPresetId,
+    sortBy,
+    setSortBy,
+    sortDir,
+    setSortDir,
+    monochromeBullets,
+    setMonochromeBullets,
   } = params;
 
   const queryClient = useQueryClient();
@@ -205,6 +228,9 @@ export function useWorkbenchViewConfigs(params: {
       showSubtaskBadge: true,
       columnPresetId: "default",
       pinCustom: false,
+      sortBy: "manual",
+      sortDir: "desc",
+      monochromeBullets: false,
     }),
     [defaultViewMode],
   );
@@ -232,6 +258,9 @@ export function useWorkbenchViewConfigs(params: {
       showSubtaskBadge,
       columnPresetId,
       pinCustom: isCustomPinned,
+      sortBy,
+      sortDir,
+      monochromeBullets,
     }),
     [
       viewMode,
@@ -247,6 +276,9 @@ export function useWorkbenchViewConfigs(params: {
       showSubtaskBadge,
       columnPresetId,
       isCustomPinned,
+      sortBy,
+      sortDir,
+      monochromeBullets,
     ],
   );
 
@@ -261,6 +293,9 @@ export function useWorkbenchViewConfigs(params: {
       showDependencyBadges,
       showSubtaskBadge,
       dimUnavailable,
+      sortBy,
+      sortDir,
+      monochromeBullets,
     }),
     [
       groupBy,
@@ -272,6 +307,9 @@ export function useWorkbenchViewConfigs(params: {
       showDependencyBadges,
       showSubtaskBadge,
       dimUnavailable,
+      sortBy,
+      sortDir,
+      monochromeBullets,
     ],
   );
 
@@ -358,17 +396,29 @@ export function useWorkbenchViewConfigs(params: {
       setShowDependencyBadges(cfg.showDependencyBadges);
       setShowSubtaskBadge(cfg.showSubtaskBadge);
       setColumnPresetId(cfg.columnPresetId);
+      if (cfg.sortBy) {
+        setSortBy(cfg.sortBy);
+      }
+      if (cfg.sortDir) {
+        setSortDir(cfg.sortDir);
+      }
+      if (cfg.monochromeBullets !== undefined) {
+        setMonochromeBullets(cfg.monochromeBullets);
+      }
     },
     [
       setColumnPresetId,
       setDimUnavailable,
       setGroupBy,
+      setMonochromeBullets,
       setShowArchived,
       setShowClosed,
       setShowContextBadge,
       setShowDependencyBadges,
       setShowNotes,
       setShowSubtaskBadge,
+      setSortBy,
+      setSortDir,
       setSubtasksDisplayMode,
       setVisibility,
     ],

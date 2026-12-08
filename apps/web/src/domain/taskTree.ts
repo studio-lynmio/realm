@@ -7,9 +7,11 @@ import {
 import {
   type Context,
   type Relationship,
+  type SortDirection,
   TASK_PRIORITIES,
   type Task,
   type TaskPriority,
+  type TaskSortBy,
 } from "./types";
 
 export type TaskGroupBy = "status" | "stage" | "priority" | "context" | "none";
@@ -34,6 +36,16 @@ interface TaskGraph {
   childrenByParentId: Map<string, string[]>;
 }
 
+const PRIORITY_ORDER: readonly TaskPriority[] = TASK_PRIORITIES;
+
+const PRIORITY_WEIGHT: Record<TaskPriority, number> = {
+  urgent: 5,
+  high: 4,
+  medium: 3,
+  low: 2,
+  none: 1,
+};
+
 function compareTasks(a: Task, b: Task): number {
   const orderDiff = a.sortOrder - b.sortOrder;
   if (orderDiff !== 0) {
@@ -47,9 +59,43 @@ function compareTasks(a: Task, b: Task): number {
   return a.code.localeCompare(b.code);
 }
 
+export function createTaskComparator(
+  sortBy: TaskSortBy = "manual",
+  sortDir: SortDirection = "desc",
+): (a: Task, b: Task) => number {
+  return (a: Task, b: Task): number => {
+    if (sortBy === "priority") {
+      const weightA = PRIORITY_WEIGHT[a.priority] ?? 0;
+      const weightB = PRIORITY_WEIGHT[b.priority] ?? 0;
+      const diff = sortDir === "asc" ? weightA - weightB : weightB - weightA;
+      if (diff !== 0) {
+        return diff;
+      }
+      return compareTasks(a, b);
+    }
+
+    if (sortBy === "completed_at") {
+      const timeA = Date.parse(a.completedAt ?? a.updatedAt ?? a.createdAt);
+      const timeB = Date.parse(b.completedAt ?? b.updatedAt ?? b.createdAt);
+      const validA = !Number.isNaN(timeA);
+      const validB = !Number.isNaN(timeB);
+      if (validA && validB && timeA !== timeB) {
+        return sortDir === "asc" ? timeA - timeB : timeB - timeA;
+      }
+      if (validA && !validB) return -1;
+      if (!validA && validB) return 1;
+      return compareTasks(a, b);
+    }
+
+    // "manual"
+    return compareTasks(a, b);
+  };
+}
+
 function buildTaskGraph(
   tasks: readonly Task[],
   relationships: readonly Relationship[],
+  comparator: (a: Task, b: Task) => number = compareTasks,
 ): TaskGraph {
   const taskById = new Map<string, Task>();
   for (const task of tasks) {
@@ -85,7 +131,7 @@ function buildTaskGraph(
       if (!taskA || !taskB) {
         return 0;
       }
-      return compareTasks(taskA, taskB);
+      return comparator(taskA, taskB);
     });
     childrenByParentId.set(parentId, childIds);
   }
@@ -147,8 +193,11 @@ export function buildTaskTree(
   tasks: readonly Task[],
   relationships: readonly Relationship[],
   focusedTaskId?: string | null,
+  sortBy: TaskSortBy = "manual",
+  sortDir: SortDirection = "desc",
 ): TaskTreeNode[] {
-  const graph = buildTaskGraph(tasks, relationships);
+  const comparator = createTaskComparator(sortBy, sortDir);
+  const graph = buildTaskGraph(tasks, relationships, comparator);
 
   let rootIds: string[];
   let initialAncestors: Set<string>;
@@ -159,7 +208,7 @@ export function buildTaskTree(
   } else {
     rootIds = tasks
       .filter((t) => !graph.parentByChildId.has(t.id))
-      .sort(compareTasks)
+      .sort(comparator)
       .map((t) => t.id);
     initialAncestors = new Set();
   }
@@ -213,8 +262,6 @@ export function getSubtreeForTask(
   const graph = buildTaskGraph(tasks, relationships);
   return buildNodeRecursive(taskId, 0, graph, new Set());
 }
-
-const PRIORITY_ORDER: readonly TaskPriority[] = TASK_PRIORITIES;
 
 export function groupTaskTreeNodes(
   nodes: readonly TaskTreeNode[],

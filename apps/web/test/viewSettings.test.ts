@@ -67,11 +67,17 @@ describe("domain/viewSettings", () => {
       showNotes: true,
       showClosed: true,
       showContextBadge: false,
+      sortBy: "priority",
+      sortDir: "asc",
+      monochromeBullets: true,
     });
     // showDescriptions takes precedence over showNotes
     expect(modern.showDescriptions).toBe(false);
     expect(modern.showClosed).toBe(true);
     expect(modern.showContextBadge).toBe(false);
+    expect(modern.sortBy).toBe("priority");
+    expect(modern.sortDir).toBe("asc");
+    expect(modern.monochromeBullets).toBe(true);
   });
 
   it("diffs view options accurately", () => {

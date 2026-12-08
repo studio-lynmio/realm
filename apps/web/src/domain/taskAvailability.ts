@@ -7,7 +7,11 @@ export type TaskAvailability =
   | "paused"
   | "closed";
 
-export type TaskVisibilityFilter = "available" | "remaining" | "all";
+export type TaskVisibilityFilter =
+  | "available"
+  | "remaining"
+  | "completed"
+  | "all";
 
 export function getTaskAvailability(
   task: Task,
@@ -121,9 +125,19 @@ export function filterTasksByVisibility(
   relationships: readonly Relationship[],
   filter: TaskVisibilityFilter,
   now: Date = new Date(),
+  showClosed = false,
 ): Task[] {
+  if (filter === "completed") {
+    return tasks.filter(
+      (task) =>
+        task.status === "completed" ||
+        (showClosed && task.status === "cancelled"),
+    );
+  }
   if (filter === "all") {
-    return [...tasks];
+    return showClosed
+      ? [...tasks]
+      : tasks.filter((task) => task.status !== "cancelled");
   }
   return tasks.filter((task) => {
     const availability = getTaskAvailability(task, tasks, relationships, now);

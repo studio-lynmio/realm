@@ -1,4 +1,4 @@
-import type { SavedViewConfig } from "./types";
+import type { SavedViewConfig, SortDirection, TaskSortBy } from "./types";
 
 export interface ViewOptions {
   groupBy: string;
@@ -10,6 +10,9 @@ export interface ViewOptions {
   showDependencyBadges: boolean;
   showSubtaskBadge: boolean;
   dimUnavailable: boolean;
+  sortBy: TaskSortBy;
+  sortDir: SortDirection;
+  monochromeBullets: boolean;
 }
 
 export const DEFAULT_VIEW_OPTIONS: ViewOptions = {
@@ -22,6 +25,9 @@ export const DEFAULT_VIEW_OPTIONS: ViewOptions = {
   showDependencyBadges: true,
   showSubtaskBadge: true,
   dimUnavailable: true,
+  sortBy: "manual",
+  sortDir: "desc",
+  monochromeBullets: false,
 };
 
 export const VIEW_OPTION_LABELS: Record<keyof ViewOptions, string> = {
@@ -34,6 +40,9 @@ export const VIEW_OPTION_LABELS: Record<keyof ViewOptions, string> = {
   showDependencyBadges: "Show Dependency Badges",
   showSubtaskBadge: "Show Subtask Counts",
   dimUnavailable: "Dim Unavailable Tasks",
+  sortBy: "Sort By",
+  sortDir: "Sort Direction",
+  monochromeBullets: "Monochrome Status Bullets",
 };
 
 export interface ViewOptionsDiffItem {
@@ -151,6 +160,23 @@ export function normalizeViewSettings(
         ? Boolean(raw.showNotes)
         : base.showDescriptions;
 
+  const sortBy: TaskSortBy =
+    raw.sortBy === "priority" ||
+    raw.sortBy === "completed_at" ||
+    raw.sortBy === "manual"
+      ? raw.sortBy
+      : base.sortBy;
+
+  const sortDir: SortDirection =
+    raw.sortDir === "asc" || raw.sortDir === "desc"
+      ? raw.sortDir
+      : base.sortDir;
+
+  const monochromeBullets =
+    raw.monochromeBullets !== undefined
+      ? Boolean(raw.monochromeBullets)
+      : base.monochromeBullets;
+
   return {
     groupBy: typeof raw.groupBy === "string" ? raw.groupBy : base.groupBy,
     visibility:
@@ -178,6 +204,9 @@ export function normalizeViewSettings(
       raw.dimUnavailable !== undefined
         ? Boolean(raw.dimUnavailable)
         : base.dimUnavailable,
+    sortBy,
+    sortDir,
+    monochromeBullets,
   };
 }
 

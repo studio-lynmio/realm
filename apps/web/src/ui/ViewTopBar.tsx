@@ -88,6 +88,10 @@ export interface ViewTopBarProps {
   onToggleShowDependencyBadges?: () => void;
   showSubtaskBadge?: boolean;
   onToggleShowSubtaskBadge?: () => void;
+  sortDir?: "asc" | "desc";
+  onToggleSortDir?: () => void;
+  monochromeBullets?: boolean;
+  onToggleMonochromeBullets?: () => void;
   isViewDirty?: boolean;
   autosaveView?: boolean;
   onSaveView?: () => void;
@@ -162,6 +166,10 @@ export function ViewTopBar({
   onToggleShowDependencyBadges,
   showSubtaskBadge = true,
   onToggleShowSubtaskBadge,
+  sortDir = "desc",
+  onToggleSortDir,
+  monochromeBullets = false,
+  onToggleMonochromeBullets,
   isViewDirty = false,
   autosaveView = false,
   onSaveView,
@@ -608,6 +616,17 @@ export function ViewTopBar({
               </Dropdown>
             )}
 
+            {activePresetId === "reflect" && onToggleSortDir && (
+              <button
+                type="button"
+                aria-label="Toggle sort direction"
+                className="realm-control-pill"
+                onClick={onToggleSortDir}
+              >
+                <span>{sortDir === "asc" ? "↑ Oldest" : "↓ Newest"}</span>
+              </button>
+            )}
+
             {isCustomMode && (
               <>
                 {onTogglePinCustom && (
@@ -832,6 +851,23 @@ export function ViewTopBar({
                           </span>
                         ),
                       },
+                      {
+                        key: "toggle-monochrome",
+                        label: (
+                          <span
+                            style={{
+                              display: "inline-flex",
+                              alignItems: "center",
+                              justifyContent: "space-between",
+                              gap: 16,
+                              width: "100%",
+                            }}
+                          >
+                            <span>Monochrome status icons</span>
+                            {monochromeBullets && <IconCheck size={12} />}
+                          </span>
+                        ),
+                      },
                     ],
                     onClick: ({ key }) => {
                       if (key === "toggle-descriptions") {
@@ -844,6 +880,8 @@ export function ViewTopBar({
                         onToggleShowSubtaskBadge?.();
                       } else if (key === "toggle-dim") {
                         onToggleDimUnavailable?.();
+                      } else if (key === "toggle-monochrome") {
+                        onToggleMonochromeBullets?.();
                       }
                     },
                   }}

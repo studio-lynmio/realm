@@ -117,6 +117,7 @@ export interface TaskOutlinerTableProps<
   showContextBadge?: boolean | undefined;
   showDependencyBadges?: boolean | undefined;
   showSubtaskBadge?: boolean | undefined;
+  monochromeBullets?: boolean | undefined;
   visibleColumns?: readonly string[] | undefined;
   collapsedTaskIds?: ReadonlySet<string> | undefined;
   onToggleCollapseTask?:

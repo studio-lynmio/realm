@@ -27,7 +27,9 @@ import {
   type ProvActivity,
   type RealmEntity,
   type Relationship,
+  type SortDirection,
   type Task,
+  type TaskSortBy,
 } from "../../domain/types";
 import type {
   PerspectiveSpec,
@@ -189,6 +191,8 @@ export function useWorkbenchData(params: {
   showClosed: boolean;
   showArchived: boolean;
   selectedEntityId: string | null;
+  sortBy?: TaskSortBy;
+  sortDir?: SortDirection;
 }) {
   const {
     client,
@@ -204,6 +208,8 @@ export function useWorkbenchData(params: {
     showClosed,
     showArchived,
     selectedEntityId,
+    sortBy,
+    sortDir,
   } = params;
 
   const queryKey = useMemo(
@@ -379,6 +385,8 @@ export function useWorkbenchData(params: {
         base.filter((e): e is Task => e.entityKind === "task"),
         relationships,
         visibility,
+        new Date(),
+        showClosed,
       );
     }
     return base;
@@ -435,7 +443,13 @@ export function useWorkbenchData(params: {
     if (activeKind !== "task") {
       return [];
     }
-    const tree = buildTaskTree(taskEntities, relationships, focusedTaskId);
+    const tree = buildTaskTree(
+      taskEntities,
+      relationships,
+      focusedTaskId,
+      sortBy,
+      sortDir,
+    );
     return groupTaskTreeNodes(tree, groupBy, contextNameById, relationships);
   }, [
     activeKind,
@@ -444,6 +458,8 @@ export function useWorkbenchData(params: {
     focusedTaskId,
     groupBy,
     contextNameById,
+    sortBy,
+    sortDir,
   ]);
 
   const taskBreadcrumbs = useMemo<Task[]>(() => {

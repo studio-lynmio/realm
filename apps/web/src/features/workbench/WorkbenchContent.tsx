@@ -74,6 +74,7 @@ export interface WorkbenchContentProps {
   showContextBadge?: boolean;
   showDependencyBadges?: boolean;
   showSubtaskBadge?: boolean;
+  monochromeBullets?: boolean;
   visibleColumns?: string[];
   onExpandAll?: () => void;
   onCollapseAll?: () => void;
@@ -189,6 +190,7 @@ export function WorkbenchContent({
   showContextBadge,
   showDependencyBadges,
   showSubtaskBadge,
+  monochromeBullets,
   visibleColumns,
   onExpandAll,
   onCollapseAll,
@@ -297,6 +299,7 @@ export function WorkbenchContent({
               showContextBadge={showContextBadge}
               showDependencyBadges={showDependencyBadges}
               showSubtaskBadge={showSubtaskBadge}
+              monochromeBullets={monochromeBullets}
               visibleColumns={visibleColumns}
               collapsedTaskIds={collapsedTaskIds}
               onToggleCollapseTask={onToggleCollapseTask}

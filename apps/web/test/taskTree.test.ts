@@ -344,5 +344,54 @@ describe("taskTree pure helpers", () => {
       expect(c3Nodes.map((n) => n.task.id)).toEqual(["tm"]);
       expect(noCtxNodes.map((n) => n.task.id)).toEqual(["tn"]);
     });
+
+    it("sorts task tree by priority desc and asc (Engage mode)", () => {
+      const taskUrgent = makeTask("p1", "TSK-P1", "inbox", 1000, "urgent");
+      const taskLow = makeTask("p2", "TSK-P2", "inbox", 100, "low");
+      const taskHigh = makeTask("p3", "TSK-P3", "inbox", 500, "high");
+
+      const treeDesc = buildTaskTree(
+        [taskLow, taskUrgent, taskHigh],
+        [],
+        null,
+        "priority",
+        "desc",
+      );
+      expect(treeDesc.map((n) => n.task.id)).toEqual(["p1", "p3", "p2"]);
+
+      const treeAsc = buildTaskTree(
+        [taskLow, taskUrgent, taskHigh],
+        [],
+        null,
+        "priority",
+        "asc",
+      );
+      expect(treeAsc.map((n) => n.task.id)).toEqual(["p2", "p3", "p1"]);
+    });
+
+    it("sorts task tree chronologically by completedAt (Reflect mode)", () => {
+      const taskOld = makeTask("c1", "TSK-C1", "completed", 1000, "medium");
+      taskOld.completedAt = "2026-12-01T10:00:00Z";
+      const taskNew = makeTask("c2", "TSK-C2", "completed", 2000, "medium");
+      taskNew.completedAt = "2026-12-08T10:00:00Z";
+
+      const treeNewest = buildTaskTree(
+        [taskOld, taskNew],
+        [],
+        null,
+        "completed_at",
+        "desc",
+      );
+      expect(treeNewest.map((n) => n.task.id)).toEqual(["c2", "c1"]);
+
+      const treeOldest = buildTaskTree(
+        [taskOld, taskNew],
+        [],
+        null,
+        "completed_at",
+        "asc",
+      );
+      expect(treeOldest.map((n) => n.task.id)).toEqual(["c1", "c2"]);
+    });
   });
 });

@@ -95,6 +95,7 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
   showContextBadge,
   showDependencyBadges,
   showSubtaskBadge,
+  monochromeBullets,
   visibleColumns,
   collapsedTaskIds,
   onToggleCollapseTask,
@@ -622,6 +623,7 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
                       showContextBadge={showContextBadge}
                       showDependencyBadges={showDependencyBadges}
                       showSubtaskBadge={showSubtaskBadge}
+                      monochromeBullets={monochromeBullets}
                       visibleColumns={visibleColumns}
                       collapsedTaskIds={collapsedTaskIds}
                       onToggleCollapseTask={onToggleCollapseTask}
