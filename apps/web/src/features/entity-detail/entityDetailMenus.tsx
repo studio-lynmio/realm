@@ -192,7 +192,7 @@ export function buildMoreMenuItems(params: {
       {
         key: "focus",
         icon: <IconFocus size={15} />,
-        label: "Focus",
+        label: "Zoom in",
         onClick: () => {
           onFocusTask(entity.id);
           onClose();

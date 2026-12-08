@@ -345,10 +345,10 @@ export function buildOutlinerNameColumn<TTask extends OutlinerTaskItem>(
                 />
               </button>
 
-              <Tooltip title="Focus">
+              <Tooltip title="Zoom in">
                 <button
                   type="button"
-                  aria-label={`Focus ${task.code}`}
+                  aria-label={`Zoom in to ${task.code}`}
                   className="realm-bullet-focus"
                   onClick={(e) => {
                     e.stopPropagation();

@@ -452,10 +452,10 @@ export function EntityDetailHeader({
         )}
 
         {entity.entityKind === "task" && onFocusTask && (
-          <Tooltip title="Focus" placement="top">
+          <Tooltip title="Zoom in" placement="top">
             <button
               type="button"
-              aria-label="Focus"
+              aria-label="Zoom in"
               className="realm-icon-btn"
               onClick={() => {
                 onFocusTask(entity.id);
