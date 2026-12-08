@@ -84,7 +84,9 @@ export interface EntityDetailViewProps {
   composerVisibleFields?: readonly string[];
   composerFieldOptions?: ReadonlyArray<{ key: string; label: string }>;
   onChangeComposerFields?: (keys: string[]) => void;
-  taskTypeOptions?: readonly string[];
+  taskTypeOptions?: readonly string[] | undefined;
+  defaultContextId?: string | null | undefined;
+  contextOptions?: ReadonlyArray<{ id: string; label: string }> | undefined;
   onTransitionTaskStatus?: (
     task: Task,
     toStatus: string,
@@ -121,16 +123,18 @@ export function EntityDetailView({
   onDeleteEntity,
   onRenameTask,
   onCreateSubtask,
-  composerVisibleFields = ["dates", "priority", "estimate"],
+  composerVisibleFields = ["dates", "priority"],
   composerFieldOptions = [
     { key: "dates", label: "Dates" },
     { key: "priority", label: "Priority" },
-    { key: "estimate", label: "Estimate" },
+    { key: "context", label: "Context" },
     { key: "taskType", label: "Task Type" },
     { key: "taskKind", label: "Task Kind" },
   ],
   onChangeComposerFields,
   taskTypeOptions,
+  defaultContextId,
+  contextOptions,
   onTransitionTaskStatus,
   onChangeTaskPriority,
   onMoveTask,
@@ -734,6 +738,11 @@ export function EntityDetailView({
                 totalDescendants={taskSubtree?.totalDescendants ?? 0}
                 composerVisibleFields={composerVisibleFields}
                 composerFieldOptions={composerFieldOptions}
+                defaultContextId={
+                  defaultContextId ??
+                  (entity.entityKind === "task" ? entity.contextId : null)
+                }
+                contextOptions={contextOptions}
                 {...(onChangeComposerFields ? { onChangeComposerFields } : {})}
                 {...(taskTypeOptions ? { taskTypeOptions } : {})}
                 {...(onSelectEntityId ? { onSelectEntityId } : {})}

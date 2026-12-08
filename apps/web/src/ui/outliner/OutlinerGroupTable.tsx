@@ -54,6 +54,7 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
   composerFieldOptions,
   onChangeComposerFields,
   taskTypeOptions,
+  contextOptions,
   onOpenDetail,
   onFocusTask,
   onCopyLink,
@@ -105,6 +106,7 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
   composerFieldOptions: ReadonlyArray<{ key: string; label: string }>;
   onChangeComposerFields?: ((keys: string[]) => void) | undefined;
   taskTypeOptions?: readonly string[] | undefined;
+  contextOptions?: ReadonlyArray<{ id: string; label: string }> | undefined;
   onOpenDetail: (task: TTask) => void;
   onFocusTask: (task: TTask) => void;
   onCopyLink?: ((task: TTask) => void) | undefined;
@@ -487,6 +489,7 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
               composerFieldOptions={composerFieldOptions}
               onChangeComposerFields={onChangeComposerFields}
               taskTypeOptions={taskTypeOptions}
+              contextOptions={contextOptions}
               contextMenu={buildTaskMenu(row)}
               contextTopActions={[
                 ...(onCopyLink

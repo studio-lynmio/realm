@@ -18,6 +18,7 @@ export function useWorkbenchActions(params: {
   client: RealmDataClient;
   auth: AuthSessionContext;
   groupBy: TaskGroupBy;
+  selectedContextId?: string | null;
   relationships: readonly Relationship[];
   entityById: ReadonlyMap<string, RealmEntity>;
   selectContext: (contextId: string | null) => void;
@@ -32,6 +33,7 @@ export function useWorkbenchActions(params: {
     client,
     auth,
     groupBy,
+    selectedContextId,
     relationships,
     entityById,
     selectContext,
@@ -58,7 +60,10 @@ export function useWorkbenchActions(params: {
             taskType:
               (draft?.taskType as Task["taskType"]) ?? parentTask.taskType,
             priority: (draft?.priority as TaskPriority) ?? parentTask.priority,
-            contextId: parentTask.contextId,
+            contextId:
+              draft?.contextId !== undefined
+                ? draft.contextId
+                : parentTask.contextId,
             parentTaskId: parentTask.id,
             deferUntil: draft?.deferUntil ?? null,
             plannedAt: draft?.plannedAt ?? null,
@@ -95,6 +100,12 @@ export function useWorkbenchActions(params: {
               groupBy === "priority"
                 ? (groupKey as TaskPriority)
                 : ((draft?.priority as TaskPriority) ?? "none"),
+            contextId:
+              draft?.contextId !== undefined
+                ? draft.contextId
+                : groupBy === "context" && groupKey !== "__no_context__"
+                  ? groupKey
+                  : (selectedContextId ?? null),
             deferUntil: draft?.deferUntil ?? null,
             plannedAt: draft?.plannedAt ?? null,
             dueAt: draft?.dueAt ?? null,
@@ -127,7 +138,15 @@ export function useWorkbenchActions(params: {
         );
       }
     },
-    [auth, client, groupBy, message, queryClient, setErrorMsg],
+    [
+      auth,
+      client,
+      groupBy,
+      message,
+      queryClient,
+      selectedContextId,
+      setErrorMsg,
+    ],
   );
 
   const handleFocusTask = useCallback(

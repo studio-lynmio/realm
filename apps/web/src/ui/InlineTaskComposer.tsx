@@ -7,7 +7,7 @@ import {
   Popover,
   Tooltip,
 } from "antd";
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { FIELD_ICONS, IconGear, KIND_ICONS, PriorityFlagIcon } from "./icons";
 import { type SchedulePatch, SchedulePopover } from "./SchedulePopover";
 import { StatusGlyph } from "./status-glyph";
@@ -28,18 +28,21 @@ export interface InlineTaskDraft {
   estimatedHours: number | null;
   taskType: string;
   taskKind: InlineTaskKind;
+  contextId?: string | null | undefined;
 }
 
 export interface InlineTaskComposerProps {
-  defaultStatus?: string;
+  defaultStatus?: string | undefined;
   visibleFields: readonly string[];
   fieldOptions: ReadonlyArray<{ key: string; label: string }>;
   onChangeVisibleFields?: ((keys: string[]) => void) | undefined;
-  taskTypeOptions?: readonly string[];
-  defaultTaskType?: string;
-  defaultPriority?: string;
-  placeholder?: string;
-  keepOpenOnSubmit?: boolean;
+  taskTypeOptions?: readonly string[] | undefined;
+  defaultTaskType?: string | undefined;
+  defaultPriority?: string | undefined;
+  defaultContextId?: string | null | undefined;
+  contextOptions?: ReadonlyArray<{ id: string; label: string }> | undefined;
+  placeholder?: string | undefined;
+  keepOpenOnSubmit?: boolean | undefined;
   onSubmit: (draft: InlineTaskDraft) => Promise<void> | void;
   onCancel: () => void;
 }
@@ -87,6 +90,8 @@ export function InlineTaskComposer({
   taskTypeOptions = ["animation", "modeling", "rigging", "fx", "lighting"],
   defaultTaskType = "animation",
   defaultPriority = "none",
+  defaultContextId = null,
+  contextOptions,
   placeholder = "Task name... (Enter to save, Esc to cancel)",
   keepOpenOnSubmit = false,
   onSubmit,
@@ -99,6 +104,9 @@ export function InlineTaskComposer({
   const [plannedAt, setPlannedAt] = useState<string | null>(null);
   const [dueAt, setDueAt] = useState<string | null>(null);
   const [estimatedHours, setEstimatedHours] = useState<number | null>(null);
+  const [contextId, setContextId] = useState<string | null>(
+    defaultContextId ?? null,
+  );
   const [taskType, setTaskType] = useState(defaultTaskType);
   const [taskKind, setTaskKind] = useState<InlineTaskKind>("task");
   const [submitting, setSubmitting] = useState(false);
@@ -119,6 +127,7 @@ export function InlineTaskComposer({
         estimatedHours,
         taskType,
         taskKind,
+        contextId,
       });
       if (keepOpenOnSubmit) {
         setTitle("");
@@ -126,6 +135,7 @@ export function InlineTaskComposer({
         setPlannedAt(null);
         setDueAt(null);
         setEstimatedHours(null);
+        setContextId(defaultContextId ?? null);
         setTimeout(() => {
           inputRef.current?.focus();
         }, 0);
@@ -136,21 +146,38 @@ export function InlineTaskComposer({
   };
 
   const hasAnyDate = Boolean(deferUntil || plannedAt || dueAt);
-  const scheduleValue = { deferUntil, plannedAt, dueAt, estimatedHours };
-  const handleScheduleChange = (patch: SchedulePatch) => {
-    if (patch.deferUntil !== undefined) setDeferUntil(patch.deferUntil);
-    if (patch.plannedAt !== undefined) setPlannedAt(patch.plannedAt);
-    if (patch.dueAt !== undefined) setDueAt(patch.dueAt);
-    if (patch.estimatedHours !== undefined)
-      setEstimatedHours(patch.estimatedHours);
-  };
-  const dateSummary = plannedAt
+  const hasEstimate = estimatedHours !== null;
+  const estimateStr = hasEstimate ? formatHoursAsDays(estimatedHours) : null;
+  const baseDateStr = plannedAt
     ? `Plan · ${plannedAt.slice(5, 10)}`
     : dueAt
       ? `Due · ${dueAt.slice(5, 10)}`
       : deferUntil
         ? `Defer · ${deferUntil.slice(5, 10)}`
-        : "Dates";
+        : null;
+
+  const dateSummary =
+    baseDateStr && estimateStr
+      ? `${baseDateStr} · ${estimateStr}`
+      : (baseDateStr ?? estimateStr ?? "Dates");
+
+  const scheduleValue = useMemo(
+    () => ({
+      deferUntil,
+      plannedAt,
+      dueAt,
+      estimatedHours,
+    }),
+    [deferUntil, plannedAt, dueAt, estimatedHours],
+  );
+
+  const handleScheduleChange = (patch: SchedulePatch) => {
+    if ("deferUntil" in patch) setDeferUntil(patch.deferUntil ?? null);
+    if ("plannedAt" in patch) setPlannedAt(patch.plannedAt ?? null);
+    if ("dueAt" in patch) setDueAt(patch.dueAt ?? null);
+    if ("estimatedHours" in patch)
+      setEstimatedHours(patch.estimatedHours ?? null);
+  };
 
   const fieldsPopoverContent = (
     <div
@@ -238,7 +265,7 @@ export function InlineTaskComposer({
                 type="button"
                 style={{
                   ...slotBtnBase,
-                  ...(hasAnyDate
+                  ...(hasAnyDate || hasEstimate
                     ? {
                         borderColor: "rgba(255, 239, 117, 0.35)",
                         color: "var(--accent-yellow)",
@@ -299,19 +326,36 @@ export function InlineTaskComposer({
           );
         }
 
-        if (fieldKey === "estimate") {
+        if (fieldKey === "context") {
+          const selectedContextLabel =
+            contextOptions?.find((c) => c.id === contextId)?.label ?? null;
           return (
-            <SchedulePopover
-              key="estimate"
-              placement="bottomRight"
-              value={scheduleValue}
-              onChange={handleScheduleChange}
+            <Dropdown
+              key="context"
+              trigger={["click"]}
+              menu={{
+                selectedKeys: contextId ? [contextId] : ["__no_context__"],
+                items: [
+                  {
+                    key: "__no_context__",
+                    label: "No Context",
+                  },
+                  { type: "divider" as const },
+                  ...(contextOptions ?? []).map((c) => ({
+                    key: c.id,
+                    label: c.label,
+                  })),
+                ],
+                onClick: ({ key }) => {
+                  setContextId(key === "__no_context__" ? null : key);
+                },
+              }}
             >
               <button
                 type="button"
                 style={{
                   ...slotBtnBase,
-                  ...(estimatedHours !== null
+                  ...(contextId
                     ? {
                         borderColor: "rgba(255, 239, 117, 0.35)",
                         color: "var(--accent-yellow)",
@@ -319,14 +363,10 @@ export function InlineTaskComposer({
                     : {}),
                 }}
               >
-                <FIELD_ICONS.estimate size={13} />
-                <span>
-                  {estimatedHours !== null
-                    ? formatHoursAsDays(estimatedHours)
-                    : "Estimate"}
-                </span>
+                <FIELD_ICONS.context size={13} />
+                <span>{selectedContextLabel ?? "Context"}</span>
               </button>
-            </SchedulePopover>
+            </Dropdown>
           );
         }
 

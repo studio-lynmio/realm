@@ -81,6 +81,8 @@ export interface WorkbenchContentProps {
   relationships: readonly Relationship[];
   composerFields: readonly string[];
   onChangeComposerFields: (keys: string[]) => void;
+  defaultContextId?: string | null | undefined;
+  contextOptions?: ReadonlyArray<{ id: string; label: string }> | undefined;
   selectedTaskIds: ReadonlySet<string>;
   onToggleSelectTask: (task: Task) => void;
   onSelectEntityId: (id: string) => void;
@@ -183,6 +185,8 @@ export function WorkbenchContent({
   relationships,
   composerFields,
   onChangeComposerFields,
+  defaultContextId,
+  contextOptions,
   selectedTaskIds,
   onToggleSelectTask,
   onSelectEntityId,
@@ -264,6 +268,8 @@ export function WorkbenchContent({
           composerFieldOptions={QUICK_TASK_FIELD_REGISTRY}
           onChangeComposerFields={onChangeComposerFields}
           taskTypeOptions={TASK_TYPES}
+          defaultContextId={defaultContextId ?? selectedContextId}
+          contextOptions={contextOptions}
           isDescendant={(ancestorId, candidateId) =>
             isDescendantTask(ancestorId, candidateId, relationships)
           }

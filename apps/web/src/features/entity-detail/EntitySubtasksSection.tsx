@@ -29,7 +29,9 @@ export interface EntitySubtasksSectionProps {
   composerVisibleFields: readonly string[];
   composerFieldOptions: ReadonlyArray<{ key: string; label: string }>;
   onChangeComposerFields?: (keys: string[]) => void;
-  taskTypeOptions?: readonly string[];
+  taskTypeOptions?: readonly string[] | undefined;
+  defaultContextId?: string | null | undefined;
+  contextOptions?: ReadonlyArray<{ id: string; label: string }> | undefined;
   onSelectEntityId?: (id: string) => void;
   onFocusTask?: (taskId: string) => void;
   onClose: () => void;
@@ -68,6 +70,8 @@ export function EntitySubtasksSection({
   composerFieldOptions,
   onChangeComposerFields,
   taskTypeOptions,
+  defaultContextId,
+  contextOptions,
   onSelectEntityId,
   onFocusTask,
   onClose,
@@ -155,6 +159,8 @@ export function EntitySubtasksSection({
           <div style={{ marginTop: 6 }}>
             <InlineTaskComposer
               keepOpenOnSubmit
+              defaultContextId={defaultContextId ?? entity.contextId}
+              contextOptions={contextOptions}
               visibleFields={composerVisibleFields}
               fieldOptions={composerFieldOptions}
               onChangeVisibleFields={onChangeComposerFields}
@@ -188,6 +194,8 @@ export function EntitySubtasksSection({
           alignGlyphToCss="var(--detail-content-indent)"
           rootTaskId={entity.id}
           groups={subtaskGroups}
+          defaultContextId={defaultContextId ?? entity.contextId}
+          contextOptions={contextOptions}
           getAllowedNextStatuses={(task) =>
             getAllowedNextStatuses({
               role: auth.role,
@@ -239,6 +247,8 @@ export function EntitySubtasksSection({
           {addingRootSubtask ? (
             <InlineTaskComposer
               keepOpenOnSubmit
+              defaultContextId={defaultContextId ?? entity.contextId}
+              contextOptions={contextOptions}
               visibleFields={composerVisibleFields}
               fieldOptions={composerFieldOptions}
               onChangeVisibleFields={onChangeComposerFields}

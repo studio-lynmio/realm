@@ -51,6 +51,7 @@ export function OutlinerRow<TTask extends OutlinerTaskItem>({
   composerFieldOptions,
   onChangeComposerFields,
   taskTypeOptions,
+  contextOptions,
   contextMenu,
   contextTopActions,
   onOpenDetail,
@@ -66,6 +67,7 @@ export function OutlinerRow<TTask extends OutlinerTaskItem>({
   composerFieldOptions: ReadonlyArray<{ key: string; label: string }>;
   onChangeComposerFields?: ((keys: string[]) => void) | undefined;
   taskTypeOptions?: readonly string[] | undefined;
+  contextOptions?: ReadonlyArray<{ id: string; label: string }> | undefined;
   contextMenu: MenuProps;
   contextTopActions: ReadonlyArray<{
     key: string;
@@ -220,6 +222,8 @@ export function OutlinerRow<TTask extends OutlinerTaskItem>({
               >
                 <InlineTaskComposer
                   keepOpenOnSubmit
+                  defaultContextId={task.contextId}
+                  contextOptions={contextOptions}
                   visibleFields={composerVisibleFields}
                   fieldOptions={composerFieldOptions}
                   onChangeVisibleFields={onChangeComposerFields}

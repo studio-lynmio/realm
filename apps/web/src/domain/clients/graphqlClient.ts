@@ -961,7 +961,7 @@ export class GraphqlRealmClient implements RealmDataClient {
         input: {
           pName: input.name,
           pCode: input.code ?? null,
-          pDocType: input.docType ?? null,
+          pDocType: input.docType ?? "page",
           pParentDocId: input.parentDocId ?? null,
           pContextId: input.contextId ?? null,
           pIcon: input.icon ?? null,

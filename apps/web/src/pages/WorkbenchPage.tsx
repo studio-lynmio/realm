@@ -275,6 +275,7 @@ export function WorkbenchPage({
     client,
     auth,
     groupBy,
+    selectedContextId,
     relationships,
     entityById,
     selectContext,
@@ -737,7 +738,7 @@ export function WorkbenchPage({
               viewMode={viewMode}
               viewOptions={viewOptions}
               onChangeViewMode={setViewMode}
-              showTaskControls={activeKind === "task"}
+              showTaskControls={activeKind === "task" && viewMode !== "pages"}
               showOutlinerControls={
                 activeKind === "task" && viewMode === "outliner"
               }
@@ -803,6 +804,8 @@ export function WorkbenchPage({
               viewMode={viewMode}
               auth={auth}
               selectedContextId={selectedContextId}
+              defaultContextId={selectedContextId}
+              contextOptions={commandContexts}
               selectedDocId={selectedDocId}
               onSelectDocId={setSelectedDocId}
               groupBy={groupBy}
@@ -919,6 +922,12 @@ export function WorkbenchPage({
         entity={resolvedSelectedEntity}
         client={client}
         auth={auth}
+        defaultContextId={
+          resolvedSelectedEntity?.entityKind === "task"
+            ? (resolvedSelectedEntity as Task).contextId
+            : selectedContextId
+        }
+        contextOptions={commandContexts}
         allTasks={allTaskEntities}
         relationships={relationships}
         containerMode={detailMode}

@@ -55,16 +55,18 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
   getTaskContextLabel,
   getTaskContextLabels,
   isDescendant,
-  composerVisibleFields = ["dates", "priority", "estimate"],
+  composerVisibleFields = ["dates", "priority"],
   composerFieldOptions = [
     { key: "dates", label: "Dates" },
     { key: "priority", label: "Priority" },
-    { key: "estimate", label: "Estimate" },
+    { key: "context", label: "Context" },
     { key: "taskType", label: "Task Type" },
     { key: "taskKind", label: "Task Kind" },
   ],
   onChangeComposerFields,
   taskTypeOptions,
+  defaultContextId,
+  contextOptions,
   onOpenDetail,
   onFocusTask,
   onCopyLink,
@@ -616,6 +618,7 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
                       composerFieldOptions={composerFieldOptions}
                       onChangeComposerFields={onChangeComposerFields}
                       taskTypeOptions={taskTypeOptions}
+                      contextOptions={contextOptions}
                       onOpenDetail={onOpenDetail}
                       onFocusTask={onFocusTask}
                       onCopyLink={onCopyLink}
@@ -658,6 +661,13 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
                             defaultPriority={
                               groupByMode === "priority" ? group.key : "none"
                             }
+                            defaultContextId={
+                              groupByMode === "context" &&
+                              group.key !== "__no_context__"
+                                ? group.key
+                                : (defaultContextId ?? null)
+                            }
+                            contextOptions={contextOptions}
                             visibleFields={composerVisibleFields}
                             fieldOptions={composerFieldOptions}
                             onChangeVisibleFields={onChangeComposerFields}

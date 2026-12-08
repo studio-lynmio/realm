@@ -1,6 +1,6 @@
 import { HocuspocusProvider } from "@hocuspocus/provider";
 import { useQuery } from "@tanstack/react-query";
-import { Spin } from "antd";
+import { App as AntdApp, Spin } from "antd";
 import type React from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as Y from "yjs";
@@ -50,6 +50,7 @@ export const DocsView: React.FC<DocsViewProps> = ({
   onOpenEntityDetail,
   collabWsUrl,
 }) => {
+  const { message } = AntdApp.useApp();
   const {
     data: documents = [],
     isLoading,
@@ -209,34 +210,41 @@ export const DocsView: React.FC<DocsViewProps> = ({
   const handleUploadFile = useCallback(
     async (file: File): Promise<string> => {
       if (!activeDoc) {
-        throw new Error("No active document for file upload");
+        const err = new Error("No active document for file upload");
+        message.error(err.message);
+        throw err;
       }
-      const res = await client.presignUpload(
-        {
-          ownerId: activeDoc.id,
-          scope: "page",
-          filename: file.name,
-          contentType: file.type || "application/octet-stream",
-          byteSize: file.size,
-        },
-        auth,
-      );
-
-      const uploadRes = await fetch(res.uploadUrl, {
-        method: "PUT",
-        headers: res.requiredHeaders,
-        body: file,
-      });
-
-      if (!uploadRes.ok) {
-        throw new Error(
-          `Upload to storage failed (${uploadRes.status}): ${await uploadRes.text()}`,
+      try {
+        const res = await client.presignUpload(
+          {
+            ownerId: activeDoc.id,
+            scope: "page",
+            filename: file.name,
+            contentType: file.type || "application/octet-stream",
+            byteSize: file.size,
+          },
+          auth,
         );
-      }
 
-      return res.readUrl;
+        const uploadRes = await fetch(res.uploadUrl, {
+          method: "PUT",
+          headers: res.requiredHeaders,
+          body: file,
+        });
+
+        if (!uploadRes.ok) {
+          throw new Error(
+            `Upload to storage failed (${uploadRes.status}): ${await uploadRes.text()}`,
+          );
+        }
+
+        return res.readUrl;
+      } catch (e) {
+        message.error(e instanceof Error ? e.message : "Failed to upload file");
+        throw e;
+      }
     },
-    [activeDoc, client, auth],
+    [activeDoc, client, auth, message],
   );
 
   const flushDraft = useCallback(
@@ -447,7 +455,9 @@ export const DocsView: React.FC<DocsViewProps> = ({
       await refetch();
       onSelectDocId(created.id);
     } catch (e) {
-      console.error("Failed to create document", e);
+      message.error(
+        e instanceof Error ? e.message : "Failed to create document",
+      );
     }
   };
 
@@ -460,7 +470,9 @@ export const DocsView: React.FC<DocsViewProps> = ({
         onSelectDocId(remaining[0]?.id ?? null);
       }
     } catch (e) {
-      console.error("Failed to delete document", e);
+      message.error(
+        e instanceof Error ? e.message : "Failed to delete document",
+      );
     }
   };
 
@@ -476,7 +488,9 @@ export const DocsView: React.FC<DocsViewProps> = ({
         await refetch();
       }
     } catch (e) {
-      console.error("Failed to rename document", e);
+      message.error(
+        e instanceof Error ? e.message : "Failed to rename document",
+      );
     }
   };
 
@@ -506,7 +520,7 @@ export const DocsView: React.FC<DocsViewProps> = ({
       );
       await refetch();
     } catch (e) {
-      console.error("Failed to move document", e);
+      message.error(e instanceof Error ? e.message : "Failed to move document");
     }
   };
 
@@ -614,7 +628,7 @@ export const DocsView: React.FC<DocsViewProps> = ({
       await client.linkEntities(activeDoc.id, targetId, "DOCUMENTS", auth);
       void refetchRelationships();
     } catch (e) {
-      console.error("Failed to link entity", e);
+      message.error(e instanceof Error ? e.message : "Failed to link entity");
     }
   };
 
@@ -626,7 +640,7 @@ export const DocsView: React.FC<DocsViewProps> = ({
       await client.unlinkEntities(rel.id, auth);
       void refetchRelationships();
     } catch (e) {
-      console.error("Failed to unlink entity", e);
+      message.error(e instanceof Error ? e.message : "Failed to unlink entity");
     }
   };
 
@@ -648,7 +662,8 @@ export const DocsView: React.FC<DocsViewProps> = ({
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
-          height: "100%",
+          height: "calc(100vh - 96px)",
+          minHeight: 560,
           backgroundColor: "#0c0c0c",
         }}
       >
@@ -661,7 +676,8 @@ export const DocsView: React.FC<DocsViewProps> = ({
     <div
       style={{
         display: "flex",
-        height: "100%",
+        height: "calc(100vh - 96px)",
+        minHeight: 560,
         width: "100%",
         backgroundColor: "#0c0c0c",
         overflow: "hidden",

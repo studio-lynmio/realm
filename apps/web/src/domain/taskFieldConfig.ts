@@ -1,7 +1,7 @@
 export type QuickTaskFieldKey =
   | "dates"
   | "priority"
-  | "estimate"
+  | "context"
   | "taskType"
   | "taskKind";
 
@@ -16,7 +16,7 @@ export const INLINE_COMPOSER_FIELDS_KEY = "realm.inlineComposerFields";
 export const QUICK_TASK_FIELD_REGISTRY: readonly QuickTaskFieldMeta[] = [
   { key: "dates", label: "Dates", defaultVisible: true },
   { key: "priority", label: "Priority", defaultVisible: true },
-  { key: "estimate", label: "Estimate", defaultVisible: true },
+  { key: "context", label: "Context", defaultVisible: false },
   { key: "taskType", label: "Task Type", defaultVisible: false },
   { key: "taskKind", label: "Task Kind", defaultVisible: false },
 ] as const;

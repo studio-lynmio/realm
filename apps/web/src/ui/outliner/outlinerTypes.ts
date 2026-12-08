@@ -14,6 +14,7 @@ export interface OutlinerTaskItem {
   description?: string | null;
   status: string;
   priority: string;
+  contextId?: string | null;
   sortOrder?: number;
   archivedAt?: string | null;
   deferUntil?: string | null;
@@ -65,6 +66,8 @@ export interface TaskOutlinerTableProps<
   composerFieldOptions?: ReadonlyArray<{ key: string; label: string }>;
   onChangeComposerFields?: (keys: string[]) => void;
   taskTypeOptions?: readonly string[];
+  defaultContextId?: string | null | undefined;
+  contextOptions?: ReadonlyArray<{ id: string; label: string }> | undefined;
   onOpenDetail: (task: TTask) => void;
   onFocusTask: (task: TTask) => void;
   onCopyLink?: (task: TTask) => void;
