@@ -235,16 +235,17 @@ describe("HTTP app, middleware ordering, GraphQL & R2 presign sidecar", () => {
     );
   });
 
-  it("enforces auth, role, validation, and offline SigV4 presigning on POST /ext/presign-upload", async () => {
+  it("enforces auth, role, validation, and offline SigV4 presigning on POST /ext/presign-upload and GET /ext/media", async () => {
     const { app } = await buildTestApp();
 
     const unauthRes = await app.request("/ext/presign-upload", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
-        assetId: validAssetId,
-        filename: "hero_rig.usd",
-        contentType: "application/octet-stream",
+        ownerId: validAssetId,
+        scope: "page",
+        filename: "hero_rig.png",
+        contentType: "image/png",
         byteSize: 1024,
       }),
     });
@@ -269,9 +270,10 @@ describe("HTTP app, middleware ordering, GraphQL & R2 presign sidecar", () => {
         authorization: `Bearer ${anonToken}`,
       },
       body: JSON.stringify({
-        assetId: validAssetId,
-        filename: "hero_rig.usd",
-        contentType: "application/octet-stream",
+        ownerId: validAssetId,
+        scope: "page",
+        filename: "hero_rig.png",
+        contentType: "image/png",
         byteSize: 1024,
       }),
     });
@@ -285,7 +287,8 @@ describe("HTTP app, middleware ordering, GraphQL & R2 presign sidecar", () => {
         authorization: `Bearer ${artistToken}`,
       },
       body: JSON.stringify({
-        assetId: "not-a-uuid",
+        ownerId: "not-a-uuid",
+        scope: "invalid_scope",
         filename: "",
         contentType: "invalid",
         byteSize: 999_999_999,
@@ -293,6 +296,58 @@ describe("HTTP app, middleware ordering, GraphQL & R2 presign sidecar", () => {
     });
     expect(badInputRes.status).toBe(400);
 
+    // Reject text/html and application/xhtml+xml
+    const htmlRes = await app.request("/ext/presign-upload", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        authorization: `Bearer ${artistToken}`,
+      },
+      body: JSON.stringify({
+        ownerId: validAssetId,
+        scope: "attachment",
+        filename: "malicious.html",
+        contentType: "text/html",
+        byteSize: 1024,
+      }),
+    });
+    expect(htmlRes.status).toBe(400);
+
+    // Reject non-raster images for avatar scope
+    const avatarPdfRes = await app.request("/ext/presign-upload", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        authorization: `Bearer ${artistToken}`,
+      },
+      body: JSON.stringify({
+        ownerId: validAssetId,
+        scope: "avatar",
+        filename: "avatar.pdf",
+        contentType: "application/pdf",
+        byteSize: 1024,
+      }),
+    });
+    expect(avatarPdfRes.status).toBe(400);
+
+    // Reject byteSize exceeding scope limits (page max 25 MiB)
+    const oversizeRes = await app.request("/ext/presign-upload", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        authorization: `Bearer ${artistToken}`,
+      },
+      body: JSON.stringify({
+        ownerId: validAssetId,
+        scope: "page",
+        filename: "huge.png",
+        contentType: "image/png",
+        byteSize: 30_000_000,
+      }),
+    });
+    expect(oversizeRes.status).toBe(400);
+
+    // Valid presign upload for page scope
     const validRes = await app.request("/ext/presign-upload", {
       method: "POST",
       headers: {
@@ -300,9 +355,10 @@ describe("HTTP app, middleware ordering, GraphQL & R2 presign sidecar", () => {
         authorization: `Bearer ${artistToken}`,
       },
       body: JSON.stringify({
-        assetId: validAssetId,
-        filename: "../../weird path/Hero Rig v01.usd",
-        contentType: "model/vnd.usd",
+        ownerId: validAssetId,
+        scope: "page",
+        filename: "../../weird path/Hero Rig v01.png",
+        contentType: "image/png",
         byteSize: 4096,
       }),
     });
@@ -310,14 +366,20 @@ describe("HTTP app, middleware ordering, GraphQL & R2 presign sidecar", () => {
     const body = (await validRes.json()) as {
       uploadUrl: string;
       objectKey: string;
+      readUrl: string;
       expiresInSeconds: number;
       requiredHeaders: Record<string, string>;
     };
 
     expect(body.expiresInSeconds).toBe(300);
-    expect(body.requiredHeaders).toEqual({ "Content-Type": "model/vnd.usd" });
-    expect(body.objectKey).toBe(
-      `assets/${validAssetId}/1700000000000-Hero_Rig_v01.usd`,
+    expect(body.requiredHeaders).toEqual({ "Content-Type": "image/png" });
+    expect(body.objectKey).toMatch(
+      new RegExp(
+        `^realm/media/pages/${validAssetId}/1700000000000-[0-9a-f]{8}-Hero_Rig_v01\\.png$`,
+      ),
+    );
+    expect(body.readUrl).toBe(
+      `/ext/media?key=${encodeURIComponent(body.objectKey)}`,
     );
 
     const signedUrl = new URL(body.uploadUrl);
@@ -330,5 +392,57 @@ describe("HTTP app, middleware ordering, GraphQL & R2 presign sidecar", () => {
     expect(signedUrl.searchParams.get("X-Amz-Signature")).toMatch(
       /^[0-9a-f]{64}$/,
     );
+
+    // Test GET /ext/media
+    const unauthMediaRes = await app.request(body.readUrl);
+    expect(unauthMediaRes.status).toBe(401);
+
+    const badKeyRes = await app.request("/ext/media?key=docs/secret.md", {
+      headers: { authorization: `Bearer ${artistToken}` },
+    });
+    expect(badKeyRes.status).toBe(400);
+
+    const traversalKeyRes = await app.request(
+      `/ext/media?key=realm/media/pages/${validAssetId}/../../secret.md`,
+      {
+        headers: { authorization: `Bearer ${artistToken}` },
+      },
+    );
+    expect(traversalKeyRes.status).toBe(400);
+
+    // Valid GET /ext/media redirect
+    const mediaRes = await app.request(body.readUrl, {
+      headers: { authorization: `Bearer ${artistToken}` },
+    });
+    expect(mediaRes.status).toBe(302);
+    expect(mediaRes.headers.get("cache-control")).toBe("private, max-age=240");
+    const redirectUrl = new URL(mediaRes.headers.get("location")!);
+    expect(redirectUrl.origin).toBe("https://acct.r2.cloudflarestorage.com");
+    expect(redirectUrl.pathname).toBe(`/realm-assets-test/${body.objectKey}`);
+    expect(redirectUrl.searchParams.get("response-content-disposition")).toBe(
+      "inline",
+    );
+
+    // GET /ext/media with ?redirect=false
+    const jsonMediaRes = await app.request(`${body.readUrl}&redirect=false`, {
+      headers: { authorization: `Bearer ${artistToken}` },
+    });
+    expect(jsonMediaRes.status).toBe(200);
+    const jsonBody = (await jsonMediaRes.json()) as { readUrl: string };
+    expect(jsonBody.readUrl).toBe(redirectUrl.toString());
+
+    // Non-safe-inline (e.g. .svg) gets response-content-disposition=attachment
+    const svgKey = `realm/media/pages/${validAssetId}/1700000000000-12345678-test.svg`;
+    const svgRes = await app.request(
+      `/ext/media?key=${encodeURIComponent(svgKey)}`,
+      {
+        headers: { authorization: `Bearer ${artistToken}` },
+      },
+    );
+    expect(svgRes.status).toBe(302);
+    const svgRedirectUrl = new URL(svgRes.headers.get("location")!);
+    expect(
+      svgRedirectUrl.searchParams.get("response-content-disposition"),
+    ).toBe("attachment");
   });
 });

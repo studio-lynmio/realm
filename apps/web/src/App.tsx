@@ -11,6 +11,7 @@ import { useOidcAuth } from "./features/auth/oidcAuth";
 import {
   loadRuntimeConfig,
   type RealmRuntimeConfig,
+  resolveCollabWsUrl,
 } from "./features/auth/runtimeConfig";
 import { WorkbenchPage } from "./pages/WorkbenchPage";
 import { REALM_ANTD_THEME } from "./ui/theme";
@@ -95,6 +96,11 @@ function RuntimeApp() {
     [runtimeConfig?.apiBaseUrl],
   );
 
+  const collabWsUrl = useMemo(
+    () => resolveCollabWsUrl(runtimeConfig ?? undefined),
+    [runtimeConfig],
+  );
+
   if (!runtimeConfig) {
     return (
       <div style={CENTERED_SHELL_STYLE}>
@@ -111,6 +117,7 @@ function RuntimeApp() {
         client={graphqlClient}
         auth={DEV_AUTH_PRESETS[devRole]}
         onChangeRole={setDevRole}
+        collabWsUrl={collabWsUrl}
       />
     );
   }
@@ -188,6 +195,7 @@ function RuntimeApp() {
       auth={oidc.authSession}
       userLabel={oidc.userLabel}
       onSignOut={oidc.signOut}
+      collabWsUrl={collabWsUrl}
     />
   );
 }

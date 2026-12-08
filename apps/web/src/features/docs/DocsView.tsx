@@ -1,8 +1,14 @@
+import { HocuspocusProvider } from "@hocuspocus/provider";
 import { useQuery } from "@tanstack/react-query";
 import { Spin } from "antd";
 import type React from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { AuthSessionContext, RealmDataClient } from "../../domain/client";
+import * as Y from "yjs";
+import {
+  type AuthSessionContext,
+  MockRealmClient,
+  type RealmDataClient,
+} from "../../domain/client";
 import {
   buildDocTree,
   calculateDocDropSortOrder,
@@ -11,12 +17,14 @@ import {
   getDocBreadcrumbs,
   isDescendantDoc,
 } from "../../domain/docTree";
+import { resolveCollabWsUrl } from "../../domain/runtimeConfig";
 import type { DocumentEntity } from "../../domain/types";
 import {
   BlockNoteCanvas,
   type MentionableEntity,
 } from "../../ui/doc/BlockNoteCanvas";
 import {
+  type CollabStatus,
   DocHeaderBar,
   type LinkedEntityItem,
   type SaveStatus,
@@ -30,6 +38,7 @@ export interface DocsViewProps {
   selectedDocId: string | null;
   onSelectDocId: (docId: string | null) => void;
   onOpenEntityDetail?: (entityId: string, kind?: string) => void;
+  collabWsUrl?: string | null | undefined;
 }
 
 export const DocsView: React.FC<DocsViewProps> = ({
@@ -39,6 +48,7 @@ export const DocsView: React.FC<DocsViewProps> = ({
   selectedDocId,
   onSelectDocId,
   onOpenEntityDetail,
+  collabWsUrl,
 }) => {
   const {
     data: documents = [],
@@ -104,6 +114,133 @@ export const DocsView: React.FC<DocsViewProps> = ({
   const saveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const lastSyncedMentionsRef = useRef<Map<string, string[]>>(new Map());
 
+  // Collaboration setup
+  const resolvedCollabWsUrl = useMemo(() => {
+    if (collabWsUrl !== undefined) {
+      return collabWsUrl;
+    }
+    return resolveCollabWsUrl();
+  }, [collabWsUrl]);
+
+  const isCollabEnabled = Boolean(
+    resolvedCollabWsUrl && !(client instanceof MockRealmClient),
+  );
+
+  const [collabStatus, setCollabStatus] = useState<CollabStatus>(
+    isCollabEnabled ? "connecting" : "offline",
+  );
+
+  const [collabInstances, setCollabInstances] = useState<{
+    ydoc: Y.Doc;
+    provider: HocuspocusProvider;
+  } | null>(null);
+
+  const activeDocId = activeDoc?.id;
+
+  useEffect(() => {
+    if (!isCollabEnabled || !resolvedCollabWsUrl || !activeDocId) {
+      setCollabStatus("offline");
+      setCollabInstances(null);
+      return;
+    }
+
+    const ydoc = new Y.Doc();
+    const token = auth.accessToken ?? `dev:${auth.role}`;
+    const provider = new HocuspocusProvider({
+      url: resolvedCollabWsUrl,
+      name: `document:${activeDocId}`,
+      document: ydoc,
+      token,
+      onStatus: ({
+        status,
+      }: {
+        status: "connecting" | "connected" | "disconnected";
+      }) => {
+        setCollabStatus(status);
+      },
+    });
+
+    setCollabInstances({ ydoc, provider });
+
+    return () => {
+      provider.destroy();
+      ydoc.destroy();
+    };
+  }, [
+    isCollabEnabled,
+    resolvedCollabWsUrl,
+    activeDocId,
+    auth.accessToken,
+    auth.role,
+  ]);
+
+  const userColor = useMemo(() => {
+    const identifier = auth.sub ?? auth.role ?? "user";
+    const colors = [
+      "#1677ff",
+      "#52c41a",
+      "#fa8c16",
+      "#722ed1",
+      "#13c2c2",
+      "#eb2f96",
+      "#2f54eb",
+      "#fa541c",
+    ];
+    let hash = 0;
+    for (let i = 0; i < identifier.length; i++) {
+      hash = (hash << 5) - hash + identifier.charCodeAt(i);
+    }
+    return colors[Math.abs(hash) % colors.length]!;
+  }, [auth.sub, auth.role]);
+
+  const collaborationConfig = useMemo(() => {
+    if (!collabInstances) return undefined;
+    return {
+      provider: collabInstances.provider,
+      fragment: collabInstances.ydoc.getXmlFragment("document-store"),
+      user: {
+        name: auth.actorId ? auth.actorId : (auth.sub ?? auth.role),
+        color: userColor,
+      },
+    };
+  }, [collabInstances, auth.actorId, auth.sub, auth.role, userColor]);
+
+  // Handle R2 image / file upload for BlockNote
+  const handleUploadFile = useCallback(
+    async (file: File): Promise<string> => {
+      if (!activeDoc) {
+        throw new Error("No active document for file upload");
+      }
+      const res = await client.presignUpload(
+        {
+          ownerId: activeDoc.id,
+          scope: "page",
+          filename: file.name,
+          contentType: file.type || "application/octet-stream",
+          byteSize: file.size,
+        },
+        auth,
+      );
+
+      const uploadRes = await fetch(res.uploadUrl, {
+        method: "PUT",
+        headers: {
+          "Content-Type": file.type || "application/octet-stream",
+        },
+        body: file,
+      });
+
+      if (!uploadRes.ok) {
+        throw new Error(
+          `Upload to storage failed (${uploadRes.status}): ${await uploadRes.text()}`,
+        );
+      }
+
+      return res.readUrl;
+    },
+    [activeDoc, client, auth],
+  );
+
   const flushDraft = useCallback(
     async (draft: typeof draftRef.current) => {
       if (!draft.dirty || !draft.docId) return;
@@ -120,7 +257,7 @@ export const DocsView: React.FC<DocsViewProps> = ({
         contentJson: draft.contentJson,
         contentMd: draft.contentMd,
       };
-      if (draft.expectedUpdatedAt) {
+      if (!isCollabEnabled && draft.expectedUpdatedAt) {
         saveInput.expectedUpdatedAt = draft.expectedUpdatedAt;
       }
       try {
@@ -130,7 +267,7 @@ export const DocsView: React.FC<DocsViewProps> = ({
         console.error("Failed to flush document draft", e);
       }
     },
-    [client, auth, refetch],
+    [client, auth, refetch, isCollabEnabled],
   );
 
   // Sync local editor state when switching active document
@@ -154,6 +291,10 @@ export const DocsView: React.FC<DocsViewProps> = ({
       };
       setLocalTitle(activeDoc.name);
       setLocalIcon(activeDoc.icon ?? null);
+      lastSyncedMentionsRef.current.set(
+        activeDoc.id,
+        extractMentionedEntityIds(activeDoc.contentJson),
+      );
       setSaveStatus("saved");
     } else if (activeDoc && activeDoc.id === draftRef.current.docId) {
       draftRef.current.expectedUpdatedAt = activeDoc.updatedAt;
@@ -192,7 +333,7 @@ export const DocsView: React.FC<DocsViewProps> = ({
         contentJson: draft.contentJson,
         contentMd: draft.contentMd,
       };
-      if (!options?.force && draft.expectedUpdatedAt) {
+      if (!options?.force && !isCollabEnabled && draft.expectedUpdatedAt) {
         saveInput.expectedUpdatedAt = draft.expectedUpdatedAt;
       }
 
@@ -235,7 +376,7 @@ export const DocsView: React.FC<DocsViewProps> = ({
         }
       }
     },
-    [client, auth, refetch, refetchRelationships],
+    [client, auth, refetch, refetchRelationships, isCollabEnabled],
   );
 
   const scheduleSave = useCallback(() => {
@@ -491,6 +632,17 @@ export const DocsView: React.FC<DocsViewProps> = ({
     }
   };
 
+  const handleOpenEntityDetail = useCallback(
+    (entityId: string, kind?: string) => {
+      if (kind === "document") {
+        onSelectDocId(entityId);
+        return;
+      }
+      onOpenEntityDetail?.(entityId, kind);
+    },
+    [onSelectDocId, onOpenEntityDetail],
+  );
+
   if (isLoading && documents.length === 0) {
     return (
       <div
@@ -550,6 +702,7 @@ export const DocsView: React.FC<DocsViewProps> = ({
               docType={activeDoc.docType}
               updatedAt={activeDoc.updatedAt}
               saveStatus={saveStatus}
+              collabStatus={collabStatus}
               breadcrumbs={breadcrumbs}
               linkedEntities={linkedEntities}
               availableEntities={availableEntities}
@@ -559,7 +712,7 @@ export const DocsView: React.FC<DocsViewProps> = ({
               onResolveConflict={handleResolveConflict}
               onLinkEntity={handleLinkEntity}
               onUnlinkEntity={handleUnlinkEntity}
-              onOpenEntityDetail={onOpenEntityDetail}
+              onOpenEntityDetail={handleOpenEntityDetail}
             />
             <BlockNoteCanvas
               key={`${activeDoc.id}-${reloadRevision}`}
@@ -567,7 +720,9 @@ export const DocsView: React.FC<DocsViewProps> = ({
               initialContentJson={activeDoc.contentJson}
               onChange={handleContentChange}
               mentionableEntities={mentionableEntities}
-              onOpenEntityDetail={onOpenEntityDetail}
+              onOpenEntityDetail={handleOpenEntityDetail}
+              collaboration={collaborationConfig}
+              uploadFile={handleUploadFile}
             />
           </>
         ) : (

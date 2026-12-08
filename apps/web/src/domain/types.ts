@@ -460,8 +460,16 @@ export interface NeighborhoodGraph {
   }>;
 }
 
+export type MediaScope =
+  | "page"
+  | "attachment"
+  | "comment"
+  | "preview"
+  | "avatar";
+
 export interface PresignUploadRequest {
-  assetId: string;
+  ownerId: string;
+  scope: MediaScope;
   filename: string;
   contentType: string;
   byteSize: number;
@@ -470,6 +478,7 @@ export interface PresignUploadRequest {
 export interface PresignUploadResponse {
   uploadUrl: string;
   objectKey: string;
+  readUrl: string;
   expiresInSeconds: number;
   requiredHeaders: {
     "Content-Type": string;

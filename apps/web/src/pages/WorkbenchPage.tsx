@@ -79,6 +79,7 @@ export interface WorkbenchPageProps {
   onChangeRole?: ((role: RoleTier) => void) | undefined;
   userLabel?: string | undefined;
   onSignOut?: (() => void) | undefined;
+  collabWsUrl?: string | null | undefined;
 }
 
 export function WorkbenchPage({
@@ -87,6 +88,7 @@ export function WorkbenchPage({
   onChangeRole,
   userLabel,
   onSignOut,
+  collabWsUrl,
 }: WorkbenchPageProps) {
   const {
     activeDomain,
@@ -810,6 +812,7 @@ export function WorkbenchPage({
               focusedTaskId={focusedTaskId}
               showClosed={showClosed}
               boardRevision={boardRevision}
+              collabWsUrl={collabWsUrl}
               taskTreeGroups={taskTreeGroups}
               allTaskEntities={allTaskEntities}
               getTaskContextLabel={getTaskContextLabel}

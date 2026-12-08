@@ -26,6 +26,15 @@ export interface MentionableEntity {
   icon?: string | null;
 }
 
+export interface CollaborationConfig {
+  fragment: unknown;
+  user: {
+    name: string;
+    color: string;
+  };
+  provider?: unknown;
+}
+
 export interface BlockNoteCanvasProps {
   docId: string;
   initialContentJson?: unknown;
@@ -33,6 +42,8 @@ export interface BlockNoteCanvasProps {
   editable?: boolean;
   mentionableEntities?: MentionableEntity[];
   onOpenEntityDetail?: ((entityId: string, kind?: string) => void) | undefined;
+  collaboration?: CollaborationConfig | undefined;
+  uploadFile?: ((file: File) => Promise<string>) | undefined;
 }
 
 const activeDetailOpenerRef: {
@@ -125,6 +136,8 @@ export const BlockNoteCanvas: React.FC<BlockNoteCanvasProps> = ({
   editable = true,
   mentionableEntities = [],
   onOpenEntityDetail,
+  collaboration,
+  uploadFile,
 }) => {
   const initialBlocks =
     Array.isArray(initialContentJson) && initialContentJson.length > 0
@@ -139,9 +152,17 @@ export const BlockNoteCanvas: React.FC<BlockNoteCanvasProps> = ({
   const editor = useCreateBlockNote(
     {
       schema: realmDocSchema,
-      ...(initialBlocks ? { initialContent: initialBlocks } : {}),
+      ...(initialBlocks && !collaboration
+        ? { initialContent: initialBlocks }
+        : {}),
+      ...(collaboration
+        ? {
+            collaboration: collaboration as any,
+          }
+        : {}),
+      ...(uploadFile ? { uploadFile } : {}),
     },
-    [docId],
+    [docId, collaboration?.provider],
   ) as unknown as BlockNoteEditor<
     // biome-ignore lint/suspicious/noExplicitAny: default block schema mapping
     any,

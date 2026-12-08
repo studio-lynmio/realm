@@ -4,6 +4,11 @@ import { useState } from "react";
 import { IconPage, IconPopOut, KIND_ICONS } from "../icons";
 
 export type SaveStatus = "saved" | "saving" | "unsaved" | "conflict";
+export type CollabStatus =
+  | "connecting"
+  | "connected"
+  | "disconnected"
+  | "offline";
 
 export interface DocBreadcrumbItem {
   id: string;
@@ -25,6 +30,7 @@ export interface DocHeaderBarProps {
   docType?: string;
   updatedAt?: string;
   saveStatus: SaveStatus;
+  collabStatus?: CollabStatus | undefined;
   breadcrumbs?: DocBreadcrumbItem[];
   linkedEntities?: LinkedEntityItem[];
   availableEntities?: LinkedEntityItem[];
@@ -61,6 +67,7 @@ export const DocHeaderBar: React.FC<DocHeaderBarProps> = ({
   docType = "page",
   updatedAt,
   saveStatus,
+  collabStatus,
   breadcrumbs = [],
   linkedEntities = [],
   availableEntities = [],
@@ -264,6 +271,47 @@ export const DocHeaderBar: React.FC<DocHeaderBarProps> = ({
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+          {collabStatus && (
+            <span
+              style={{
+                fontSize: 11,
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 4,
+                color:
+                  collabStatus === "connected"
+                    ? "#52c41a"
+                    : collabStatus === "connecting"
+                      ? "#1677ff"
+                      : collabStatus === "disconnected"
+                        ? "#faad14"
+                        : "#8c8c8c",
+              }}
+            >
+              <span
+                style={{
+                  width: 6,
+                  height: 6,
+                  borderRadius: "50%",
+                  backgroundColor:
+                    collabStatus === "connected"
+                      ? "#52c41a"
+                      : collabStatus === "connecting"
+                        ? "#1677ff"
+                        : collabStatus === "disconnected"
+                          ? "#faad14"
+                          : "#8c8c8c",
+                }}
+              />
+              {collabStatus === "connected"
+                ? "Live"
+                : collabStatus === "connecting"
+                  ? "Connecting..."
+                  : collabStatus === "disconnected"
+                    ? "Reconnecting..."
+                    : "Offline"}
+            </span>
+          )}
           {renderSaveStatus()}
           {updatedAt && (
             <span style={{ fontSize: 11, color: "#555555" }}>

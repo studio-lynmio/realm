@@ -236,4 +236,68 @@ describe("Pages View (BlockNote) & Document Tree Integration", () => {
     });
     expect(onPromote).toHaveBeenCalled();
   });
+
+  it("MockRealmClient.presignUpload conforms to realm/media/* paths and /ext/media readUrls", async () => {
+    const client = new MockRealmClient();
+    const auth = {
+      role: "studio_artist" as const,
+      sub: "artist-test",
+      actorId: null,
+      accessToken: null,
+    };
+
+    const docId = "40000000-0000-4000-8000-000000000001";
+    const res = await client.presignUpload(
+      {
+        ownerId: docId,
+        scope: "page",
+        filename: "moodboard sketch.png",
+        contentType: "image/png",
+        byteSize: 1024,
+      },
+      auth,
+    );
+
+    expect(res.objectKey).toBe(
+      `realm/media/pages/${docId}/mock-moodboard_sketch.png`,
+    );
+    expect(res.readUrl).toBe(
+      `/ext/media?key=${encodeURIComponent(res.objectKey)}`,
+    );
+    expect(res.expiresInSeconds).toBe(300);
+    expect(res.requiredHeaders["Content-Type"]).toBe("image/png");
+  });
+
+  it("renders DocHeaderBar with live collaboration status indicators", () => {
+    const onTitleChange = vi.fn();
+    const { rerender } = render(
+      <DocHeaderBar
+        title="Collab Doc"
+        saveStatus="saved"
+        collabStatus="connected"
+        onTitleChange={onTitleChange}
+      />,
+    );
+    expect(screen.getByText("Live")).toBeInTheDocument();
+
+    rerender(
+      <DocHeaderBar
+        title="Collab Doc"
+        saveStatus="saved"
+        collabStatus="connecting"
+        onTitleChange={onTitleChange}
+      />,
+    );
+    expect(screen.getByText(/Connecting/)).toBeInTheDocument();
+
+    rerender(
+      <DocHeaderBar
+        title="Collab Doc"
+        saveStatus="saved"
+        collabStatus="disconnected"
+        onTitleChange={onTitleChange}
+      />,
+    );
+    expect(screen.getByText(/Reconnecting/)).toBeInTheDocument();
+  });
 });

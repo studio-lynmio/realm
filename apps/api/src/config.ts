@@ -14,6 +14,7 @@ export interface AppConfig {
   r2AccessKeyId: string;
   r2SecretAccessKey: string;
   r2Region: string;
+  r2PublicBaseUrl?: string | undefined;
 }
 
 function parseNodeEnv(raw: string | undefined): NodeEnv {
@@ -79,6 +80,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   const r2SecretAccessKey =
     env.R2_SECRET_ACCESS_KEY?.trim() || "local_dev_secret_key";
   const r2Region = env.R2_REGION?.trim() || "auto";
+  const r2PublicBaseUrl = env.R2_PUBLIC_BASE_URL?.trim() || undefined;
 
   return {
     port,
@@ -93,5 +95,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     r2AccessKeyId,
     r2SecretAccessKey,
     r2Region,
+    ...(r2PublicBaseUrl ? { r2PublicBaseUrl } : {}),
   };
 }

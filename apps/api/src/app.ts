@@ -1,4 +1,5 @@
 import type { S3Client } from "@aws-sdk/client-s3";
+import type { Hocuspocus } from "@hocuspocus/server";
 import type { GraphQLSchema } from "grafast/graphql";
 import { grafserv, type HonoGrafserv } from "grafserv/hono/v4";
 import { Hono } from "hono";
@@ -10,6 +11,7 @@ import {
   InvalidTokenError,
   type JwtVerifier,
 } from "./auth/jwt.js";
+import { type CollabPool, createCollabServer } from "./collab/hocuspocus.js";
 import { type AppConfig, loadConfig } from "./config.js";
 import {
   type AppHonoEnv,
@@ -17,6 +19,7 @@ import {
 } from "./postgraphile.config.js";
 import {
   createExtRoutes,
+  type PresignGetObjectFn,
   type PresignPutObjectFn,
   type QueryablePool,
 } from "./routes/ext.js";
@@ -28,17 +31,21 @@ export interface CreateAppDeps {
   jwtVerifier?: JwtVerifier | undefined;
   s3Client?: S3Client | undefined;
   presignFn?: PresignPutObjectFn | undefined;
+  presignGetFn?: PresignGetObjectFn | undefined;
   now?: (() => number) | undefined;
   /** Optional pre-built GraphQL schema (used by tests to run Grafserv offline). */
   schema?: GraphQLSchema | PromiseLike<GraphQLSchema> | undefined;
   /** Optional pre-built HonoGrafserv instance. */
   grafservInstance?: HonoGrafserv | undefined;
+  /** Optional pre-built Hocuspocus collab server instance. */
+  collabServer?: Hocuspocus | undefined;
 }
 
 export interface CreatedApp {
   app: Hono<AppHonoEnv>;
   config: AppConfig;
   release: () => Promise<void>;
+  collabServer: Hocuspocus;
 }
 
 const PUBLIC_HEALTH_PATHS = new Set<string>(["/healthz", "/readyz"]);
@@ -95,6 +102,7 @@ export async function createApp(deps: CreateAppDeps = {}): Promise<CreatedApp> {
     pool,
     s3Client: deps.s3Client,
     presignFn: deps.presignFn,
+    presignGetFn: deps.presignGetFn,
     now: deps.now,
   });
   app.route("/", extRoutes);
@@ -119,7 +127,17 @@ export async function createApp(deps: CreateAppDeps = {}): Promise<CreatedApp> {
   await serv.ready();
   await serv.addTo(app as unknown as Hono);
 
+  const collabServer =
+    deps.collabServer ??
+    createCollabServer({
+      pool: pool as unknown as CollabPool,
+      jwtVerifier: verifier,
+      config,
+    });
+
   async function release(): Promise<void> {
+    collabServer.closeConnections();
+    await collabServer.flushPendingStores();
     if (pglInstance) {
       await pglInstance.release();
     } else {
@@ -134,5 +152,6 @@ export async function createApp(deps: CreateAppDeps = {}): Promise<CreatedApp> {
     app,
     config,
     release,
+    collabServer,
   };
 }

@@ -1083,9 +1083,21 @@ export class MockRealmClient implements RealmDataClient {
       );
     }
     const safeName = req.filename.replace(/[^a-zA-Z0-9._-]/g, "_");
+    const dir =
+      req.scope === "page"
+        ? "pages"
+        : req.scope === "attachment"
+          ? "attachments"
+          : req.scope === "comment"
+            ? "comments"
+            : req.scope === "preview"
+              ? "previews"
+              : "avatars";
+    const objectKey = `realm/media/${dir}/${req.ownerId}/mock-${safeName}`;
     return {
-      uploadUrl: `https://mock-r2.local/upload/${req.assetId}/${safeName}`,
-      objectKey: `assets/${req.assetId}/${safeName}`,
+      uploadUrl: `https://mock-r2.local/upload/${objectKey}`,
+      objectKey,
+      readUrl: `/ext/media?key=${encodeURIComponent(objectKey)}`,
       expiresInSeconds: 300,
       requiredHeaders: {
         "Content-Type": req.contentType,

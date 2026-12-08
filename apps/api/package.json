@@ -16,6 +16,7 @@
     "@aws-sdk/s3-request-presigner": "^3.1185.0",
     "@dataplan/pg": "^1.2.2",
     "@graphile/simplify-inflection": "^9.0.1",
+    "@hocuspocus/server": "^4.10.0",
     "@hono/node-server": "^2.1.11",
     "grafast": "^1.2.2",
     "grafserv": "^1.0.4",
@@ -23,11 +24,14 @@
     "hono": "^4.13.23",
     "jose": "^6.3.0",
     "pg": "^8.23.1",
-    "postgraphile": "^5.2.2"
+    "postgraphile": "^5.2.2",
+    "ws": "^8.23.1",
+    "yjs": "^13.6.33"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
     "@types/pg": "^8.23.1",
+    "@types/ws": "^8.18.2",
     "tsx": "^4.23.15",
     "vitest": "^5.1.2"
   }

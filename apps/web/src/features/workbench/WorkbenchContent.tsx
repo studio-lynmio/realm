@@ -73,6 +73,7 @@ export interface WorkbenchContentProps {
   focusedTaskId: string | null;
   showClosed: boolean;
   boardRevision: number;
+  collabWsUrl?: string | null | undefined;
   taskTreeGroups: readonly OutlinerGroup<Task>[];
   allTaskEntities: readonly Task[];
   getTaskContextLabel?: (task: Task) => string | null;
@@ -174,6 +175,7 @@ export function WorkbenchContent({
   focusedTaskId,
   showClosed,
   boardRevision,
+  collabWsUrl,
   taskTreeGroups,
   allTaskEntities,
   getTaskContextLabel,
@@ -342,6 +344,7 @@ export function WorkbenchContent({
           selectedDocId={selectedDocId ?? null}
           onSelectDocId={(id) => onSelectDocId?.(id)}
           onOpenEntityDetail={(id) => onSelectEntityId(id)}
+          collabWsUrl={collabWsUrl}
         />
       ) : viewMode === "grid" ? (
         <GridView
