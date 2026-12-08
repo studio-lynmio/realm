@@ -1,7 +1,14 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "../src/App";
 import { MockRealmClient } from "../src/domain/client";
+import { EntityNotesSection } from "../src/features/entity-detail/EntityNotesSection";
 import { DocHeaderBar } from "../src/ui/doc/DocHeaderBar";
 import { DocPageTree, type DocTreeNodeData } from "../src/ui/doc/DocPageTree";
 
@@ -123,5 +130,110 @@ describe("Pages View (BlockNote) & Document Tree Integration", () => {
         auth,
       ),
     ).rejects.toThrow("40001");
+  });
+
+  it("renders DocHeaderBar with linked entities and triggers link/unlink", () => {
+    const onLink = vi.fn();
+    const onUnlink = vi.fn();
+    const onOpenDetail = vi.fn();
+
+    render(
+      <DocHeaderBar
+        title="Page with Links"
+        saveStatus="saved"
+        linkedEntities={[
+          {
+            id: "task-1",
+            kind: "task",
+            name: "Rigging Main Body",
+            code: "TSK-01",
+            status: "in_progress",
+          },
+        ]}
+        availableEntities={[
+          {
+            id: "task-2",
+            kind: "task",
+            name: "Face Topology Clean",
+            code: "TSK-02",
+            status: "todo",
+          },
+        ]}
+        onTitleChange={vi.fn()}
+        onLinkEntity={onLink}
+        onUnlinkEntity={onUnlink}
+        onOpenEntityDetail={onOpenDetail}
+      />,
+    );
+
+    // Linked entity chip rendered
+    expect(screen.getByText("Rigging Main Body")).toBeInTheDocument();
+    expect(screen.getByText("TSK-01")).toBeInTheDocument();
+
+    // Clicking entity chip opens detail
+    fireEvent.click(screen.getByText("Rigging Main Body"));
+    expect(onOpenDetail).toHaveBeenCalledWith("task-1", "task");
+
+    // Clicking unlink button triggers onUnlinkEntity
+    const unlinkBtn = screen.getByTitle("Unlink Rigging Main Body");
+    fireEvent.click(unlinkBtn);
+    expect(onUnlink).toHaveBeenCalledWith("task-1");
+
+    // Popover button
+    const linkBtn = screen.getByText(/Link Task or Doc/);
+    expect(linkBtn).toBeInTheDocument();
+    fireEvent.click(linkBtn);
+
+    // Available entity in popover
+    expect(screen.getByText("Face Topology Clean")).toBeInTheDocument();
+    fireEvent.click(screen.getByText("Face Topology Clean"));
+    expect(onLink).toHaveBeenCalledWith("task-2");
+  });
+
+  it("MockRealmClient.promoteEntityNotesToDocument creates a document and documents relation", async () => {
+    const client = new MockRealmClient();
+    const auth = {
+      role: "studio_artist" as const,
+      sub: "artist-test",
+      actorId: null,
+      accessToken: null,
+    };
+
+    const targetEntityId = "40000000-0000-4000-8000-000000000001";
+    const doc = await client.promoteEntityNotesToDocument(targetEntityId, auth);
+    expect(doc).toBeDefined();
+    expect(doc.name).toContain("Notes");
+
+    const rels = await client.listRelationships(auth);
+    const docRel = rels.find(
+      (r) =>
+        r.relationshipType === "DOCUMENTS" &&
+        r.sourceId === doc.id &&
+        r.targetId === targetEntityId,
+    );
+    expect(docRel).toBeDefined();
+  });
+
+  it("renders Promote to Page button in EntityNotesSection and handles promotion click", async () => {
+    const onPromote = vi.fn().mockResolvedValue(undefined);
+    const onSave = vi.fn();
+
+    render(
+      <EntityNotesSection
+        entityId="task-001"
+        notes="Some task notes content"
+        editable={true}
+        onSaveNotes={onSave}
+        onPromoteToPage={onPromote}
+      />,
+    );
+
+    const promoteBtn = screen.getByText("Promote to Page");
+    expect(promoteBtn).toBeInTheDocument();
+
+    await act(async () => {
+      fireEvent.click(promoteBtn);
+    });
+    expect(onPromote).toHaveBeenCalled();
   });
 });

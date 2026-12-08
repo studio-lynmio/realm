@@ -341,6 +341,7 @@ export function WorkbenchContent({
           contextId={selectedContextId ?? null}
           selectedDocId={selectedDocId ?? null}
           onSelectDocId={(id) => onSelectDocId?.(id)}
+          onOpenEntityDetail={(id) => onSelectEntityId(id)}
         />
       ) : viewMode === "grid" ? (
         <GridView

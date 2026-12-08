@@ -96,6 +96,7 @@ export interface EntityDetailViewProps {
     sortOrder: number,
   ) => Promise<void> | void;
   onRelationshipsChanged?: () => void;
+  onNavigateToDocument?: (docId: string) => void;
 }
 
 export function EntityDetailView({
@@ -134,6 +135,7 @@ export function EntityDetailView({
   onChangeTaskPriority,
   onMoveTask,
   onRelationshipsChanged,
+  onNavigateToDocument,
 }: EntityDetailViewProps) {
   const { modal, message } = AntdApp.useApp();
   const [internalContainerMode, setInternalContainerMode] =
@@ -410,8 +412,8 @@ export function EntityDetailView({
               r.targetId === contextId,
           );
 
-          if (otherInContextRels.length > 0) {
-            const promoted = otherInContextRels[0]!;
+          const promoted = otherInContextRels[0];
+          if (promoted) {
             await runEntityUpdate(() =>
               client.updateEntity(
                 {
@@ -776,6 +778,25 @@ export function EntityDetailView({
                 );
                 onUpdated(updated);
               }}
+              onPromoteToPage={
+                onNavigateToDocument
+                  ? async () => {
+                      try {
+                        const doc = await client.promoteEntityNotesToDocument(
+                          entity.id,
+                          auth,
+                        );
+                        onNavigateToDocument(doc.id);
+                      } catch (err) {
+                        setErrorMsg(
+                          err instanceof Error
+                            ? err.message
+                            : "Failed to promote notes to page",
+                        );
+                      }
+                    }
+                  : undefined
+              }
             />
 
             {editable &&

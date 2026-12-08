@@ -1,12 +1,22 @@
-import { Alert, Breadcrumb, Button, Dropdown, Input, Tag } from "antd";
+import { Alert, Breadcrumb, Button, Dropdown, Input, Popover, Tag } from "antd";
 import type React from "react";
-import { IconPage } from "../icons";
+import { useState } from "react";
+import { IconPage, IconPopOut, KIND_ICONS } from "../icons";
 
 export type SaveStatus = "saved" | "saving" | "unsaved" | "conflict";
 
 export interface DocBreadcrumbItem {
   id: string;
   title: string;
+}
+
+export interface LinkedEntityItem {
+  id: string;
+  kind: string;
+  name: string;
+  code?: string | null;
+  status?: string | null;
+  icon?: string | null;
 }
 
 export interface DocHeaderBarProps {
@@ -16,10 +26,15 @@ export interface DocHeaderBarProps {
   updatedAt?: string;
   saveStatus: SaveStatus;
   breadcrumbs?: DocBreadcrumbItem[];
+  linkedEntities?: LinkedEntityItem[];
+  availableEntities?: LinkedEntityItem[];
   onTitleChange: (nextTitle: string) => void;
-  onIconChange?: (nextIcon: string) => void;
-  onNavigateBreadcrumb?: (docId: string) => void;
-  onResolveConflict?: (action: "reload" | "overwrite") => void;
+  onIconChange?: ((nextIcon: string) => void) | undefined;
+  onNavigateBreadcrumb?: ((docId: string) => void) | undefined;
+  onResolveConflict?: ((action: "reload" | "overwrite") => void) | undefined;
+  onLinkEntity?: ((entityId: string) => void) | undefined;
+  onUnlinkEntity?: ((entityId: string) => void) | undefined;
+  onOpenEntityDetail?: ((entityId: string, kind?: string) => void) | undefined;
 }
 
 const COMMON_EMOJIS = [
@@ -47,11 +62,46 @@ export const DocHeaderBar: React.FC<DocHeaderBarProps> = ({
   updatedAt,
   saveStatus,
   breadcrumbs = [],
+  linkedEntities = [],
+  availableEntities = [],
   onTitleChange,
   onIconChange,
   onNavigateBreadcrumb,
   onResolveConflict,
+  onLinkEntity,
+  onUnlinkEntity,
+  onOpenEntityDetail,
 }) => {
+  const [linkPopoverOpen, setLinkPopoverOpen] = useState(false);
+  const [linkSearch, setLinkSearch] = useState("");
+
+  const filteredAvailable = availableEntities.filter((candidate) => {
+    if (!linkSearch.trim()) return true;
+    const q = linkSearch.trim().toLowerCase();
+    return (
+      candidate.name.toLowerCase().includes(q) ||
+      (candidate.code?.toLowerCase().includes(q) ?? false)
+    );
+  });
+
+  const renderEntityKindIcon = (kind: string, customIcon?: string | null) => {
+    if (kind === "task") {
+      const TaskIcon = KIND_ICONS.task;
+      return <TaskIcon size={13} color="#1677ff" />;
+    }
+    if (kind === "asset") {
+      const AssetIcon = KIND_ICONS.asset;
+      return <AssetIcon size={13} color="#fa8c16" />;
+    }
+    if (kind === "context") {
+      const ContextIcon = KIND_ICONS.context;
+      return <ContextIcon size={13} color="#722ed1" />;
+    }
+    if (customIcon) {
+      return <span style={{ fontSize: 13 }}>{customIcon}</span>;
+    }
+    return <IconPage size={13} color="#52c41a" />;
+  };
   const emojiMenuItems = COMMON_EMOJIS.map((emoji) => ({
     key: emoji,
     label: (
@@ -253,6 +303,179 @@ export const DocHeaderBar: React.FC<DocHeaderBarProps> = ({
           style={{ marginBottom: 16 }}
         />
       )}
+
+      {/* ClickUp-style Link Task or Doc Action Bar */}
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          flexWrap: "wrap",
+          gap: 6,
+          marginBottom: 10,
+        }}
+      >
+        {linkedEntities.map((item) => (
+          <Tag
+            key={item.id}
+            closable={Boolean(onUnlinkEntity)}
+            closeIcon={
+              <span
+                role="img"
+                title={`Unlink ${item.name}`}
+                aria-label={`Unlink ${item.name}`}
+                style={{ fontSize: 12, lineHeight: 1 }}
+              >
+                ×
+              </span>
+            }
+            onClose={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              onUnlinkEntity?.(item.id);
+            }}
+            onClick={() => onOpenEntityDetail?.(item.id, item.kind)}
+            style={{
+              cursor: onOpenEntityDetail ? "pointer" : "default",
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 4,
+              backgroundColor: "#191919",
+              borderColor: "#2a2a2a",
+              color: "#e0e0e0",
+              fontSize: 12,
+              padding: "2px 8px",
+              borderRadius: 4,
+              margin: 0,
+            }}
+          >
+            {renderEntityKindIcon(item.kind, item.icon)}
+            {item.code && (
+              <span style={{ color: "#8c8c8c", fontSize: 11, fontWeight: 500 }}>
+                {item.code}
+              </span>
+            )}
+            <span
+              style={{
+                maxWidth: 160,
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                whiteSpace: "nowrap",
+              }}
+            >
+              {item.name}
+            </span>
+          </Tag>
+        ))}
+
+        {onLinkEntity && (
+          <Popover
+            open={linkPopoverOpen}
+            onOpenChange={setLinkPopoverOpen}
+            trigger="click"
+            placement="bottomLeft"
+            content={
+              <div style={{ width: 260 }}>
+                <Input
+                  size="small"
+                  placeholder="Search task or doc..."
+                  value={linkSearch}
+                  onChange={(e) => setLinkSearch(e.target.value)}
+                  style={{ marginBottom: 8 }}
+                  autoFocus
+                />
+                <div
+                  style={{
+                    maxHeight: 200,
+                    overflowY: "auto",
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: 2,
+                  }}
+                >
+                  {filteredAvailable.length === 0 ? (
+                    <div
+                      style={{
+                        padding: "8px 4px",
+                        fontSize: 12,
+                        color: "#777777",
+                        textAlign: "center",
+                      }}
+                    >
+                      No linkable entities found
+                    </div>
+                  ) : (
+                    filteredAvailable.map((candidate) => (
+                      <button
+                        key={candidate.id}
+                        type="button"
+                        onClick={() => {
+                          onLinkEntity(candidate.id);
+                          setLinkPopoverOpen(false);
+                          setLinkSearch("");
+                        }}
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: 6,
+                          padding: "6px 8px",
+                          borderRadius: 4,
+                          border: "none",
+                          background: "transparent",
+                          cursor: "pointer",
+                          textAlign: "left",
+                          color: "#dddddd",
+                          fontSize: 12,
+                          width: "100%",
+                        }}
+                        onMouseEnter={(e) => {
+                          e.currentTarget.style.backgroundColor = "#262626";
+                        }}
+                        onMouseLeave={(e) => {
+                          e.currentTarget.style.backgroundColor = "transparent";
+                        }}
+                      >
+                        {renderEntityKindIcon(candidate.kind, candidate.icon)}
+                        {candidate.code && (
+                          <span style={{ color: "#8c8c8c", fontSize: 11 }}>
+                            {candidate.code}
+                          </span>
+                        )}
+                        <span
+                          style={{
+                            flex: 1,
+                            overflow: "hidden",
+                            textOverflow: "ellipsis",
+                            whiteSpace: "nowrap",
+                          }}
+                        >
+                          {candidate.name}
+                        </span>
+                      </button>
+                    ))
+                  )}
+                </div>
+              </div>
+            }
+          >
+            <Button
+              type="text"
+              size="small"
+              icon={<IconPopOut size={13} color="#8c8c8c" />}
+              style={{
+                fontSize: 12,
+                color: "#8c8c8c",
+                height: 24,
+                padding: "0 6px",
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 4,
+              }}
+            >
+              ↗ Link Task or Doc
+            </Button>
+          </Popover>
+        )}
+      </div>
 
       {/* Icon + Title Input */}
       <div style={{ display: "flex", alignItems: "center", gap: 12 }}>

@@ -10,6 +10,7 @@ export interface EntityNotesSectionProps {
   notes: string;
   editable: boolean;
   onSaveNotes: (nextNotes: string) => Promise<void> | void;
+  onPromoteToPage?: (() => Promise<void> | void) | undefined;
 }
 
 type SaveState = "idle" | "saving" | "saved" | "error";
@@ -58,12 +59,14 @@ export function EntityNotesSection({
   notes,
   editable,
   onSaveNotes,
+  onPromoteToPage,
 }: EntityNotesSectionProps) {
   const [isEditing, setIsEditing] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [draft, setDraft] = useState(notes);
   const [saveState, setSaveState] = useState<SaveState>("idle");
   const [restoredDraft, setRestoredDraft] = useState(false);
+  const [isPromoting, setIsPromoting] = useState(false);
 
   const lastSavedRef = useRef(notes);
   const draftRef = useRef(draft);
@@ -237,6 +240,25 @@ export function EntityNotesSection({
               }}
             >
               {statusIndicator}
+              {onPromoteToPage && (
+                <button
+                  type="button"
+                  className="realm-breadcrumb-item"
+                  style={{ fontSize: "var(--fs-meta)", color: "var(--text-3)" }}
+                  disabled={isPromoting}
+                  onClick={async () => {
+                    if (isPromoting) return;
+                    setIsPromoting(true);
+                    try {
+                      await onPromoteToPage();
+                    } finally {
+                      setIsPromoting(false);
+                    }
+                  }}
+                >
+                  {isPromoting ? "Promoting…" : "Promote to Page"}
+                </button>
+              )}
               {editable && (
                 <button
                   type="button"

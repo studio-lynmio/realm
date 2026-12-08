@@ -7,12 +7,20 @@ import {
   buildDocTree,
   calculateDocDropSortOrder,
   type DocTreeNode,
+  extractMentionedEntityIds,
   getDocBreadcrumbs,
   isDescendantDoc,
 } from "../../domain/docTree";
 import type { DocumentEntity } from "../../domain/types";
-import { BlockNoteCanvas } from "../../ui/doc/BlockNoteCanvas";
-import { DocHeaderBar, type SaveStatus } from "../../ui/doc/DocHeaderBar";
+import {
+  BlockNoteCanvas,
+  type MentionableEntity,
+} from "../../ui/doc/BlockNoteCanvas";
+import {
+  DocHeaderBar,
+  type LinkedEntityItem,
+  type SaveStatus,
+} from "../../ui/doc/DocHeaderBar";
 import { DocPageTree, type DocTreeNodeData } from "../../ui/doc/DocPageTree";
 
 export interface DocsViewProps {
@@ -21,6 +29,7 @@ export interface DocsViewProps {
   contextId: string | null;
   selectedDocId: string | null;
   onSelectDocId: (docId: string | null) => void;
+  onOpenEntityDetail?: (entityId: string, kind?: string) => void;
 }
 
 export const DocsView: React.FC<DocsViewProps> = ({
@@ -29,6 +38,7 @@ export const DocsView: React.FC<DocsViewProps> = ({
   contextId,
   selectedDocId,
   onSelectDocId,
+  onOpenEntityDetail,
 }) => {
   const {
     data: documents = [],
@@ -37,6 +47,16 @@ export const DocsView: React.FC<DocsViewProps> = ({
   } = useQuery({
     queryKey: ["documents", contextId],
     queryFn: () => client.listDocuments(contextId, auth),
+  });
+
+  const { data: allEntities = [] } = useQuery({
+    queryKey: ["allEntities"],
+    queryFn: () => client.listAllEntities(auth),
+  });
+
+  const { data: relationships = [], refetch: refetchRelationships } = useQuery({
+    queryKey: ["relationships"],
+    queryFn: () => client.listRelationships(auth),
   });
 
   // Active document
@@ -59,8 +79,6 @@ export const DocsView: React.FC<DocsViewProps> = ({
   // Local editing states
   const [localTitle, setLocalTitle] = useState("");
   const [localIcon, setLocalIcon] = useState<string | null>(null);
-  const [localContentJson, setLocalContentJson] = useState<unknown>([]);
-  const [localContentMd, setLocalContentMd] = useState("");
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("saved");
   const [searchFilter, setSearchFilter] = useState("");
   const [reloadRevision, setReloadRevision] = useState(0);
@@ -84,6 +102,7 @@ export const DocsView: React.FC<DocsViewProps> = ({
   });
 
   const saveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const lastSyncedMentionsRef = useRef<Map<string, string[]>>(new Map());
 
   const flushDraft = useCallback(
     async (draft: typeof draftRef.current) => {
@@ -135,8 +154,6 @@ export const DocsView: React.FC<DocsViewProps> = ({
       };
       setLocalTitle(activeDoc.name);
       setLocalIcon(activeDoc.icon ?? null);
-      setLocalContentJson(activeDoc.contentJson);
-      setLocalContentMd(activeDoc.contentMd);
       setSaveStatus("saved");
     } else if (activeDoc && activeDoc.id === draftRef.current.docId) {
       draftRef.current.expectedUpdatedAt = activeDoc.updatedAt;
@@ -189,6 +206,24 @@ export const DocsView: React.FC<DocsViewProps> = ({
           draftRef.current.expectedUpdatedAt = updated.updatedAt;
           draftRef.current.dirty = false;
         }
+
+        // Extract and sync @mentions
+        const mentionedIds = extractMentionedEntityIds(draft.contentJson);
+        const previousMentions = lastSyncedMentionsRef.current.get(docId) ?? [];
+        const hasMentionsChanged =
+          mentionedIds.length !== previousMentions.length ||
+          mentionedIds.some((id) => !previousMentions.includes(id));
+
+        if (hasMentionsChanged) {
+          try {
+            await client.syncDocumentMentions(docId, mentionedIds, auth);
+            lastSyncedMentionsRef.current.set(docId, mentionedIds);
+            void refetchRelationships();
+          } catch (e) {
+            console.error("Failed to sync document mentions", e);
+          }
+        }
+
         setSaveStatus("saved");
         void refetch();
       } catch (err: unknown) {
@@ -200,7 +235,7 @@ export const DocsView: React.FC<DocsViewProps> = ({
         }
       }
     },
-    [client, auth, refetch],
+    [client, auth, refetch, refetchRelationships],
   );
 
   const scheduleSave = useCallback(() => {
@@ -228,8 +263,6 @@ export const DocsView: React.FC<DocsViewProps> = ({
   };
 
   const handleContentChange = (contentJson: unknown, contentMd: string) => {
-    setLocalContentJson(contentJson);
-    setLocalContentMd(contentMd);
     draftRef.current.contentJson = contentJson;
     draftRef.current.contentMd = contentMd;
     draftRef.current.dirty = true;
@@ -253,8 +286,6 @@ export const DocsView: React.FC<DocsViewProps> = ({
         };
         setLocalTitle(freshDoc.name);
         setLocalIcon(freshDoc.icon ?? null);
-        setLocalContentJson(freshDoc.contentJson);
-        setLocalContentMd(freshDoc.contentMd);
       }
       setReloadRevision((rev) => rev + 1);
       setSaveStatus("saved");
@@ -372,6 +403,94 @@ export const DocsView: React.FC<DocsViewProps> = ({
     }));
   }, [activeDoc, documents]);
 
+  // Linked relationships for active doc
+  const linkedDocRelationships = useMemo(() => {
+    if (!activeDoc) return [];
+    return relationships.filter(
+      (r) => r.relationshipType === "DOCUMENTS" && r.sourceId === activeDoc.id,
+    );
+  }, [relationships, activeDoc]);
+
+  const linkedEntities = useMemo<LinkedEntityItem[]>(() => {
+    if (!activeDoc) return [];
+    const entityMap = new Map(allEntities.map((e) => [e.id, e]));
+    const result: LinkedEntityItem[] = [];
+    for (const r of linkedDocRelationships) {
+      const ent = entityMap.get(r.targetId);
+      if (ent) {
+        result.push({
+          id: ent.id,
+          kind: ent.entityKind,
+          name: ent.name,
+          code: "code" in ent && typeof ent.code === "string" ? ent.code : null,
+          status: ent.status,
+          icon:
+            ent.entityKind === "document"
+              ? ((ent as DocumentEntity).icon ?? null)
+              : null,
+        });
+      }
+    }
+    return result;
+  }, [linkedDocRelationships, allEntities, activeDoc]);
+
+  const availableEntities = useMemo<LinkedEntityItem[]>(() => {
+    if (!activeDoc) return [];
+    const linkedIds = new Set(linkedDocRelationships.map((r) => r.targetId));
+    return allEntities
+      .filter((e) => e.id !== activeDoc.id && !linkedIds.has(e.id))
+      .map((ent) => ({
+        id: ent.id,
+        kind: ent.entityKind,
+        name: ent.name,
+        code: "code" in ent && typeof ent.code === "string" ? ent.code : null,
+        status: ent.status,
+        icon:
+          ent.entityKind === "document"
+            ? ((ent as DocumentEntity).icon ?? null)
+            : null,
+      }));
+  }, [allEntities, activeDoc, linkedDocRelationships]);
+
+  const mentionableEntities = useMemo<MentionableEntity[]>(() => {
+    if (!activeDoc) return [];
+    return allEntities
+      .filter((e) => e.id !== activeDoc.id)
+      .map((ent) => ({
+        id: ent.id,
+        kind: ent.entityKind,
+        name: ent.name,
+        code: "code" in ent && typeof ent.code === "string" ? ent.code : null,
+        status: ent.status,
+        icon:
+          ent.entityKind === "document"
+            ? ((ent as DocumentEntity).icon ?? null)
+            : null,
+      }));
+  }, [allEntities, activeDoc]);
+
+  const handleLinkEntity = async (targetId: string) => {
+    if (!activeDoc) return;
+    try {
+      await client.linkEntities(activeDoc.id, targetId, "DOCUMENTS", auth);
+      void refetchRelationships();
+    } catch (e) {
+      console.error("Failed to link entity", e);
+    }
+  };
+
+  const handleUnlinkEntity = async (targetId: string) => {
+    if (!activeDoc) return;
+    const rel = linkedDocRelationships.find((r) => r.targetId === targetId);
+    if (!rel) return;
+    try {
+      await client.unlinkEntities(rel.id, auth);
+      void refetchRelationships();
+    } catch (e) {
+      console.error("Failed to unlink entity", e);
+    }
+  };
+
   if (isLoading && documents.length === 0) {
     return (
       <div
@@ -432,16 +551,23 @@ export const DocsView: React.FC<DocsViewProps> = ({
               updatedAt={activeDoc.updatedAt}
               saveStatus={saveStatus}
               breadcrumbs={breadcrumbs}
+              linkedEntities={linkedEntities}
+              availableEntities={availableEntities}
               onTitleChange={handleTitleChange}
               onIconChange={handleIconChange}
               onNavigateBreadcrumb={(id) => onSelectDocId(id)}
               onResolveConflict={handleResolveConflict}
+              onLinkEntity={handleLinkEntity}
+              onUnlinkEntity={handleUnlinkEntity}
+              onOpenEntityDetail={onOpenEntityDetail}
             />
             <BlockNoteCanvas
               key={`${activeDoc.id}-${reloadRevision}`}
               docId={activeDoc.id}
               initialContentJson={activeDoc.contentJson}
               onChange={handleContentChange}
+              mentionableEntities={mentionableEntities}
+              onOpenEntityDetail={onOpenEntityDetail}
             />
           </>
         ) : (

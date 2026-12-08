@@ -950,6 +950,14 @@ export function WorkbenchPage({
           void queryClient.invalidateQueries({ queryKey: ["relationships"] });
           void queryClient.invalidateQueries({ queryKey: ["entities"] });
         }}
+        onNavigateToDocument={(docId) => {
+          setSelectedEntityId(null);
+          setViewMode("pages");
+          setSelectedDocId(docId);
+          void queryClient.invalidateQueries({ queryKey: ["documents"] });
+          void queryClient.invalidateQueries({ queryKey: ["relationships"] });
+          void queryClient.invalidateQueries({ queryKey: ["entities"] });
+        }}
         composerVisibleFields={composerFields}
         composerFieldOptions={QUICK_TASK_FIELD_REGISTRY}
         onChangeComposerFields={updateComposerFields}
