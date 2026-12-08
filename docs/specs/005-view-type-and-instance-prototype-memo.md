@@ -6,13 +6,14 @@
 
 ## 1. 核心心智模型（UE5 类比 → 行业标准术语）
 
-| UE5 类比 | 行业标准术语 | 在 `realm` 中的对应 |
-| :--- | :--- | :--- |
-| **Master Material**（固定渲染管线） | **View Type** / **Layout Mode** | 顶部全局固定的 5 个视角：`Outliner` / `Grid` / `Kanban` / `Calendar` / `Pages` |
+| UE5 类比                                | 行业标准术语                        | 在 `realm` 中的对应                                                                           |
+| :-------------------------------------- | :---------------------------------- | :-------------------------------------------------------------------------------------------- |
+| **Master Material**（固定渲染管线）     | **View Type** / **Layout Mode**     | 顶部全局固定的 5 个视角：`Outliner` / `Grid` / `Kanban` / `Calendar` / `Pages`                |
 | **Material Instance**（派生的参数实例） | **View Instance** / **View Config** | 某个具体 `(Scope × View Type)` 下的参数配置（`groupBy`、`subtasks`、`filters`、`columns` 等） |
-| **默认继承与覆盖链** | **View Resolution Cascade** | 没手动保存过时，按 `contextType` / `activeKind` 自动算出最合理的默认样式 |
+| **默认继承与覆盖链**                    | **View Resolution Cascade**         | 没手动保存过时，按 `contextType` / `activeKind` 自动算出最合理的默认样式                      |
 
 ### 已确立的基础交互原则
+
 - **顶部 View Type 是全局的**：在左侧切换不同 Context 时，保持当前选中的 `Outliner / Grid / Kanban / Calendar / Pages`，不强行踢回 `Outliner`。
 - **`viewMode` 不算脏状态**：自由切换顶部 View Type 不触发 `Save view`；只有真正修改了 `Group / Subtasks / Filter / Columns` 等参数时才亮 `Save view`。
 

@@ -719,33 +719,32 @@ export const DocPageTree: React.FC<DocPageTreeProps> = ({
 
               return (
                 <div key={`group-${group.key}`}>
-                  <button
-                    type="button"
-                    onClick={() => handleToggleGroup(group.key)}
+                  <div
                     style={{
                       display: "flex",
                       alignItems: "center",
                       justifyContent: "space-between",
                       padding: "6px 8px 4px 8px",
-                      cursor: "pointer",
-                      userSelect: "none",
                       marginTop: idx === 0 ? 0 : 4,
                       borderBottom: "1px solid rgba(255, 255, 255, 0.05)",
-                      borderTop: "none",
-                      borderLeft: "none",
-                      borderRight: "none",
-                      background: "none",
-                      width: "100%",
-                      textAlign: "left",
                     }}
                   >
-                    <div
+                    <button
+                      type="button"
+                      onClick={() => handleToggleGroup(group.key)}
                       style={{
                         display: "flex",
                         alignItems: "center",
                         gap: 6,
                         minWidth: 0,
                         overflow: "hidden",
+                        border: "none",
+                        background: "none",
+                        padding: 0,
+                        cursor: "pointer",
+                        flex: 1,
+                        textAlign: "left",
+                        userSelect: "none",
                       }}
                     >
                       <span
@@ -779,7 +778,7 @@ export const DocPageTree: React.FC<DocPageTreeProps> = ({
                       <span style={{ fontSize: 10, color: "#555555" }}>
                         {group.totalCount}
                       </span>
-                    </div>
+                    </button>
                     <Tooltip title={`Add page to ${group.contextName}`}>
                       <Button
                         type="text"
@@ -797,7 +796,7 @@ export const DocPageTree: React.FC<DocPageTreeProps> = ({
                         }}
                       />
                     </Tooltip>
-                  </button>
+                  </div>
                   {!isCollapsed &&
                     (group.treeData.length === 0 ? (
                       <div

@@ -33,7 +33,6 @@ function configsEqual(
   b: Required<SavedViewConfig>,
 ): boolean {
   return (
-    a.viewMode === b.viewMode &&
     a.groupBy === b.groupBy &&
     a.visibility === b.visibility &&
     a.subtasksDisplayMode === b.subtasksDisplayMode &&
@@ -73,7 +72,6 @@ export function useWorkbenchViewConfigs(params: {
     selectedContextId,
     activeKind,
     viewMode,
-    setViewMode,
     groupBy,
     setGroupBy,
     visibility,
@@ -198,9 +196,6 @@ export function useWorkbenchViewConfigs(params: {
           ? new URLSearchParams(window.location.search)
           : null;
       skipNextAutosaveRef.current = true;
-      if (!search?.has("view")) {
-        setViewMode(cfg.viewMode as ViewMode);
-      }
       if (!search?.has("groupBy")) {
         setGroupBy(cfg.groupBy as TaskGroupBy);
       }
@@ -220,7 +215,6 @@ export function useWorkbenchViewConfigs(params: {
       setShowArchived,
       setShowNotes,
       setSubtasksDisplayMode,
-      setViewMode,
       setVisibility,
     ],
   );

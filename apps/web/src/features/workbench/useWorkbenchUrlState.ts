@@ -375,34 +375,63 @@ export function useWorkbenchUrlState() {
       const spec = findPerspective(domainId, perspectiveId);
       if (spec?.status === "ready" && spec.target) {
         const nextKind = spec.target.kind;
-        const nextView =
-          spec.target.view ?? (nextKind === "task" ? "outliner" : "grid");
         setActiveKind(nextKind);
-        setViewMode(nextView);
+        setViewMode((currentView) => {
+          if (nextKind === "task") {
+            if (
+              currentView === "outliner" ||
+              currentView === "grid" ||
+              currentView === "kanban" ||
+              currentView === "calendar" ||
+              currentView === "pages"
+            ) {
+              return currentView;
+            }
+            return spec.target?.view ?? "outliner";
+          }
+          if (nextKind === "context") {
+            if (
+              currentView === "outliner" ||
+              currentView === "grid" ||
+              currentView === "kanban" ||
+              currentView === "pages"
+            ) {
+              return currentView;
+            }
+            return spec.target?.view ?? "outliner";
+          }
+          if (
+            currentView === "grid" ||
+            currentView === "kanban" ||
+            currentView === "pages"
+          ) {
+            return currentView;
+          }
+          return spec.target?.view ?? "grid";
+        });
       }
     },
     [],
   );
 
-  const selectContext = useCallback(
-    (contextId: string | null) => {
-      setSelectedContextId(contextId);
-      setFocusedTaskId(null);
-      setSelectedEntityId(null);
-      setActiveKind("task");
+  const selectContext = useCallback((contextId: string | null) => {
+    setSelectedContextId(contextId);
+    setFocusedTaskId(null);
+    setSelectedEntityId(null);
+    setActiveKind("task");
+    setViewMode((currentView) => {
       if (
-        viewMode !== "outliner" &&
-        viewMode !== "grid" &&
-        viewMode !== "kanban" &&
-        viewMode !== "calendar"
+        currentView === "outliner" ||
+        currentView === "grid" ||
+        currentView === "kanban" ||
+        currentView === "calendar" ||
+        currentView === "pages"
       ) {
-        setViewMode("outliner");
-      } else if (activeKind !== "task") {
-        setViewMode("outliner");
+        return currentView;
       }
-    },
-    [activeKind, viewMode],
-  );
+      return "outliner";
+    });
+  }, []);
 
   const selectDomain = useCallback(
     (domainId: WorkDomainId) => {
@@ -429,21 +458,46 @@ export function useWorkbenchUrlState() {
     [activeDomain, applyPerspectiveTarget],
   );
 
-  const selectKind = useCallback(
-    (kind: CoreKind) => {
-      setActiveDomain("ontology");
-      setActivePerspectiveId(defaultPerspectiveIdForKind(kind));
-      setSelectedEntityId(null);
-      setFocusedTaskId(null);
-      setActiveKind(kind);
+  const selectKind = useCallback((kind: CoreKind) => {
+    setActiveDomain("ontology");
+    setActivePerspectiveId(defaultPerspectiveIdForKind(kind));
+    setSelectedEntityId(null);
+    setFocusedTaskId(null);
+    setActiveKind(kind);
+    setViewMode((currentView) => {
       if (kind === "task") {
-        setViewMode("outliner");
-      } else if (viewMode === "outliner" || viewMode === "calendar") {
-        setViewMode("grid");
+        if (
+          currentView === "outliner" ||
+          currentView === "grid" ||
+          currentView === "kanban" ||
+          currentView === "calendar" ||
+          currentView === "pages"
+        ) {
+          return currentView;
+        }
+        return "outliner";
       }
-    },
-    [viewMode],
-  );
+      if (kind === "context") {
+        if (
+          currentView === "outliner" ||
+          currentView === "grid" ||
+          currentView === "kanban" ||
+          currentView === "pages"
+        ) {
+          return currentView;
+        }
+        return "outliner";
+      }
+      if (
+        currentView === "grid" ||
+        currentView === "kanban" ||
+        currentView === "pages"
+      ) {
+        return currentView;
+      }
+      return "grid";
+    });
+  }, []);
 
   const openContextsOutliner = useCallback(() => {
     setSelectedContextId(null);

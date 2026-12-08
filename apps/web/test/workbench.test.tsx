@@ -30,8 +30,9 @@ describe("Realm Workbench ClickUp-style Outliner + Detail View", () => {
     ).toBeInTheDocument();
     expect(await screen.findByTestId("svar-grid-view")).toBeInTheDocument();
 
-    // Switch to Tasks via sidebar -> defaults to Outliner
+    // Switch to Tasks via sidebar and switch to Outliner
     fireEvent.click(screen.getByRole("button", { name: "Tasks" }));
+    fireEvent.click(screen.getByText("Outliner"));
     expect(
       await screen.findByTestId("task-outliner-table"),
     ).toBeInTheDocument();
@@ -308,5 +309,53 @@ describe("Realm Workbench ClickUp-style Outliner + Detail View", () => {
 
     expect(await screen.findByTestId("svar-calendar-view")).toBeInTheDocument();
     expect(screen.getByText("Schedule & Time Off")).toBeInTheDocument();
+  });
+
+  it("preserves global viewMode (Pages and Kanban) when switching contexts", async () => {
+    const client = new MockRealmClient();
+    window.history.replaceState(null, "", "/?domain=opm&kind=task&view=pages");
+
+    render(
+      <App
+        client={client}
+        auth={{
+          role: "studio_director",
+          sub: "director-test",
+          actorId: null,
+          accessToken: null,
+        }}
+      />,
+    );
+
+    // Initial state: view is pages
+    await waitFor(() => {
+      expect(window.location.search).toContain("view=pages");
+    });
+
+    // Switch context by clicking on a context in sidebar
+    const contextNode = await screen.findByText("Neo-Kyoto 2099 短片");
+    fireEvent.click(contextNode);
+
+    // Context should update, but viewMode MUST remain "pages" (not reset to "outliner")
+    await waitFor(() => {
+      expect(window.location.search).toContain("context=");
+      expect(window.location.search).toContain("view=pages");
+    });
+
+    // Now switch to Kanban view
+    fireEvent.click(screen.getByText("Kanban"));
+    await waitFor(() => {
+      expect(window.location.search).toContain("view=kanban");
+    });
+
+    // Switch to another context
+    const nextContextNode = await screen.findByText("SEQ-010 雨夜天台序幕");
+    fireEvent.click(nextContextNode);
+
+    // Context should update and viewMode MUST remain "kanban"
+    await waitFor(() => {
+      expect(window.location.search).toContain("context=");
+      expect(window.location.search).toContain("view=kanban");
+    });
   });
 });
