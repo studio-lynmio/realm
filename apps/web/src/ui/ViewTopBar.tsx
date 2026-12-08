@@ -218,6 +218,128 @@ export function ViewTopBar({
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          {isViewDirty && !autosaveView && onSaveView && (
+            <>
+              <div
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  height: 28,
+                  boxSizing: "border-box",
+                  borderRadius: 6,
+                  border: "1px solid rgba(255, 239, 117, 0.32)",
+                  backgroundColor: "rgba(255, 239, 117, 0.08)",
+                  overflow: "hidden",
+                }}
+              >
+                <button
+                  type="button"
+                  onClick={onSaveView}
+                  style={{
+                    border: "none",
+                    background: "transparent",
+                    color: "var(--accent-yellow)",
+                    fontSize: "var(--fs-pill)",
+                    fontWeight: 500,
+                    height: "100%",
+                    lineHeight: "26px",
+                    padding: "0 8px",
+                    cursor: "pointer",
+                  }}
+                >
+                  Save view
+                </button>
+                <Dropdown
+                  trigger={["click"]}
+                  menu={{
+                    items: [
+                      {
+                        key: "save",
+                        label: (
+                          <span
+                            style={{
+                              display: "inline-flex",
+                              alignItems: "center",
+                              justifyContent: "space-between",
+                              gap: 16,
+                              width: "100%",
+                            }}
+                          >
+                            <span>Save view</span>
+                            <span
+                              style={{
+                                fontSize: "var(--fs-meta)",
+                                color: "var(--text-4)",
+                              }}
+                            >
+                              ⌘↵
+                            </span>
+                          </span>
+                        ),
+                      },
+                      ...(onToggleAutosaveView
+                        ? [
+                            {
+                              key: "autosave",
+                              label: autosaveView
+                                ? "Disable Autosave"
+                                : "Enable Autosave",
+                            },
+                          ]
+                        : []),
+                      ...(onRevertView
+                        ? [
+                            { type: "divider" as const },
+                            {
+                              key: "revert",
+                              label: "Revert changes",
+                            },
+                          ]
+                        : []),
+                    ],
+                    onClick: ({ key }) => {
+                      if (key === "save") {
+                        onSaveView();
+                      } else if (key === "autosave") {
+                        onToggleAutosaveView?.();
+                      } else if (key === "revert") {
+                        onRevertView?.();
+                      }
+                    },
+                  }}
+                >
+                  <button
+                    type="button"
+                    aria-label="Save view options"
+                    style={{
+                      border: "none",
+                      borderLeft: "1px solid rgba(255, 239, 117, 0.22)",
+                      background: "transparent",
+                      color: "var(--accent-yellow)",
+                      height: "100%",
+                      width: 24,
+                      display: "inline-flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      cursor: "pointer",
+                      padding: 0,
+                    }}
+                  >
+                    <IconChevronDown size={11} />
+                  </button>
+                </Dropdown>
+              </div>
+              <span
+                aria-hidden="true"
+                style={{
+                  width: 1,
+                  height: 16,
+                  backgroundColor: "rgba(255, 255, 255, 0.12)",
+                }}
+              />
+            </>
+          )}
+
           {showTaskControls ? (
             <Dropdown
               trigger={["click"]}
@@ -437,118 +559,6 @@ export function ViewTopBar({
                 </span>
               </button>
             </Dropdown>
-          )}
-
-          {isViewDirty && !autosaveView && onSaveView && (
-            <div
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                height: 28,
-                boxSizing: "border-box",
-                borderRadius: 6,
-                border: "1px solid rgba(255, 239, 117, 0.32)",
-                backgroundColor: "rgba(255, 239, 117, 0.08)",
-                overflow: "hidden",
-              }}
-            >
-              <button
-                type="button"
-                onClick={onSaveView}
-                style={{
-                  border: "none",
-                  background: "transparent",
-                  color: "var(--accent-yellow)",
-                  fontSize: "var(--fs-pill)",
-                  fontWeight: 500,
-                  height: "100%",
-                  lineHeight: "26px",
-                  padding: "0 8px",
-                  cursor: "pointer",
-                }}
-              >
-                Save view
-              </button>
-              <Dropdown
-                trigger={["click"]}
-                menu={{
-                  items: [
-                    {
-                      key: "save",
-                      label: (
-                        <span
-                          style={{
-                            display: "inline-flex",
-                            alignItems: "center",
-                            justifyContent: "space-between",
-                            gap: 16,
-                            width: "100%",
-                          }}
-                        >
-                          <span>Save view</span>
-                          <span
-                            style={{
-                              fontSize: "var(--fs-meta)",
-                              color: "var(--text-4)",
-                            }}
-                          >
-                            ⌘↵
-                          </span>
-                        </span>
-                      ),
-                    },
-                    ...(onToggleAutosaveView
-                      ? [
-                          {
-                            key: "autosave",
-                            label: autosaveView
-                              ? "Disable Autosave"
-                              : "Enable Autosave",
-                          },
-                        ]
-                      : []),
-                    ...(onRevertView
-                      ? [
-                          { type: "divider" as const },
-                          {
-                            key: "revert",
-                            label: "Revert changes",
-                          },
-                        ]
-                      : []),
-                  ],
-                  onClick: ({ key }) => {
-                    if (key === "save") {
-                      onSaveView();
-                    } else if (key === "autosave") {
-                      onToggleAutosaveView?.();
-                    } else if (key === "revert") {
-                      onRevertView?.();
-                    }
-                  },
-                }}
-              >
-                <button
-                  type="button"
-                  aria-label="Save view options"
-                  style={{
-                    border: "none",
-                    borderLeft: "1px solid rgba(255, 239, 117, 0.22)",
-                    background: "transparent",
-                    color: "var(--accent-yellow)",
-                    height: "100%",
-                    width: 24,
-                    display: "inline-flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    cursor: "pointer",
-                    padding: 0,
-                  }}
-                >
-                  <IconChevronDown size={11} />
-                </button>
-              </Dropdown>
-            </div>
           )}
 
           <Button
