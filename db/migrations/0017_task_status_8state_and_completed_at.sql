@@ -28,6 +28,9 @@ UPDATE omc_core.entities
 SET status = 'paused'
 WHERE entity_kind = 'task' AND status = 'blocked';
 
+ALTER TABLE omc_core.entities
+  VALIDATE CONSTRAINT chk_entities_status_by_kind;
+
 -- 4. Add completed_at column to omc_core.tasks
 ALTER TABLE omc_core.tasks
   ADD COLUMN IF NOT EXISTS completed_at timestamptz NULL;
@@ -85,6 +88,14 @@ GRANT SELECT ON api.v1_tasks
 -- migrate:down
 ALTER TABLE omc_core.tasks
   DROP COLUMN IF EXISTS completed_at CASCADE;
+
+UPDATE omc_core.entities
+SET status = 'todo'
+WHERE entity_kind = 'task' AND status IN ('inbox', 'planned', 'next');
+
+UPDATE omc_core.entities
+SET status = 'done'
+WHERE entity_kind = 'task' AND status = 'completed';
 
 ALTER TABLE omc_core.entities
   DROP CONSTRAINT IF EXISTS chk_entities_status_by_kind;

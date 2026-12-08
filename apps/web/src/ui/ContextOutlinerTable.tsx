@@ -432,11 +432,9 @@ export function ContextOutlinerTable<TContext extends ContextOutlinerItem>({
               {dndEnabled && (
                 <div
                   style={{
-                    position: "absolute",
-                    left: -30,
-                    top: 0,
-                    height: 36,
                     width: 30,
+                    height: 36,
+                    flexShrink: 0,
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "flex-end",
@@ -464,7 +462,11 @@ export function ContextOutlinerTable<TContext extends ContextOutlinerItem>({
                         aria-hidden="true"
                         style={{
                           position: "absolute",
-                          left: depthLevel * 20 + OUTLINER_CARET_WIDTH + 18,
+                          left:
+                            (dndEnabled ? 30 : 0) +
+                            depthLevel * 20 +
+                            OUTLINER_CARET_WIDTH +
+                            18,
                           top: -4,
                           bottom: -4,
                           width: 1,
@@ -1009,7 +1011,12 @@ export function ContextOutlinerTable<TContext extends ContextOutlinerItem>({
                         textAlign: "left",
                         padding: idx === 0 ? "6px 8px" : "6px 0",
                         ...(idx === 0
-                          ? { paddingLeft: OUTLINER_CARET_WIDTH + 8 }
+                          ? {
+                              paddingLeft:
+                                (dndEnabled ? 30 : 0) +
+                                OUTLINER_CARET_WIDTH +
+                                8,
+                            }
                           : {}),
                         fontSize: "var(--fs-meta)",
                         fontWeight: 500,

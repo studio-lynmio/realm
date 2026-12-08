@@ -1,0 +1,1218 @@
+{
+    "$defs": {
+        "Asset": {
+            "additionalProperties": false,
+            "description": "Digital 3D animation asset, USD layer, render output, or distribution package.",
+            "properties": {
+                "asset_type": {
+                    "$ref": "#/$defs/AssetType",
+                    "description": "3D animation asset subtype."
+                },
+                "byte_size": {
+                    "description": "Size of the stored asset payload in bytes.",
+                    "minimum": 0,
+                    "type": [
+                        "integer",
+                        "null"
+                    ]
+                },
+                "checksum_sha256": {
+                    "description": "Lowercase hex SHA-256 checksum of the stored payload.",
+                    "pattern": "^[0-9a-f]{64}$",
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "code": {
+                    "description": "Unique human-readable studio code identifier.",
+                    "type": "string"
+                },
+                "context_id": {
+                    "description": "Associated production context for the asset or task.",
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "created_at": {
+                    "description": "Timestamp when the record was created.",
+                    "format": "date-time",
+                    "type": "string"
+                },
+                "created_by": {
+                    "description": "OIDC subject identifier of the creating actor.",
+                    "type": "string"
+                },
+                "custom_attrs": {
+                    "description": "Subtype-specific JSON attributes validated against custom_attrs.schema.json.",
+                    "type": "string"
+                },
+                "dcc_software": {
+                    "anyOf": [
+                        {
+                            "$ref": "#/$defs/DccSoftware"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ],
+                    "description": "Primary DCC software used to author the asset."
+                },
+                "deleted_at": {
+                    "description": "Soft-deletion timestamp when archived or removed.",
+                    "format": "date-time",
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "description": {
+                    "description": "Detailed human-readable description.",
+                    "type": "string"
+                },
+                "entity_kind": {
+                    "const": "asset",
+                    "description": "Concrete entity discriminator matching the subclass table.",
+                    "type": "string"
+                },
+                "id": {
+                    "description": "Primary UUID identifier of the record.",
+                    "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+                    "type": "string"
+                },
+                "mime_type": {
+                    "description": "IANA media type of the stored asset payload.",
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "name": {
+                    "description": "Display name of the entity or saved view.",
+                    "type": "string"
+                },
+                "r2_object_key": {
+                    "description": "Cloudflare R2 object key for stored media payload.",
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "status": {
+                    "$ref": "#/$defs/AssetStatus",
+                    "description": "Lifecycle status string constrained per entity subclass."
+                },
+                "updated_at": {
+                    "description": "Timestamp when the record was last updated.",
+                    "format": "date-time",
+                    "type": "string"
+                },
+                "usd_path": {
+                    "description": "Universal Scene Description layer or prim path.",
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "version_label": {
+                    "description": "Immutable or rolling version label such as v001.",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "asset_type",
+                "version_label",
+                "id",
+                "entity_kind",
+                "code",
+                "name",
+                "description",
+                "status",
+                "custom_attrs",
+                "created_by",
+                "created_at",
+                "updated_at"
+            ],
+            "title": "Asset",
+            "type": "object"
+        },
+        "AssetStatus": {
+            "description": "Lifecycle states for digital assets.",
+            "enum": [
+                "draft",
+                "in_progress",
+                "in_review",
+                "approved",
+                "published",
+                "archived"
+            ],
+            "title": "AssetStatus",
+            "type": "string"
+        },
+        "AssetType": {
+            "description": "3D animation and virtual production digital asset subtypes.",
+            "enum": [
+                "character",
+                "prop",
+                "environment",
+                "rig",
+                "lookdev",
+                "texture",
+                "groom",
+                "animation_clip",
+                "camera_rig",
+                "fx_cache",
+                "render_output",
+                "audio_stem",
+                "distribution_package"
+            ],
+            "title": "AssetType",
+            "type": "string"
+        },
+        "ChannelType": {
+            "description": "Target publication and review channel categories.",
+            "enum": [
+                "app_store",
+                "web_portal",
+                "streaming_platform",
+                "social_video",
+                "internal_review",
+                "package_registry",
+                "other"
+            ],
+            "title": "ChannelType",
+            "type": "string"
+        },
+        "Context": {
+            "additionalProperties": false,
+            "description": "Production context node such as project, episode, sequence, shot, or virtual stage.",
+            "properties": {
+                "code": {
+                    "description": "Unique human-readable studio code identifier.",
+                    "type": "string"
+                },
+                "context_type": {
+                    "$ref": "#/$defs/ContextType",
+                    "description": "Structural subtype of the production context."
+                },
+                "created_at": {
+                    "description": "Timestamp when the record was created.",
+                    "format": "date-time",
+                    "type": "string"
+                },
+                "created_by": {
+                    "description": "OIDC subject identifier of the creating actor.",
+                    "type": "string"
+                },
+                "custom_attrs": {
+                    "description": "Subtype-specific JSON attributes validated against custom_attrs.schema.json.",
+                    "type": "string"
+                },
+                "deleted_at": {
+                    "description": "Soft-deletion timestamp when archived or removed.",
+                    "format": "date-time",
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "description": {
+                    "description": "Detailed human-readable description.",
+                    "type": "string"
+                },
+                "entity_kind": {
+                    "const": "context",
+                    "description": "Concrete entity discriminator matching the subclass table.",
+                    "type": "string"
+                },
+                "fps": {
+                    "description": "Frames per second for the context timeline.",
+                    "minimum": 1,
+                    "type": [
+                        "number",
+                        "null"
+                    ]
+                },
+                "frame_end": {
+                    "description": "Ending frame number for shot or sequence context.",
+                    "type": [
+                        "integer",
+                        "null"
+                    ]
+                },
+                "frame_start": {
+                    "description": "Starting frame number for shot or sequence context.",
+                    "type": [
+                        "integer",
+                        "null"
+                    ]
+                },
+                "id": {
+                    "description": "Primary UUID identifier of the record.",
+                    "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+                    "type": "string"
+                },
+                "name": {
+                    "description": "Display name of the entity or saved view.",
+                    "type": "string"
+                },
+                "parent_context_id": {
+                    "description": "Optional parent context forming the project-episode-sequence-shot tree.",
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "status": {
+                    "$ref": "#/$defs/ContextStatus",
+                    "description": "Lifecycle status string constrained per entity subclass."
+                },
+                "updated_at": {
+                    "description": "Timestamp when the record was last updated.",
+                    "format": "date-time",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "context_type",
+                "id",
+                "entity_kind",
+                "code",
+                "name",
+                "description",
+                "status",
+                "custom_attrs",
+                "created_by",
+                "created_at",
+                "updated_at"
+            ],
+            "title": "Context",
+            "type": "object"
+        },
+        "ContextStatus": {
+            "description": "Lifecycle states for production contexts.",
+            "enum": [
+                "planned",
+                "active",
+                "locked",
+                "completed",
+                "archived"
+            ],
+            "title": "ContextStatus",
+            "type": "string"
+        },
+        "ContextType": {
+            "description": "Structural levels of the 3D animation production context hierarchy.",
+            "enum": [
+                "project",
+                "episode",
+                "sequence",
+                "shot",
+                "virtual_stage"
+            ],
+            "title": "ContextType",
+            "type": "string"
+        },
+        "DccSoftware": {
+            "description": "Digital Content Creation (DCC) software tools used in 3D production.",
+            "enum": [
+                "blender",
+                "maya",
+                "houdini",
+                "unreal",
+                "substance",
+                "nuke",
+                "zbrush",
+                "marvelous",
+                "other"
+            ],
+            "title": "DccSoftware",
+            "type": "string"
+        },
+        "DistributionChannel": {
+            "additionalProperties": false,
+            "description": "Target publication, storefront, streaming, or internal review distribution channel.",
+            "properties": {
+                "channel_type": {
+                    "$ref": "#/$defs/ChannelType",
+                    "description": "Classification of the distribution channel."
+                },
+                "channel_url": {
+                    "description": "Canonical URL of the distribution destination.",
+                    "format": "uri",
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "code": {
+                    "description": "Unique human-readable studio code identifier.",
+                    "type": "string"
+                },
+                "created_at": {
+                    "description": "Timestamp when the record was created.",
+                    "format": "date-time",
+                    "type": "string"
+                },
+                "created_by": {
+                    "description": "OIDC subject identifier of the creating actor.",
+                    "type": "string"
+                },
+                "custom_attrs": {
+                    "description": "Subtype-specific JSON attributes validated against custom_attrs.schema.json.",
+                    "type": "string"
+                },
+                "deleted_at": {
+                    "description": "Soft-deletion timestamp when archived or removed.",
+                    "format": "date-time",
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "description": {
+                    "description": "Detailed human-readable description.",
+                    "type": "string"
+                },
+                "entity_kind": {
+                    "const": "distribution_channel",
+                    "description": "Concrete entity discriminator matching the subclass table.",
+                    "type": "string"
+                },
+                "id": {
+                    "description": "Primary UUID identifier of the record.",
+                    "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+                    "type": "string"
+                },
+                "name": {
+                    "description": "Display name of the entity or saved view.",
+                    "type": "string"
+                },
+                "owner_id": {
+                    "description": "Participant responsible for managing the distribution channel.",
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "platform": {
+                    "description": "Target platform or service name.",
+                    "type": "string"
+                },
+                "status": {
+                    "$ref": "#/$defs/DistributionStatus",
+                    "description": "Lifecycle status string constrained per entity subclass."
+                },
+                "target_region": {
+                    "description": "Target geographic or storefront region code.",
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "updated_at": {
+                    "description": "Timestamp when the record was last updated.",
+                    "format": "date-time",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "channel_type",
+                "platform",
+                "id",
+                "entity_kind",
+                "code",
+                "name",
+                "description",
+                "status",
+                "custom_attrs",
+                "created_by",
+                "created_at",
+                "updated_at"
+            ],
+            "title": "DistributionChannel",
+            "type": "object"
+        },
+        "DistributionStatus": {
+            "description": "Lifecycle states for distribution channels.",
+            "enum": [
+                "planned",
+                "submitted",
+                "live",
+                "deprecated",
+                "archived"
+            ],
+            "title": "DistributionStatus",
+            "type": "string"
+        },
+        "Document": {
+            "additionalProperties": false,
+            "description": "Production document, brief, meeting note, or technical specification.",
+            "properties": {
+                "code": {
+                    "description": "Unique human-readable studio code identifier.",
+                    "type": "string"
+                },
+                "content_json": {
+                    "description": "Structured BlockNote JSON blocks array representing document content.",
+                    "type": "string"
+                },
+                "content_md": {
+                    "description": "Synchronized markdown representation of document content for full-text search and export.",
+                    "type": "string"
+                },
+                "context_id": {
+                    "description": "Associated production context for the asset or task.",
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "created_at": {
+                    "description": "Timestamp when the record was created.",
+                    "format": "date-time",
+                    "type": "string"
+                },
+                "created_by": {
+                    "description": "OIDC subject identifier of the creating actor.",
+                    "type": "string"
+                },
+                "custom_attrs": {
+                    "description": "Subtype-specific JSON attributes validated against custom_attrs.schema.json.",
+                    "type": "string"
+                },
+                "deleted_at": {
+                    "description": "Soft-deletion timestamp when archived or removed.",
+                    "format": "date-time",
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "description": {
+                    "description": "Detailed human-readable description.",
+                    "type": "string"
+                },
+                "doc_type": {
+                    "$ref": "#/$defs/DocumentType",
+                    "description": "Production document content subtype."
+                },
+                "entity_kind": {
+                    "const": "document",
+                    "description": "Concrete entity discriminator matching the subclass table.",
+                    "type": "string"
+                },
+                "icon": {
+                    "description": "Optional emoji character or Phosphor icon name for document tree display.",
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "id": {
+                    "description": "Primary UUID identifier of the record.",
+                    "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+                    "type": "string"
+                },
+                "name": {
+                    "description": "Display name of the entity or saved view.",
+                    "type": "string"
+                },
+                "parent_doc_id": {
+                    "description": "Optional parent document for hierarchical nested document trees.",
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "sort_order": {
+                    "description": "Sibling sort order key for drag-and-drop manual ordering.",
+                    "type": [
+                        "number",
+                        "null"
+                    ]
+                },
+                "status": {
+                    "$ref": "#/$defs/DocumentStatus",
+                    "description": "Lifecycle status string constrained per entity subclass."
+                },
+                "updated_at": {
+                    "description": "Timestamp when the record was last updated.",
+                    "format": "date-time",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "doc_type",
+                "content_json",
+                "content_md",
+                "id",
+                "entity_kind",
+                "code",
+                "name",
+                "description",
+                "status",
+                "custom_attrs",
+                "created_by",
+                "created_at",
+                "updated_at"
+            ],
+            "title": "Document",
+            "type": "object"
+        },
+        "DocumentStatus": {
+            "description": "Lifecycle state of a production document.",
+            "enum": [
+                "draft",
+                "active",
+                "archived"
+            ],
+            "title": "DocumentStatus",
+            "type": "string"
+        },
+        "DocumentType": {
+            "description": "Document content archetype.",
+            "enum": [
+                "page",
+                "brief",
+                "meeting_note",
+                "spec"
+            ],
+            "title": "DocumentType",
+            "type": "string"
+        },
+        "Entity": {
+            "additionalProperties": false,
+            "description": "Base class for all core OMC production entities stored via class-table inheritance.",
+            "properties": {
+                "code": {
+                    "description": "Unique human-readable studio code identifier.",
+                    "type": "string"
+                },
+                "created_at": {
+                    "description": "Timestamp when the record was created.",
+                    "format": "date-time",
+                    "type": "string"
+                },
+                "created_by": {
+                    "description": "OIDC subject identifier of the creating actor.",
+                    "type": "string"
+                },
+                "custom_attrs": {
+                    "description": "Subtype-specific JSON attributes validated against custom_attrs.schema.json.",
+                    "type": "string"
+                },
+                "deleted_at": {
+                    "description": "Soft-deletion timestamp when archived or removed.",
+                    "format": "date-time",
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "description": {
+                    "description": "Detailed human-readable description.",
+                    "type": "string"
+                },
+                "entity_kind": {
+                    "$ref": "#/$defs/EntityKind",
+                    "description": "Concrete entity discriminator matching the subclass table."
+                },
+                "id": {
+                    "description": "Primary UUID identifier of the record.",
+                    "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+                    "type": "string"
+                },
+                "name": {
+                    "description": "Display name of the entity or saved view.",
+                    "type": "string"
+                },
+                "status": {
+                    "description": "Lifecycle status string constrained per entity subclass.",
+                    "type": "string"
+                },
+                "updated_at": {
+                    "description": "Timestamp when the record was last updated.",
+                    "format": "date-time",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "id",
+                "entity_kind",
+                "code",
+                "name",
+                "description",
+                "status",
+                "custom_attrs",
+                "created_by",
+                "created_at",
+                "updated_at"
+            ],
+            "title": "Entity",
+            "type": "object"
+        },
+        "EntityKind": {
+            "description": "Top-level discriminator for concrete OMC entities managed in realm.",
+            "enum": [
+                "asset",
+                "task",
+                "context",
+                "participant",
+                "distribution_channel",
+                "document"
+            ],
+            "title": "EntityKind",
+            "type": "string"
+        },
+        "Participant": {
+            "additionalProperties": false,
+            "description": "Studio person or automated pipeline software agent participating in production.",
+            "properties": {
+                "code": {
+                    "description": "Unique human-readable studio code identifier.",
+                    "type": "string"
+                },
+                "created_at": {
+                    "description": "Timestamp when the record was created.",
+                    "format": "date-time",
+                    "type": "string"
+                },
+                "created_by": {
+                    "description": "OIDC subject identifier of the creating actor.",
+                    "type": "string"
+                },
+                "custom_attrs": {
+                    "description": "Subtype-specific JSON attributes validated against custom_attrs.schema.json.",
+                    "type": "string"
+                },
+                "deleted_at": {
+                    "description": "Soft-deletion timestamp when archived or removed.",
+                    "format": "date-time",
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "department": {
+                    "description": "Studio department or discipline name.",
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "description": {
+                    "description": "Detailed human-readable description.",
+                    "type": "string"
+                },
+                "email": {
+                    "description": "Contact email address restricted from anonymous roles.",
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "entity_kind": {
+                    "const": "participant",
+                    "description": "Concrete entity discriminator matching the subclass table.",
+                    "type": "string"
+                },
+                "id": {
+                    "description": "Primary UUID identifier of the record.",
+                    "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+                    "type": "string"
+                },
+                "is_active": {
+                    "description": "Whether the participant account is active.",
+                    "type": "boolean"
+                },
+                "name": {
+                    "description": "Display name of the entity or saved view.",
+                    "type": "string"
+                },
+                "oidc_sub": {
+                    "description": "Unique OIDC subject identifier from Authentik.",
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "participant_type": {
+                    "$ref": "#/$defs/ParticipantType",
+                    "description": "Classification of the studio participant."
+                },
+                "role_tier": {
+                    "$ref": "#/$defs/RoleTier",
+                    "description": "Assigned PostgreSQL RBAC role tier."
+                },
+                "status": {
+                    "$ref": "#/$defs/ParticipantStatus",
+                    "description": "Lifecycle status string constrained per entity subclass."
+                },
+                "updated_at": {
+                    "description": "Timestamp when the record was last updated.",
+                    "format": "date-time",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "participant_type",
+                "role_tier",
+                "is_active",
+                "id",
+                "entity_kind",
+                "code",
+                "name",
+                "description",
+                "status",
+                "custom_attrs",
+                "created_by",
+                "created_at",
+                "updated_at"
+            ],
+            "title": "Participant",
+            "type": "object"
+        },
+        "ParticipantStatus": {
+            "description": "Lifecycle states for studio participants.",
+            "enum": [
+                "active",
+                "inactive",
+                "archived"
+            ],
+            "title": "ParticipantStatus",
+            "type": "string"
+        },
+        "ParticipantType": {
+            "description": "Categories of human and automated production participants.",
+            "enum": [
+                "artist",
+                "director",
+                "td",
+                "admin",
+                "pipeline_tool"
+            ],
+            "title": "ParticipantType",
+            "type": "string"
+        },
+        "ProvActivity": {
+            "additionalProperties": false,
+            "description": "W3C PROV-O provenance audit activity capturing mutations and lineage.",
+            "properties": {
+                "activity_type": {
+                    "$ref": "#/$defs/ProvActivityType",
+                    "description": "Controlled provenance activity type."
+                },
+                "actor_id": {
+                    "description": "Participant record corresponding to the initiating actor.",
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "actor_sub": {
+                    "description": "OIDC subject string of the actor performing the activity.",
+                    "type": "string"
+                },
+                "ended_at": {
+                    "description": "Timestamp when the provenance activity ended.",
+                    "format": "date-time",
+                    "type": "string"
+                },
+                "entity_id": {
+                    "description": "Primary subject entity affected by the provenance activity.",
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "generated_entity_ids": {
+                    "description": "Entities generated or mutated by the provenance activity.",
+                    "items": {
+                        "type": "string"
+                    },
+                    "type": [
+                        "array",
+                        "null"
+                    ]
+                },
+                "id": {
+                    "description": "Primary UUID identifier of the record.",
+                    "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+                    "type": "string"
+                },
+                "payload": {
+                    "description": "Structured JSON diff or audit context payload.",
+                    "type": "string"
+                },
+                "started_at": {
+                    "description": "Timestamp when the provenance activity started.",
+                    "format": "date-time",
+                    "type": "string"
+                },
+                "used_entity_ids": {
+                    "description": "Entities consumed as inputs by the provenance activity.",
+                    "items": {
+                        "type": "string"
+                    },
+                    "type": [
+                        "array",
+                        "null"
+                    ]
+                }
+            },
+            "required": [
+                "id",
+                "activity_type",
+                "actor_sub",
+                "payload",
+                "started_at",
+                "ended_at"
+            ],
+            "title": "ProvActivity",
+            "type": "object"
+        },
+        "ProvActivityType": {
+            "description": "W3C PROV-O audit activity categories recorded by database RPCs.",
+            "enum": [
+                "create",
+                "update",
+                "status_transition",
+                "clone",
+                "attach_media",
+                "relationship_link",
+                "relationship_unlink",
+                "legacy_import",
+                "archive"
+            ],
+            "title": "ProvActivityType",
+            "type": "string"
+        },
+        "Relationship": {
+            "additionalProperties": false,
+            "description": "Directed typed edge connecting two entities in the studio ontology graph.",
+            "properties": {
+                "created_at": {
+                    "description": "Timestamp when the record was created.",
+                    "format": "date-time",
+                    "type": "string"
+                },
+                "created_by": {
+                    "description": "OIDC subject identifier of the creating actor.",
+                    "type": "string"
+                },
+                "id": {
+                    "description": "Primary UUID identifier of the record.",
+                    "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+                    "type": "string"
+                },
+                "metadata": {
+                    "description": "Structured JSON metadata attached to the relationship edge.",
+                    "type": "string"
+                },
+                "relationship_type": {
+                    "$ref": "#/$defs/RelationshipType",
+                    "description": "Controlled semantic predicate of the relationship edge."
+                },
+                "source_id": {
+                    "description": "Source entity UUID in a directed relationship.",
+                    "type": "string"
+                },
+                "target_id": {
+                    "description": "Target entity UUID in a directed relationship.",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "id",
+                "source_id",
+                "target_id",
+                "relationship_type",
+                "metadata",
+                "created_by",
+                "created_at"
+            ],
+            "title": "Relationship",
+            "type": "object"
+        },
+        "RelationshipType": {
+            "description": "Directed semantic relationship types linking realm entities.",
+            "enum": [
+                "DEPENDS_ON",
+                "PART_OF",
+                "INSTANCE_OF",
+                "DERIVED_FROM",
+                "INPUT_TO",
+                "OUTPUT_OF",
+                "ASSIGNED_TO",
+                "IN_CONTEXT",
+                "DELIVERED_TO",
+                "DOCUMENTS",
+                "REFERENCES"
+            ],
+            "title": "RelationshipType",
+            "type": "string"
+        },
+        "RoleTier": {
+            "description": "PostgreSQL RBAC role tiers mapped from OIDC group claims.",
+            "enum": [
+                "studio_anon",
+                "studio_artist",
+                "studio_director",
+                "studio_admin"
+            ],
+            "title": "RoleTier",
+            "type": "string"
+        },
+        "SavedView": {
+            "additionalProperties": false,
+            "description": "Persisted workbench view configuration synchronized with URL query state.",
+            "properties": {
+                "created_at": {
+                    "description": "Timestamp when the record was created.",
+                    "format": "date-time",
+                    "type": "string"
+                },
+                "id": {
+                    "description": "Primary UUID identifier of the record.",
+                    "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+                    "type": "string"
+                },
+                "is_shared": {
+                    "description": "Whether the saved view is shared across the studio.",
+                    "type": "boolean"
+                },
+                "name": {
+                    "description": "Display name of the entity or saved view.",
+                    "type": "string"
+                },
+                "owner_sub": {
+                    "description": "OIDC subject of the user who owns the saved view.",
+                    "type": "string"
+                },
+                "target_kind": {
+                    "$ref": "#/$defs/EntityKind",
+                    "description": "Target entity kind displayed by the saved workbench view."
+                },
+                "updated_at": {
+                    "description": "Timestamp when the record was last updated.",
+                    "format": "date-time",
+                    "type": "string"
+                },
+                "view_state": {
+                    "description": "Serialized JSON workbench view state (filters, sorting, viewMode).",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "id",
+                "name",
+                "target_kind",
+                "owner_sub",
+                "is_shared",
+                "view_state",
+                "created_at",
+                "updated_at"
+            ],
+            "title": "SavedView",
+            "type": "object"
+        },
+        "Task": {
+            "additionalProperties": false,
+            "description": "Production workflow task scheduled across artists, contexts, and time ranges.",
+            "properties": {
+                "actual_hours": {
+                    "description": "Recorded actual effort in person-hours.",
+                    "minimum": 0,
+                    "type": [
+                        "number",
+                        "null"
+                    ]
+                },
+                "assignee_id": {
+                    "description": "Participant assigned to execute the task.",
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "code": {
+                    "description": "Unique human-readable studio code identifier.",
+                    "type": "string"
+                },
+                "completed_at": {
+                    "description": "Completion timestamp automatically recorded when transitioning to completed.",
+                    "format": "date-time",
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "context_id": {
+                    "description": "Associated production context for the asset or task.",
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "created_at": {
+                    "description": "Timestamp when the record was created.",
+                    "format": "date-time",
+                    "type": "string"
+                },
+                "created_by": {
+                    "description": "OIDC subject identifier of the creating actor.",
+                    "type": "string"
+                },
+                "custom_attrs": {
+                    "description": "Subtype-specific JSON attributes validated against custom_attrs.schema.json.",
+                    "type": "string"
+                },
+                "deleted_at": {
+                    "description": "Soft-deletion timestamp when archived or removed.",
+                    "format": "date-time",
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "description": {
+                    "description": "Detailed human-readable description.",
+                    "type": "string"
+                },
+                "due_at": {
+                    "description": "Target due timestamp for Gantt and Calendar scheduling.",
+                    "format": "date-time",
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "entity_kind": {
+                    "const": "task",
+                    "description": "Concrete entity discriminator matching the subclass table.",
+                    "type": "string"
+                },
+                "estimated_hours": {
+                    "description": "Estimated effort in person-hours.",
+                    "minimum": 0,
+                    "type": [
+                        "number",
+                        "null"
+                    ]
+                },
+                "frame_range": {
+                    "description": "Frame range string associated with the task, e.g. 1001-1120.",
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "id": {
+                    "description": "Primary UUID identifier of the record.",
+                    "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+                    "type": "string"
+                },
+                "name": {
+                    "description": "Display name of the entity or saved view.",
+                    "type": "string"
+                },
+                "priority": {
+                    "$ref": "#/$defs/TaskPriority",
+                    "description": "Scheduling priority of the task."
+                },
+                "start_at": {
+                    "description": "Planned or actual start timestamp for Gantt and Calendar scheduling.",
+                    "format": "date-time",
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "status": {
+                    "$ref": "#/$defs/TaskStatus",
+                    "description": "Lifecycle status string constrained per entity subclass."
+                },
+                "task_type": {
+                    "$ref": "#/$defs/TaskType",
+                    "description": "Pipeline discipline of the task."
+                },
+                "updated_at": {
+                    "description": "Timestamp when the record was last updated.",
+                    "format": "date-time",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "task_type",
+                "priority",
+                "id",
+                "entity_kind",
+                "code",
+                "name",
+                "description",
+                "status",
+                "custom_attrs",
+                "created_by",
+                "created_at",
+                "updated_at"
+            ],
+            "title": "Task",
+            "type": "object"
+        },
+        "TaskPriority": {
+            "description": "Scheduling priority levels for production tasks.",
+            "enum": [
+                "low",
+                "medium",
+                "high",
+                "urgent"
+            ],
+            "title": "TaskPriority",
+            "type": "string"
+        },
+        "TaskStatus": {
+            "description": "Lifecycle states for production tasks.",
+            "enum": [
+                "inbox",
+                "planned",
+                "next",
+                "in_progress",
+                "paused",
+                "in_review",
+                "completed",
+                "cancelled"
+            ],
+            "title": "TaskStatus",
+            "type": "string"
+        },
+        "TaskType": {
+            "description": "3D animation and virtual production pipeline task categories.",
+            "enum": [
+                "modeling",
+                "rigging",
+                "lookdev",
+                "layout",
+                "animation",
+                "mocap_cleanup",
+                "lighting",
+                "fx",
+                "rendering",
+                "compositing",
+                "review",
+                "distribution"
+            ],
+            "title": "TaskType",
+            "type": "string"
+        }
+    },
+    "$id": "https://lynmio.com/ontology/omc-profile",
+    "$schema": "https://json-schema.org/draft/2019-09/schema",
+    "additionalProperties": true,
+    "metamodel_version": "1.12.0",
+    "title": "lynmio_omc_profile",
+    "type": "object",
+    "version": "1.0.0"
+}
+
