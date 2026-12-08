@@ -76,6 +76,15 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
   subtasksDisplayMode = "expanded",
   dimUnavailable = true,
   showNotes = true,
+  showDescriptions,
+  showContextBadge = true,
+  showDependencyBadges = true,
+  showSubtaskBadge = true,
+  visibleColumns,
+  collapsedTaskIds,
+  onToggleCollapseTask,
+  onExpandSubtasks,
+  onCollapseSubtasks,
   onUpdateDescription,
   externalLinkRules = [],
   onSaveExternalLinkRules,
@@ -139,9 +148,20 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
   onConvertTaskToContext?:
     | ((task: TTask, contextType: string) => Promise<void> | void)
     | undefined;
-  subtasksDisplayMode?: "expanded" | "collapsed";
-  dimUnavailable?: boolean;
-  showNotes?: boolean;
+  subtasksDisplayMode?: "expanded" | "collapsed" | undefined;
+  dimUnavailable?: boolean | undefined;
+  showNotes?: boolean | undefined;
+  showDescriptions?: boolean | undefined;
+  showContextBadge?: boolean | undefined;
+  showDependencyBadges?: boolean | undefined;
+  showSubtaskBadge?: boolean | undefined;
+  visibleColumns?: readonly string[] | undefined;
+  collapsedTaskIds?: ReadonlySet<string> | undefined;
+  onToggleCollapseTask?:
+    | ((taskId: string, recursive?: boolean) => void)
+    | undefined;
+  onExpandSubtasks?: ((taskId: string) => void) | undefined;
+  onCollapseSubtasks?: ((taskId: string) => void) | undefined;
   onUpdateDescription?:
     | ((task: TTask, nextDescription: string) => Promise<void> | void)
     | undefined;
@@ -161,12 +181,28 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
   colWidths?: OutlinerColumnWidths | undefined;
 }) {
   const { modal, message } = AntdApp.useApp();
-  const [expanded, setExpanded] = useState<ExpandedState>(
-    subtasksDisplayMode === "collapsed" ? {} : true,
-  );
-  useEffect(() => {
-    setExpanded(subtasksDisplayMode === "collapsed" ? {} : true);
-  }, [subtasksDisplayMode]);
+  const isColVisible = (colId: string) => {
+    if (!visibleColumns) return true;
+    return visibleColumns.includes(colId);
+  };
+
+  const expanded = useMemo<ExpandedState>(() => {
+    if (!collapsedTaskIds) {
+      return subtasksDisplayMode === "collapsed" ? {} : true;
+    }
+    const collapsed = collapsedTaskIds;
+    const exp: Record<string, boolean> = {};
+    function walk(items: readonly OutlinerTreeNode<TTask>[]) {
+      for (const item of items) {
+        if (item.subRows && item.subRows.length > 0) {
+          exp[item.task.id] = !collapsed.has(item.task.id);
+          walk(item.subRows);
+        }
+      }
+    }
+    walk(nodes);
+    return exp;
+  }, [collapsedTaskIds, subtasksDisplayMode, nodes]);
   const [editingRowId, setEditingRowId] = useState<string | null>(null);
   const [editingName, setEditingName] = useState("");
   const [editingNoteRowId, setEditingNoteRowId] = useState<string | null>(null);
@@ -204,14 +240,22 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
         onToggleArchive,
         onDeleteTask,
         onConvertTaskToContext,
+        onExpandSubtasks: onExpandSubtasks
+          ? (task) => onExpandSubtasks(task.id)
+          : undefined,
+        onCollapseSubtasks: onCollapseSubtasks
+          ? (task) => onCollapseSubtasks(task.id)
+          : undefined,
       }),
     [
       getAllowedNextStatuses,
       modal,
       onChangePriority,
+      onCollapseSubtasks,
       onConvertTaskToContext,
       onCopyMarkdownLink,
       onDeleteTask,
+      onExpandSubtasks,
       onFocusTask,
       onMoveTask,
       onOpenInDrawer,
@@ -232,7 +276,8 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
         setEditingRowId,
         editingName,
         setEditingName,
-        showNotes,
+        showNotes:
+          showDescriptions !== undefined ? showDescriptions : showNotes,
         editingNoteRowId,
         setEditingNoteRowId,
         editingNoteValue,
@@ -246,6 +291,10 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
         getTaskContextLabel,
         getTaskContextLabels,
         dimUnavailable,
+        showContextBadge,
+        showDependencyBadges,
+        showSubtaskBadge,
+        onToggleCollapseTask,
         selectedTaskIds,
         onToggleSelectTask,
         onOpenDetail,
@@ -406,6 +455,7 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
       editingRowId,
       editingName,
       showNotes,
+      showDescriptions,
       editingNoteRowId,
       editingNoteValue,
       editingNoteCaretOffset,
@@ -418,6 +468,10 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
       getTaskContextLabel,
       getTaskContextLabels,
       dimUnavailable,
+      showContextBadge,
+      showDependencyBadges,
+      showSubtaskBadge,
+      onToggleCollapseTask,
       onOpenDetail,
       onFocusTask,
       onCopyLink,
@@ -436,11 +490,18 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
     ],
   );
 
+  const filteredColumns = useMemo(() => {
+    if (!visibleColumns) return columns;
+    return columns.filter(
+      (col) => col.id === "name" || (col.id && visibleColumns.includes(col.id)),
+    );
+  }, [columns, visibleColumns]);
+
   const table = useReactTable({
     data,
-    columns,
+    columns: filteredColumns,
     state: { expanded },
-    onExpandedChange: setExpanded,
+    getRowId: (row) => row.task.id,
     getSubRows: (row) => row.subRows,
     getCoreRowModel: getCoreRowModel(),
     getExpandedRowModel: getExpandedRowModel(),
@@ -465,10 +526,14 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
     >
       <colgroup>
         <col />
-        <col style={{ width: colWidths.status }} />
-        <col style={{ width: colWidths.priority }} />
-        <col style={{ width: colWidths.dates }} />
-        {!compact && <col style={{ width: colWidths.source }} />}
+        {isColVisible("status") && <col style={{ width: colWidths.status }} />}
+        {isColVisible("priority") && (
+          <col style={{ width: colWidths.priority }} />
+        )}
+        {isColVisible("dates") && <col style={{ width: colWidths.dates }} />}
+        {!compact && isColVisible("source") && (
+          <col style={{ width: colWidths.source }} />
+        )}
       </colgroup>
       <tbody>
         {table.getRowModel().rows.map((row) => {

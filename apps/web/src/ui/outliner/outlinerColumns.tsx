@@ -125,6 +125,12 @@ export interface BuildOutlinerNameColumnParams<TTask extends OutlinerTaskItem> {
   getTaskContextLabel?: ((task: TTask) => string | null) | undefined;
   getTaskContextLabels?: ((task: TTask) => readonly string[]) | undefined;
   dimUnavailable: boolean;
+  showContextBadge?: boolean | undefined;
+  showDependencyBadges?: boolean | undefined;
+  showSubtaskBadge?: boolean | undefined;
+  onToggleCollapseTask?:
+    | ((taskId: string, recursive?: boolean) => void)
+    | undefined;
   selectedTaskIds?: ReadonlySet<string> | undefined;
   onToggleSelectTask?: ((task: TTask) => void) | undefined;
   onOpenDetail: (task: TTask) => void;
@@ -160,6 +166,10 @@ export function buildOutlinerNameColumn<TTask extends OutlinerTaskItem>(
     getTaskContextLabel,
     getTaskContextLabels,
     dimUnavailable,
+    showContextBadge = true,
+    showDependencyBadges = true,
+    showSubtaskBadge = true,
+    onToggleCollapseTask,
     selectedTaskIds,
     onToggleSelectTask,
     onOpenDetail,
@@ -295,7 +305,11 @@ export function buildOutlinerNameColumn<TTask extends OutlinerTaskItem>(
                 onClick={(e) => {
                   e.stopPropagation();
                   if (row.getCanExpand()) {
-                    row.toggleExpanded();
+                    if (onToggleCollapseTask) {
+                      onToggleCollapseTask(task.id, e.altKey);
+                    } else {
+                      row.toggleExpanded();
+                    }
                   } else {
                     setAddingUnderId((prev) =>
                       prev === task.id ? null : task.id,
@@ -415,7 +429,7 @@ export function buildOutlinerNameColumn<TTask extends OutlinerTaskItem>(
                 })()
               )}
 
-              {node.totalDescendants > 0 && (
+              {showSubtaskBadge && node.totalDescendants > 0 && (
                 <span
                   style={{
                     display: "inline-flex",
@@ -431,109 +445,111 @@ export function buildOutlinerNameColumn<TTask extends OutlinerTaskItem>(
                 </span>
               )}
 
-              {(() => {
-                const deps = getTaskDependencies?.(task);
-                if (!deps) {
-                  return null;
-                }
-                return (
-                  <>
-                    {deps.waitingOn.length > 0 && (
-                      <Tooltip
-                        title={`Blocked by: ${deps.waitingOn.join(", ")}`}
-                        placement="top"
-                      >
-                        <span
-                          style={{
-                            display: "inline-flex",
-                            alignItems: "center",
-                            color: "var(--text-4)",
-                            flexShrink: 0,
-                          }}
-                        >
-                          <IconWaitingOn size={13} />
-                        </span>
-                      </Tooltip>
-                    )}
-                    {deps.blocking.length > 0 && (
-                      <Tooltip
-                        title={`Blocking: ${deps.blocking.join(", ")}`}
-                        placement="top"
-                      >
-                        <span
-                          style={{
-                            display: "inline-flex",
-                            alignItems: "center",
-                            color: "rgba(239, 68, 68, 0.78)",
-                            flexShrink: 0,
-                          }}
-                        >
-                          <IconBlocking size={13} />
-                        </span>
-                      </Tooltip>
-                    )}
-                  </>
-                );
-              })()}
-
-              {(() => {
-                if (groupByMode === "context") {
-                  return null;
-                }
-                const multiLabels = getTaskContextLabels?.(task);
-                const labels =
-                  multiLabels && multiLabels.length > 0
-                    ? multiLabels
-                    : (() => {
-                        const single = getTaskContextLabel?.(task);
-                        return single ? [single] : [];
-                      })();
-                if (labels.length === 0) {
-                  return null;
-                }
-                const badgeStyle: React.CSSProperties = {
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: 4,
-                  padding: "1px 6px",
-                  borderRadius: 4,
-                  backgroundColor: "rgba(255, 255, 255, 0.04)",
-                  border: "1px solid rgba(255, 255, 255, 0.08)",
-                  fontSize: "var(--fs-meta)",
-                  color: "var(--text-4)",
-                  flexShrink: 0,
-                  whiteSpace: "nowrap",
-                };
-                if (labels.length <= 3) {
+              {showDependencyBadges &&
+                (() => {
+                  const deps = getTaskDependencies?.(task);
+                  if (!deps) {
+                    return null;
+                  }
                   return (
                     <>
-                      {labels.map((lbl) => (
+                      {deps.waitingOn.length > 0 && (
+                        <Tooltip
+                          title={`Blocked by: ${deps.waitingOn.join(", ")}`}
+                          placement="top"
+                        >
+                          <span
+                            style={{
+                              display: "inline-flex",
+                              alignItems: "center",
+                              color: "var(--text-4)",
+                              flexShrink: 0,
+                            }}
+                          >
+                            <IconWaitingOn size={13} />
+                          </span>
+                        </Tooltip>
+                      )}
+                      {deps.blocking.length > 0 && (
+                        <Tooltip
+                          title={`Blocking: ${deps.blocking.join(", ")}`}
+                          placement="top"
+                        >
+                          <span
+                            style={{
+                              display: "inline-flex",
+                              alignItems: "center",
+                              color: "rgba(239, 68, 68, 0.78)",
+                              flexShrink: 0,
+                            }}
+                          >
+                            <IconBlocking size={13} />
+                          </span>
+                        </Tooltip>
+                      )}
+                    </>
+                  );
+                })()}
+
+              {showContextBadge &&
+                (() => {
+                  if (groupByMode === "context") {
+                    return null;
+                  }
+                  const multiLabels = getTaskContextLabels?.(task);
+                  const labels =
+                    multiLabels && multiLabels.length > 0
+                      ? multiLabels
+                      : (() => {
+                          const single = getTaskContextLabel?.(task);
+                          return single ? [single] : [];
+                        })();
+                  if (labels.length === 0) {
+                    return null;
+                  }
+                  const badgeStyle: React.CSSProperties = {
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 4,
+                    padding: "1px 6px",
+                    borderRadius: 4,
+                    backgroundColor: "rgba(255, 255, 255, 0.04)",
+                    border: "1px solid rgba(255, 255, 255, 0.08)",
+                    fontSize: "var(--fs-meta)",
+                    color: "var(--text-4)",
+                    flexShrink: 0,
+                    whiteSpace: "nowrap",
+                  };
+                  if (labels.length <= 3) {
+                    return (
+                      <>
+                        {labels.map((lbl) => (
+                          <span key={lbl} style={badgeStyle}>
+                            <KIND_ICONS.context size={12} />
+                            <span>{lbl}</span>
+                          </span>
+                        ))}
+                      </>
+                    );
+                  }
+                  const firstTwo = labels.slice(0, 2);
+                  const remaining = labels.slice(2);
+                  return (
+                    <>
+                      {firstTwo.map((lbl) => (
                         <span key={lbl} style={badgeStyle}>
                           <KIND_ICONS.context size={12} />
                           <span>{lbl}</span>
                         </span>
                       ))}
+                      <Tooltip title={labels.join(", ")}>
+                        <span style={{ ...badgeStyle, cursor: "default" }}>
+                          <span>+{remaining.length}</span>
+                        </span>
+                      </Tooltip>
                     </>
                   );
-                }
-                const firstTwo = labels.slice(0, 2);
-                const remaining = labels.slice(2);
-                return (
-                  <>
-                    {firstTwo.map((lbl) => (
-                      <span key={lbl} style={badgeStyle}>
-                        <KIND_ICONS.context size={12} />
-                        <span>{lbl}</span>
-                      </span>
-                    ))}
-                    <Tooltip title={labels.join(", ")}>
-                      <span style={{ ...badgeStyle, cursor: "default" }}>
-                        <span>+{remaining.length}</span>
-                      </span>
-                    </Tooltip>
-                  </>
-                );
-              })()}
+                })()}
 
               {getTaskAvailability?.(task) === "deferred" &&
                 task.deferUntil && (

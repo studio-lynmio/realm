@@ -38,6 +38,7 @@
 两类配置的变更特征截然不同，采用最贴合使用习惯的双轨模型（零 DB 迁移，全部复用 `omc_core.view_configs`）：
 
 ### 3.1 `View Options`（局部独立 + Lightroom 同步）
+
 - **包含**：`groupBy`、`visibility`、`showArchived`、`showClosed`、`showDescriptions`（原 `showNotes`）、`showContextBadge`、`showDependencyBadges`、`showSubtaskBadge`、`dimUnavailable`。
 - **存储**：每个 Context 独立存一份，`scope_key = "context:<contextId>:<viewType>"`（兼容旧版无 `:<viewType>` 键）。
 - **Lightroom 同步动作**（位于 `⚙` 菜单）：
@@ -46,6 +47,7 @@
   - `Pull from parent…`（从祖先 Context 链选择拉取 + 差异预览）
 
 ### 3.2 `Columns`（Master Preset 一处修改、全局生效）
+
 - **定位**：全工作室通常只需 2–4 套标准列组合（如 `Default`、`Scheduling`、`Compact`），需要**一处修改、所有绑定的 Context 同步生效**。
 - **存储**：
   - 全局列模板字典存放在 `omc_core.view_configs` 的 `scope_key = "global:column_presets:<viewType>"`（包含多个命名 Preset：`{ id, name, visible: string[] }`）。

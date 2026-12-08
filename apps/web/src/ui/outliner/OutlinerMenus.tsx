@@ -155,6 +155,8 @@ export function buildTaskContextMenu<TTask extends OutlinerTaskItem>(params: {
   onConvertTaskToContext?:
     | ((task: TTask, contextType: string) => Promise<void> | void)
     | undefined;
+  onExpandSubtasks?: ((task: TTask) => void) | undefined;
+  onCollapseSubtasks?: ((task: TTask) => void) | undefined;
 }): MenuProps {
   const {
     row,
@@ -171,6 +173,8 @@ export function buildTaskContextMenu<TTask extends OutlinerTaskItem>(params: {
     onToggleArchive,
     onDeleteTask,
     onConvertTaskToContext,
+    onExpandSubtasks,
+    onCollapseSubtasks,
   } = params;
   const task = row.original.task;
   const nextStatuses = getAllowedNextStatuses
@@ -219,6 +223,30 @@ export function buildTaskContextMenu<TTask extends OutlinerTaskItem>(params: {
       },
     },
   ];
+  if (row.getCanExpand()) {
+    if (onExpandSubtasks) {
+      editViewItems.push({
+        key: "expand-subtasks",
+        icon: <IconSubtasks size={15} />,
+        label: "Expand subtasks",
+        onClick: ({ domEvent }) => {
+          domEvent.stopPropagation();
+          onExpandSubtasks(task);
+        },
+      });
+    }
+    if (onCollapseSubtasks) {
+      editViewItems.push({
+        key: "collapse-subtasks",
+        icon: <IconSubtasks size={15} />,
+        label: "Collapse subtasks",
+        onClick: ({ domEvent }) => {
+          domEvent.stopPropagation();
+          onCollapseSubtasks(task);
+        },
+      });
+    }
+  }
   if (onOpenInDrawer) {
     editViewItems.push({
       key: "open-drawer",

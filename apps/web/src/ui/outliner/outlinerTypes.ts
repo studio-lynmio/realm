@@ -110,9 +110,20 @@ export interface TaskOutlinerTableProps<
     task: TTask,
     contextType: string,
   ) => Promise<void> | void;
-  subtasksDisplayMode?: "expanded" | "collapsed";
-  dimUnavailable?: boolean;
-  showNotes?: boolean;
+  subtasksDisplayMode?: "expanded" | "collapsed" | undefined;
+  dimUnavailable?: boolean | undefined;
+  showNotes?: boolean | undefined;
+  showDescriptions?: boolean | undefined;
+  showContextBadge?: boolean | undefined;
+  showDependencyBadges?: boolean | undefined;
+  showSubtaskBadge?: boolean | undefined;
+  visibleColumns?: readonly string[] | undefined;
+  collapsedTaskIds?: ReadonlySet<string> | undefined;
+  onToggleCollapseTask?:
+    | ((taskId: string, recursive?: boolean) => void)
+    | undefined;
+  onExpandSubtasks?: ((taskId: string) => void) | undefined;
+  onCollapseSubtasks?: ((taskId: string) => void) | undefined;
   onUpdateDescription?: (
     task: TTask,
     nextDescription: string,

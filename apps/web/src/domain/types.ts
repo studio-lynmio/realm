@@ -491,8 +491,14 @@ export interface SavedViewConfig {
   visibility?: string;
   subtasksDisplayMode?: string;
   showArchived?: boolean;
+  showClosed?: boolean;
   dimUnavailable?: boolean;
   showNotes?: boolean;
+  showDescriptions?: boolean;
+  showContextBadge?: boolean;
+  showDependencyBadges?: boolean;
+  showSubtaskBadge?: boolean;
+  columnPresetId?: string;
 }
 
 export interface ViewConfigRecord {

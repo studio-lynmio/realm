@@ -90,6 +90,15 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
   subtasksDisplayMode = "expanded",
   dimUnavailable = true,
   showNotes = true,
+  showDescriptions,
+  showContextBadge,
+  showDependencyBadges,
+  showSubtaskBadge,
+  visibleColumns,
+  collapsedTaskIds,
+  onToggleCollapseTask,
+  onExpandSubtasks,
+  onCollapseSubtasks,
   onUpdateDescription,
   alignGlyphToCss,
   externalLinkRules,
@@ -604,6 +613,15 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
                       subtasksDisplayMode={subtasksDisplayMode}
                       dimUnavailable={dimUnavailable}
                       showNotes={showNotes}
+                      showDescriptions={showDescriptions}
+                      showContextBadge={showContextBadge}
+                      showDependencyBadges={showDependencyBadges}
+                      showSubtaskBadge={showSubtaskBadge}
+                      visibleColumns={visibleColumns}
+                      collapsedTaskIds={collapsedTaskIds}
+                      onToggleCollapseTask={onToggleCollapseTask}
+                      onExpandSubtasks={onExpandSubtasks}
+                      onCollapseSubtasks={onCollapseSubtasks}
                       onUpdateDescription={onUpdateDescription}
                       dndEnabled={Boolean(onMoveTask)}
                       dropIndicator={dropIndicator}

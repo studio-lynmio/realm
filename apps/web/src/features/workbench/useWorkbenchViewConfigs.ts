@@ -5,6 +5,17 @@ import type { TaskVisibilityFilter } from "../../domain/taskAvailability";
 import type { TaskGroupBy } from "../../domain/taskTree";
 import type { SavedViewConfig, ViewConfigRecord } from "../../domain/types";
 import {
+  buildGlobalColumnPresetsScopeKey,
+  buildLegacyViewScopeKey,
+  buildViewScopeKey,
+  copyViewOptionsToClipboard,
+  type GlobalColumnPreset,
+  normalizeViewSettings,
+  readViewOptionsClipboard,
+  resolveGlobalColumnPresets,
+  type ViewOptions,
+} from "../../domain/viewSettings";
+import {
   findPerspective,
   type WorkDomainId,
 } from "../../domain/workbenchLenses";
@@ -16,6 +27,13 @@ function normalizeConfig(
   raw: SavedViewConfig | undefined,
   defaults: Required<SavedViewConfig>,
 ): Required<SavedViewConfig> {
+  const showDescriptions =
+    raw?.showDescriptions !== undefined
+      ? Boolean(raw.showDescriptions)
+      : raw?.showNotes !== undefined
+        ? Boolean(raw.showNotes)
+        : defaults.showDescriptions;
+
   return {
     viewMode: raw?.viewMode ?? defaults.viewMode,
     groupBy: raw?.groupBy ?? defaults.groupBy,
@@ -23,8 +41,15 @@ function normalizeConfig(
     subtasksDisplayMode:
       raw?.subtasksDisplayMode ?? defaults.subtasksDisplayMode,
     showArchived: raw?.showArchived ?? defaults.showArchived,
+    showClosed: raw?.showClosed ?? defaults.showClosed,
     dimUnavailable: raw?.dimUnavailable ?? defaults.dimUnavailable,
-    showNotes: raw?.showNotes ?? defaults.showNotes,
+    showNotes: showDescriptions,
+    showDescriptions,
+    showContextBadge: raw?.showContextBadge ?? defaults.showContextBadge,
+    showDependencyBadges:
+      raw?.showDependencyBadges ?? defaults.showDependencyBadges,
+    showSubtaskBadge: raw?.showSubtaskBadge ?? defaults.showSubtaskBadge,
+    columnPresetId: raw?.columnPresetId ?? defaults.columnPresetId,
   };
 }
 
@@ -35,10 +60,14 @@ function configsEqual(
   return (
     a.groupBy === b.groupBy &&
     a.visibility === b.visibility &&
-    a.subtasksDisplayMode === b.subtasksDisplayMode &&
     a.showArchived === b.showArchived &&
+    a.showClosed === b.showClosed &&
     a.dimUnavailable === b.dimUnavailable &&
-    a.showNotes === b.showNotes
+    a.showDescriptions === b.showDescriptions &&
+    a.showContextBadge === b.showContextBadge &&
+    a.showDependencyBadges === b.showDependencyBadges &&
+    a.showSubtaskBadge === b.showSubtaskBadge &&
+    a.columnPresetId === b.columnPresetId
   );
 }
 
@@ -59,10 +88,20 @@ export function useWorkbenchViewConfigs(params: {
   setSubtasksDisplayMode: (mode: SubtasksDisplayMode) => void;
   showArchived: boolean;
   setShowArchived: (show: boolean) => void;
+  showClosed: boolean;
+  setShowClosed: (show: boolean) => void;
   dimUnavailable: boolean;
   setDimUnavailable: (dim: boolean) => void;
   showNotes: boolean;
   setShowNotes: (show: boolean) => void;
+  showContextBadge: boolean;
+  setShowContextBadge: (show: boolean) => void;
+  showDependencyBadges: boolean;
+  setShowDependencyBadges: (show: boolean) => void;
+  showSubtaskBadge: boolean;
+  setShowSubtaskBadge: (show: boolean) => void;
+  columnPresetId: string;
+  setColumnPresetId: (id: string) => void;
 }) {
   const {
     client,
@@ -80,10 +119,20 @@ export function useWorkbenchViewConfigs(params: {
     setSubtasksDisplayMode,
     showArchived,
     setShowArchived,
+    showClosed,
+    setShowClosed,
     dimUnavailable,
     setDimUnavailable,
     showNotes,
     setShowNotes,
+    showContextBadge,
+    setShowContextBadge,
+    showDependencyBadges,
+    setShowDependencyBadges,
+    showSubtaskBadge,
+    setShowSubtaskBadge,
+    columnPresetId,
+    setColumnPresetId,
   } = params;
 
   const queryClient = useQueryClient();
@@ -97,13 +146,26 @@ export function useWorkbenchViewConfigs(params: {
     queryFn: () => client.listViewConfigs(auth),
   });
 
-  const scopeKey = selectedContextId
-    ? `context:${selectedContextId}`
-    : `${activeDomain}:${activePerspectiveId}`;
+  const modernScopeKey = buildViewScopeKey(
+    activeDomain,
+    activePerspectiveId,
+    selectedContextId,
+    viewMode,
+  );
+  const legacyScopeKey = buildLegacyViewScopeKey(
+    activeDomain,
+    activePerspectiveId,
+    selectedContextId,
+  );
+
+  const scopeKey = modernScopeKey;
 
   const savedRecord = useMemo(
-    () => viewConfigs.find((vc) => vc.scopeKey === scopeKey) ?? null,
-    [viewConfigs, scopeKey],
+    () =>
+      viewConfigs.find((vc) => vc.scopeKey === modernScopeKey) ??
+      viewConfigs.find((vc) => vc.scopeKey === legacyScopeKey) ??
+      null,
+    [viewConfigs, modernScopeKey, legacyScopeKey],
   );
 
   const defaultViewMode: ViewMode = useMemo(() => {
@@ -124,8 +186,14 @@ export function useWorkbenchViewConfigs(params: {
       visibility: "remaining",
       subtasksDisplayMode: "expanded",
       showArchived: false,
+      showClosed: false,
       dimUnavailable: true,
-      showNotes: true,
+      showNotes: false,
+      showDescriptions: false,
+      showContextBadge: true,
+      showDependencyBadges: true,
+      showSubtaskBadge: true,
+      columnPresetId: "default",
     }),
     [defaultViewMode],
   );
@@ -142,8 +210,14 @@ export function useWorkbenchViewConfigs(params: {
       visibility,
       subtasksDisplayMode,
       showArchived,
+      showClosed,
       dimUnavailable,
       showNotes,
+      showDescriptions: showNotes,
+      showContextBadge,
+      showDependencyBadges,
+      showSubtaskBadge,
+      columnPresetId,
     }),
     [
       viewMode,
@@ -151,8 +225,38 @@ export function useWorkbenchViewConfigs(params: {
       visibility,
       subtasksDisplayMode,
       showArchived,
+      showClosed,
       dimUnavailable,
       showNotes,
+      showContextBadge,
+      showDependencyBadges,
+      showSubtaskBadge,
+      columnPresetId,
+    ],
+  );
+
+  const currentViewOptions = useMemo<ViewOptions>(
+    () => ({
+      groupBy,
+      visibility,
+      showArchived,
+      showClosed,
+      showDescriptions: showNotes,
+      showContextBadge,
+      showDependencyBadges,
+      showSubtaskBadge,
+      dimUnavailable,
+    }),
+    [
+      groupBy,
+      visibility,
+      showArchived,
+      showClosed,
+      showNotes,
+      showContextBadge,
+      showDependencyBadges,
+      showSubtaskBadge,
+      dimUnavailable,
     ],
   );
 
@@ -206,14 +310,26 @@ export function useWorkbenchViewConfigs(params: {
       if (!search?.has("showArchived")) {
         setShowArchived(cfg.showArchived);
       }
+      if (!search?.has("showClosed")) {
+        setShowClosed(cfg.showClosed);
+      }
       setDimUnavailable(cfg.dimUnavailable);
-      setShowNotes(cfg.showNotes);
+      setShowNotes(cfg.showDescriptions);
+      setShowContextBadge(cfg.showContextBadge);
+      setShowDependencyBadges(cfg.showDependencyBadges);
+      setShowSubtaskBadge(cfg.showSubtaskBadge);
+      setColumnPresetId(cfg.columnPresetId);
     },
     [
+      setColumnPresetId,
       setDimUnavailable,
       setGroupBy,
       setShowArchived,
+      setShowClosed,
+      setShowContextBadge,
+      setShowDependencyBadges,
       setShowNotes,
+      setShowSubtaskBadge,
       setSubtasksDisplayMode,
       setVisibility,
     ],
@@ -292,6 +408,181 @@ export function useWorkbenchViewConfigs(params: {
     applyConfig(baseline, false);
   }, [applyConfig, baseline]);
 
+  // Global Column Presets (Track 2)
+  const globalColumnPresets = useMemo(
+    () => resolveGlobalColumnPresets(viewConfigs, viewMode),
+    [viewConfigs, viewMode],
+  );
+
+  const activeColumnPreset = useMemo(() => {
+    return (
+      globalColumnPresets.find((p) => p.id === columnPresetId) ??
+      globalColumnPresets[0] ?? {
+        id: "default",
+        name: "Default",
+        visibleColumns: ["status", "priority", "dates", "source"],
+      }
+    );
+  }, [globalColumnPresets, columnPresetId]);
+
+  const visibleColumns = useMemo(
+    () => activeColumnPreset.visibleColumns,
+    [activeColumnPreset.visibleColumns],
+  );
+
+  const toggleColumnOnActivePreset = useCallback(
+    async (columnId: string) => {
+      if (auth.role === "studio_anon") return;
+      const nextPresets = globalColumnPresets.map((preset) => {
+        if (preset.id !== activeColumnPreset.id) return preset;
+        const exists = preset.visibleColumns.includes(columnId);
+        const nextVisible = exists
+          ? preset.visibleColumns.filter((c) => c !== columnId)
+          : [...preset.visibleColumns, columnId];
+        return { ...preset, visibleColumns: nextVisible };
+      });
+      await upsertMutation.mutateAsync({
+        key: buildGlobalColumnPresetsScopeKey(viewMode),
+        config: { presets: nextPresets } as unknown as SavedViewConfig,
+      });
+    },
+    [
+      activeColumnPreset.id,
+      auth.role,
+      globalColumnPresets,
+      upsertMutation,
+      viewMode,
+    ],
+  );
+
+  const createColumnPreset = useCallback(
+    async (name: string, visible?: string[]) => {
+      if (auth.role === "studio_anon") return "default";
+      const id = `${name.toLowerCase().replace(/[^a-z0-9_-]/g, "-")}-${Date.now().toString(36)}`;
+      const newPreset: GlobalColumnPreset = {
+        id,
+        name,
+        visibleColumns: visible ?? [...activeColumnPreset.visibleColumns],
+      };
+      const nextPresets = [...globalColumnPresets, newPreset];
+      await upsertMutation.mutateAsync({
+        key: buildGlobalColumnPresetsScopeKey(viewMode),
+        config: { presets: nextPresets } as unknown as SavedViewConfig,
+      });
+      setColumnPresetId(id);
+      return id;
+    },
+    [
+      activeColumnPreset.visibleColumns,
+      auth.role,
+      globalColumnPresets,
+      setColumnPresetId,
+      upsertMutation,
+      viewMode,
+    ],
+  );
+
+  const selectColumnPreset = useCallback(
+    (presetId: string) => {
+      setColumnPresetId(presetId);
+    },
+    [setColumnPresetId],
+  );
+
+  // Lightroom View Options Sync
+  const copyViewOptions = useCallback(() => {
+    copyViewOptionsToClipboard(currentViewOptions);
+  }, [currentViewOptions]);
+
+  const pasteViewOptions = useCallback(
+    (customOptions?: ViewOptions) => {
+      const pasted = customOptions ?? readViewOptionsClipboard();
+      if (!pasted) return false;
+      applyConfig(
+        {
+          ...baseline,
+          ...pasted,
+          viewMode,
+          subtasksDisplayMode,
+          columnPresetId,
+          showNotes: pasted.showDescriptions,
+        },
+        false,
+      );
+      return true;
+    },
+    [applyConfig, baseline, columnPresetId, subtasksDisplayMode, viewMode],
+  );
+
+  const pushViewOptionsToTargets = useCallback(
+    async (targetScopeKeys: string[], syncColumnPreset = false) => {
+      if (auth.role === "studio_anon") return;
+      for (const tKey of targetScopeKeys) {
+        const existingRec = viewConfigs.find((vc) => vc.scopeKey === tKey);
+        const existingCfg = existingRec?.config ?? {};
+        const nextCfg: SavedViewConfig = {
+          ...existingCfg,
+          groupBy: currentViewOptions.groupBy,
+          visibility: currentViewOptions.visibility,
+          showArchived: currentViewOptions.showArchived,
+          showClosed: currentViewOptions.showClosed,
+          showDescriptions: currentViewOptions.showDescriptions,
+          showNotes: currentViewOptions.showDescriptions,
+          showContextBadge: currentViewOptions.showContextBadge,
+          showDependencyBadges: currentViewOptions.showDependencyBadges,
+          showSubtaskBadge: currentViewOptions.showSubtaskBadge,
+          dimUnavailable: currentViewOptions.dimUnavailable,
+          ...(syncColumnPreset ? { columnPresetId } : {}),
+        };
+        await upsertMutation.mutateAsync({
+          key: tKey,
+          config: nextCfg,
+        });
+      }
+    },
+    [
+      auth.role,
+      columnPresetId,
+      currentViewOptions,
+      upsertMutation,
+      viewConfigs,
+    ],
+  );
+
+  const pullViewOptionsFromTarget = useCallback(
+    async (sourceScopeKey: string, syncColumnPreset = false) => {
+      const sourceRec =
+        viewConfigs.find((vc) => vc.scopeKey === sourceScopeKey) ??
+        viewConfigs.find(
+          (vc) => vc.scopeKey === sourceScopeKey.replace(/:[^:]+$/, ""),
+        );
+      if (!sourceRec?.config) return;
+      const normalized = normalizeViewSettings(sourceRec.config);
+      applyConfig(
+        {
+          ...baseline,
+          ...normalized,
+          viewMode,
+          subtasksDisplayMode,
+          columnPresetId:
+            syncColumnPreset && sourceRec.config.columnPresetId
+              ? sourceRec.config.columnPresetId
+              : columnPresetId,
+          showNotes: normalized.showDescriptions,
+        },
+        false,
+      );
+    },
+    [
+      applyConfig,
+      baseline,
+      columnPresetId,
+      subtasksDisplayMode,
+      viewConfigs,
+      viewMode,
+    ],
+  );
+
   return {
     scopeKey,
     isDirty,
@@ -299,5 +590,17 @@ export function useWorkbenchViewConfigs(params: {
     saveCurrentView,
     toggleAutosave,
     revertCurrentView,
+    globalColumnPresets,
+    activeColumnPreset,
+    visibleColumns,
+    toggleColumnOnActivePreset,
+    createColumnPreset,
+    selectColumnPreset,
+    copyViewOptions,
+    pasteViewOptions,
+    pushViewOptionsToTargets,
+    pullViewOptionsFromTarget,
+    currentViewOptions,
+    viewConfigs,
   };
 }
