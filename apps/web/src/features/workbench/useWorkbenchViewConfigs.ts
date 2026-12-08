@@ -855,6 +855,9 @@ export function useWorkbenchViewConfigs(params: {
           showDependencyBadges: currentViewOptions.showDependencyBadges,
           showSubtaskBadge: currentViewOptions.showSubtaskBadge,
           dimUnavailable: currentViewOptions.dimUnavailable,
+          sortBy: currentViewOptions.sortBy,
+          sortDir: currentViewOptions.sortDir,
+          monochromeBullets: currentViewOptions.monochromeBullets,
           ...(syncColumnPreset ? { columnPresetId } : {}),
         };
         await upsertMutation.mutateAsync({
