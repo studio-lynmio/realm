@@ -11,10 +11,18 @@ on:
       - main
   workflow_dispatch:
     inputs:
+      skip_tests:
+        description: "Skip verify-and-test job (use only for immediate re-push after green tests)"
+        type: boolean
+        default: false
       build_postgres:
         description: "Also rebuild and push realm-postgres:17 (CNPG + pg_jsonschema)"
         type: boolean
         default: false
+
+permissions:
+  contents: read
+  packages: write
 
 env:
   FORCE_COLOR: "1"
@@ -27,6 +35,7 @@ env:
 jobs:
   verify-and-test:
     name: Verify, DB Kernel (pgTAP), & Test Suites
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.skip_tests != true }}
     runs-on: ubuntu-latest
 
     steps:
@@ -104,10 +113,15 @@ jobs:
   build-and-promote-images:
     name: Build & Push Images + Bump k8s-gitops Tags
     needs: [verify-and-test]
-    if: (github.ref == 'refs/heads/main' && github.event_name == 'push') || github.event_name == 'workflow_dispatch'
+    if: >-
+      always() &&
+      (needs.verify-and-test.result == 'success' || needs.verify-and-test.result == 'skipped') &&
+      ((github.ref == 'refs/heads/main' && github.event_name == 'push') || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     env:
-      HAS_REGISTRY: ${{ secrets.REGISTRY_USERNAME != '' && secrets.REGISTRY_PASSWORD != '' }}
+      REGISTRY_HOST: ${{ vars.REGISTRY_URL || 'ghcr.io' }}
+      IMAGE_NAMESPACE: ${{ vars.IMAGE_NAMESPACE || 'studio-lynmio' }}
+      IMAGE_PLATFORM: ${{ vars.IMAGE_PLATFORM || 'linux/amd64' }}
       HAS_GITOPS_TOKEN: ${{ secrets.K8S_GITOPS_TOKEN != '' }}
 
     steps:
@@ -122,19 +136,14 @@ jobs:
         uses: docker/setup-buildx-action@v3
 
       - name: Login to container registry
-        if: env.HAS_REGISTRY == 'true'
         uses: docker/login-action@v3
         with:
-          registry: ${{ secrets.REGISTRY_URL || 'git.lynmio.com' }}
-          username: ${{ secrets.REGISTRY_USERNAME }}
-          password: ${{ secrets.REGISTRY_PASSWORD }}
+          registry: ${{ env.REGISTRY_HOST }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build and push realm-api, realm-web, and realm-db-migrate
-        if: env.HAS_REGISTRY == 'true'
         env:
-          REGISTRY_HOST: ${{ secrets.REGISTRY_URL || 'git.lynmio.com' }}
-          IMAGE_NAMESPACE: ${{ secrets.IMAGE_NAMESPACE || 'studio-lynmio' }}
-          IMAGE_PLATFORM: ${{ vars.IMAGE_PLATFORM || 'linux/amd64' }}
           SHORT_SHA: ${{ steps.meta.outputs.short_sha }}
         run: |
           docker buildx build \
@@ -162,18 +171,15 @@ jobs:
             .
 
       - name: Build and push realm-postgres (on-demand only)
-        if: github.event_name == 'workflow_dispatch' && inputs.build_postgres == true && env.HAS_REGISTRY == 'true'
+        if: github.event_name == 'workflow_dispatch' && inputs.build_postgres == true
         env:
-          REGISTRY_HOST: ${{ secrets.REGISTRY_URL || 'git.lynmio.com' }}
-          IMAGE_NAMESPACE: ${{ secrets.IMAGE_NAMESPACE || 'studio-lynmio' }}
-          IMAGE_PLATFORM: ${{ vars.IMAGE_PLATFORM || 'linux/amd64' }}
           SHORT_SHA: ${{ steps.meta.outputs.short_sha }}
         run: |
           docker buildx build \
             --platform "${IMAGE_PLATFORM}" \
             --file db/Dockerfile.cnpg \
-            --cache-from "type=registry,ref=${REGISTRY_HOST}/${IMAGE_NAMESPACE}/realm-postgres:buildcache" \
-            --cache-to "type=registry,ref=${REGISTRY_HOST}/${IMAGE_NAMESPACE}/realm-postgres:buildcache,mode=max" \
+            --cache-from type=gha,scope=realm-postgres \
+            --cache-to type=gha,scope=realm-postgres,mode=max \
             --tag "${REGISTRY_HOST}/${IMAGE_NAMESPACE}/realm-postgres:17-${SHORT_SHA}" \
             --tag "${REGISTRY_HOST}/${IMAGE_NAMESPACE}/realm-postgres:17" \
             --push \
