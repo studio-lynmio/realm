@@ -1,7 +1,7 @@
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
 
-const apiProxyTarget = process.env.API_PROXY_TARGET ?? "http://127.0.0.1:4000";
+const apiProxyTarget = process.env.API_PROXY_TARGET ?? "http://127.0.0.1:4001";
 
 export default defineConfig({
   plugins: [react()],
@@ -14,6 +14,11 @@ export default defineConfig({
       },
       "/ext": {
         target: apiProxyTarget,
+        changeOrigin: true,
+      },
+      "/collab": {
+        target: apiProxyTarget,
+        ws: true,
         changeOrigin: true,
       },
     },

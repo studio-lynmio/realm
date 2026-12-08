@@ -26,7 +26,7 @@ function parseNodeEnv(raw: string | undefined): NodeEnv {
 
 function parsePort(raw: string | undefined): number {
   if (!raw) {
-    return 4000;
+    return 4001;
   }
   const parsed = Number.parseInt(raw, 10);
   if (!Number.isInteger(parsed) || parsed <= 0 || parsed > 65535) {
