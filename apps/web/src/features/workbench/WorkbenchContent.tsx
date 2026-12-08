@@ -70,6 +70,15 @@ export interface WorkbenchContentProps {
   subtasksDisplayMode: SubtasksDisplayMode;
   dimUnavailable: boolean;
   showNotes: boolean;
+  showDescriptions?: boolean;
+  showContextBadge?: boolean;
+  showDependencyBadges?: boolean;
+  showSubtaskBadge?: boolean;
+  visibleColumns?: string[];
+  collapsedTaskIds?: ReadonlySet<string>;
+  onToggleCollapseTask?: (taskId: string, recursive?: boolean) => void;
+  onExpandSubtasks?: (taskId: string) => void;
+  onCollapseSubtasks?: (taskId: string) => void;
   focusedTaskId: string | null;
   showClosed: boolean;
   boardRevision: number;
@@ -174,6 +183,15 @@ export function WorkbenchContent({
   subtasksDisplayMode,
   dimUnavailable,
   showNotes,
+  showDescriptions,
+  showContextBadge,
+  showDependencyBadges,
+  showSubtaskBadge,
+  visibleColumns,
+  collapsedTaskIds,
+  onToggleCollapseTask,
+  onExpandSubtasks,
+  onCollapseSubtasks,
   focusedTaskId,
   showClosed,
   boardRevision,
@@ -242,6 +260,15 @@ export function WorkbenchContent({
           subtasksDisplayMode={subtasksDisplayMode}
           dimUnavailable={dimUnavailable}
           showNotes={showNotes}
+          showDescriptions={showDescriptions}
+          showContextBadge={showContextBadge}
+          showDependencyBadges={showDependencyBadges}
+          showSubtaskBadge={showSubtaskBadge}
+          visibleColumns={visibleColumns}
+          collapsedTaskIds={collapsedTaskIds}
+          onToggleCollapseTask={onToggleCollapseTask}
+          onExpandSubtasks={onExpandSubtasks}
+          onCollapseSubtasks={onCollapseSubtasks}
           onUpdateDescription={onUpdateDescription}
           rootTaskId={focusedTaskId}
           getAllowedNextStatuses={(task) =>

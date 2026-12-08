@@ -1,17 +1,42 @@
-import { Button, Dropdown } from "antd";
-import { useEffect } from "react";
+import { Button, Dropdown, Tooltip } from "antd";
+import { useEffect, useMemo } from "react";
 import {
   IconCalendar,
   IconCheck,
   IconChevronDown,
   IconFilter,
+  IconGear,
   IconGrid,
   IconGroup,
   IconKanban,
+  IconMore,
   IconPage,
-  IconSubtasks,
+  IconSearch,
   KIND_ICONS,
 } from "./icons";
+
+export interface TopBarColumnPreset {
+  id: string;
+  name: string;
+  visibleColumns: string[];
+  isDefault?: boolean;
+}
+
+export interface TopBarColumnOption {
+  id: string;
+  label: string;
+  pinned?: boolean;
+}
+
+export const TOP_BAR_COLUMN_OPTIONS: readonly TopBarColumnOption[] = [
+  { id: "code", label: "Code", pinned: true },
+  { id: "name", label: "Task", pinned: true },
+  { id: "status", label: "Status" },
+  { id: "priority", label: "Priority" },
+  { id: "dates", label: "Dates" },
+  { id: "estimate", label: "Estimate" },
+  { id: "source", label: "Source" },
+];
 
 export type TopBarViewMode =
   | "outliner"
@@ -35,8 +60,8 @@ export interface ViewTopBarProps {
   groupBy: string;
   groupByOptions: ReadonlyArray<ViewTopBarOption>;
   onChangeGroupBy: (groupBy: string) => void;
-  subtasksDisplayMode: SubtasksDisplayMode;
-  onChangeSubtasksDisplayMode: (mode: SubtasksDisplayMode) => void;
+  subtasksDisplayMode?: SubtasksDisplayMode;
+  onChangeSubtasksDisplayMode?: (mode: SubtasksDisplayMode) => void;
   visibility: string;
   visibilityOptions: ReadonlyArray<ViewTopBarOption>;
   onChangeVisibility: (visibility: string) => void;
@@ -48,11 +73,33 @@ export interface ViewTopBarProps {
   onToggleDimUnavailable?: () => void;
   showNotes?: boolean;
   onToggleShowNotes?: () => void;
+  showContextBadge?: boolean;
+  onToggleShowContextBadge?: () => void;
+  showDependencyBadges?: boolean;
+  onToggleShowDependencyBadges?: () => void;
+  showSubtaskBadge?: boolean;
+  onToggleShowSubtaskBadge?: () => void;
   isViewDirty?: boolean;
   autosaveView?: boolean;
   onSaveView?: () => void;
   onToggleAutosaveView?: () => void;
   onRevertView?: () => void;
+  onExpandAll?: () => void;
+  onCollapseAll?: () => void;
+  globalColumnPresets?: TopBarColumnPreset[];
+  columnOptions?: readonly TopBarColumnOption[];
+  activeColumnPresetId?: string;
+  onSelectColumnPreset?: (id: string) => void;
+  visibleColumns?: string[];
+  onToggleColumn?: (columnId: string) => void;
+  onCreateColumnPreset?: () => void;
+  onCopyViewOptions?: () => void;
+  onPasteViewOptions?: () => void;
+  hasClipboardViewOptions?: boolean;
+  onOpenPushModal?: () => void;
+  canPushToChildren?: boolean;
+  onOpenPullModal?: () => void;
+  canPullFromParent?: boolean;
   newLabel?: string;
   onClickNew: () => void;
 }
@@ -81,8 +128,6 @@ export function ViewTopBar({
   groupBy,
   groupByOptions,
   onChangeGroupBy,
-  subtasksDisplayMode,
-  onChangeSubtasksDisplayMode,
   visibility,
   visibilityOptions,
   onChangeVisibility,
@@ -94,11 +139,33 @@ export function ViewTopBar({
   onToggleDimUnavailable,
   showNotes = true,
   onToggleShowNotes,
+  showContextBadge = true,
+  onToggleShowContextBadge,
+  showDependencyBadges = true,
+  onToggleShowDependencyBadges,
+  showSubtaskBadge = true,
+  onToggleShowSubtaskBadge,
   isViewDirty = false,
   autosaveView = false,
   onSaveView,
   onToggleAutosaveView,
   onRevertView,
+  onExpandAll,
+  onCollapseAll,
+  globalColumnPresets = [],
+  columnOptions = TOP_BAR_COLUMN_OPTIONS,
+  activeColumnPresetId = "default",
+  onSelectColumnPreset,
+  visibleColumns = ["status", "priority", "dates", "source"],
+  onToggleColumn,
+  onCreateColumnPreset,
+  onCopyViewOptions,
+  onPasteViewOptions,
+  hasClipboardViewOptions = false,
+  onOpenPushModal,
+  canPushToChildren = false,
+  onOpenPullModal,
+  canPullFromParent = false,
   newLabel = "New",
   onClickNew,
 }: ViewTopBarProps) {
@@ -129,6 +196,22 @@ export function ViewTopBar({
     groupByOptions.find((o) => o.value === groupBy)?.label ?? groupBy;
   const currentVisibilityLabel =
     visibilityOptions.find((o) => o.value === visibility)?.label ?? visibility;
+
+  const filterLabel = useMemo(() => {
+    const parts: string[] = [];
+    if (showTaskControls) {
+      parts.push(currentVisibilityLabel);
+    }
+    if (showClosed) parts.push("Closed");
+    if (showArchived) parts.push("Archived");
+    if (parts.length === 0) return "Filter";
+    return `Filter: ${parts.join(" · ")}`;
+  }, [showTaskControls, currentVisibilityLabel, showClosed, showArchived]);
+
+  const isFilterActive =
+    (showTaskControls && visibility !== "remaining") ||
+    showClosed ||
+    showArchived;
 
   return (
     <header style={{ marginBottom: 2 }}>
@@ -173,59 +256,234 @@ export function ViewTopBar({
             gap: 12,
           }}
         >
+          {/* LEFT: [ Group: Status ] [ Filter: Remaining ] [ ⋯ ] */}
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             {showOutlinerControls && (
-              <>
-                <Dropdown
-                  trigger={["click"]}
-                  menu={{
-                    selectedKeys: [groupBy],
-                    items: groupByOptions.map((opt) => ({
-                      key: opt.value,
-                      label: opt.label,
-                    })),
-                    onClick: ({ key }) => onChangeGroupBy(key),
-                  }}
+              <Dropdown
+                trigger={["click"]}
+                menu={{
+                  selectedKeys: [groupBy],
+                  items: groupByOptions.map((opt) => ({
+                    key: opt.value,
+                    label: opt.label,
+                  })),
+                  onClick: ({ key }) => onChangeGroupBy(key),
+                }}
+              >
+                <button
+                  type="button"
+                  aria-label="Group by"
+                  className={`realm-control-pill${groupBy !== "none" ? " realm-control-pill--active" : ""}`}
                 >
-                  <button
-                    type="button"
-                    aria-label="Group by"
-                    className={`realm-control-pill${groupBy !== "none" ? " realm-control-pill--active" : ""}`}
-                  >
-                    <IconGroup size={14} />
-                    <span>{`Group: ${currentGroupLabel}`}</span>
-                  </button>
-                </Dropdown>
-
-                <Dropdown
-                  trigger={["click"]}
-                  menu={{
-                    selectedKeys: [subtasksDisplayMode],
-                    items: [
-                      { key: "expanded", label: "Expanded" },
-                      { key: "collapsed", label: "Collapsed" },
-                    ],
-                    onClick: ({ key }) =>
-                      onChangeSubtasksDisplayMode(key as SubtasksDisplayMode),
-                  }}
-                >
-                  <button
-                    type="button"
-                    aria-label="Subtasks display"
-                    className={`realm-control-pill${subtasksDisplayMode === "collapsed" ? " realm-control-pill--active" : ""}`}
-                  >
-                    <IconSubtasks size={14} />
-                    <span>
-                      {subtasksDisplayMode === "collapsed"
-                        ? "Subtasks: Collapsed"
-                        : "Subtasks"}
-                    </span>
-                  </button>
-                </Dropdown>
-              </>
+                  <IconGroup size={14} />
+                  <span>{`Group: ${currentGroupLabel}`}</span>
+                </button>
+              </Dropdown>
             )}
+
+            {/* Consolidated Filter Pill */}
+            <Dropdown
+              trigger={["click"]}
+              menu={{
+                items: [
+                  ...(showTaskControls
+                    ? [
+                        ...visibilityOptions.map((opt) => ({
+                          key: `vis:${opt.value}`,
+                          label: (
+                            <span
+                              style={{
+                                display: "inline-flex",
+                                alignItems: "center",
+                                justifyContent: "space-between",
+                                gap: 16,
+                                width: "100%",
+                              }}
+                            >
+                              <span>{opt.label}</span>
+                              {opt.value === visibility && (
+                                <IconCheck size={12} />
+                              )}
+                            </span>
+                          ),
+                        })),
+                        { type: "divider" as const },
+                      ]
+                    : []),
+                  {
+                    key: "toggle-archived",
+                    label: (
+                      <span
+                        style={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          justifyContent: "space-between",
+                          gap: 16,
+                          width: "100%",
+                        }}
+                      >
+                        <span>Show Archived</span>
+                        {showArchived && <IconCheck size={12} />}
+                      </span>
+                    ),
+                  },
+                  {
+                    key: "toggle-closed",
+                    label: (
+                      <span
+                        style={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          justifyContent: "space-between",
+                          gap: 16,
+                          width: "100%",
+                        }}
+                      >
+                        <span>Show Closed</span>
+                        {showClosed && <IconCheck size={12} />}
+                      </span>
+                    ),
+                  },
+                ],
+                onClick: ({ key }) => {
+                  if (key.startsWith("vis:")) {
+                    onChangeVisibility(key.slice("vis:".length));
+                  } else if (key === "toggle-archived") {
+                    onToggleShowArchived();
+                  } else if (key === "toggle-closed") {
+                    onToggleShowClosed();
+                  }
+                },
+              }}
+            >
+              <button
+                type="button"
+                aria-label="Filter"
+                className={`realm-control-pill${isFilterActive ? " realm-control-pill--active" : ""}`}
+              >
+                <IconFilter size={14} />
+                <span>{filterLabel}</span>
+              </button>
+            </Dropdown>
+
+            {/* ⋯ (Display) Button */}
+            <Dropdown
+              trigger={["click"]}
+              menu={{
+                items: [
+                  {
+                    key: "toggle-descriptions",
+                    label: (
+                      <span
+                        style={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          justifyContent: "space-between",
+                          gap: 16,
+                          width: "100%",
+                        }}
+                      >
+                        <span>Show Descriptions</span>
+                        {showNotes && <IconCheck size={12} />}
+                      </span>
+                    ),
+                  },
+                  {
+                    key: "toggle-context-badge",
+                    label: (
+                      <span
+                        style={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          justifyContent: "space-between",
+                          gap: 16,
+                          width: "100%",
+                        }}
+                      >
+                        <span>Show Context badge</span>
+                        {showContextBadge && <IconCheck size={12} />}
+                      </span>
+                    ),
+                  },
+                  {
+                    key: "toggle-dep-badges",
+                    label: (
+                      <span
+                        style={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          justifyContent: "space-between",
+                          gap: 16,
+                          width: "100%",
+                        }}
+                      >
+                        <span>Show Dependency badges</span>
+                        {showDependencyBadges && <IconCheck size={12} />}
+                      </span>
+                    ),
+                  },
+                  {
+                    key: "toggle-subtask-badge",
+                    label: (
+                      <span
+                        style={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          justifyContent: "space-between",
+                          gap: 16,
+                          width: "100%",
+                        }}
+                      >
+                        <span>Show Subtask count</span>
+                        {showSubtaskBadge && <IconCheck size={12} />}
+                      </span>
+                    ),
+                  },
+                  {
+                    key: "toggle-dim",
+                    label: (
+                      <span
+                        style={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          justifyContent: "space-between",
+                          gap: 16,
+                          width: "100%",
+                        }}
+                      >
+                        <span>Dim Unavailable</span>
+                        {dimUnavailable && <IconCheck size={12} />}
+                      </span>
+                    ),
+                  },
+                ],
+                onClick: ({ key }) => {
+                  if (key === "toggle-descriptions") {
+                    onToggleShowNotes?.();
+                  } else if (key === "toggle-context-badge") {
+                    onToggleShowContextBadge?.();
+                  } else if (key === "toggle-dep-badges") {
+                    onToggleShowDependencyBadges?.();
+                  } else if (key === "toggle-subtask-badge") {
+                    onToggleShowSubtaskBadge?.();
+                  } else if (key === "toggle-dim") {
+                    onToggleDimUnavailable?.();
+                  }
+                },
+              }}
+            >
+              <button
+                type="button"
+                aria-label="Display options"
+                className="realm-control-pill"
+                style={{ padding: "0 8px" }}
+              >
+                <IconMore size={16} />
+              </button>
+            </Dropdown>
           </div>
 
+          {/* RIGHT: [ Save view ▾ ] | [ 🔍 ] [ ⚙ ] [ Add Task ] */}
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             {isViewDirty && !autosaveView && onSaveView && (
               <>
@@ -349,226 +607,184 @@ export function ViewTopBar({
               </>
             )}
 
-            {showTaskControls ? (
-              <Dropdown
-                trigger={["click"]}
-                menu={{
-                  selectedKeys: [visibility],
-                  items: [
-                    ...visibilityOptions.map((opt) => ({
-                      key: opt.value,
-                      label: (
-                        <span
-                          style={{
-                            display: "inline-flex",
-                            alignItems: "center",
-                            justifyContent: "space-between",
-                            gap: 16,
-                            width: "100%",
-                          }}
-                        >
-                          <span>{opt.label}</span>
-                          {opt.value === visibility && <IconCheck size={12} />}
-                        </span>
-                      ),
-                    })),
-                    { type: "divider" as const },
-                    {
-                      key: "toggle-archived",
-                      label: (
-                        <span
-                          style={{
-                            display: "inline-flex",
-                            alignItems: "center",
-                            justifyContent: "space-between",
-                            gap: 16,
-                            width: "100%",
-                          }}
-                        >
-                          <span>Show Archived</span>
-                          {showArchived && <IconCheck size={12} />}
-                        </span>
-                      ),
-                    },
-                    {
-                      key: "toggle-dim-unavailable",
-                      label: (
-                        <span
-                          style={{
-                            display: "inline-flex",
-                            alignItems: "center",
-                            justifyContent: "space-between",
-                            gap: 16,
-                            width: "100%",
-                          }}
-                        >
-                          <span>Dim Unavailable</span>
-                          {dimUnavailable && <IconCheck size={12} />}
-                        </span>
-                      ),
-                    },
-                    ...(onToggleShowNotes
-                      ? [
-                          {
-                            key: "toggle-show-notes",
-                            label: (
-                              <span
-                                style={{
-                                  display: "inline-flex",
-                                  alignItems: "center",
-                                  justifyContent: "space-between",
-                                  gap: 16,
-                                  width: "100%",
-                                }}
-                              >
-                                <span>Show Descriptions</span>
-                                {showNotes && <IconCheck size={12} />}
-                              </span>
-                            ),
-                          },
-                        ]
-                      : []),
-                    ...(onToggleAutosaveView
-                      ? [
-                          { type: "divider" as const },
-                          {
-                            key: "toggle-autosave",
-                            label: (
-                              <span
-                                style={{
-                                  display: "inline-flex",
-                                  alignItems: "center",
-                                  justifyContent: "space-between",
-                                  gap: 16,
-                                  width: "100%",
-                                }}
-                              >
-                                <span>Autosave view</span>
-                                {autosaveView && <IconCheck size={12} />}
-                              </span>
-                            ),
-                          },
-                        ]
-                      : []),
-                  ],
-                  onClick: ({ key }) => {
-                    if (key === "toggle-archived") {
-                      onToggleShowArchived();
-                    } else if (key === "toggle-dim-unavailable") {
-                      onToggleDimUnavailable?.();
-                    } else if (key === "toggle-show-notes") {
-                      onToggleShowNotes?.();
-                    } else if (key === "toggle-autosave") {
-                      onToggleAutosaveView?.();
-                    } else {
-                      onChangeVisibility(key);
-                    }
-                  },
+            {/* 🔍 Search icon button (Coming soon placeholder) */}
+            <Tooltip title="Search (Coming soon)">
+              <button
+                type="button"
+                disabled
+                aria-label="Search"
+                className="realm-control-pill"
+                style={{
+                  padding: "0 8px",
+                  cursor: "not-allowed",
+                  opacity: 0.45,
                 }}
               >
-                <button
-                  type="button"
-                  aria-label="Task visibility"
-                  className={`realm-control-pill${visibility !== "remaining" || showArchived ? " realm-control-pill--active" : ""}`}
-                >
-                  <IconFilter size={14} />
-                  <span>
-                    {showArchived
-                      ? `${currentVisibilityLabel} · Archived`
-                      : currentVisibilityLabel}
-                  </span>
-                </button>
-              </Dropdown>
-            ) : (
-              <Dropdown
-                trigger={["click"]}
-                menu={{
-                  items: [
-                    {
-                      key: "toggle-closed",
-                      label: (
-                        <span
-                          style={{
-                            display: "inline-flex",
-                            alignItems: "center",
-                            justifyContent: "space-between",
-                            gap: 16,
-                            width: "100%",
-                          }}
-                        >
-                          <span>Show Closed</span>
-                          {showClosed && <IconCheck size={12} />}
-                        </span>
-                      ),
-                    },
-                    {
-                      key: "toggle-archived",
-                      label: (
-                        <span
-                          style={{
-                            display: "inline-flex",
-                            alignItems: "center",
-                            justifyContent: "space-between",
-                            gap: 16,
-                            width: "100%",
-                          }}
-                        >
-                          <span>Show Archived</span>
-                          {showArchived && <IconCheck size={12} />}
-                        </span>
-                      ),
-                    },
-                    ...(onToggleAutosaveView
-                      ? [
-                          { type: "divider" as const },
-                          {
-                            key: "toggle-autosave",
-                            label: (
-                              <span
-                                style={{
-                                  display: "inline-flex",
-                                  alignItems: "center",
-                                  justifyContent: "space-between",
-                                  gap: 16,
-                                  width: "100%",
-                                }}
-                              >
-                                <span>Autosave view</span>
-                                {autosaveView && <IconCheck size={12} />}
+                <IconSearch size={14} />
+              </button>
+            </Tooltip>
+
+            {/* ⚙ Gear icon button (View Settings dropdown) */}
+            <Dropdown
+              trigger={["click"]}
+              menu={{
+                items: [
+                  ...(onToggleAutosaveView
+                    ? [
+                        {
+                          key: "autosave",
+                          label: (
+                            <span
+                              style={{
+                                display: "inline-flex",
+                                alignItems: "center",
+                                justifyContent: "space-between",
+                                gap: 16,
+                                width: "100%",
+                              }}
+                            >
+                              <span>Autosave view</span>
+                              {autosaveView && <IconCheck size={12} />}
+                            </span>
+                          ),
+                        },
+                        { type: "divider" as const },
+                      ]
+                    : []),
+                  ...(onExpandAll
+                    ? [
+                        {
+                          key: "expand-all",
+                          label: "Expand all",
+                        },
+                      ]
+                    : []),
+                  ...(onCollapseAll
+                    ? [
+                        {
+                          key: "collapse-all",
+                          label: "Collapse all",
+                        },
+                      ]
+                    : []),
+                  { type: "divider" as const },
+                  // Columns Preset Submenu
+                  {
+                    key: "column-presets",
+                    label: "Columns Preset",
+                    children: [
+                      ...globalColumnPresets.map((preset) => ({
+                        key: `preset:${preset.id}`,
+                        label: (
+                          <span
+                            style={{
+                              display: "inline-flex",
+                              alignItems: "center",
+                              justifyContent: "space-between",
+                              gap: 16,
+                              width: "100%",
+                            }}
+                          >
+                            <span>{preset.name}</span>
+                            {preset.id === activeColumnPresetId && (
+                              <IconCheck size={12} />
+                            )}
+                          </span>
+                        ),
+                      })),
+                      { type: "divider" as const },
+                      ...columnOptions.map((col) => {
+                        const isPinned = col.pinned;
+                        const isVisible =
+                          isPinned || visibleColumns.includes(col.id);
+                        return {
+                          key: `column:${col.id}`,
+                          disabled: isPinned,
+                          label: (
+                            <span
+                              style={{
+                                display: "inline-flex",
+                                alignItems: "center",
+                                justifyContent: "space-between",
+                                gap: 16,
+                                width: "100%",
+                              }}
+                            >
+                              <span>
+                                {col.label} {isPinned ? "(Pinned)" : ""}
                               </span>
-                            ),
-                          },
-                        ]
-                      : []),
-                  ],
-                  onClick: ({ key }) => {
-                    if (key === "toggle-closed") {
-                      onToggleShowClosed();
-                    } else if (key === "toggle-archived") {
-                      onToggleShowArchived();
-                    } else if (key === "toggle-autosave") {
-                      onToggleAutosaveView?.();
-                    }
+                              {isVisible && <IconCheck size={12} />}
+                            </span>
+                          ),
+                        };
+                      }),
+                      ...(onCreateColumnPreset
+                        ? [
+                            { type: "divider" as const },
+                            {
+                              key: "create-preset",
+                              label: "+ New column preset…",
+                            },
+                          ]
+                        : []),
+                    ],
                   },
-                }}
+                  { type: "divider" as const },
+                  // Lightroom View Options Sync
+                  {
+                    key: "copy-options",
+                    label: "Copy view options",
+                  },
+                  {
+                    key: "paste-options",
+                    disabled: !hasClipboardViewOptions,
+                    label: "Paste view options",
+                  },
+                  {
+                    key: "push-options",
+                    disabled: !canPushToChildren,
+                    label: "Push to children…",
+                  },
+                  {
+                    key: "pull-options",
+                    disabled: !canPullFromParent,
+                    label: "Pull from parent…",
+                  },
+                ],
+                onClick: ({ key }) => {
+                  if (key === "autosave") {
+                    onToggleAutosaveView?.();
+                  } else if (key === "expand-all") {
+                    onExpandAll?.();
+                  } else if (key === "collapse-all") {
+                    onCollapseAll?.();
+                  } else if (key.startsWith("preset:")) {
+                    onSelectColumnPreset?.(key.slice("preset:".length));
+                  } else if (key.startsWith("column:")) {
+                    onToggleColumn?.(key.slice("column:".length));
+                  } else if (key === "create-preset") {
+                    onCreateColumnPreset?.();
+                  } else if (key === "copy-options") {
+                    onCopyViewOptions?.();
+                  } else if (key === "paste-options") {
+                    onPasteViewOptions?.();
+                  } else if (key === "push-options") {
+                    onOpenPushModal?.();
+                  } else if (key === "pull-options") {
+                    onOpenPullModal?.();
+                  }
+                },
+              }}
+            >
+              <button
+                type="button"
+                aria-label="View settings"
+                className="realm-control-pill"
+                style={{ padding: "0 8px" }}
               >
-                <button
-                  type="button"
-                  aria-label="Filter"
-                  className={`realm-control-pill${showClosed || showArchived ? " realm-control-pill--active" : ""}`}
-                >
-                  <IconFilter size={14} />
-                  <span>
-                    {[
-                      showClosed ? "Closed" : null,
-                      showArchived ? "Archived" : null,
-                    ]
-                      .filter(Boolean)
-                      .join(" · ") || "Filter"}
-                  </span>
-                </button>
-              </Dropdown>
-            )}
+                <IconGear size={14} />
+              </button>
+            </Dropdown>
 
             <Button
               type="primary"

@@ -14,6 +14,7 @@ import {
   getContextBreadcrumbs,
   getEntityContextIds,
   type TaskGroupBy,
+  type TaskTreeNode,
 } from "../domain/taskTree";
 import {
   type ContextType,
@@ -22,6 +23,10 @@ import {
   type Task,
   type TaskPriority,
 } from "../domain/types";
+import {
+  buildViewScopeKey,
+  readViewOptionsClipboard,
+} from "../domain/viewSettings";
 import {
   findPerspective,
   getWorkDomain,
@@ -32,12 +37,19 @@ import {
   type ParentTaskRef,
 } from "../features/CreateEntityModal";
 import { EntityDetailView } from "../features/EntityDetailView";
+import { useOutlinerCollapseState } from "../features/workbench/useOutlinerCollapseState";
 import { useWorkbenchActions } from "../features/workbench/useWorkbenchActions";
 import { useWorkbenchCalendar } from "../features/workbench/useWorkbenchCalendar";
 import { useWorkbenchData } from "../features/workbench/useWorkbenchData";
 import { useWorkbenchMutations } from "../features/workbench/useWorkbenchMutations";
 import { useWorkbenchUrlState } from "../features/workbench/useWorkbenchUrlState";
 import { useWorkbenchViewConfigs } from "../features/workbench/useWorkbenchViewConfigs";
+import {
+  type ContextSyncCandidate,
+  PasteViewOptionsModal,
+  PullViewOptionsModal,
+  PushViewOptionsModal,
+} from "../features/workbench/ViewSettingsSyncModal";
 import { WorkbenchBreadcrumb } from "../features/workbench/WorkbenchBreadcrumb";
 import { WorkbenchBulkBar } from "../features/workbench/WorkbenchBulkBar";
 import { WorkbenchContent } from "../features/workbench/WorkbenchContent";
@@ -73,6 +85,45 @@ const GROUP_BY_OPTIONS: Array<{ label: string; value: TaskGroupBy }> = [
   { label: "Context", value: "context" },
   { label: "None", value: "none" },
 ];
+
+function collectDescendantIds(
+  nodes: readonly TaskTreeNode[],
+  targetId: string,
+): string[] {
+  const result: string[] = [];
+  function search(node: TaskTreeNode): boolean {
+    if (node.task.id === targetId) {
+      function gather(subNode: TaskTreeNode) {
+        result.push(subNode.task.id);
+        if (subNode.subRows) {
+          for (const child of subNode.subRows) {
+            gather(child);
+          }
+        }
+      }
+      if (node.subRows) {
+        for (const child of node.subRows) {
+          gather(child);
+        }
+      }
+      return true;
+    }
+    if (node.subRows) {
+      for (const child of node.subRows) {
+        if (search(child)) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+  for (const groupNode of nodes) {
+    if (search(groupNode)) {
+      break;
+    }
+  }
+  return result;
+}
 
 export interface WorkbenchPageProps {
   client: RealmDataClient;
@@ -154,6 +205,17 @@ export function WorkbenchPage({
   const [selectedTaskIds, setSelectedTaskIds] = useState<Set<string>>(
     () => new Set(),
   );
+
+  const [showContextBadge, setShowContextBadge] = useState<boolean>(true);
+  const [showDependencyBadges, setShowDependencyBadges] =
+    useState<boolean>(true);
+  const [showSubtaskBadge, setShowSubtaskBadge] = useState<boolean>(true);
+  const [columnPresetId, setColumnPresetId] = useState<string>("default");
+
+  const [pasteModalOpen, setPasteModalOpen] = useState(false);
+  const [pushModalOpen, setPushModalOpen] = useState(false);
+  const [pullModalOpen, setPullModalOpen] = useState(false);
+  const [clipboardRevision, setClipboardRevision] = useState(0);
 
   const handleToggleSelectTask = useCallback((task: Task) => {
     setSelectedTaskIds((prev) => {
@@ -295,6 +357,18 @@ export function WorkbenchPage({
     saveCurrentView,
     toggleAutosave: toggleAutosaveView,
     revertCurrentView,
+    globalColumnPresets,
+    activeColumnPreset,
+    visibleColumns,
+    toggleColumnOnActivePreset,
+    createColumnPreset,
+    selectColumnPreset,
+    copyViewOptions,
+    pasteViewOptions,
+    pushViewOptionsToTargets,
+    pullViewOptionsFromTarget,
+    currentViewOptions,
+    viewConfigs,
   } = useWorkbenchViewConfigs({
     client,
     auth,
@@ -312,11 +386,200 @@ export function WorkbenchPage({
     setSubtasksDisplayMode,
     showArchived,
     setShowArchived,
+    showClosed,
+    setShowClosed,
     dimUnavailable,
     setDimUnavailable,
     showNotes,
     setShowNotes,
+    showContextBadge,
+    setShowContextBadge,
+    showDependencyBadges,
+    setShowDependencyBadges,
+    showSubtaskBadge,
+    setShowSubtaskBadge,
+    columnPresetId,
+    setColumnPresetId,
   });
+
+  const {
+    collapsedTaskIds,
+    toggleCollapseTask,
+    expandSubtasks,
+    collapseSubtasks,
+    expandAll,
+    collapseAll,
+  } = useOutlinerCollapseState({
+    auth,
+    activeDomain,
+    activePerspectiveId,
+    selectedContextId,
+  });
+
+  const allParentTaskIds = useMemo(() => {
+    const ids: string[] = [];
+    function walk(node: TaskTreeNode) {
+      if (node.subRows && node.subRows.length > 0) {
+        ids.push(node.task.id);
+        for (const child of node.subRows) {
+          walk(child);
+        }
+      }
+    }
+    for (const grp of taskTreeGroups) {
+      for (const node of grp.nodes) {
+        walk(node);
+      }
+    }
+    return ids;
+  }, [taskTreeGroups]);
+
+  const handleToggleCollapseTask = useCallback(
+    (taskId: string, recursive = false) => {
+      if (recursive) {
+        const allGroupNodes = taskTreeGroups.flatMap((g) => g.nodes);
+        const descendantIds = collectDescendantIds(allGroupNodes, taskId);
+        toggleCollapseTask(taskId, true, descendantIds);
+      } else {
+        toggleCollapseTask(taskId, false);
+      }
+    },
+    [taskTreeGroups, toggleCollapseTask],
+  );
+
+  const handleExpandSubtasks = useCallback(
+    (taskId: string) => {
+      const allGroupNodes = taskTreeGroups.flatMap((g) => g.nodes);
+      const descendantIds = collectDescendantIds(allGroupNodes, taskId);
+      expandSubtasks(taskId, descendantIds);
+    },
+    [taskTreeGroups, expandSubtasks],
+  );
+
+  const handleCollapseSubtasks = useCallback(
+    (taskId: string) => {
+      const allGroupNodes = taskTreeGroups.flatMap((g) => g.nodes);
+      const descendantIds = collectDescendantIds(allGroupNodes, taskId);
+      collapseSubtasks(taskId, descendantIds);
+    },
+    [taskTreeGroups, collapseSubtasks],
+  );
+
+  const ancestorCandidates = useMemo<ContextSyncCandidate[]>(() => {
+    if (!selectedContextId) return [];
+    return selectedContextBreadcrumbs
+      .filter((c) => c.id !== selectedContextId)
+      .map((c) => ({
+        id: c.id,
+        name: c.name,
+        type: c.contextType ?? "context",
+        scopeKey: buildViewScopeKey(
+          activeDomain,
+          activePerspectiveId,
+          c.id,
+          viewMode,
+        ),
+      }))
+      .reverse();
+  }, [
+    selectedContextId,
+    selectedContextBreadcrumbs,
+    activeDomain,
+    activePerspectiveId,
+    viewMode,
+  ]);
+
+  const childCandidates = useMemo<ContextSyncCandidate[]>(() => {
+    const allContexts = Array.from(contextById.values());
+    if (!selectedContextId) {
+      return allContexts
+        .filter((ctx) => !ctx.parentContextId && !ctx.deletedAt)
+        .map((ctx) => ({
+          id: ctx.id,
+          name: ctx.name,
+          type: ctx.contextType ?? "context",
+          scopeKey: buildViewScopeKey(
+            activeDomain,
+            activePerspectiveId,
+            ctx.id,
+            viewMode,
+          ),
+        }));
+    }
+    const descendantIds = getDescendantContextIds(
+      selectedContextId,
+      allContexts,
+      relationships,
+    );
+    const candidates: ContextSyncCandidate[] = [];
+    for (const cid of descendantIds) {
+      const ctx = contextById.get(cid);
+      if (ctx && ctx.id !== selectedContextId && !ctx.deletedAt) {
+        candidates.push({
+          id: ctx.id,
+          name: ctx.name,
+          type: ctx.contextType ?? "context",
+          scopeKey: buildViewScopeKey(
+            activeDomain,
+            activePerspectiveId,
+            ctx.id,
+            viewMode,
+          ),
+        });
+      }
+    }
+    return candidates;
+  }, [
+    selectedContextId,
+    contextById,
+    relationships,
+    activeDomain,
+    activePerspectiveId,
+    viewMode,
+  ]);
+
+  const handleCreateColumnPreset = useCallback(() => {
+    let presetName = "";
+    modal.confirm({
+      title: "Create Column Preset",
+      content: (
+        <div style={{ marginTop: 12 }}>
+          <input
+            type="text"
+            placeholder="e.g. Minimal, Planning, Review"
+            className="ant-input"
+            onChange={(e) => {
+              presetName = e.target.value;
+            }}
+          />
+        </div>
+      ),
+      onOk: async () => {
+        const trimmed = presetName.trim();
+        if (!trimmed) {
+          message.warning("Preset name cannot be empty");
+          return;
+        }
+        try {
+          await createColumnPreset(trimmed, visibleColumns);
+          message.success(`Preset "${trimmed}" created`);
+        } catch {
+          message.error("Failed to create column preset");
+        }
+      },
+    });
+  }, [modal, createColumnPreset, visibleColumns, message]);
+
+  const handleCopyViewOptions = useCallback(() => {
+    copyViewOptions();
+    setClipboardRevision((r) => r + 1);
+    message.success("View options copied to clipboard");
+  }, [copyViewOptions, message]);
+
+  const hasClipboardViewOptions = useMemo(() => {
+    void clipboardRevision;
+    return Boolean(readViewOptionsClipboard());
+  }, [clipboardRevision]);
 
   const viewOptions =
     activeKind === "task"
@@ -776,11 +1039,38 @@ export function WorkbenchPage({
                 onToggleDimUnavailable={toggleDimUnavailable}
                 showNotes={showNotes}
                 onToggleShowNotes={toggleShowNotes}
+                showContextBadge={showContextBadge}
+                onToggleShowContextBadge={() =>
+                  setShowContextBadge((prev) => !prev)
+                }
+                showDependencyBadges={showDependencyBadges}
+                onToggleShowDependencyBadges={() =>
+                  setShowDependencyBadges((prev) => !prev)
+                }
+                showSubtaskBadge={showSubtaskBadge}
+                onToggleShowSubtaskBadge={() =>
+                  setShowSubtaskBadge((prev) => !prev)
+                }
                 isViewDirty={isViewDirty}
                 autosaveView={autosaveView}
                 onSaveView={saveCurrentView}
                 onToggleAutosaveView={toggleAutosaveView}
                 onRevertView={revertCurrentView}
+                onExpandAll={expandAll}
+                onCollapseAll={() => collapseAll(allParentTaskIds)}
+                globalColumnPresets={globalColumnPresets}
+                activeColumnPresetId={columnPresetId}
+                onSelectColumnPreset={selectColumnPreset}
+                visibleColumns={visibleColumns}
+                onToggleColumn={toggleColumnOnActivePreset}
+                onCreateColumnPreset={handleCreateColumnPreset}
+                onCopyViewOptions={handleCopyViewOptions}
+                onPasteViewOptions={() => setPasteModalOpen(true)}
+                hasClipboardViewOptions={hasClipboardViewOptions}
+                onOpenPushModal={() => setPushModalOpen(true)}
+                canPushToChildren={childCandidates.length > 0}
+                onOpenPullModal={() => setPullModalOpen(true)}
+                canPullFromParent={ancestorCandidates.length > 0}
                 newLabel={
                   activeKind === "task"
                     ? "Add Task"
@@ -837,6 +1127,15 @@ export function WorkbenchPage({
                 subtasksDisplayMode={subtasksDisplayMode}
                 dimUnavailable={dimUnavailable}
                 showNotes={showNotes}
+                showDescriptions={showNotes}
+                showContextBadge={showContextBadge}
+                showDependencyBadges={showDependencyBadges}
+                showSubtaskBadge={showSubtaskBadge}
+                visibleColumns={visibleColumns}
+                collapsedTaskIds={collapsedTaskIds}
+                onToggleCollapseTask={handleToggleCollapseTask}
+                onExpandSubtasks={handleExpandSubtasks}
+                onCollapseSubtasks={handleCollapseSubtasks}
                 focusedTaskId={focusedTaskId}
                 showClosed={showClosed}
                 boardRevision={boardRevision}
@@ -1070,6 +1369,42 @@ export function WorkbenchPage({
         quickActions={commandQuickActions}
         onSelectContext={(contextId) => selectContext(contextId)}
         onSelectTask={(taskId) => setSelectedEntityId(taskId)}
+      />
+
+      <PasteViewOptionsModal
+        open={pasteModalOpen}
+        onClose={() => setPasteModalOpen(false)}
+        currentOptions={currentViewOptions}
+        onApply={(opts) => {
+          pasteViewOptions(opts);
+          message.success("View options pasted");
+        }}
+      />
+
+      <PushViewOptionsModal
+        open={pushModalOpen}
+        onClose={() => setPushModalOpen(false)}
+        currentOptions={currentViewOptions}
+        childCandidates={childCandidates}
+        viewConfigs={viewConfigs}
+        onPush={async (targetScopeKeys, syncColumnPreset) => {
+          await pushViewOptionsToTargets(targetScopeKeys, syncColumnPreset);
+          message.success(
+            `Pushed view options to ${targetScopeKeys.length} child context(s)`,
+          );
+        }}
+      />
+
+      <PullViewOptionsModal
+        open={pullModalOpen}
+        onClose={() => setPullModalOpen(false)}
+        currentOptions={currentViewOptions}
+        ancestorCandidates={ancestorCandidates}
+        viewConfigs={viewConfigs}
+        onPull={async (sourceScopeKey, syncColumnPreset) => {
+          await pullViewOptionsFromTarget(sourceScopeKey, syncColumnPreset);
+          message.success("Pulled view options from parent context");
+        }}
       />
     </div>
   );
