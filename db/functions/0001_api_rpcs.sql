@@ -860,6 +860,15 @@ BEGIN
         USING ERRCODE = '42501';
     END IF;
 
+  ELSIF v_kind = 'document' THEN
+    IF p_to_status NOT IN ('draft', 'active', 'archived') THEN
+      RAISE EXCEPTION 'Invalid document status: %', p_to_status USING ERRCODE = '22023';
+    END IF;
+    IF NOT (pg_has_role(v_role, 'studio_director', 'MEMBER') OR v_created_by = v_sub) THEN
+      RAISE EXCEPTION 'Permission denied: artist can only transition own document'
+        USING ERRCODE = '42501';
+    END IF;
+
   ELSIF v_kind = 'participant' THEN
     IF p_to_status NOT IN ('active', 'inactive', 'archived') THEN
       RAISE EXCEPTION 'Invalid participant status: %', p_to_status USING ERRCODE = '22023';

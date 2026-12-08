@@ -67,6 +67,10 @@ enums:
         description: Target publication or review distribution channel.
         close_mappings:
           - omc:DistributionTarget
+      document:
+        description: Production document, brief, meeting note, or technical specification.
+        close_mappings:
+          - schema:DigitalDocument
 
   AssetType:
     description: 3D animation and virtual production digital asset subtypes.
@@ -259,6 +263,10 @@ enums:
         description: Source entity belongs within target production context.
       DELIVERED_TO:
         description: Source distribution package is delivered to target channel.
+      DOCUMENTS:
+        description: Source document formally documents target entity (task, asset, context, or document).
+      REFERENCES:
+        description: Source document mentions target entity inline within its body text.
 
   ProvActivityType:
     description: W3C PROV-O audit activity categories recorded by database RPCs.
@@ -351,6 +359,28 @@ enums:
         description: Temporarily inactive participant.
       archived:
         description: Archived historical participant record.
+
+  DocumentType:
+    description: Document content archetype.
+    permissible_values:
+      page:
+        description: Freeform nested workspace documentation page.
+      brief:
+        description: Project, sequence, or shot creative brief.
+      meeting_note:
+        description: Dailies, review, or production meeting minutes.
+      spec:
+        description: Technical pipeline specification or standard operating procedure.
+
+  DocumentStatus:
+    description: Lifecycle state of a production document.
+    permissible_values:
+      draft:
+        description: Working document under active authoring.
+      active:
+        description: Published and authoritative document.
+      archived:
+        description: Deprecated or historical document.
 
 slots:
   id:
@@ -632,6 +662,31 @@ slots:
     range: JsonObject
     required: true
 
+  doc_type:
+    description: Production document content subtype.
+    range: DocumentType
+    required: true
+  parent_doc_id:
+    description: Optional parent document for hierarchical nested document trees.
+    range: Document
+    required: false
+  sort_order:
+    description: Sibling sort order key for drag-and-drop manual ordering.
+    range: float
+    required: false
+  icon:
+    description: Optional emoji character or Phosphor icon name for document tree display.
+    range: string
+    required: false
+  content_json:
+    description: Structured BlockNote JSON blocks array representing document content.
+    range: JsonObject
+    required: true
+  content_md:
+    description: Synchronized markdown representation of document content for full-text search and export.
+    range: string
+    required: true
+
 classes:
   Entity:
     description: Base class for all core OMC production entities stored via class-table inheritance.
@@ -771,6 +826,27 @@ classes:
         equals_string: distribution_channel
       status:
         range: DistributionStatus
+
+  Document:
+    description: Production document, brief, meeting note, or technical specification.
+    is_a: Entity
+    class_uri: schema:DigitalDocument
+    exact_mappings:
+      - schema:DigitalDocument
+    slots:
+      - doc_type
+      - parent_doc_id
+      - context_id
+      - sort_order
+      - icon
+      - content_json
+      - content_md
+    slot_usage:
+      entity_kind:
+        range: string
+        equals_string: document
+      status:
+        range: DocumentStatus
 
   Relationship:
     description: Directed typed edge connecting two entities in the studio ontology graph.
