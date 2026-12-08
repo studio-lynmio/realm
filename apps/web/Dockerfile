@@ -27,6 +27,11 @@ RUN printf 'server {\n\
     return 200 "ok\\n";\n\
   }\n\
 \n\
+  location = /runtime-config.json {\n\
+    add_header Cache-Control "no-store";\n\
+    try_files $uri =404;\n\
+  }\n\
+\n\
   location / {\n\
     try_files $uri $uri/ /index.html;\n\
   }\n\

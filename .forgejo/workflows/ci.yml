@@ -151,11 +151,21 @@ jobs:
             --push \
             .
 
+          docker buildx build \
+            --platform linux/amd64,linux/arm64 \
+            --file db/Dockerfile.cnpg \
+            --cache-from "type=registry,ref=${REGISTRY_HOST}/${IMAGE_NAMESPACE}/realm-postgres:buildcache" \
+            --cache-to "type=registry,ref=${REGISTRY_HOST}/${IMAGE_NAMESPACE}/realm-postgres:buildcache,mode=max" \
+            --tag "${REGISTRY_HOST}/${IMAGE_NAMESPACE}/realm-postgres:17-${SHORT_SHA}" \
+            --tag "${REGISTRY_HOST}/${IMAGE_NAMESPACE}/realm-postgres:17" \
+            --push \
+            .
+
       - name: Update image tags in studio-lynmio/k8s-gitops
         if: ${{ secrets.K8S_GITOPS_TOKEN != '' }}
         env:
           K8S_GITOPS_TOKEN: ${{ secrets.K8S_GITOPS_TOKEN }}
-          GITOPS_REPO_URL: ${{ vars.K8S_GITOPS_REPO_URL || 'https://git.lynmio.com/studio-lynmio/k8s-gitops.git' }}
+          GITOPS_REPO_URL: ${{ vars.K8S_GITOPS_REPO_URL || 'https://github.com/studio-lynmio/k8s-gitops.git' }}
           SHORT_SHA: ${{ steps.meta.outputs.short_sha }}
         run: |
           git config --global user.name "realm-ci-bot"

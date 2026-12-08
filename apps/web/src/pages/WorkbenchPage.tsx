@@ -73,12 +73,16 @@ export interface WorkbenchPageProps {
   client: RealmDataClient;
   auth: AuthSessionContext;
   onChangeRole?: ((role: RoleTier) => void) | undefined;
+  userLabel?: string | undefined;
+  onSignOut?: (() => void) | undefined;
 }
 
 export function WorkbenchPage({
   client,
   auth,
   onChangeRole,
+  userLabel,
+  onSignOut,
 }: WorkbenchPageProps) {
   const {
     activeDomain,
@@ -600,6 +604,8 @@ export function WorkbenchPage({
         domains={WORK_DOMAINS}
         activeDomain={activeDomain}
         activePerspectiveId={effectivePerspectiveId}
+        userLabel={userLabel}
+        onSignOut={onSignOut}
         onSelectDomain={(domainId) => {
           setErrorMsg(null);
           selectDomain(domainId);

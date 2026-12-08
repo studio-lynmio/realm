@@ -1,12 +1,17 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { App as AntdApp, ConfigProvider } from "antd";
-import { useMemo, useState } from "react";
+import { App as AntdApp, Button, ConfigProvider } from "antd";
+import { useEffect, useMemo, useState } from "react";
 import {
   type AuthSessionContext,
   GraphqlRealmClient,
   type RealmDataClient,
 } from "./domain/client";
 import type { RoleTier } from "./domain/types";
+import { useOidcAuth } from "./features/auth/oidcAuth";
+import {
+  loadRuntimeConfig,
+  type RealmRuntimeConfig,
+} from "./features/auth/runtimeConfig";
 import { WorkbenchPage } from "./pages/WorkbenchPage";
 import { REALM_ANTD_THEME } from "./ui/theme";
 
@@ -42,6 +47,151 @@ export interface AppProps {
   auth?: AuthSessionContext;
 }
 
+const CENTERED_SHELL_STYLE = {
+  minHeight: "100vh",
+  backgroundColor: "var(--bg-canvas, #0c0c0c)",
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+  padding: 24,
+} as const;
+
+const AUTH_CARD_STYLE = {
+  width: "100%",
+  maxWidth: 380,
+  padding: "28px 24px",
+  borderRadius: 8,
+  backgroundColor: "#141414",
+  border: "1px solid rgba(255, 255, 255, 0.1)",
+  display: "flex",
+  flexDirection: "column",
+  alignItems: "center",
+  gap: 14,
+  textAlign: "center",
+} as const;
+
+function RuntimeApp() {
+  const [devRole, setDevRole] = useState<RoleTier>("studio_director");
+  const [runtimeConfig, setRuntimeConfig] = useState<RealmRuntimeConfig | null>(
+    null,
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+    void loadRuntimeConfig().then((cfg) => {
+      if (!cancelled) {
+        setRuntimeConfig(cfg);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const oidc = useOidcAuth(runtimeConfig ?? { authMode: "dev" });
+
+  const graphqlClient = useMemo(
+    () => new GraphqlRealmClient(runtimeConfig?.apiBaseUrl ?? ""),
+    [runtimeConfig?.apiBaseUrl],
+  );
+
+  if (!runtimeConfig) {
+    return (
+      <div style={CENTERED_SHELL_STYLE}>
+        <span style={{ color: "var(--text-4)", fontSize: "var(--fs-pill)" }}>
+          Loading Realm…
+        </span>
+      </div>
+    );
+  }
+
+  if (runtimeConfig.authMode === "dev") {
+    return (
+      <WorkbenchPage
+        client={graphqlClient}
+        auth={DEV_AUTH_PRESETS[devRole]}
+        onChangeRole={setDevRole}
+      />
+    );
+  }
+
+  if (oidc.status === "loading" || oidc.status === "idle") {
+    return (
+      <div style={CENTERED_SHELL_STYLE}>
+        <span style={{ color: "var(--text-4)", fontSize: "var(--fs-pill)" }}>
+          Signing in…
+        </span>
+      </div>
+    );
+  }
+
+  if (oidc.status === "error") {
+    return (
+      <div style={CENTERED_SHELL_STYLE}>
+        <div style={AUTH_CARD_STYLE}>
+          <div
+            style={{
+              fontSize: "var(--fs-section)",
+              fontWeight: 600,
+              color: "var(--text-1)",
+            }}
+          >
+            Realm · Studio Lynmio
+          </div>
+          <div
+            style={{
+              fontSize: "var(--fs-pill)",
+              color: "#f87171",
+              lineHeight: "20px",
+            }}
+          >
+            {oidc.errorMessage ?? "Authentication configuration error."}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (oidc.status === "unauthenticated" || !oidc.authSession) {
+    return (
+      <div style={CENTERED_SHELL_STYLE}>
+        <div style={AUTH_CARD_STYLE}>
+          <div
+            style={{
+              fontSize: "var(--fs-section)",
+              fontWeight: 600,
+              color: "var(--text-1)",
+            }}
+          >
+            Realm · Studio Lynmio
+          </div>
+          <div
+            style={{
+              fontSize: "var(--fs-pill)",
+              color: "var(--text-3)",
+              lineHeight: "20px",
+            }}
+          >
+            Sign in with your studio account to continue.
+          </div>
+          <Button type="primary" onClick={oidc.signIn} block>
+            Sign in with Authentik
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <WorkbenchPage
+      client={graphqlClient}
+      auth={oidc.authSession}
+      userLabel={oidc.userLabel}
+      onSignOut={oidc.signOut}
+    />
+  );
+}
+
 export function App({ client, auth }: AppProps) {
   const [devRole, setDevRole] = useState<RoleTier>("studio_director");
 
@@ -56,9 +206,8 @@ export function App({ client, auth }: AppProps) {
     [],
   );
 
-  const activeAuth = auth ?? DEV_AUTH_PRESETS[devRole];
-
-  const activeClient = useMemo<RealmDataClient>(
+  const hasInjectedHarness = Boolean(client || auth);
+  const injectedClient = useMemo<RealmDataClient>(
     () => client ?? new GraphqlRealmClient(),
     [client],
   );
@@ -67,11 +216,15 @@ export function App({ client, auth }: AppProps) {
     <QueryClientProvider client={queryClient}>
       <ConfigProvider theme={REALM_ANTD_THEME}>
         <AntdApp>
-          <WorkbenchPage
-            client={activeClient}
-            auth={activeAuth}
-            {...(auth ? {} : { onChangeRole: setDevRole })}
-          />
+          {hasInjectedHarness ? (
+            <WorkbenchPage
+              client={injectedClient}
+              auth={auth ?? DEV_AUTH_PRESETS[devRole]}
+              {...(auth ? {} : { onChangeRole: setDevRole })}
+            />
+          ) : (
+            <RuntimeApp />
+          )}
         </AntdApp>
       </ConfigProvider>
     </QueryClientProvider>

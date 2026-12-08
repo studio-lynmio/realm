@@ -83,6 +83,8 @@ export interface AppSidebarProps {
   role: string;
   roleOptions: readonly SidebarRoleOption[];
   onChangeRole?: ((role: string) => void) | undefined;
+  userLabel?: string | undefined;
+  onSignOut?: (() => void) | undefined;
 }
 
 export function AppSidebar({
@@ -95,6 +97,8 @@ export function AppSidebar({
   role,
   roleOptions,
   onChangeRole,
+  userLabel,
+  onSignOut,
 }: AppSidebarProps) {
   const [collapsed, setCollapsed] = useState<boolean>(() =>
     readStoredSidebarCollapsed(),
@@ -124,6 +128,11 @@ export function AppSidebar({
     shortLabel: role,
     initial: role.slice(0, 1).toUpperCase() || "?",
   };
+  const avatarInitial =
+    userLabel && userLabel.trim().length > 0
+      ? userLabel.trim().slice(0, 1).toUpperCase()
+      : roleInfo.initial;
+  const hasUserMenu = Boolean(onChangeRole || onSignOut);
 
   const roleMenuItems: MenuProps["items"] = roleOptions.map((opt) => ({
     key: opt.value,
@@ -154,11 +163,39 @@ export function AppSidebar({
     ),
   }));
 
+  const signOutMenuItems: MenuProps["items"] = [
+    {
+      key: "account-info",
+      disabled: true,
+      label: (
+        <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+          <span style={{ color: "var(--text-1)", fontWeight: 500 }}>
+            {userLabel ?? roleInfo.shortLabel}
+          </span>
+          <span style={{ color: "var(--text-4)", fontSize: "var(--fs-meta)" }}>
+            {role}
+          </span>
+        </div>
+      ),
+    },
+    { type: "divider" as const },
+    {
+      key: "sign-out",
+      label: "Sign out",
+    },
+  ];
+
   const userTrigger = (
     <button
       type="button"
-      aria-label={onChangeRole ? "Switch role" : `Current role ${role}`}
-      disabled={!onChangeRole}
+      aria-label={
+        onChangeRole
+          ? "Switch role"
+          : onSignOut
+            ? "Account menu"
+            : `Current role ${role}`
+      }
+      disabled={!hasUserMenu}
       style={{
         width: 38,
         height: 38,
@@ -169,11 +206,11 @@ export function AppSidebar({
         display: "inline-flex",
         alignItems: "center",
         justifyContent: "center",
-        cursor: onChangeRole ? "pointer" : "default",
+        cursor: hasUserMenu ? "pointer" : "default",
         transition: "background-color 0.12s ease",
       }}
       onMouseEnter={(e) => {
-        if (onChangeRole) {
+        if (hasUserMenu) {
           e.currentTarget.style.backgroundColor = "rgba(255, 255, 255, 0.06)";
         }
       }}
@@ -198,7 +235,7 @@ export function AppSidebar({
           flexShrink: 0,
         }}
       >
-        {roleInfo.initial}
+        {avatarInitial}
       </span>
     </button>
   );
@@ -321,6 +358,29 @@ export function AppSidebar({
             >
               <Tooltip
                 title={`${roleInfo.shortLabel} (${role})`}
+                placement="right"
+                {...(roleMenuOpen ? { open: false } : {})}
+              >
+                {userTrigger}
+              </Tooltip>
+            </Dropdown>
+          ) : onSignOut ? (
+            <Dropdown
+              placement="topLeft"
+              trigger={["click"]}
+              open={roleMenuOpen}
+              onOpenChange={setRoleMenuOpen}
+              menu={{
+                items: signOutMenuItems,
+                onClick: ({ key }) => {
+                  if (key === "sign-out") {
+                    onSignOut();
+                  }
+                },
+              }}
+            >
+              <Tooltip
+                title={userLabel ? `${userLabel} (${role})` : role}
                 placement="right"
                 {...(roleMenuOpen ? { open: false } : {})}
               >
