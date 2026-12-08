@@ -5,18 +5,19 @@
 - **Scope**: `ontology/`, `db/`, `apps/web/src/domain/`, `apps/web/src/ui/`, `apps/web/src/features/workbench/`, `apps/web/src/pages/`
 
 ## 1. 8 态任务生命周期（OMC TaskStatus + `completed_at`）
+
 取消 AI 初版僵化状态机与冗余手动 `blocked`，对齐真实 GTD + 小团队制作流，并明确拆清 **Done (`completed`)** 与 **Closed (`cancelled`)**：
 
-| Stage | Status Key | Label | 视觉图标 | 语义与 Availability |
-| :--- | :--- | :--- | :--- | :--- |
-| `not_started` | `inbox` | Inbox | 灰虚线环 | 新捕获、未分拣（默认新建落点） |
-| `not_started` | `planned` | Planned | 粉虚线环 | 已规划/排期；未设 `deferUntil` 且无未完成依赖时仍属 `available` |
-| `not_started` | `next` | Next | 橙虚线环 | Next Action，立即可执行 |
-| `active` | `in_progress` | In Progress | 黄扇形进度环 | 正在进行中 |
-| `active` | `paused` | Paused | 灰半圆环 | 临时挂起 / 等外部反馈（`availability = "paused"`） |
-| `active` | `in_review` | In Review | 青色大半进度环 | 待审核 / 确认 |
-| `done` | `completed` | Completed | 蓝实心勾 | 已完成，计入完成率；进入时自动记录 `omc_core.tasks.completed_at`，重开时清空 |
-| `closed` | `cancelled` | Cancelled | 灰/红取消环 | 已作废/不做了，不计入完成率，默认隐藏 |
+| Stage         | Status Key    | Label       | 视觉图标       | 语义与 Availability                                                          |
+| :------------ | :------------ | :---------- | :------------- | :--------------------------------------------------------------------------- |
+| `not_started` | `inbox`       | Inbox       | 灰虚线环       | 新捕获、未分拣（默认新建落点）                                               |
+| `not_started` | `planned`     | Planned     | 粉虚线环       | 已规划/排期；未设 `deferUntil` 且无未完成依赖时仍属 `available`              |
+| `not_started` | `next`        | Next        | 橙虚线环       | Next Action，立即可执行                                                      |
+| `active`      | `in_progress` | In Progress | 黄扇形进度环   | 正在进行中                                                                   |
+| `active`      | `paused`      | Paused      | 灰半圆环       | 临时挂起 / 等外部反馈（`availability = "paused"`）                           |
+| `active`      | `in_review`   | In Review   | 青色大半进度环 | 待审核 / 确认                                                                |
+| `done`        | `completed`   | Completed   | 蓝实心勾       | 已完成，计入完成率；进入时自动记录 `omc_core.tasks.completed_at`，重开时清空 |
+| `closed`      | `cancelled`   | Cancelled   | 灰/红取消环    | 已作废/不做了，不计入完成率，默认隐藏                                        |
 
 - **依赖阻塞**：完全由图关系 `DEPENDS_ON` 自动推导（上游 `status !== "completed"` 即标记 `blocked`），无需手动 `blocked` 状态。
 - **状态流转**：允许任意合法 Task 状态自由流转（保留 RBAC 权限校验与 PROV-O 审计日志）。
@@ -29,13 +30,13 @@
 
 ### 2.1 四大内置认知模式 + `Custom`
 
-| 模式 | 默认配置 | 顶栏左侧布局 |
-| :--- | :--- | :--- |
-| **`Engage`** | `Group: Status` · `Sort: Priority` · `Filter: Available`（依赖 `deferUntil` / `DEPENDS_ON` 自动滤掉不可用项，不人工屏蔽 `planned`） | `[ Engage ▾ ]` |
-| **`Triage`** | `Group: Status` · `Filter: Remaining` | `[ Triage ▾ ]` |
-| **`Organize`** | `Group: None`（纯大纲树） · `Filter: Remaining` · **默认开启 `monochromeBullets: true`**（左侧状态 bullet 统一灰度，避免色彩干扰结构拆解） | `[ Organize ▾ ]` |
-| **`Reflect`** | `Filter: Completed` + **默认开启 `showClosed: true`**（含 Cancelled） · `Sort: completedAt DESC`（默认最新在最上） · 紧凑展示 | `[ Reflect ▾ ]` `[ ↓ Newest / ↑ Oldest ]` |
-| **`Custom`** | 当前 Context 独立保存的 `omc_core.view_configs` | `[ Custom ▾ ]` `[ 📌 ]` `[ Group ]` `[ Filter ]` `[ ⋯ ]` `[ ⚙ ]` |
+| 模式           | 默认配置                                                                                                                                   | 顶栏左侧布局                                                     |
+| :------------- | :----------------------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------- |
+| **`Engage`**   | `Group: Status` · `Sort: Priority` · `Filter: Available`（依赖 `deferUntil` / `DEPENDS_ON` 自动滤掉不可用项，不人工屏蔽 `planned`）        | `[ Engage ▾ ]`                                                   |
+| **`Triage`**   | `Group: Status` · `Filter: Remaining`                                                                                                      | `[ Triage ▾ ]`                                                   |
+| **`Organize`** | `Group: None`（纯大纲树） · `Filter: Remaining` · **默认开启 `monochromeBullets: true`**（左侧状态 bullet 统一灰度，避免色彩干扰结构拆解） | `[ Organize ▾ ]`                                                 |
+| **`Reflect`**  | `Filter: Completed` + **默认开启 `showClosed: true`**（含 Cancelled） · `Sort: completedAt DESC`（默认最新在最上） · 紧凑展示              | `[ Reflect ▾ ]` `[ ↓ Newest / ↑ Oldest ]`                        |
+| **`Custom`**   | 当前 Context 独立保存的 `omc_core.view_configs`                                                                                            | `[ Custom ▾ ]` `[ 📌 ]` `[ Group ]` `[ Filter ]` `[ ⋯ ]` `[ ⚙ ]` |
 
 - **`📌` Pin（Drafts 同款钉子）**：
   - 存入当前 Context 的 `omc_core.view_configs`（`pinCustom: boolean`，默认 `false`）。
@@ -49,6 +50,7 @@
 ---
 
 ## 3. 大纲交互与对齐约定
+
 - **`Expand all` / `Collapse all`**：从顶栏移除，移至 **Outliner 空白画布右键菜单**（单行右键仍保持任务菜单 + 局部 `Expand/Collapse subtasks`）。
 - **主视图 Outliner vs 详情弹窗/抽屉对齐**：
   - 主视图（无 `alignGlyphToCss`）使用流内 `38px` gutter（`insetGutter = true`），表头与行 hover 从左侧 `16px` 贴边铺满；

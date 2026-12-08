@@ -12,7 +12,7 @@ function makeTask(id: string, overrides: Partial<Task> = {}): Task {
     code: `TSK-${id}`,
     name: `Task ${id}`,
     description: "",
-    status: "todo",
+    status: "inbox",
     taskType: "animation",
     priority: "medium",
     assigneeId: null,
@@ -21,6 +21,7 @@ function makeTask(id: string, overrides: Partial<Task> = {}): Task {
     deferUntil: null,
     plannedAt: null,
     dueAt: null,
+    completedAt: null,
     estimatedHours: 4,
     actualHours: null,
     frameRange: null,
@@ -56,14 +57,16 @@ describe("taskAvailability OmniFocus engine", () => {
   const now = new Date("2026-12-08T04:00:00Z");
 
   it("classifies closed, blocked, paused, deferred (own & inherited), and available tasks", () => {
-    const doneTask = makeTask("done", { status: "done" });
+    const doneTask = makeTask("done", {
+      status: "completed",
+      completedAt: "2026-12-07T00:00:00Z",
+    });
     const cancelledTask = makeTask("cancelled", { status: "cancelled" });
     const pausedTask = makeTask("paused", { status: "paused" });
-    const selfBlockedTask = makeTask("self-blocked", { status: "blocked" });
-    const depBlockedTask = makeTask("dep-blocked", { status: "todo" });
-    const depUnblockedTask = makeTask("dep-unblocked", { status: "todo" });
+    const depBlockedTask = makeTask("dep-blocked", { status: "inbox" });
+    const depUnblockedTask = makeTask("dep-unblocked", { status: "inbox" });
     const prereqTodo = makeTask("prereq-todo", { status: "in_progress" });
-    const prereqDone = makeTask("prereq-done", { status: "done" });
+    const prereqDone = makeTask("prereq-done", { status: "completed" });
 
     const deferredParent = makeTask("def-parent", {
       deferUntil: "2026-12-12T00:00:00Z",
@@ -77,7 +80,6 @@ describe("taskAvailability OmniFocus engine", () => {
       doneTask,
       cancelledTask,
       pausedTask,
-      selfBlockedTask,
       depBlockedTask,
       depUnblockedTask,
       prereqTodo,
@@ -98,9 +100,6 @@ describe("taskAvailability OmniFocus engine", () => {
       "closed",
     );
     expect(getTaskAvailability(pausedTask, allTasks, rels, now)).toBe("paused");
-    expect(getTaskAvailability(selfBlockedTask, allTasks, rels, now)).toBe(
-      "blocked",
-    );
     expect(getTaskAvailability(depBlockedTask, allTasks, rels, now)).toBe(
       "blocked",
     );
@@ -119,10 +118,10 @@ describe("taskAvailability OmniFocus engine", () => {
   });
 
   it("filters tasks by available, remaining, and all visibility modes", () => {
-    const avail = makeTask("a", { status: "todo" });
+    const avail = makeTask("a", { status: "inbox" });
     const deferred = makeTask("d", { deferUntil: "2026-12-20T00:00:00Z" });
     const paused = makeTask("p", { status: "paused" });
-    const done = makeTask("x", { status: "done" });
+    const done = makeTask("x", { status: "completed" });
 
     const tasks = [avail, deferred, paused, done];
 

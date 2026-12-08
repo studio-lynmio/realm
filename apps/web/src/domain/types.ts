@@ -218,12 +218,13 @@ export const TASK_KINDS: readonly TaskKind[] = [
 ] as const;
 
 export type TaskStatus =
-  | "todo"
+  | "inbox"
+  | "planned"
+  | "next"
   | "in_progress"
   | "paused"
-  | "blocked"
   | "in_review"
-  | "done"
+  | "completed"
   | "cancelled";
 
 export type ContextStatus =
@@ -317,6 +318,7 @@ export interface Task extends BaseEntity {
   deferUntil: string | null;
   plannedAt: string | null;
   dueAt: string | null;
+  completedAt: string | null;
   estimatedHours: number | null;
   actualHours: number | null;
   frameRange: string | null;

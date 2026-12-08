@@ -30,12 +30,13 @@ const STATUS_CATEGORY_MAP: Record<
   Record<string, StatusCategory>
 > = {
   task: {
-    todo: "not_started",
+    inbox: "not_started",
+    planned: "not_started",
+    next: "not_started",
     in_progress: "active",
     paused: "active",
-    blocked: "active",
     in_review: "active",
-    done: "done",
+    completed: "done",
     cancelled: "closed",
   },
   asset: {
@@ -89,12 +90,13 @@ export const STATUS_OPTIONS_BY_KIND: Record<EntityKind, readonly string[]> = {
     "archived",
   ],
   task: [
-    "todo",
+    "inbox",
+    "planned",
+    "next",
     "in_progress",
     "paused",
-    "blocked",
     "in_review",
-    "done",
+    "completed",
     "cancelled",
   ],
   context: ["planned", "active", "locked", "completed", "archived"],
@@ -201,14 +203,6 @@ export function canTransitionStatus(
         reason: `Task 不允许从 ${fromStatus} 转换到 ${toStatus}`,
       };
     }
-    if (fromStatus === "done" && toStatus === "in_progress") {
-      return hasRoleAtLeast(ctx.role, "studio_director")
-        ? { allowed: true }
-        : {
-            allowed: false,
-            reason: "仅 studio_director 或 studio_admin 可重开已完成任务",
-          };
-    }
     if (
       hasRoleAtLeast(ctx.role, "studio_director") ||
       isArtistOwnerOrAssignee(ctx)
@@ -294,23 +288,19 @@ function getAssetTargets(from: AssetStatus): AssetStatus[] {
   }
 }
 
+const TASK_STATUSES: readonly TaskStatus[] = [
+  "inbox",
+  "planned",
+  "next",
+  "in_progress",
+  "paused",
+  "in_review",
+  "completed",
+  "cancelled",
+];
+
 function getTaskTargets(from: TaskStatus): TaskStatus[] {
-  switch (from) {
-    case "todo":
-      return ["in_progress", "blocked", "cancelled"];
-    case "in_progress":
-      return ["paused", "in_review", "blocked", "cancelled"];
-    case "paused":
-      return ["in_progress", "todo", "blocked", "cancelled"];
-    case "blocked":
-      return ["todo", "in_progress", "cancelled"];
-    case "in_review":
-      return ["done", "in_progress", "blocked"];
-    case "done":
-      return ["in_progress"];
-    case "cancelled":
-      return [];
-  }
+  return TASK_STATUSES.filter((s) => s !== from);
 }
 
 export function getAllowedNextStatuses(ctx: TransitionContext): string[] {

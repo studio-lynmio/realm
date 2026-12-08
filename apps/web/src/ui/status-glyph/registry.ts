@@ -8,6 +8,12 @@ export interface StatusGlyphMeta {
 }
 
 export const STATUS_GLYPH_REGISTRY: Record<string, StatusGlyphMeta> = {
+  inbox: {
+    ring: "dashed",
+    op: "add",
+    inner: { kind: "none" },
+    color: "#8e8e8e",
+  },
   todo: {
     ring: "dashed",
     op: "add",
@@ -24,7 +30,13 @@ export const STATUS_GLYPH_REGISTRY: Record<string, StatusGlyphMeta> = {
     ring: "dashed",
     op: "add",
     inner: { kind: "none" },
-    color: "#8e8e8e",
+    color: "#ec4899",
+  },
+  next: {
+    ring: "dashed",
+    op: "add",
+    inner: { kind: "none" },
+    color: "#f97316",
   },
   in_progress: {
     ring: "solid",
@@ -47,7 +59,7 @@ export const STATUS_GLYPH_REGISTRY: Record<string, StatusGlyphMeta> = {
   in_review: {
     ring: "solid",
     op: "add",
-    inner: { kind: "pie", progress: 0.75 },
+    inner: { kind: "icon", name: "telescope" },
     color: "#ffef75",
   },
   locked: {

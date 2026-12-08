@@ -23,7 +23,7 @@ function makeTask(overrides: Partial<Task> = {}): Task {
     code: "TSK-1",
     name: "Animate shot 010",
     description: "",
-    status: "todo",
+    status: "inbox",
     taskType: "animation",
     priority: "medium",
     assigneeId: null,
@@ -32,6 +32,7 @@ function makeTask(overrides: Partial<Task> = {}): Task {
     deferUntil: null,
     plannedAt: null,
     dueAt: null,
+    completedAt: null,
     estimatedHours: 8,
     actualHours: null,
     frameRange: null,
@@ -69,12 +70,12 @@ function makeTransition(
 
 describe("calendarProjection domain engine", () => {
   it("projects multi-segment actual_interval events for paused/resumed tasks", () => {
-    const task = makeTask({ status: "done", estimatedHours: 16 });
+    const task = makeTask({ status: "completed", estimatedHours: 16 });
     const transitions = [
       makeTransition("p1", task.id, "in_progress", "2026-12-01T02:00:00Z"),
       makeTransition("p2", task.id, "paused", "2026-12-03T10:00:00Z"),
       makeTransition("p3", task.id, "in_progress", "2026-12-07T02:00:00Z"),
-      makeTransition("p4", task.id, "done", "2026-12-08T10:00:00Z"),
+      makeTransition("p4", task.id, "completed", "2026-12-08T10:00:00Z"),
     ];
 
     const events = projectTaskToCalendarEvents(
@@ -202,7 +203,7 @@ describe("calendarProjection domain engine", () => {
     });
     const doneTask = makeTask({
       id: "task-done",
-      status: "done",
+      status: "completed",
       plannedAt: "2026-12-04T02:00:00Z",
       updatedAt: "2026-12-04T08:00:00Z",
     });
@@ -229,7 +230,7 @@ describe("calendarProjection domain engine", () => {
     const milestone = makeTask({
       id: "task-ms",
       taskKind: "milestone",
-      status: "todo",
+      status: "inbox",
       plannedAt: "2026-12-10T02:00:00Z",
       dueAt: "2026-12-10T10:00:00Z",
       deferUntil: "2026-12-09T02:00:00Z",
@@ -260,19 +261,19 @@ describe("calendarProjection domain engine", () => {
     expect(parseProjectedEventId("invalid-id")).toBeNull();
   });
 
-  it("does not emit forecast_planned for todo->blocked tasks without plannedAt/deferUntil or working intervals", () => {
-    const blockedTask = makeTask({
-      id: "task-blocked-no-plan",
-      status: "blocked",
+  it("does not emit forecast_planned for inbox->paused tasks without plannedAt/deferUntil or working intervals", () => {
+    const pausedTask = makeTask({
+      id: "task-paused-no-plan",
+      status: "paused",
       plannedAt: null,
       deferUntil: null,
     });
     const transitions = [
-      makeTransition("b1", blockedTask.id, "blocked", "2026-12-07T02:00:00Z"),
+      makeTransition("b1", pausedTask.id, "paused", "2026-12-07T02:00:00Z"),
     ];
 
     const events = projectTaskToCalendarEvents(
-      blockedTask,
+      pausedTask,
       transitions,
       CONFIG_SH,
       new Date("2026-12-08T02:00:00Z"),

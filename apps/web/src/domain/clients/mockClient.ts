@@ -177,7 +177,7 @@ export class MockRealmClient implements RealmDataClient {
       code: input.code,
       name: input.name,
       description: "",
-      status: "todo",
+      status: "inbox",
       taskType: input.taskType,
       priority: input.priority ?? "none",
       assigneeId: input.assigneeId ?? null,
@@ -186,6 +186,7 @@ export class MockRealmClient implements RealmDataClient {
       deferUntil: input.deferUntil ?? null,
       plannedAt: input.plannedAt ?? null,
       dueAt: input.dueAt ?? null,
+      completedAt: null,
       estimatedHours: input.estimatedHours ?? null,
       actualHours: null,
       frameRange: input.frameRange ?? null,
@@ -726,6 +727,16 @@ export class MockRealmClient implements RealmDataClient {
       ...existing,
       status: toStatus,
       updatedAt: now,
+      ...(existing.entityKind === "task"
+        ? {
+            completedAt:
+              toStatus === "completed"
+                ? now
+                : fromStatus === "completed"
+                  ? null
+                  : ((existing as Task).completedAt ?? null),
+          }
+        : {}),
     } as RealmEntity;
     this.entities.set(next.id, next);
     this.recordProv("status_transition", next.id, auth, {

@@ -15,7 +15,7 @@ export function getTaskAvailability(
   relationships: readonly Relationship[],
   now: Date = new Date(),
 ): TaskAvailability {
-  if (task.status === "done" || task.status === "cancelled") {
+  if (task.status === "completed" || task.status === "cancelled") {
     return "closed";
   }
 
@@ -24,13 +24,10 @@ export function getTaskAvailability(
     taskById.set(t.id, t);
   }
 
-  if (task.status === "blocked") {
-    return "blocked";
-  }
   for (const rel of relationships) {
     if (rel.sourceId === task.id && rel.relationshipType === "DEPENDS_ON") {
       const target = taskById.get(rel.targetId);
-      if (target && target.status !== "done") {
+      if (target && target.status !== "completed") {
         return "blocked";
       }
     }
@@ -100,15 +97,15 @@ export function getTaskDependencySummary(
     }
     if (rel.sourceId === task.id) {
       const upstream = taskById.get(rel.targetId);
-      if (upstream && upstream.status !== "done") {
+      if (upstream && upstream.status !== "completed") {
         waitingOn.push(upstream.name);
       }
     }
-    if (task.status !== "done" && rel.targetId === task.id) {
+    if (task.status !== "completed" && rel.targetId === task.id) {
       const downstream = taskById.get(rel.sourceId);
       if (
         downstream &&
-        downstream.status !== "done" &&
+        downstream.status !== "completed" &&
         downstream.status !== "cancelled"
       ) {
         blocking.push(downstream.name);

@@ -268,7 +268,7 @@ export function EntityRelationsSection({
           }}
           onClick={() => other && onSelectEntityId?.(other.id)}
         >
-          <StatusGlyph status={other?.status ?? "todo"} size={14} />
+          <StatusGlyph status={other?.status ?? "inbox"} size={14} />
           <span
             style={{
               overflow: "hidden",

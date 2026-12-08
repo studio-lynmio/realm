@@ -14,7 +14,7 @@ import type { Context, Relationship, Task } from "../src/domain/types";
 function makeTask(
   id: string,
   code: string,
-  status: Task["status"] = "todo",
+  status: Task["status"] = "inbox",
   sortOrder = 1000,
   priority: Task["priority"] = "medium",
 ): Task {
@@ -33,6 +33,7 @@ function makeTask(
     deferUntil: null,
     plannedAt: null,
     dueAt: null,
+    completedAt: null,
     estimatedHours: null,
     actualHours: null,
     frameRange: null,
@@ -65,9 +66,9 @@ function makePartOf(
 
 describe("taskTree pure helpers", () => {
   const root = makeTask("t1", "TSK-ROOT", "in_progress", 1000, "urgent");
-  const child1 = makeTask("t2", "TSK-C1", "done", 2000, "low");
+  const child1 = makeTask("t2", "TSK-C1", "completed", 2000, "low");
   const child2 = makeTask("t3", "TSK-C2", "in_progress", 500, "high");
-  const grandChild = makeTask("t4", "TSK-GC1", "done", 1000, "medium");
+  const grandChild = makeTask("t4", "TSK-GC1", "completed", 1000, "medium");
   const tasks = [root, child1, child2, grandChild];
 
   const rels: Relationship[] = [
@@ -121,11 +122,11 @@ describe("taskTree pure helpers", () => {
   });
 
   it("groups task tree nodes by status, priority, or none and guards against cycles", () => {
-    const extraRoot = makeTask("t5", "TSK-TODO", "todo", 2000, "low");
+    const extraRoot = makeTask("t5", "TSK-TODO", "inbox", 2000, "low");
     const forest = buildTaskTree([...tasks, extraRoot], rels);
 
     const byStatus = groupTaskTreeNodes(forest, "status");
-    expect(byStatus.map((g) => g.key)).toEqual(["todo", "in_progress"]);
+    expect(byStatus.map((g) => g.key)).toEqual(["inbox", "in_progress"]);
     expect(byStatus[0]?.nodes[0]?.task.id).toBe("t5");
     expect(byStatus[1]?.nodes[0]?.task.id).toBe("t1");
 

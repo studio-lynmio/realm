@@ -19,6 +19,7 @@ export interface StatusGlyphProps {
   inner?: StatusInner;
   color?: string;
   size?: number;
+  monochrome?: boolean;
   className?: string;
   style?: CSSProperties;
 }
@@ -77,6 +78,7 @@ export function StatusGlyph({
   inner: innerProp,
   color: colorProp,
   size = 16,
+  monochrome,
   className,
   style,
 }: StatusGlyphProps) {
@@ -85,7 +87,10 @@ export function StatusGlyph({
   const ring = ringProp ?? meta?.ring ?? "solid";
   const op = opProp ?? meta?.op ?? "add";
   const inner = innerProp ?? meta?.inner ?? { kind: "none" };
-  const color = colorProp ?? meta?.color ?? "currentColor";
+  const rawColor = colorProp ?? meta?.color ?? "currentColor";
+  const color = monochrome
+    ? "var(--text-4, rgba(255, 255, 255, 0.42))"
+    : rawColor;
 
   const hasInner = inner.kind !== "none";
 

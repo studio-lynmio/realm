@@ -285,7 +285,7 @@ BEGIN
     entity_kind, code, name, description, status, custom_attrs, created_by
   )
   VALUES (
-    'task', p_code, p_name, '', 'todo', v_attrs, v_actor_sub
+    'task', p_code, p_name, '', 'inbox', v_attrs, v_actor_sub
   )
   RETURNING id INTO v_id;
 
@@ -820,24 +820,11 @@ BEGIN
     END IF;
 
   ELSIF v_kind = 'task' THEN
-    v_valid_transition := (
-      (v_from_status = 'todo' AND p_to_status IN ('in_progress', 'blocked', 'cancelled')) OR
-      (v_from_status = 'in_progress' AND p_to_status IN ('paused', 'in_review', 'blocked', 'cancelled')) OR
-      (v_from_status = 'paused' AND p_to_status IN ('in_progress', 'todo', 'blocked', 'cancelled')) OR
-      (v_from_status = 'blocked' AND p_to_status IN ('todo', 'in_progress', 'cancelled')) OR
-      (v_from_status = 'in_review' AND p_to_status IN ('done', 'in_progress', 'blocked')) OR
-      (v_from_status = 'done' AND p_to_status = 'in_progress')
-    );
-    IF NOT v_valid_transition THEN
-      RAISE EXCEPTION 'Invalid task status transition: % -> %', v_from_status, p_to_status
+    IF p_to_status NOT IN ('inbox', 'planned', 'next', 'in_progress', 'paused', 'in_review', 'completed', 'cancelled') THEN
+      RAISE EXCEPTION 'Invalid task status: %', p_to_status
         USING ERRCODE = '22023';
     END IF;
-    IF v_from_status = 'done' AND p_to_status = 'in_progress' THEN
-      IF NOT pg_has_role(v_role, 'studio_director', 'MEMBER') THEN
-        RAISE EXCEPTION 'Permission denied: studio_director or higher required to reopen done task'
-          USING ERRCODE = '42501';
-      END IF;
-    ELSIF NOT (pg_has_role(v_role, 'studio_director', 'MEMBER') OR v_is_owner_or_assignee) THEN
+    IF NOT (pg_has_role(v_role, 'studio_director', 'MEMBER') OR v_is_owner_or_assignee) THEN
       RAISE EXCEPTION 'Permission denied: artist can only transition own/assigned task'
         USING ERRCODE = '42501';
     END IF;
@@ -882,6 +869,18 @@ BEGIN
   UPDATE omc_core.entities
   SET status = p_to_status
   WHERE id = p_entity_id;
+
+  IF v_kind = 'task' THEN
+    IF p_to_status = 'completed' THEN
+      UPDATE omc_core.tasks
+      SET completed_at = now()
+      WHERE entity_id = p_entity_id;
+    ELSIF v_from_status = 'completed' AND p_to_status <> 'completed' THEN
+      UPDATE omc_core.tasks
+      SET completed_at = NULL
+      WHERE entity_id = p_entity_id;
+    END IF;
+  END IF;
 
   INSERT INTO omc_core.prov_activities (
     activity_type, entity_id, actor_id, actor_sub, used_entity_ids, payload

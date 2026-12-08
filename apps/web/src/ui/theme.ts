@@ -98,9 +98,11 @@ export const REALM_ANTD_THEME: ThemeConfig = {
 };
 
 export const STATUS_COLOR_MAP: Record<string, string> = {
+  inbox: "default",
   draft: "default",
   todo: "default",
   planned: "default",
+  next: "processing",
   in_progress: "processing",
   active: "processing",
   submitted: "processing",
@@ -120,9 +122,11 @@ export const STATUS_COLOR_MAP: Record<string, string> = {
 };
 
 export const STATUS_LABELS: Record<string, string> = {
+  inbox: "Inbox",
   draft: "Draft",
   todo: "Todo",
   planned: "Planned",
+  next: "Next",
   in_progress: "In Progress",
   active: "Active",
   submitted: "Submitted",

@@ -654,13 +654,14 @@ export function useWorkbenchData(params: {
       statuses: Set<string>,
     ): ContextDisciplineSlotStatus => {
       if (total > 0 && done === total && statuses.size === 0) {
-        return "done";
+        return "completed";
       }
-      if (statuses.has("blocked")) return "blocked";
-      if (statuses.has("paused")) return "paused";
       if (statuses.has("in_review")) return "in_review";
       if (statuses.has("in_progress")) return "in_progress";
-      return "todo";
+      if (statuses.has("paused")) return "paused";
+      if (statuses.has("next")) return "next";
+      if (statuses.has("planned")) return "planned";
+      return "inbox";
     };
 
     for (const [cid, entry] of rawCounts.entries()) {

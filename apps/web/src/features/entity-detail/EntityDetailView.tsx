@@ -307,15 +307,15 @@ export function EntityDetailView({
       }
       if (rel.sourceId === entity.id) {
         const target = taskById.get(rel.targetId);
-        if (target && target.status !== "done") {
+        if (target && target.status !== "completed") {
           waitingOn.push(target);
         }
       }
-      if (entity.status !== "done" && rel.targetId === entity.id) {
+      if (entity.status !== "completed" && rel.targetId === entity.id) {
         const source = taskById.get(rel.sourceId);
         if (
           source &&
-          source.status !== "done" &&
+          source.status !== "completed" &&
           source.status !== "cancelled"
         ) {
           blocking.push(source);

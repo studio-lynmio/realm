@@ -125,7 +125,8 @@ function buildNodeRecursive(
     childNodes.push(childNode);
     totalDescendants += 1 + childNode.totalDescendants;
     doneDescendants +=
-      (childNode.task.status === "done" ? 1 : 0) + childNode.doneDescendants;
+      (childNode.task.status === "completed" ? 1 : 0) +
+      childNode.doneDescendants;
   }
 
   const node: TaskTreeNode = {

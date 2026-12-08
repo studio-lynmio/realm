@@ -504,7 +504,7 @@ export function projectTaskToCalendarEvents(
   };
 
   const nowMs = now.getTime();
-  const isClosed = task.status === "done" || task.status === "cancelled";
+  const isClosed = task.status === "completed" || task.status === "cancelled";
   const workingSet = new Set(config.workingStates);
   const sortedTransitions = taskTransitions
     .filter(
@@ -603,7 +603,7 @@ export function projectTaskToCalendarEvents(
     if (nowMs > s.getTime()) {
       pushEvent("active_ongoing", s, now, false, true);
     }
-  } else if (task.status === "done") {
+  } else if (task.status === "completed") {
     // Path B (inferred): completed task without transitions
     const s = new Date(task.plannedAt ?? task.createdAt);
     const e = new Date(task.updatedAt);

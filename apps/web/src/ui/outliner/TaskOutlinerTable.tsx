@@ -679,7 +679,7 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
                         {addingGroupKey === group.key ? (
                           <InlineTaskComposer
                             defaultStatus={
-                              groupByMode === "status" ? group.key : "todo"
+                              groupByMode === "status" ? group.key : "inbox"
                             }
                             defaultPriority={
                               groupByMode === "priority" ? group.key : "none"

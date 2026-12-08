@@ -309,15 +309,19 @@ enums:
   TaskStatus:
     description: Lifecycle states for production tasks.
     permissible_values:
-      todo:
-        description: Scheduled and awaiting start.
+      inbox:
+        description: Captured item awaiting initial triage and planning.
+      planned:
+        description: Scheduled and planned for execution in a future horizon.
+      next:
+        description: High-leverage actionable next action ready to pull.
       in_progress:
         description: Actively being executed.
-      blocked:
-        description: Blocked on an upstream dependency or review issue.
+      paused:
+        description: Temporarily paused by the artist or supervisor.
       in_review:
-        description: Work completed and awaiting review sign-off.
-      done:
+        description: Work completed and awaiting director or TD review sign-off.
+      completed:
         description: Approved and completed.
       cancelled:
         description: Cancelled and no longer scheduled.
@@ -541,6 +545,10 @@ slots:
     required: false
   due_at:
     description: Target due timestamp for Gantt and Calendar scheduling.
+    range: datetime
+    required: false
+  completed_at:
+    description: Completion timestamp automatically recorded when transitioning to completed.
     range: datetime
     required: false
   estimated_hours:
@@ -797,6 +805,7 @@ classes:
       - context_id
       - start_at
       - due_at
+      - completed_at
       - estimated_hours
       - actual_hours
       - frame_range

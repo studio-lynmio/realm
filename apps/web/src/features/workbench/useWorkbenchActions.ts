@@ -114,7 +114,7 @@ export function useWorkbenchActions(params: {
           },
           auth,
         );
-        if (groupBy === "status" && groupKey !== "todo") {
+        if (groupBy === "status" && groupKey !== "inbox") {
           try {
             await client.transitionEntityStatus(
               created.id,
@@ -124,7 +124,7 @@ export function useWorkbenchActions(params: {
             );
           } catch {
             void message.info(
-              "Task created in Todo (direct transition to this status is disallowed)",
+              "Task created in Inbox (direct transition to this status is disallowed)",
             );
           }
         }

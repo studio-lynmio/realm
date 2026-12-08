@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(26);
+SELECT plan(32);
 
 -- Create asset & task as studio_artist
 SET LOCAL ROLE studio_artist;
@@ -12,7 +12,7 @@ SELECT lives_ok(
 
 SELECT lives_ok(
   $$SELECT api.create_task('TSK-SM1', 'SM Task', 'modeling')$$,
-  'artist creates task in todo'
+  'artist creates task in inbox'
 );
 
 -- 3: Artist can move own asset draft -> in_progress -> in_review
@@ -213,7 +213,7 @@ SELECT is(
 
 SELECT is(
   (SELECT status FROM api.v1_tasks WHERE code = 'TSK-SM1'),
-  'todo',
+  'inbox',
   'api.set_entity_archived preserves workflow status'
 );
 
@@ -261,6 +261,51 @@ SELECT is(
   (SELECT count(*)::int FROM api.v1_tasks WHERE code IN ('TSK-SM1', 'TSK-DEL-CHILD')),
   0,
   'api.soft_delete_entity hides both parent and cascaded child from api.v1_tasks'
+);
+
+-- 27-31: Task 8-state lifecycle & completed_at tracking
+SELECT lives_ok(
+  $$SELECT api.create_task('TSK-SM2', 'SM Task 2', 'modeling')$$,
+  'artist creates task 2'
+);
+
+SELECT is(
+  (SELECT (api.transition_entity_status(
+    (SELECT id FROM api.v1_tasks WHERE code = 'TSK-SM2'),
+    'completed',
+    'finish task'
+  )).status),
+  'completed',
+  'artist transitions task to completed'
+);
+
+SELECT is(
+  (SELECT (completed_at IS NOT NULL) FROM api.v1_tasks WHERE code = 'TSK-SM2'),
+  true,
+  'completed task records completed_at timestamp'
+);
+
+SELECT is(
+  (SELECT (api.transition_entity_status(
+    (SELECT id FROM api.v1_tasks WHERE code = 'TSK-SM2'),
+    'inbox',
+    'reopen task'
+  )).status),
+  'inbox',
+  'artist transitions completed task back to inbox'
+);
+
+SELECT is(
+  (SELECT (completed_at IS NULL) FROM api.v1_tasks WHERE code = 'TSK-SM2'),
+  true,
+  'reopened task clears completed_at timestamp'
+);
+
+SELECT throws_ok(
+  $$SELECT api.transition_entity_status((SELECT id FROM api.v1_tasks WHERE code = 'TSK-SM2'), 'todo', 'obsolete status')$$,
+  '22023',
+  NULL,
+  'obsolete task status todo is rejected'
 );
 
 RESET ROLE;

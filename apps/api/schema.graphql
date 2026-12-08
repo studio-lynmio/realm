@@ -4351,6 +4351,7 @@ type V1Task implements Node {
   assignee: V1Participant
   assigneeId: UUID
   code: String
+  completedAt: Datetime
 
   """Reads a single `V1Context` that is related to this `V1Task`."""
   context: V1Context
@@ -4399,6 +4400,9 @@ input V1TaskCondition {
 
   """Checks for equality with the object’s `code` field."""
   code: String
+
+  """Checks for equality with the object’s `completedAt` field."""
+  completedAt: Datetime
 
   """Checks for equality with the object’s `contextId` field."""
   contextId: UUID
@@ -4500,6 +4504,8 @@ enum V1TaskOrderBy {
   ASSIGNEE_ID_DESC
   CODE_ASC
   CODE_DESC
+  COMPLETED_AT_ASC
+  COMPLETED_AT_DESC
   CONTEXT_ID_ASC
   CONTEXT_ID_DESC
   CREATED_AT_ASC

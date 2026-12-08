@@ -83,7 +83,7 @@ const slotBtnBase: React.CSSProperties = {
 };
 
 export function InlineTaskComposer({
-  defaultStatus = "todo",
+  defaultStatus = "inbox",
   visibleFields,
   fieldOptions,
   onChangeVisibleFields,

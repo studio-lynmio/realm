@@ -45,6 +45,7 @@ export const TASK_FIELDS = `
   deferUntil
   plannedAt
   dueAt
+  completedAt
   estimatedHours
   actualHours
   frameRange

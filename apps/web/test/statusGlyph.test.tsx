@@ -95,6 +95,12 @@ describe("StatusGlyph algorithmic boolean-composed engine", () => {
       inner: { kind: "icon", name: "pause" },
       color: "#f59e0b",
     });
+    expect(STATUS_GLYPH_REGISTRY.in_review).toEqual({
+      ring: "solid",
+      op: "add",
+      inner: { kind: "icon", name: "telescope" },
+      color: "#ffef75",
+    });
     expect(STATUS_GLYPH_REGISTRY.blocked).toEqual({
       ring: "solid",
       op: "add",
@@ -122,5 +128,17 @@ describe("StatusGlyph algorithmic boolean-composed engine", () => {
       inner: { kind: "icon", name: "pause" },
       color: "#a855f7",
     });
+  });
+
+  it("renders monochrome mode when requested", () => {
+    const { container } = render(
+      <StatusGlyph status="in_progress" size={16} monochrome />,
+    );
+    expect(container.querySelector("circle")?.getAttribute("stroke")).toBe(
+      "var(--text-4, rgba(255, 255, 255, 0.42))",
+    );
+    expect(container.querySelector("path")?.getAttribute("fill")).toBe(
+      "var(--text-4, rgba(255, 255, 255, 0.42))",
+    );
   });
 });
