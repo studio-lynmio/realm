@@ -33,8 +33,8 @@
 | :--- | :--- | :--- |
 | **`Engage`** | `Group: Status` · `Sort: Priority` · `Filter: Available`（依赖 `deferUntil` / `DEPENDS_ON` 自动滤掉不可用项，不人工屏蔽 `planned`） | `[ Engage ▾ ]` |
 | **`Triage`** | `Group: Status` · `Filter: Remaining` | `[ Triage ▾ ]` |
-| **`Organize`** | `Group: None`（纯大纲树） · `Filter: Remaining` · **默认开启 `monochromeBullets: true`**（左侧状态 bullet 统一灰度，避免色彩干扰结构拆解） | `[ Organize ▾ ]` `[ ◐ Monochrome ]` |
-| **`Reflect`** | `Filter: Completed`（仅已完成） · `Sort: completedAt DESC`（默认最新在最上） · 紧凑展示 | `[ Reflect ▾ ]` `[ ↓ Newest / ↑ Oldest ]` `[ + Cancelled ]` |
+| **`Organize`** | `Group: None`（纯大纲树） · `Filter: Remaining` · **默认开启 `monochromeBullets: true`**（左侧状态 bullet 统一灰度，避免色彩干扰结构拆解） | `[ Organize ▾ ]` |
+| **`Reflect`** | `Filter: Completed` + **默认开启 `showClosed: true`**（含 Cancelled） · `Sort: completedAt DESC`（默认最新在最上） · 紧凑展示 | `[ Reflect ▾ ]` `[ ↓ Newest / ↑ Oldest ]` |
 | **`Custom`** | 当前 Context 独立保存的 `omc_core.view_configs` | `[ Custom ▾ ]` `[ 📌 ]` `[ Group ]` `[ Filter ]` `[ ⋯ ]` `[ ⚙ ]` |
 
 - **`📌` Pin（Drafts 同款钉子）**：
