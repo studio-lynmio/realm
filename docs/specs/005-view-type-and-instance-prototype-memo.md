@@ -7,13 +7,17 @@
 ## 1. Tier 2 渐进式披露布局（按需显示，零噪音）
 
 ### 1.1 选中内置认知预设（`Engage / Triage / Organize / Reflect`）时
+
 隐藏所有 `Custom` 局部微调按钮，界面极度纯净：
+
 ```text
 [ Triage ▾ ]                                                                [ 🔍 ]  [ ▥ Columns ]  [ Add Task ]
 ```
 
 ### 1.2 选中 `Custom` 时
+
 在左侧就近展开该 Context 专属的自定义控制组（避免左选 Custom、右找设置）：
+
 ```text
 [ Custom ▾ ] [ 📌 ] [ Group: Status ] [ Filter: Remaining ] [ ⋯ ] [ ⚙ ]   [ Save view ▾ ] | [ 🔍 ] [ ▥ Columns ] [ Add Task ]
 ```
@@ -33,10 +37,12 @@
   - `Add Task`
 
 ## 2. 大纲 `Expand all` / `Collapse all` 归位
+
 - 从顶部栏彻底移除 `Expand all` / `Collapse all`。
 - 移至 **Outliner 空白画布右键菜单（Canvas Context Menu）**：在 Outliner 空白区域右键即可 `Expand all` / `Collapse all`（单条 Task 右键继续保留局部 `Expand subtasks` / `Collapse subtasks`，状态按 `个人 × Context` 存于 `localStorage`）。
 
 ## 3. 四个内置认知模式（保持不变）
+
 - **`Engage`**（`Priority · Available`）
 - **`Triage`**（`Status · Remaining`）
 - **`Organize`**（`Outline · Remaining`）

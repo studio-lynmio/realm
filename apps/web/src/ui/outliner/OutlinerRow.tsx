@@ -131,6 +131,9 @@ export function OutlinerRow<TTask extends OutlinerTaskItem>({
       >
         <tr
           ref={setNodeRef}
+          onContextMenu={(e) => {
+            e.stopPropagation();
+          }}
           className={[
             "realm-outliner-row",
             isEditing ? "realm-outliner-row--editing" : "",

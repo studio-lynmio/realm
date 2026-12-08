@@ -1142,3 +1142,10 @@ td.realm-name-cell:hover .realm-task-title--dim {
   color: var(--text-4);
   font-size: var(--fs-meta);
 }
+
+.realm-workbench-spin,
+.realm-workbench-spin .ant-spin-container {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}

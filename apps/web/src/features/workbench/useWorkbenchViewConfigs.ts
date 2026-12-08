@@ -59,6 +59,7 @@ function normalizeConfig(
       raw?.showDependencyBadges ?? defaults.showDependencyBadges,
     showSubtaskBadge: raw?.showSubtaskBadge ?? defaults.showSubtaskBadge,
     columnPresetId: raw?.columnPresetId ?? defaults.columnPresetId,
+    pinCustom: raw?.pinCustom ?? defaults.pinCustom,
   };
 }
 
@@ -203,9 +204,12 @@ export function useWorkbenchViewConfigs(params: {
       showDependencyBadges: true,
       showSubtaskBadge: true,
       columnPresetId: "default",
+      pinCustom: false,
     }),
     [defaultViewMode],
   );
+
+  const isCustomPinned = Boolean(savedRecord?.config?.pinCustom);
 
   const baseline = useMemo(
     () => normalizeConfig(savedRecord?.config, defaults),
@@ -227,6 +231,7 @@ export function useWorkbenchViewConfigs(params: {
       showDependencyBadges,
       showSubtaskBadge,
       columnPresetId,
+      pinCustom: isCustomPinned,
     }),
     [
       viewMode,
@@ -241,6 +246,7 @@ export function useWorkbenchViewConfigs(params: {
       showDependencyBadges,
       showSubtaskBadge,
       columnPresetId,
+      isCustomPinned,
     ],
   );
 
@@ -379,29 +385,45 @@ export function useWorkbenchViewConfigs(params: {
     const isInitial = isInitialMountRef.current;
     isInitialMountRef.current = false;
 
-    if (activePresetId !== "custom" && activePreset) {
-      const base = savedRecord
-        ? normalizeConfig(savedRecord.config, defaults)
-        : defaults;
-      applyConfig(
-        {
-          ...base,
-          ...activePreset.options,
-          viewMode,
-          subtasksDisplayMode,
-          columnPresetId,
-          showNotes: activePreset.options.showDescriptions,
-        },
-        isInitial,
-      );
-    } else if (savedRecord) {
-      applyConfig(normalizeConfig(savedRecord.config, defaults), isInitial);
-    } else if (!isInitial) {
-      applyConfig(defaults, false);
+    const isContextPinned = Boolean(savedRecord?.config?.pinCustom);
+    if (isContextPinned) {
+      setActivePresetIdState("custom");
+      if (savedRecord) {
+        applyConfig(normalizeConfig(savedRecord.config, defaults), isInitial);
+      } else {
+        applyConfig(defaults, false);
+      }
+    } else {
+      const globalPresetId = loadActivePresetId();
+      setActivePresetIdState(globalPresetId);
+      const targetPreset =
+        globalPresetId === "custom"
+          ? null
+          : (allViewPresets.find((p) => p.id === globalPresetId) ?? null);
+
+      if (globalPresetId !== "custom" && targetPreset) {
+        const base = savedRecord
+          ? normalizeConfig(savedRecord.config, defaults)
+          : defaults;
+        applyConfig(
+          {
+            ...base,
+            ...targetPreset.options,
+            viewMode,
+            subtasksDisplayMode,
+            columnPresetId,
+            showNotes: targetPreset.options.showDescriptions,
+          },
+          isInitial,
+        );
+      } else if (savedRecord) {
+        applyConfig(normalizeConfig(savedRecord.config, defaults), isInitial);
+      } else if (!isInitial) {
+        applyConfig(defaults, false);
+      }
     }
   }, [
-    activePreset,
-    activePresetId,
+    allViewPresets,
     applyConfig,
     columnPresetId,
     defaults,
@@ -451,6 +473,28 @@ export function useWorkbenchViewConfigs(params: {
     autosave,
     currentConfig,
     isDirty,
+    scopeKey,
+    upsertMutation,
+  ]);
+
+  const togglePinCustom = useCallback(() => {
+    if (auth.role === "studio_anon") return;
+    const nextPinned = !isCustomPinned;
+    if (nextPinned && activePresetId !== "custom") {
+      setActivePresetIdState("custom");
+    }
+    upsertMutation.mutate({
+      key: scopeKey,
+      config: {
+        ...currentConfig,
+        pinCustom: nextPinned,
+      },
+    });
+  }, [
+    activePresetId,
+    auth.role,
+    currentConfig,
+    isCustomPinned,
     scopeKey,
     upsertMutation,
   ]);
@@ -831,6 +875,8 @@ export function useWorkbenchViewConfigs(params: {
     pullViewOptionsFromTarget,
     currentViewOptions,
     viewConfigs,
+    isCustomPinned,
+    togglePinCustom,
     activePresetId,
     activePreset,
     allViewPresets,

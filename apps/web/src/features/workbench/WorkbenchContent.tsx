@@ -1,4 +1,4 @@
-import { Spin } from "antd";
+import { Dropdown, Spin } from "antd";
 import type { WorkCalendarConfig } from "../../domain/calendarProjection";
 import type { AuthSessionContext } from "../../domain/client";
 import type { RealmDataClient } from "../../domain/clients/clientTypes";
@@ -75,6 +75,8 @@ export interface WorkbenchContentProps {
   showDependencyBadges?: boolean;
   showSubtaskBadge?: boolean;
   visibleColumns?: string[];
+  onExpandAll?: () => void;
+  onCollapseAll?: () => void;
   collapsedTaskIds?: ReadonlySet<string>;
   onToggleCollapseTask?: (taskId: string, recursive?: boolean) => void;
   onExpandSubtasks?: (taskId: string) => void;
@@ -188,6 +190,8 @@ export function WorkbenchContent({
   showDependencyBadges,
   showSubtaskBadge,
   visibleColumns,
+  onExpandAll,
+  onCollapseAll,
   collapsedTaskIds,
   onToggleCollapseTask,
   onExpandSubtasks,
@@ -251,89 +255,120 @@ export function WorkbenchContent({
   onSaveContextExternalLinks,
 }: WorkbenchContentProps) {
   return (
-    <Spin spinning={spinning}>
+    <Spin
+      spinning={spinning}
+      className="realm-workbench-spin"
+      style={{ height: "100%" }}
+    >
       {activeKind === "task" && viewMode === "outliner" ? (
-        <TaskOutlinerTable<Task>
-          groups={taskTreeGroups}
-          showGroupHeaders={groupBy !== "none"}
-          groupByMode={groupBy}
-          subtasksDisplayMode={subtasksDisplayMode}
-          dimUnavailable={dimUnavailable}
-          showNotes={showNotes}
-          showDescriptions={showDescriptions}
-          showContextBadge={showContextBadge}
-          showDependencyBadges={showDependencyBadges}
-          showSubtaskBadge={showSubtaskBadge}
-          visibleColumns={visibleColumns}
-          collapsedTaskIds={collapsedTaskIds}
-          onToggleCollapseTask={onToggleCollapseTask}
-          onExpandSubtasks={onExpandSubtasks}
-          onCollapseSubtasks={onCollapseSubtasks}
-          onUpdateDescription={onUpdateDescription}
-          rootTaskId={focusedTaskId}
-          getAllowedNextStatuses={(task) =>
-            getAllowedNextStatuses({
-              role: auth.role,
-              sub: auth.sub,
-              actorId: auth.actorId,
-              entity: task,
-            })
-          }
-          getStatusStage={(status) => {
-            const cat = getStatusCategory("task", status);
-            return { key: cat, label: STATUS_CATEGORY_LABELS[cat] };
+        <Dropdown
+          trigger={["contextMenu"]}
+          menu={{
+            items: [
+              {
+                key: "expand-all",
+                label: "Expand all",
+                onClick: () => onExpandAll?.(),
+              },
+              {
+                key: "collapse-all",
+                label: "Collapse all",
+                onClick: () => onCollapseAll?.(),
+              },
+            ],
           }}
-          getTaskAvailability={(task) =>
-            getTaskAvailability(task, allTaskEntities, relationships)
-          }
-          getTaskDependencies={(task) =>
-            getTaskDependencySummary(task, allTaskEntities, relationships)
-          }
-          {...(getTaskContextLabel ? { getTaskContextLabel } : {})}
-          {...(getTaskContextLabels ? { getTaskContextLabels } : {})}
-          composerVisibleFields={composerFields}
-          composerFieldOptions={QUICK_TASK_FIELD_REGISTRY}
-          onChangeComposerFields={onChangeComposerFields}
-          taskTypeOptions={TASK_TYPES}
-          defaultContextId={defaultContextId ?? selectedContextId}
-          contextOptions={contextOptions}
-          isDescendant={(ancestorId, candidateId) =>
-            isDescendantTask(ancestorId, candidateId, relationships)
-          }
-          onOpenDetail={(task) => onSelectEntityId(task.id)}
-          onFocusTask={(task) => onFocusTask(task.id)}
-          onCopyLink={onCopyLink}
-          onCopyMarkdownLink={onCopyMarkdownLink}
-          onCopyCode={onCopyCode}
-          onOpenInNewTab={onOpenInNewTab}
-          onOpenInDrawer={onOpenInDrawer}
-          onToggleArchive={onToggleArchive}
-          onDeleteTask={onDeleteTask}
-          selectedTaskIds={selectedTaskIds}
-          onToggleSelectTask={onToggleSelectTask}
-          onRenameTask={onRenameTask}
-          onCreateSubtask={onCreateSubtask}
-          onCreateTaskInGroup={onCreateTaskInGroup}
-          onTransitionStatus={onTransitionStatus}
-          onChangePriority={(task, priority) =>
-            onChangePriority(task, priority as TaskPriority)
-          }
-          onUpdateSchedule={onUpdateSchedule}
-          onMoveTask={onMoveTask}
-          {...(onAssignTaskContext ? { onAssignTaskContext } : {})}
-          {...(onConvertTaskToContext ? { onConvertTaskToContext } : {})}
-          externalLinkRules={externalLinkRules}
-          onSaveExternalLinkRules={onSaveExternalLinkRules}
-          resolveTaskExternalLinks={(task) =>
-            (task.externalLinks ?? [])
-              .map((l) => resolveExternalLink(l, externalLinkRules))
-              .filter((r): r is NonNullable<typeof r> => r !== null)
-          }
-          resolveCandidateExternalLink={(url) =>
-            resolveExternalLink({ id: "preview", url }, externalLinkRules)
-          }
-          onSaveTaskExternalLinks={onSaveTaskExternalLinks}
-        />
+        >
+          <div
+            style={{
+              minHeight: "100%",
+              flex: 1,
+              display: "flex",
+              flexDirection: "column",
+            }}
+          >
+            <TaskOutlinerTable<Task>
+              groups={taskTreeGroups}
+              showGroupHeaders={groupBy !== "none"}
+              groupByMode={groupBy}
+              subtasksDisplayMode={subtasksDisplayMode}
+              dimUnavailable={dimUnavailable}
+              showNotes={showNotes}
+              showDescriptions={showDescriptions}
+              showContextBadge={showContextBadge}
+              showDependencyBadges={showDependencyBadges}
+              showSubtaskBadge={showSubtaskBadge}
+              visibleColumns={visibleColumns}
+              collapsedTaskIds={collapsedTaskIds}
+              onToggleCollapseTask={onToggleCollapseTask}
+              onExpandSubtasks={onExpandSubtasks}
+              onCollapseSubtasks={onCollapseSubtasks}
+              onUpdateDescription={onUpdateDescription}
+              rootTaskId={focusedTaskId}
+              getAllowedNextStatuses={(task) =>
+                getAllowedNextStatuses({
+                  role: auth.role,
+                  sub: auth.sub,
+                  actorId: auth.actorId,
+                  entity: task,
+                })
+              }
+              getStatusStage={(status) => {
+                const cat = getStatusCategory("task", status);
+                return { key: cat, label: STATUS_CATEGORY_LABELS[cat] };
+              }}
+              getTaskAvailability={(task) =>
+                getTaskAvailability(task, allTaskEntities, relationships)
+              }
+              getTaskDependencies={(task) =>
+                getTaskDependencySummary(task, allTaskEntities, relationships)
+              }
+              {...(getTaskContextLabel ? { getTaskContextLabel } : {})}
+              {...(getTaskContextLabels ? { getTaskContextLabels } : {})}
+              composerVisibleFields={composerFields}
+              composerFieldOptions={QUICK_TASK_FIELD_REGISTRY}
+              onChangeComposerFields={onChangeComposerFields}
+              taskTypeOptions={TASK_TYPES}
+              defaultContextId={defaultContextId ?? selectedContextId}
+              contextOptions={contextOptions}
+              isDescendant={(ancestorId, candidateId) =>
+                isDescendantTask(ancestorId, candidateId, relationships)
+              }
+              onOpenDetail={(task) => onSelectEntityId(task.id)}
+              onFocusTask={(task) => onFocusTask(task.id)}
+              onCopyLink={onCopyLink}
+              onCopyMarkdownLink={onCopyMarkdownLink}
+              onCopyCode={onCopyCode}
+              onOpenInNewTab={onOpenInNewTab}
+              onOpenInDrawer={onOpenInDrawer}
+              onToggleArchive={onToggleArchive}
+              onDeleteTask={onDeleteTask}
+              selectedTaskIds={selectedTaskIds}
+              onToggleSelectTask={onToggleSelectTask}
+              onRenameTask={onRenameTask}
+              onCreateSubtask={onCreateSubtask}
+              onCreateTaskInGroup={onCreateTaskInGroup}
+              onTransitionStatus={onTransitionStatus}
+              onChangePriority={(task, priority) =>
+                onChangePriority(task, priority as TaskPriority)
+              }
+              onUpdateSchedule={onUpdateSchedule}
+              onMoveTask={onMoveTask}
+              {...(onAssignTaskContext ? { onAssignTaskContext } : {})}
+              {...(onConvertTaskToContext ? { onConvertTaskToContext } : {})}
+              externalLinkRules={externalLinkRules}
+              onSaveExternalLinkRules={onSaveExternalLinkRules}
+              resolveTaskExternalLinks={(task) =>
+                (task.externalLinks ?? [])
+                  .map((l) => resolveExternalLink(l, externalLinkRules))
+                  .filter((r): r is NonNullable<typeof r> => r !== null)
+              }
+              resolveCandidateExternalLink={(url) =>
+                resolveExternalLink({ id: "preview", url }, externalLinkRules)
+              }
+              onSaveTaskExternalLinks={onSaveTaskExternalLinks}
+            />
+          </div>
+        </Dropdown>
       ) : activeKind === "context" && viewMode === "outliner" ? (
         <ContextOutlinerTable<Context>
           nodes={contextTreeNodes}

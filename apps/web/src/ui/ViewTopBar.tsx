@@ -4,6 +4,7 @@ import {
   IconCalendar,
   IconCheck,
   IconChevronDown,
+  IconColumns,
   IconFilter,
   IconGear,
   IconGrid,
@@ -11,6 +12,7 @@ import {
   IconKanban,
   IconMore,
   IconPage,
+  IconPin,
   IconSearch,
   KIND_ICONS,
 } from "./icons";
@@ -91,8 +93,8 @@ export interface ViewTopBarProps {
   onSaveView?: () => void;
   onToggleAutosaveView?: () => void;
   onRevertView?: () => void;
-  onExpandAll?: () => void;
-  onCollapseAll?: () => void;
+  isCustomPinned?: boolean;
+  onTogglePinCustom?: () => void;
   globalColumnPresets?: TopBarColumnPreset[];
   columnOptions?: readonly TopBarColumnOption[];
   activeColumnPresetId?: string;
@@ -165,8 +167,8 @@ export function ViewTopBar({
   onSaveView,
   onToggleAutosaveView,
   onRevertView,
-  onExpandAll,
-  onCollapseAll,
+  isCustomPinned = false,
+  onTogglePinCustom,
   globalColumnPresets = [],
   columnOptions = TOP_BAR_COLUMN_OPTIONS,
   activeColumnPresetId = "default",
@@ -439,6 +441,77 @@ export function ViewTopBar({
     showClosed ||
     showArchived;
 
+  const isCustomMode = activePresetId === "custom";
+
+  const columnsMenuItems = useMemo<NonNullable<MenuProps["items"]>>(() => {
+    const items: NonNullable<MenuProps["items"]> = [];
+
+    for (const preset of globalColumnPresets) {
+      items.push({
+        key: `preset:${preset.id}`,
+        label: (
+          <span
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 16,
+              minWidth: 160,
+              width: "100%",
+            }}
+          >
+            <span>{preset.name}</span>
+            {preset.id === activeColumnPresetId && <IconCheck size={12} />}
+          </span>
+        ),
+      });
+    }
+
+    items.push({ type: "divider" as const });
+
+    for (const col of columnOptions) {
+      const isPinned = col.pinned;
+      const isVisible = isPinned || visibleColumns.includes(col.id);
+      items.push({
+        key: `column:${col.id}`,
+        ...(isPinned ? { disabled: true } : {}),
+        label: (
+          <span
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 16,
+              minWidth: 160,
+              width: "100%",
+            }}
+          >
+            <span>
+              {col.label} {isPinned ? "(Pinned)" : ""}
+            </span>
+            {isVisible && <IconCheck size={12} />}
+          </span>
+        ),
+      });
+    }
+
+    if (onCreateColumnPreset) {
+      items.push({ type: "divider" as const });
+      items.push({
+        key: "create-preset",
+        label: "+ New column preset…",
+      });
+    }
+
+    return items;
+  }, [
+    globalColumnPresets,
+    activeColumnPresetId,
+    columnOptions,
+    visibleColumns,
+    onCreateColumnPreset,
+  ]);
+
   return (
     <header style={{ marginBottom: 2 }}>
       {/* Tier 1: View Switcher Bar */}
@@ -482,7 +555,7 @@ export function ViewTopBar({
             gap: 12,
           }}
         >
-          {/* LEFT: [ Presets ▾ ] [ Group: Status ] [ Filter: Remaining ] [ ⋯ ] */}
+          {/* LEFT: [ Preset ▾ ] and Progressive Disclosure if Custom */}
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             {viewPresets.length > 0 && (
               <Dropdown
@@ -535,232 +608,332 @@ export function ViewTopBar({
               </Dropdown>
             )}
 
-            {showOutlinerControls && (
-              <Dropdown
-                trigger={["click"]}
-                menu={{
-                  selectedKeys: [groupBy],
-                  items: groupByOptions.map((opt) => ({
-                    key: opt.value,
-                    label: opt.label,
-                  })),
-                  onClick: ({ key }) => onChangeGroupBy(key),
-                }}
-              >
-                <button
-                  type="button"
-                  aria-label="Group by"
-                  className={`realm-control-pill${groupBy !== "none" ? " realm-control-pill--active" : ""}`}
+            {isCustomMode && (
+              <>
+                {onTogglePinCustom && (
+                  <Tooltip
+                    title={
+                      isCustomPinned
+                        ? "Pinned to Custom (ignores global preset)"
+                        : "Pin Custom view for this context"
+                    }
+                  >
+                    <button
+                      type="button"
+                      aria-label={
+                        isCustomPinned
+                          ? "Pinned to Custom (ignores global preset)"
+                          : "Pin Custom view for this context"
+                      }
+                      className={`realm-control-pill${isCustomPinned ? " realm-control-pill--active" : ""}`}
+                      style={{ padding: "0 8px" }}
+                      onClick={onTogglePinCustom}
+                    >
+                      <IconPin size={14} />
+                    </button>
+                  </Tooltip>
+                )}
+
+                {showOutlinerControls && (
+                  <Dropdown
+                    trigger={["click"]}
+                    menu={{
+                      selectedKeys: [groupBy],
+                      items: groupByOptions.map((opt) => ({
+                        key: opt.value,
+                        label: opt.label,
+                      })),
+                      onClick: ({ key }) => onChangeGroupBy(key),
+                    }}
+                  >
+                    <button
+                      type="button"
+                      aria-label="Group by"
+                      className={`realm-control-pill${groupBy !== "none" ? " realm-control-pill--active" : ""}`}
+                    >
+                      <IconGroup size={14} />
+                      <span>{`Group: ${currentGroupLabel}`}</span>
+                    </button>
+                  </Dropdown>
+                )}
+
+                {/* Consolidated Filter Pill */}
+                <Dropdown
+                  trigger={["click"]}
+                  menu={{
+                    items: [
+                      ...(showTaskControls
+                        ? [
+                            ...visibilityOptions.map((opt) => ({
+                              key: `vis:${opt.value}`,
+                              label: (
+                                <span
+                                  style={{
+                                    display: "inline-flex",
+                                    alignItems: "center",
+                                    justifyContent: "space-between",
+                                    gap: 16,
+                                    width: "100%",
+                                  }}
+                                >
+                                  <span>{opt.label}</span>
+                                  {opt.value === visibility && (
+                                    <IconCheck size={12} />
+                                  )}
+                                </span>
+                              ),
+                            })),
+                            { type: "divider" as const },
+                          ]
+                        : []),
+                      {
+                        key: "toggle-archived",
+                        label: (
+                          <span
+                            style={{
+                              display: "inline-flex",
+                              alignItems: "center",
+                              justifyContent: "space-between",
+                              gap: 16,
+                              width: "100%",
+                            }}
+                          >
+                            <span>Show Archived</span>
+                            {showArchived && <IconCheck size={12} />}
+                          </span>
+                        ),
+                      },
+                      {
+                        key: "toggle-closed",
+                        label: (
+                          <span
+                            style={{
+                              display: "inline-flex",
+                              alignItems: "center",
+                              justifyContent: "space-between",
+                              gap: 16,
+                              width: "100%",
+                            }}
+                          >
+                            <span>Show Closed</span>
+                            {showClosed && <IconCheck size={12} />}
+                          </span>
+                        ),
+                      },
+                    ],
+                    onClick: ({ key }) => {
+                      if (key.startsWith("vis:")) {
+                        onChangeVisibility(key.slice("vis:".length));
+                      } else if (key === "toggle-archived") {
+                        onToggleShowArchived();
+                      } else if (key === "toggle-closed") {
+                        onToggleShowClosed();
+                      }
+                    },
+                  }}
                 >
-                  <IconGroup size={14} />
-                  <span>{`Group: ${currentGroupLabel}`}</span>
-                </button>
-              </Dropdown>
+                  <button
+                    type="button"
+                    aria-label="Filter"
+                    className={`realm-control-pill${isFilterActive ? " realm-control-pill--active" : ""}`}
+                  >
+                    <IconFilter size={14} />
+                    <span>{filterLabel}</span>
+                  </button>
+                </Dropdown>
+
+                {/* ⋯ (Display) Button */}
+                <Dropdown
+                  trigger={["click"]}
+                  menu={{
+                    items: [
+                      {
+                        key: "toggle-descriptions",
+                        label: (
+                          <span
+                            style={{
+                              display: "inline-flex",
+                              alignItems: "center",
+                              justifyContent: "space-between",
+                              gap: 16,
+                              width: "100%",
+                            }}
+                          >
+                            <span>Show Descriptions</span>
+                            {showNotes && <IconCheck size={12} />}
+                          </span>
+                        ),
+                      },
+                      {
+                        key: "toggle-context-badge",
+                        label: (
+                          <span
+                            style={{
+                              display: "inline-flex",
+                              alignItems: "center",
+                              justifyContent: "space-between",
+                              gap: 16,
+                              width: "100%",
+                            }}
+                          >
+                            <span>Show Context badge</span>
+                            {showContextBadge && <IconCheck size={12} />}
+                          </span>
+                        ),
+                      },
+                      {
+                        key: "toggle-dep-badges",
+                        label: (
+                          <span
+                            style={{
+                              display: "inline-flex",
+                              alignItems: "center",
+                              justifyContent: "space-between",
+                              gap: 16,
+                              width: "100%",
+                            }}
+                          >
+                            <span>Show Dependency badges</span>
+                            {showDependencyBadges && <IconCheck size={12} />}
+                          </span>
+                        ),
+                      },
+                      {
+                        key: "toggle-subtask-badge",
+                        label: (
+                          <span
+                            style={{
+                              display: "inline-flex",
+                              alignItems: "center",
+                              justifyContent: "space-between",
+                              gap: 16,
+                              width: "100%",
+                            }}
+                          >
+                            <span>Show Subtask count</span>
+                            {showSubtaskBadge && <IconCheck size={12} />}
+                          </span>
+                        ),
+                      },
+                      {
+                        key: "toggle-dim",
+                        label: (
+                          <span
+                            style={{
+                              display: "inline-flex",
+                              alignItems: "center",
+                              justifyContent: "space-between",
+                              gap: 16,
+                              width: "100%",
+                            }}
+                          >
+                            <span>Dim Unavailable</span>
+                            {dimUnavailable && <IconCheck size={12} />}
+                          </span>
+                        ),
+                      },
+                    ],
+                    onClick: ({ key }) => {
+                      if (key === "toggle-descriptions") {
+                        onToggleShowNotes?.();
+                      } else if (key === "toggle-context-badge") {
+                        onToggleShowContextBadge?.();
+                      } else if (key === "toggle-dep-badges") {
+                        onToggleShowDependencyBadges?.();
+                      } else if (key === "toggle-subtask-badge") {
+                        onToggleShowSubtaskBadge?.();
+                      } else if (key === "toggle-dim") {
+                        onToggleDimUnavailable?.();
+                      }
+                    },
+                  }}
+                >
+                  <button
+                    type="button"
+                    aria-label="Display options"
+                    className="realm-control-pill"
+                    style={{ padding: "0 8px" }}
+                  >
+                    <IconMore size={16} />
+                  </button>
+                </Dropdown>
+
+                {/* ⚙ Custom Settings dropdown */}
+                <Dropdown
+                  trigger={["click"]}
+                  menu={{
+                    items: [
+                      ...(onToggleAutosaveView
+                        ? [
+                            {
+                              key: "autosave",
+                              label: (
+                                <span
+                                  style={{
+                                    display: "inline-flex",
+                                    alignItems: "center",
+                                    justifyContent: "space-between",
+                                    gap: 16,
+                                    width: "100%",
+                                  }}
+                                >
+                                  <span>Autosave view</span>
+                                  {autosaveView && <IconCheck size={12} />}
+                                </span>
+                              ),
+                            },
+                            { type: "divider" as const },
+                          ]
+                        : []),
+                      {
+                        key: "copy-options",
+                        label: "Copy view options",
+                      },
+                      {
+                        key: "paste-options",
+                        disabled: !hasClipboardViewOptions,
+                        label: "Paste view options",
+                      },
+                      {
+                        key: "push-options",
+                        disabled: !canPushToChildren,
+                        label: "Push to children…",
+                      },
+                      {
+                        key: "pull-options",
+                        disabled: !canPullFromParent,
+                        label: "Pull from parent…",
+                      },
+                    ],
+                    onClick: ({ key }) => {
+                      if (key === "autosave") {
+                        onToggleAutosaveView?.();
+                      } else if (key === "copy-options") {
+                        onCopyViewOptions?.();
+                      } else if (key === "paste-options") {
+                        onPasteViewOptions?.();
+                      } else if (key === "push-options") {
+                        onOpenPushModal?.();
+                      } else if (key === "pull-options") {
+                        onOpenPullModal?.();
+                      }
+                    },
+                  }}
+                >
+                  <button
+                    type="button"
+                    aria-label="Custom view options"
+                    className="realm-control-pill"
+                    style={{ padding: "0 8px" }}
+                  >
+                    <IconGear size={14} />
+                  </button>
+                </Dropdown>
+              </>
             )}
-
-            {/* Consolidated Filter Pill */}
-            <Dropdown
-              trigger={["click"]}
-              menu={{
-                items: [
-                  ...(showTaskControls
-                    ? [
-                        ...visibilityOptions.map((opt) => ({
-                          key: `vis:${opt.value}`,
-                          label: (
-                            <span
-                              style={{
-                                display: "inline-flex",
-                                alignItems: "center",
-                                justifyContent: "space-between",
-                                gap: 16,
-                                width: "100%",
-                              }}
-                            >
-                              <span>{opt.label}</span>
-                              {opt.value === visibility && (
-                                <IconCheck size={12} />
-                              )}
-                            </span>
-                          ),
-                        })),
-                        { type: "divider" as const },
-                      ]
-                    : []),
-                  {
-                    key: "toggle-archived",
-                    label: (
-                      <span
-                        style={{
-                          display: "inline-flex",
-                          alignItems: "center",
-                          justifyContent: "space-between",
-                          gap: 16,
-                          width: "100%",
-                        }}
-                      >
-                        <span>Show Archived</span>
-                        {showArchived && <IconCheck size={12} />}
-                      </span>
-                    ),
-                  },
-                  {
-                    key: "toggle-closed",
-                    label: (
-                      <span
-                        style={{
-                          display: "inline-flex",
-                          alignItems: "center",
-                          justifyContent: "space-between",
-                          gap: 16,
-                          width: "100%",
-                        }}
-                      >
-                        <span>Show Closed</span>
-                        {showClosed && <IconCheck size={12} />}
-                      </span>
-                    ),
-                  },
-                ],
-                onClick: ({ key }) => {
-                  if (key.startsWith("vis:")) {
-                    onChangeVisibility(key.slice("vis:".length));
-                  } else if (key === "toggle-archived") {
-                    onToggleShowArchived();
-                  } else if (key === "toggle-closed") {
-                    onToggleShowClosed();
-                  }
-                },
-              }}
-            >
-              <button
-                type="button"
-                aria-label="Filter"
-                className={`realm-control-pill${isFilterActive ? " realm-control-pill--active" : ""}`}
-              >
-                <IconFilter size={14} />
-                <span>{filterLabel}</span>
-              </button>
-            </Dropdown>
-
-            {/* ⋯ (Display) Button */}
-            <Dropdown
-              trigger={["click"]}
-              menu={{
-                items: [
-                  {
-                    key: "toggle-descriptions",
-                    label: (
-                      <span
-                        style={{
-                          display: "inline-flex",
-                          alignItems: "center",
-                          justifyContent: "space-between",
-                          gap: 16,
-                          width: "100%",
-                        }}
-                      >
-                        <span>Show Descriptions</span>
-                        {showNotes && <IconCheck size={12} />}
-                      </span>
-                    ),
-                  },
-                  {
-                    key: "toggle-context-badge",
-                    label: (
-                      <span
-                        style={{
-                          display: "inline-flex",
-                          alignItems: "center",
-                          justifyContent: "space-between",
-                          gap: 16,
-                          width: "100%",
-                        }}
-                      >
-                        <span>Show Context badge</span>
-                        {showContextBadge && <IconCheck size={12} />}
-                      </span>
-                    ),
-                  },
-                  {
-                    key: "toggle-dep-badges",
-                    label: (
-                      <span
-                        style={{
-                          display: "inline-flex",
-                          alignItems: "center",
-                          justifyContent: "space-between",
-                          gap: 16,
-                          width: "100%",
-                        }}
-                      >
-                        <span>Show Dependency badges</span>
-                        {showDependencyBadges && <IconCheck size={12} />}
-                      </span>
-                    ),
-                  },
-                  {
-                    key: "toggle-subtask-badge",
-                    label: (
-                      <span
-                        style={{
-                          display: "inline-flex",
-                          alignItems: "center",
-                          justifyContent: "space-between",
-                          gap: 16,
-                          width: "100%",
-                        }}
-                      >
-                        <span>Show Subtask count</span>
-                        {showSubtaskBadge && <IconCheck size={12} />}
-                      </span>
-                    ),
-                  },
-                  {
-                    key: "toggle-dim",
-                    label: (
-                      <span
-                        style={{
-                          display: "inline-flex",
-                          alignItems: "center",
-                          justifyContent: "space-between",
-                          gap: 16,
-                          width: "100%",
-                        }}
-                      >
-                        <span>Dim Unavailable</span>
-                        {dimUnavailable && <IconCheck size={12} />}
-                      </span>
-                    ),
-                  },
-                ],
-                onClick: ({ key }) => {
-                  if (key === "toggle-descriptions") {
-                    onToggleShowNotes?.();
-                  } else if (key === "toggle-context-badge") {
-                    onToggleShowContextBadge?.();
-                  } else if (key === "toggle-dep-badges") {
-                    onToggleShowDependencyBadges?.();
-                  } else if (key === "toggle-subtask-badge") {
-                    onToggleShowSubtaskBadge?.();
-                  } else if (key === "toggle-dim") {
-                    onToggleDimUnavailable?.();
-                  }
-                },
-              }}
-            >
-              <button
-                type="button"
-                aria-label="Display options"
-                className="realm-control-pill"
-                style={{ padding: "0 8px" }}
-              >
-                <IconMore size={16} />
-              </button>
-            </Dropdown>
           </div>
 
-          {/* RIGHT: [ Save view ▾ ] | [ 🔍 ] [ ⚙ ] [ Add Task ] */}
+          {/* RIGHT: [ Save view ▾ ] | [ 🔍 ] [ ▥ Columns ] [ Add Task ] */}
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             {isViewDirty && !autosaveView && onSaveView && (
               <>
@@ -901,165 +1074,29 @@ export function ViewTopBar({
               </button>
             </Tooltip>
 
-            {/* ⚙ Gear icon button (View Settings dropdown) */}
+            {/* ▥ Columns button */}
             <Dropdown
               trigger={["click"]}
               menu={{
-                items: [
-                  ...(onToggleAutosaveView
-                    ? [
-                        {
-                          key: "autosave",
-                          label: (
-                            <span
-                              style={{
-                                display: "inline-flex",
-                                alignItems: "center",
-                                justifyContent: "space-between",
-                                gap: 16,
-                                width: "100%",
-                              }}
-                            >
-                              <span>Autosave view</span>
-                              {autosaveView && <IconCheck size={12} />}
-                            </span>
-                          ),
-                        },
-                        { type: "divider" as const },
-                      ]
-                    : []),
-                  ...(onExpandAll
-                    ? [
-                        {
-                          key: "expand-all",
-                          label: "Expand all",
-                        },
-                      ]
-                    : []),
-                  ...(onCollapseAll
-                    ? [
-                        {
-                          key: "collapse-all",
-                          label: "Collapse all",
-                        },
-                      ]
-                    : []),
-                  { type: "divider" as const },
-                  // Columns Preset Submenu
-                  {
-                    key: "column-presets",
-                    label: "Columns Preset",
-                    children: [
-                      ...globalColumnPresets.map((preset) => ({
-                        key: `preset:${preset.id}`,
-                        label: (
-                          <span
-                            style={{
-                              display: "inline-flex",
-                              alignItems: "center",
-                              justifyContent: "space-between",
-                              gap: 16,
-                              width: "100%",
-                            }}
-                          >
-                            <span>{preset.name}</span>
-                            {preset.id === activeColumnPresetId && (
-                              <IconCheck size={12} />
-                            )}
-                          </span>
-                        ),
-                      })),
-                      { type: "divider" as const },
-                      ...columnOptions.map((col) => {
-                        const isPinned = col.pinned;
-                        const isVisible =
-                          isPinned || visibleColumns.includes(col.id);
-                        return {
-                          key: `column:${col.id}`,
-                          disabled: isPinned,
-                          label: (
-                            <span
-                              style={{
-                                display: "inline-flex",
-                                alignItems: "center",
-                                justifyContent: "space-between",
-                                gap: 16,
-                                width: "100%",
-                              }}
-                            >
-                              <span>
-                                {col.label} {isPinned ? "(Pinned)" : ""}
-                              </span>
-                              {isVisible && <IconCheck size={12} />}
-                            </span>
-                          ),
-                        };
-                      }),
-                      ...(onCreateColumnPreset
-                        ? [
-                            { type: "divider" as const },
-                            {
-                              key: "create-preset",
-                              label: "+ New column preset…",
-                            },
-                          ]
-                        : []),
-                    ],
-                  },
-                  { type: "divider" as const },
-                  // Lightroom View Options Sync
-                  {
-                    key: "copy-options",
-                    label: "Copy view options",
-                  },
-                  {
-                    key: "paste-options",
-                    disabled: !hasClipboardViewOptions,
-                    label: "Paste view options",
-                  },
-                  {
-                    key: "push-options",
-                    disabled: !canPushToChildren,
-                    label: "Push to children…",
-                  },
-                  {
-                    key: "pull-options",
-                    disabled: !canPullFromParent,
-                    label: "Pull from parent…",
-                  },
-                ],
+                items: columnsMenuItems,
                 onClick: ({ key }) => {
-                  if (key === "autosave") {
-                    onToggleAutosaveView?.();
-                  } else if (key === "expand-all") {
-                    onExpandAll?.();
-                  } else if (key === "collapse-all") {
-                    onCollapseAll?.();
-                  } else if (key.startsWith("preset:")) {
+                  if (key.startsWith("preset:")) {
                     onSelectColumnPreset?.(key.slice("preset:".length));
                   } else if (key.startsWith("column:")) {
                     onToggleColumn?.(key.slice("column:".length));
                   } else if (key === "create-preset") {
                     onCreateColumnPreset?.();
-                  } else if (key === "copy-options") {
-                    onCopyViewOptions?.();
-                  } else if (key === "paste-options") {
-                    onPasteViewOptions?.();
-                  } else if (key === "push-options") {
-                    onOpenPushModal?.();
-                  } else if (key === "pull-options") {
-                    onOpenPullModal?.();
                   }
                 },
               }}
             >
               <button
                 type="button"
-                aria-label="View settings"
+                aria-label="Columns"
                 className="realm-control-pill"
-                style={{ padding: "0 8px" }}
               >
-                <IconGear size={14} />
+                <IconColumns size={14} />
+                <span>Columns</span>
               </button>
             </Dropdown>
 

@@ -499,6 +499,7 @@ export interface SavedViewConfig {
   showDependencyBadges?: boolean;
   showSubtaskBadge?: boolean;
   columnPresetId?: string;
+  pinCustom?: boolean;
 }
 
 export interface ViewConfigRecord {

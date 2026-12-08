@@ -7,6 +7,7 @@ import {
   CaretDown,
   CaretRight,
   Check,
+  Columns,
   Compass,
   CopySimple,
   CrosshairSimple,
@@ -32,6 +33,8 @@ import {
   PencilSimple,
   Plus,
   Pulse,
+  PushPin,
+  PushPinSlash,
   SidebarSimple,
   SignOut,
   Stack,
@@ -150,3 +153,6 @@ export const IconFilter = makeBoldIcon(FunnelSimple, 15);
 export const IconCheck = makeBoldIcon(Check, 13);
 export const IconWaitingOn = makeBoldIcon(Warning, 13);
 export const IconBlocking = makeBoldIcon(MinusCircle, 13);
+export const IconPin = makeBoldIcon(PushPin, 14);
+export const IconPinSlash = makeBoldIcon(PushPinSlash, 14);
+export const IconColumns = makeBoldIcon(Columns, 14);

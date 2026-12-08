@@ -368,6 +368,8 @@ export function WorkbenchPage({
     pullViewOptionsFromTarget,
     currentViewOptions,
     viewConfigs,
+    isCustomPinned,
+    togglePinCustom,
     activePresetId,
     allViewPresets,
     isPresetModified,
@@ -1095,8 +1097,8 @@ export function WorkbenchPage({
                 onSaveView={saveCurrentView}
                 onToggleAutosaveView={toggleAutosaveView}
                 onRevertView={revertCurrentView}
-                onExpandAll={expandAll}
-                onCollapseAll={() => collapseAll(allParentTaskIds)}
+                isCustomPinned={isCustomPinned}
+                onTogglePinCustom={togglePinCustom}
                 activePresetId={activePresetId}
                 isPresetModified={isPresetModified}
                 viewPresets={allViewPresets}
@@ -1178,6 +1180,8 @@ export function WorkbenchPage({
                 showContextBadge={showContextBadge}
                 showDependencyBadges={showDependencyBadges}
                 showSubtaskBadge={showSubtaskBadge}
+                onExpandAll={expandAll}
+                onCollapseAll={() => collapseAll(allParentTaskIds)}
                 visibleColumns={visibleColumns}
                 collapsedTaskIds={collapsedTaskIds}
                 onToggleCollapseTask={handleToggleCollapseTask}
