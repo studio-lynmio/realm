@@ -194,6 +194,21 @@ function SidebarTreeRow({
         setDragRef(el);
       }}
       {...(dndEnabled && !isRenaming ? { ...attributes, ...listeners } : {})}
+      role="treeitem"
+      tabIndex={isRenaming ? -1 : 0}
+      aria-selected={isActive}
+      onClick={() => {
+        if (!isRenaming) {
+          onSelect(node.id);
+        }
+      }}
+      onKeyDown={(e) => {
+        if (isRenaming) return;
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onSelect(node.id);
+        }
+      }}
       data-sidebar-context-id={node.kind === "context" ? node.id : undefined}
       data-sidebar-context-label={
         node.kind === "context" ? node.label : undefined
@@ -210,6 +225,7 @@ function SidebarTreeRow({
         minHeight: 34,
         gap: 6,
         fontSize: "var(--fs-body)",
+        cursor: isRenaming ? "default" : "pointer",
         opacity: isDragging ? 0.4 : 1,
         ...dropStyle,
       }}
@@ -221,6 +237,9 @@ function SidebarTreeRow({
           onClick={(e) => {
             e.stopPropagation();
             onToggleExpand(node.id);
+          }}
+          onPointerDown={(e) => {
+            e.stopPropagation();
           }}
           style={{
             width: 16,
@@ -310,24 +329,14 @@ function SidebarTreeRow({
           />
         </div>
       ) : (
-        <button
-          type="button"
-          aria-current={isActive ? "page" : undefined}
-          onClick={() => onSelect(node.id)}
+        <div
           style={{
             flex: 1,
             minWidth: 0,
             overflow: "hidden",
-            padding: 0,
-            border: "none",
-            background: "transparent",
-            color: "inherit",
-            font: "inherit",
-            cursor: "pointer",
             display: "inline-flex",
             alignItems: "center",
             gap: 6,
-            textAlign: "left",
           }}
         >
           <span
@@ -368,7 +377,7 @@ function SidebarTreeRow({
               {node.count}
             </span>
           )}
-        </button>
+        </div>
       )}
     </div>
   );
@@ -428,7 +437,7 @@ export function SidebarTreeList({ section }: { section: SidebarTreeSection }) {
 
   const sensors = useSensors(
     useSensor(PointerSensor, {
-      activationConstraint: { distance: 6 },
+      activationConstraint: { distance: 12 },
     }),
   );
 
