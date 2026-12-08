@@ -290,7 +290,7 @@ export function ViewTopBar({
                                 width: "100%",
                               }}
                             >
-                              <span>Show Notes</span>
+                              <span>Show Descriptions</span>
                               {showNotes && <IconCheck size={12} />}
                             </span>
                           ),
@@ -444,6 +444,8 @@ export function ViewTopBar({
               style={{
                 display: "inline-flex",
                 alignItems: "center",
+                height: 28,
+                boxSizing: "border-box",
                 borderRadius: 6,
                 border: "1px solid rgba(255, 239, 117, 0.32)",
                 backgroundColor: "rgba(255, 239, 117, 0.08)",
@@ -459,7 +461,8 @@ export function ViewTopBar({
                   color: "var(--accent-yellow)",
                   fontSize: "var(--fs-pill)",
                   fontWeight: 500,
-                  lineHeight: "24px",
+                  height: "100%",
+                  lineHeight: "26px",
                   padding: "0 8px",
                   cursor: "pointer",
                 }}
@@ -533,8 +536,8 @@ export function ViewTopBar({
                     borderLeft: "1px solid rgba(255, 239, 117, 0.22)",
                     background: "transparent",
                     color: "var(--accent-yellow)",
-                    height: 24,
-                    width: 22,
+                    height: "100%",
+                    width: 24,
                     display: "inline-flex",
                     alignItems: "center",
                     justifyContent: "center",

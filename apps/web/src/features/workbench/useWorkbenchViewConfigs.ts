@@ -238,6 +238,8 @@ export function useWorkbenchViewConfigs(params: {
 
     if (savedRecord) {
       applyConfig(normalizeConfig(savedRecord.config, defaults), isInitial);
+    } else if (!isInitial) {
+      applyConfig(defaults, false);
     }
   }, [applyConfig, defaults, isFetched, savedRecord, scopeKey]);
 

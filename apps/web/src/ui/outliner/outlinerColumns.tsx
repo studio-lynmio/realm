@@ -11,7 +11,7 @@ import dayjs from "dayjs";
 import type { CSSProperties } from "react";
 import {
   IconBlocking,
-  IconMarkdown,
+  IconDescription,
   IconWaitingOn,
   KIND_ICONS,
 } from "../icons";
@@ -586,10 +586,12 @@ export function buildOutlinerNameColumn<TTask extends OutlinerTaskItem>(
                   </button>
                 </Tooltip>
                 {onUpdateDescription && (
-                  <Tooltip title={hasNote ? "Edit note" : "Add note"}>
+                  <Tooltip
+                    title={hasNote ? "Edit description" : "Add description"}
+                  >
                     <button
                       type="button"
-                      aria-label={`${hasNote ? "Edit" : "Add"} note for ${task.code}`}
+                      aria-label={`${hasNote ? "Edit" : "Add"} description for ${task.code}`}
                       onClick={(e) => {
                         e.stopPropagation();
                         setEditingNoteCaretOffset(null);
@@ -598,7 +600,7 @@ export function buildOutlinerNameColumn<TTask extends OutlinerTaskItem>(
                       }}
                       style={actionBtnStyle}
                     >
-                      <IconMarkdown size={14} />
+                      <IconDescription size={14} />
                     </button>
                   </Tooltip>
                 )}
@@ -639,7 +641,7 @@ export function buildOutlinerNameColumn<TTask extends OutlinerTaskItem>(
                 <Input.TextArea
                   autoFocus
                   autoSize={{ minRows: 1, maxRows: 4 }}
-                  aria-label={`Inline note for ${task.code}`}
+                  aria-label={`Inline description for ${task.code}`}
                   value={editingNoteValue}
                   onFocus={(e) => {
                     const pos =
