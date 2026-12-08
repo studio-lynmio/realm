@@ -9,7 +9,11 @@ import {
 } from "../domain/externalLinks";
 import type { TaskVisibilityFilter } from "../domain/taskAvailability";
 import { QUICK_TASK_FIELD_REGISTRY } from "../domain/taskFieldConfig";
-import { getContextBreadcrumbs, type TaskGroupBy } from "../domain/taskTree";
+import {
+  getContextBreadcrumbs,
+  getEntityContextIds,
+  type TaskGroupBy,
+} from "../domain/taskTree";
 import {
   type ContextType,
   type RoleTier,
@@ -173,7 +177,6 @@ export function WorkbenchPage({
     relationships,
     isFetchingRels,
     statusTransitions,
-    visibleEntities,
     entityById,
     contextById,
     selectedEntity,
@@ -181,6 +184,7 @@ export function WorkbenchPage({
     allTaskEntities,
     taskTreeGroups,
     taskBreadcrumbs,
+    selectedContextBreadcrumb,
     selectedContextBreadcrumbs,
     contextTreeNodes,
     taskCountsByContextId,
@@ -564,6 +568,18 @@ export function WorkbenchPage({
     ],
   );
 
+  const getTaskContextLabels = useCallback(
+    (task: Task): readonly string[] => {
+      const cids = getEntityContextIds(task, relationships);
+      return cids
+        .map((cid) => contextById.get(cid)?.name)
+        .filter(
+          (name): name is string => typeof name === "string" && name.length > 0,
+        );
+    },
+    [contextById, relationships],
+  );
+
   const getTaskContextLabel = useCallback(
     (task: Task): string | null => {
       if (!task.contextId) {
@@ -686,9 +702,12 @@ export function WorkbenchPage({
           </div>
         ) : (
           <>
-            {(selectedContextBreadcrumbs.length > 0 ||
+            {(selectedContextBreadcrumb.singleChain.length > 0 ||
+              selectedContextBreadcrumb.peers.length > 0 ||
+              selectedContextBreadcrumbs.length > 0 ||
               (activeKind === "task" && focusedTaskId)) && (
               <WorkbenchBreadcrumb
+                contextBreadcrumb={selectedContextBreadcrumb}
                 contextBreadcrumbs={selectedContextBreadcrumbs}
                 taskBreadcrumbs={
                   activeKind === "task" && focusedTaskId ? taskBreadcrumbs : []
@@ -785,6 +804,7 @@ export function WorkbenchPage({
               taskTreeGroups={taskTreeGroups}
               allTaskEntities={allTaskEntities}
               getTaskContextLabel={getTaskContextLabel}
+              getTaskContextLabels={getTaskContextLabels}
               relationships={relationships}
               composerFields={composerFields}
               onChangeComposerFields={updateComposerFields}

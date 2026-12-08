@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Alert, App as AntdApp, Input } from "antd";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { AuthSessionContext, RealmDataClient } from "../../domain/client";
 import {
   type ExternalLinkRule,
@@ -10,9 +10,11 @@ import {
 } from "../../domain/externalLinks";
 import { canEditEntity } from "../../domain/stateMachine";
 import {
-  getContextBreadcrumbs,
+  buildMultiContextBreadcrumb,
+  getEntityContextIds,
   getSubtreeForTask,
   getTaskBreadcrumbs,
+  type MultiContextBreadcrumb,
 } from "../../domain/taskTree";
 import type {
   Context,
@@ -184,40 +186,91 @@ export function EntityDetailView({
     [contextEntitiesRaw],
   );
 
-  const effectiveContextId = useMemo(() => {
+  const attachedContextIds = useMemo(() => {
+    if (!entity) return [];
+    if (entity.entityKind === "task" || entity.entityKind === "asset") {
+      return getEntityContextIds(entity, relationships);
+    }
+    return [];
+  }, [entity, relationships]);
+
+  const contextBreadcrumb = useMemo<MultiContextBreadcrumb>(() => {
     if (!entity) {
-      return null;
+      return {
+        singleChain: [],
+        lca: null,
+        hasHiddenIntermediate: false,
+        peers: [],
+      };
     }
     if (entity.entityKind === "task" || entity.entityKind === "asset") {
-      if (entity.contextId) {
-        return entity.contextId;
+      if (attachedContextIds.length > 0) {
+        return buildMultiContextBreadcrumb(
+          attachedContextIds,
+          allContexts,
+          relationships,
+        );
       }
       if (entity.entityKind === "task") {
         for (let i = parentBreadcrumbs.length - 1; i >= 0; i -= 1) {
-          const ancestorContextId = parentBreadcrumbs[i]?.contextId;
-          if (ancestorContextId) {
-            return ancestorContextId;
+          const ancestor = parentBreadcrumbs[i];
+          if (ancestor) {
+            const ancestorCids = getEntityContextIds(ancestor, relationships);
+            if (ancestorCids.length > 0) {
+              return buildMultiContextBreadcrumb(
+                ancestorCids,
+                allContexts,
+                relationships,
+              );
+            }
           }
         }
       }
-      return null;
+      return {
+        singleChain: [],
+        lca: null,
+        hasHiddenIntermediate: false,
+        peers: [],
+      };
     }
     if (entity.entityKind === "context") {
-      return (
+      const parentCid =
         entity.parentContextId ??
         relationships.find(
           (r) => r.relationshipType === "PART_OF" && r.sourceId === entity.id,
         )?.targetId ??
-        null
-      );
+        null;
+      if (parentCid) {
+        return buildMultiContextBreadcrumb(
+          [parentCid],
+          allContexts,
+          relationships,
+        );
+      }
     }
-    return null;
-  }, [entity, parentBreadcrumbs, relationships]);
+    return {
+      singleChain: [],
+      lca: null,
+      hasHiddenIntermediate: false,
+      peers: [],
+    };
+  }, [
+    entity,
+    attachedContextIds,
+    allContexts,
+    relationships,
+    parentBreadcrumbs,
+  ]);
 
-  const contextBreadcrumbs = useMemo(
-    () => getContextBreadcrumbs(effectiveContextId, allContexts, relationships),
-    [effectiveContextId, allContexts, relationships],
-  );
+  const contextBreadcrumbs = useMemo(() => {
+    if (contextBreadcrumb.singleChain.length > 0) {
+      return contextBreadcrumb.singleChain;
+    }
+    if (contextBreadcrumb.peers.length > 0) {
+      return contextBreadcrumb.peers[0]?.fullChain ?? [];
+    }
+    return [];
+  }, [contextBreadcrumb]);
 
   const taskById = useMemo(() => {
     const map = new Map<string, Task>();
@@ -303,6 +356,106 @@ export function EntityDetailView({
     setErrorMsg,
     onUpdated,
   });
+
+  const handleToggleContext = useCallback(
+    async (contextId: string, attach: boolean) => {
+      if (
+        !entity ||
+        (entity.entityKind !== "task" && entity.entityKind !== "asset")
+      ) {
+        return;
+      }
+
+      if (attach) {
+        if (attachedContextIds.includes(contextId)) {
+          return;
+        }
+        if (!entity.contextId) {
+          await runEntityUpdate(() =>
+            client.updateEntity(
+              {
+                id: entity.id,
+                entityKind: entity.entityKind,
+                contextId,
+              },
+              auth,
+            ),
+          );
+        } else {
+          await client.linkEntities(entity.id, contextId, "IN_CONTEXT", auth);
+          onRelationshipsChanged?.();
+        }
+      } else {
+        const matchingRel = relationships.find(
+          (r) =>
+            r.relationshipType === "IN_CONTEXT" &&
+            r.sourceId === entity.id &&
+            r.targetId === contextId,
+        );
+
+        if (matchingRel && entity.contextId !== contextId) {
+          await client.unlinkEntities(matchingRel.id, auth);
+          onRelationshipsChanged?.();
+        } else if (entity.contextId === contextId) {
+          const otherInContextRels = relationships.filter(
+            (r) =>
+              r.relationshipType === "IN_CONTEXT" &&
+              r.sourceId === entity.id &&
+              r.targetId !== contextId,
+          );
+          const duplicateMatchingRels = relationships.filter(
+            (r) =>
+              r.relationshipType === "IN_CONTEXT" &&
+              r.sourceId === entity.id &&
+              r.targetId === contextId,
+          );
+
+          if (otherInContextRels.length > 0) {
+            const promoted = otherInContextRels[0]!;
+            await runEntityUpdate(() =>
+              client.updateEntity(
+                {
+                  id: entity.id,
+                  entityKind: entity.entityKind,
+                  contextId: promoted.targetId,
+                },
+                auth,
+              ),
+            );
+            await client.unlinkEntities(promoted.id, auth);
+            for (const dup of duplicateMatchingRels) {
+              await client.unlinkEntities(dup.id, auth);
+            }
+            onRelationshipsChanged?.();
+          } else {
+            await runEntityUpdate(() =>
+              client.updateEntity(
+                {
+                  id: entity.id,
+                  entityKind: entity.entityKind,
+                  contextId: null,
+                },
+                auth,
+              ),
+            );
+            for (const dup of duplicateMatchingRels) {
+              await client.unlinkEntities(dup.id, auth);
+            }
+            onRelationshipsChanged?.();
+          }
+        }
+      }
+    },
+    [
+      entity,
+      attachedContextIds,
+      relationships,
+      runEntityUpdate,
+      client,
+      auth,
+      onRelationshipsChanged,
+    ],
+  );
 
   if (!entity) {
     return null;
@@ -424,7 +577,9 @@ export function EntityDetailView({
     <EntityDetailHeader
       entity={entity}
       editable={editable}
+      contextBreadcrumb={contextBreadcrumb}
       contextBreadcrumbs={contextBreadcrumbs}
+      attachedContextIds={attachedContextIds}
       allContexts={allContexts}
       parentBreadcrumbs={parentBreadcrumbs}
       allTasks={allTasks}
@@ -434,6 +589,7 @@ export function EntityDetailView({
       onToggleContainerMode={toggleContainerMode}
       {...(onSelectEntityId ? { onSelectEntityId } : {})}
       {...(onSelectContext ? { onSelectContext } : {})}
+      onToggleContext={handleToggleContext}
       onChangeContext={(nextContextId) =>
         runEntityUpdate(() =>
           client.updateEntity(

@@ -123,6 +123,7 @@ export interface BuildOutlinerNameColumnParams<TTask extends OutlinerTaskItem> {
     | undefined;
   groupByMode?: "status" | "stage" | "priority" | "context" | "none";
   getTaskContextLabel?: ((task: TTask) => string | null) | undefined;
+  getTaskContextLabels?: ((task: TTask) => readonly string[]) | undefined;
   dimUnavailable: boolean;
   selectedTaskIds?: ReadonlySet<string> | undefined;
   onToggleSelectTask?: ((task: TTask) => void) | undefined;
@@ -157,6 +158,7 @@ export function buildOutlinerNameColumn<TTask extends OutlinerTaskItem>(
     getTaskDependencies,
     groupByMode = "status",
     getTaskContextLabel,
+    getTaskContextLabels,
     dimUnavailable,
     selectedTaskIds,
     onToggleSelectTask,
@@ -478,29 +480,58 @@ export function buildOutlinerNameColumn<TTask extends OutlinerTaskItem>(
                 if (groupByMode === "context") {
                   return null;
                 }
-                const ctxLabel = getTaskContextLabel?.(task);
-                if (!ctxLabel) {
+                const multiLabels = getTaskContextLabels?.(task);
+                const labels =
+                  multiLabels && multiLabels.length > 0
+                    ? multiLabels
+                    : (() => {
+                        const single = getTaskContextLabel?.(task);
+                        return single ? [single] : [];
+                      })();
+                if (labels.length === 0) {
                   return null;
                 }
+                const badgeStyle: React.CSSProperties = {
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 4,
+                  padding: "1px 6px",
+                  borderRadius: 4,
+                  backgroundColor: "rgba(255, 255, 255, 0.04)",
+                  border: "1px solid rgba(255, 255, 255, 0.08)",
+                  fontSize: "var(--fs-meta)",
+                  color: "var(--text-4)",
+                  flexShrink: 0,
+                  whiteSpace: "nowrap",
+                };
+                if (labels.length <= 3) {
+                  return (
+                    <>
+                      {labels.map((lbl) => (
+                        <span key={lbl} style={badgeStyle}>
+                          <KIND_ICONS.context size={12} />
+                          <span>{lbl}</span>
+                        </span>
+                      ))}
+                    </>
+                  );
+                }
+                const firstTwo = labels.slice(0, 2);
+                const remaining = labels.slice(2);
                 return (
-                  <span
-                    style={{
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: 4,
-                      padding: "1px 6px",
-                      borderRadius: 4,
-                      backgroundColor: "rgba(255, 255, 255, 0.04)",
-                      border: "1px solid rgba(255, 255, 255, 0.08)",
-                      fontSize: "var(--fs-meta)",
-                      color: "var(--text-4)",
-                      flexShrink: 0,
-                      whiteSpace: "nowrap",
-                    }}
-                  >
-                    <KIND_ICONS.context size={12} />
-                    <span>{ctxLabel}</span>
-                  </span>
+                  <>
+                    {firstTwo.map((lbl) => (
+                      <span key={lbl} style={badgeStyle}>
+                        <KIND_ICONS.context size={12} />
+                        <span>{lbl}</span>
+                      </span>
+                    ))}
+                    <Tooltip title={labels.join(", ")}>
+                      <span style={{ ...badgeStyle, cursor: "default" }}>
+                        <span>+{remaining.length}</span>
+                      </span>
+                    </Tooltip>
+                  </>
                 );
               })()}
 

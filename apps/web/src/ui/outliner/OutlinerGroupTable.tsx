@@ -49,6 +49,7 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
   getTaskDependencies,
   groupByMode = "status",
   getTaskContextLabel,
+  getTaskContextLabels,
   composerVisibleFields,
   composerFieldOptions,
   onChangeComposerFields,
@@ -99,6 +100,7 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
     | undefined;
   groupByMode?: "status" | "stage" | "priority" | "context" | "none";
   getTaskContextLabel?: ((task: TTask) => string | null) | undefined;
+  getTaskContextLabels?: ((task: TTask) => readonly string[]) | undefined;
   composerVisibleFields: readonly string[];
   composerFieldOptions: ReadonlyArray<{ key: string; label: string }>;
   onChangeComposerFields?: ((keys: string[]) => void) | undefined;
@@ -240,6 +242,7 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
         getTaskDependencies,
         groupByMode,
         getTaskContextLabel,
+        getTaskContextLabels,
         dimUnavailable,
         selectedTaskIds,
         onToggleSelectTask,
@@ -411,6 +414,7 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
       getTaskDependencies,
       groupByMode,
       getTaskContextLabel,
+      getTaskContextLabels,
       dimUnavailable,
       onOpenDetail,
       onFocusTask,

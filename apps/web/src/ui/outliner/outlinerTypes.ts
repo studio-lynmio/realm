@@ -59,6 +59,7 @@ export interface TaskOutlinerTableProps<
     blocking: string[];
   };
   getTaskContextLabel?: (task: TTask) => string | null;
+  getTaskContextLabels?: (task: TTask) => readonly string[];
   isDescendant?: (ancestorId: string, candidateId: string) => boolean;
   composerVisibleFields?: readonly string[];
   composerFieldOptions?: ReadonlyArray<{ key: string; label: string }>;

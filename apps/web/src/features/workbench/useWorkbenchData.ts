@@ -11,11 +11,13 @@ import {
 } from "../../domain/taskAvailability";
 import {
   buildContextTree,
+  buildMultiContextBreadcrumb,
   buildTaskTree,
   type ContextTreeNode,
-  getContextBreadcrumbs,
+  getEntityContextIds,
   getTaskBreadcrumbs,
   groupTaskTreeNodes,
+  type MultiContextBreadcrumb,
   type TaskGroupBy,
   type TaskTreeNode,
 } from "../../domain/taskTree";
@@ -434,7 +436,7 @@ export function useWorkbenchData(params: {
       return [];
     }
     const tree = buildTaskTree(taskEntities, relationships, focusedTaskId);
-    return groupTaskTreeNodes(tree, groupBy, contextNameById);
+    return groupTaskTreeNodes(tree, groupBy, contextNameById, relationships);
   }, [
     activeKind,
     taskEntities,
@@ -451,28 +453,64 @@ export function useWorkbenchData(params: {
     return getTaskBreadcrumbs(focusedTaskId, allTaskEntities, relationships);
   }, [activeKind, focusedTaskId, allTaskEntities, relationships]);
 
-  const selectedContextBreadcrumbs = useMemo<Context[]>(() => {
-    const focusedContextId =
-      focusedTaskId && !selectedContextId
-        ? (allTaskEntities.find((t) => t.id === focusedTaskId)?.contextId ??
-          null)
-        : null;
-    const targetContextId = selectedContextId ?? focusedContextId;
-    if (!targetContextId) {
-      return [];
+  const selectedContextBreadcrumb = useMemo<MultiContextBreadcrumb>(() => {
+    if (selectedContextId) {
+      return buildMultiContextBreadcrumb(
+        [selectedContextId],
+        contextEntities,
+        relationships,
+      );
     }
-    return getContextBreadcrumbs(
-      targetContextId,
-      contextEntities,
-      relationships,
-    );
+    if (focusedTaskId) {
+      const focusedTask = allTaskEntities.find((t) => t.id === focusedTaskId);
+      let cids: string[] = [];
+      if (focusedTask) {
+        cids = getEntityContextIds(focusedTask, relationships);
+        if (cids.length === 0 && taskBreadcrumbs.length > 0) {
+          for (let i = taskBreadcrumbs.length - 1; i >= 0; i--) {
+            const ancestor = taskBreadcrumbs[i];
+            if (ancestor) {
+              const ancestorCids = getEntityContextIds(ancestor, relationships);
+              if (ancestorCids.length > 0) {
+                cids = ancestorCids;
+                break;
+              }
+            }
+          }
+        }
+      }
+      if (cids.length > 0) {
+        return buildMultiContextBreadcrumb(
+          cids,
+          contextEntities,
+          relationships,
+        );
+      }
+    }
+    return {
+      singleChain: [],
+      lca: null,
+      hasHiddenIntermediate: false,
+      peers: [],
+    };
   }, [
     selectedContextId,
     focusedTaskId,
     allTaskEntities,
-    contextEntities,
     relationships,
+    taskBreadcrumbs,
+    contextEntities,
   ]);
+
+  const selectedContextBreadcrumbs = useMemo<Context[]>(() => {
+    if (selectedContextBreadcrumb.singleChain.length > 0) {
+      return selectedContextBreadcrumb.singleChain;
+    }
+    if (selectedContextBreadcrumb.peers.length > 0) {
+      return selectedContextBreadcrumb.peers[0]?.fullChain ?? [];
+    }
+    return [];
+  }, [selectedContextBreadcrumb]);
 
   const gridRows = useMemo(
     () =>
@@ -695,6 +733,7 @@ export function useWorkbenchData(params: {
     allTaskEntities,
     taskTreeGroups,
     taskBreadcrumbs,
+    selectedContextBreadcrumb,
     selectedContextBreadcrumbs,
     contextTreeNodes,
     taskCountsByContextId,

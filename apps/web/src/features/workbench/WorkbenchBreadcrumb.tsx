@@ -1,10 +1,15 @@
 import { Tooltip } from "antd";
 import type { Context, Task } from "../../domain/types";
 import { IconPopOut, KIND_ICONS } from "../../ui/icons";
+import {
+  type MultiContextBreadcrumbData,
+  MultiContextBreadcrumbView,
+} from "../../ui/MultiContextBreadcrumb";
 import { StatusGlyph } from "../../ui/status-glyph";
 
 export interface WorkbenchBreadcrumbProps {
-  contextBreadcrumbs: readonly Context[];
+  contextBreadcrumb?: MultiContextBreadcrumbData;
+  contextBreadcrumbs?: readonly Context[];
   taskBreadcrumbs: readonly Task[];
   activeDetailId: string | null;
   onClearScope: () => void;
@@ -21,7 +26,8 @@ const SEPARATOR_STYLE = {
 } as const;
 
 export function WorkbenchBreadcrumb({
-  contextBreadcrumbs,
+  contextBreadcrumb,
+  contextBreadcrumbs = [],
   taskBreadcrumbs,
   activeDetailId,
   onClearScope,
@@ -30,6 +36,10 @@ export function WorkbenchBreadcrumb({
   onOpenDetails,
 }: WorkbenchBreadcrumbProps) {
   const hasTasks = taskBreadcrumbs.length > 0;
+  const hasContext = contextBreadcrumb
+    ? contextBreadcrumb.singleChain.length > 0 ||
+      contextBreadcrumb.peers.length > 0
+    : contextBreadcrumbs.length > 0;
 
   return (
     <nav
@@ -43,7 +53,7 @@ export function WorkbenchBreadcrumb({
         gap: 2,
       }}
     >
-      {contextBreadcrumbs.length === 0 && (
+      {!hasContext && (
         <button
           type="button"
           className="realm-breadcrumb-item"
@@ -55,37 +65,50 @@ export function WorkbenchBreadcrumb({
         </button>
       )}
 
-      {contextBreadcrumbs.map((ctx, idx) => {
-        const isLast = !hasTasks && idx === contextBreadcrumbs.length - 1;
-        return (
-          <span
-            key={ctx.id}
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: 2,
-            }}
-          >
-            {idx > 0 && (
-              <span aria-hidden="true" style={SEPARATOR_STYLE}>
-                /
-              </span>
-            )}
-            <button
-              type="button"
-              className="realm-breadcrumb-item"
+      {contextBreadcrumb ? (
+        <MultiContextBreadcrumbView
+          breadcrumb={contextBreadcrumb}
+          onSelectContext={onSelectContext}
+          highlightLast={!hasTasks}
+          iconSize={15}
+          separatorStyle={SEPARATOR_STYLE}
+          fontSize="var(--fs-control)"
+        />
+      ) : (
+        contextBreadcrumbs.map((ctx, idx) => {
+          const isLast = !hasTasks && idx === contextBreadcrumbs.length - 1;
+          return (
+            <span
+              key={ctx.id}
               style={{
-                fontSize: "var(--fs-control)",
-                ...(isLast ? { color: "var(--text-1)", fontWeight: 600 } : {}),
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 2,
               }}
-              onClick={() => onSelectContext(ctx.id)}
             >
-              <KIND_ICONS.context size={15} />
-              <span>{ctx.name}</span>
-            </button>
-          </span>
-        );
-      })}
+              {idx > 0 && (
+                <span aria-hidden="true" style={SEPARATOR_STYLE}>
+                  /
+                </span>
+              )}
+              <button
+                type="button"
+                className="realm-breadcrumb-item"
+                style={{
+                  fontSize: "var(--fs-control)",
+                  ...(isLast
+                    ? { color: "var(--text-1)", fontWeight: 600 }
+                    : {}),
+                }}
+                onClick={() => onSelectContext(ctx.id)}
+              >
+                <KIND_ICONS.context size={15} />
+                <span>{ctx.name}</span>
+              </button>
+            </span>
+          );
+        })
+      )}
 
       {taskBreadcrumbs.map((crumb, idx) => {
         const isLast = idx === taskBreadcrumbs.length - 1;

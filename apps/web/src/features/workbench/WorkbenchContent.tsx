@@ -70,6 +70,7 @@ export interface WorkbenchContentProps {
   taskTreeGroups: readonly OutlinerGroup<Task>[];
   allTaskEntities: readonly Task[];
   getTaskContextLabel?: (task: Task) => string | null;
+  getTaskContextLabels?: (task: Task) => readonly string[];
   relationships: readonly Relationship[];
   composerFields: readonly string[];
   onChangeComposerFields: (keys: string[]) => void;
@@ -166,6 +167,7 @@ export function WorkbenchContent({
   taskTreeGroups,
   allTaskEntities,
   getTaskContextLabel,
+  getTaskContextLabels,
   relationships,
   composerFields,
   onChangeComposerFields,
@@ -245,6 +247,7 @@ export function WorkbenchContent({
             getTaskDependencySummary(task, allTaskEntities, relationships)
           }
           {...(getTaskContextLabel ? { getTaskContextLabel } : {})}
+          {...(getTaskContextLabels ? { getTaskContextLabels } : {})}
           composerVisibleFields={composerFields}
           composerFieldOptions={QUICK_TASK_FIELD_REGISTRY}
           onChangeComposerFields={onChangeComposerFields}

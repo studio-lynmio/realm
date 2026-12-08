@@ -219,6 +219,7 @@ export function groupTaskTreeNodes(
   nodes: readonly TaskTreeNode[],
   groupBy: TaskGroupBy,
   contextNameById?: ReadonlyMap<string, string>,
+  relationships?: readonly Relationship[],
 ): TaskTreeGroup[] {
   if (groupBy === "none") {
     return [{ key: "all", label: "All Tasks", nodes: [...nodes] }];
@@ -227,10 +228,18 @@ export function groupTaskTreeNodes(
   if (groupBy === "context") {
     const buckets = new Map<string, TaskTreeNode[]>();
     for (const node of nodes) {
-      const key = node.task.contextId ?? "__no_context__";
-      const list = buckets.get(key) ?? [];
-      list.push(node);
-      buckets.set(key, list);
+      const cids = getEntityContextIds(node.task, relationships ?? []);
+      if (cids.length === 0) {
+        const list = buckets.get("__no_context__") ?? [];
+        list.push(node);
+        buckets.set("__no_context__", list);
+      } else {
+        for (const cid of cids) {
+          const list = buckets.get(cid) ?? [];
+          list.push(node);
+          buckets.set(cid, list);
+        }
+      }
     }
     return Array.from(buckets.entries())
       .map(([key, groupNodes]) => ({
@@ -380,6 +389,120 @@ export function getContextBreadcrumbs(
   }
   chain.reverse();
   return chain;
+}
+
+export function getEntityContextIds(
+  entity: { id: string; contextId?: string | null },
+  relationships: readonly Relationship[],
+): string[] {
+  const result: string[] = [];
+  const seen = new Set<string>();
+
+  if (entity.contextId) {
+    result.push(entity.contextId);
+    seen.add(entity.contextId);
+  }
+
+  for (const rel of relationships) {
+    if (
+      rel.relationshipType === "IN_CONTEXT" &&
+      rel.sourceId === entity.id &&
+      rel.targetId &&
+      !seen.has(rel.targetId)
+    ) {
+      result.push(rel.targetId);
+      seen.add(rel.targetId);
+    }
+  }
+
+  return result;
+}
+
+export interface MultiContextPeer {
+  context: Context;
+  fullChain: Context[];
+}
+
+export interface MultiContextBreadcrumb {
+  singleChain: Context[];
+  lca: Context | null;
+  hasHiddenIntermediate: boolean;
+  peers: MultiContextPeer[];
+}
+
+export function buildMultiContextBreadcrumb(
+  contextIds: readonly string[],
+  contexts: readonly Context[],
+  relationships: readonly Relationship[],
+): MultiContextBreadcrumb {
+  const uniqueCids = Array.from(
+    new Set(contextIds.filter((id): id is string => Boolean(id))),
+  );
+  const byId = new Map<string, Context>();
+  for (const ctx of contexts) {
+    if (!ctx.deletedAt) {
+      byId.set(ctx.id, ctx);
+    }
+  }
+
+  const peers: MultiContextPeer[] = [];
+  for (const cid of uniqueCids) {
+    const fullChain = getContextBreadcrumbs(cid, contexts, relationships);
+    const context = byId.get(cid) ?? fullChain[fullChain.length - 1];
+    if (fullChain.length > 0 && context) {
+      peers.push({ context, fullChain });
+    }
+  }
+
+  if (peers.length === 0) {
+    return {
+      singleChain: [],
+      lca: null,
+      hasHiddenIntermediate: false,
+      peers: [],
+    };
+  }
+
+  if (peers.length === 1 && peers[0]) {
+    return {
+      singleChain: peers[0].fullChain,
+      lca: null,
+      hasHiddenIntermediate: false,
+      peers,
+    };
+  }
+
+  const firstPeer = peers[0];
+  if (!firstPeer) {
+    return {
+      singleChain: [],
+      lca: null,
+      hasHiddenIntermediate: false,
+      peers: [],
+    };
+  }
+
+  const minLen = Math.min(...peers.map((p) => p.fullChain.length));
+  let lcaIndex = -1;
+  for (let i = 0; i < minLen; i++) {
+    const candidateId = firstPeer.fullChain[i]?.id;
+    if (candidateId && peers.every((p) => p.fullChain[i]?.id === candidateId)) {
+      lcaIndex = i;
+    } else {
+      break;
+    }
+  }
+
+  const lca = (lcaIndex >= 0 ? firstPeer.fullChain[lcaIndex] : null) ?? null;
+  const hasHiddenIntermediate =
+    lcaIndex >= 0 && peers.some((p) => p.fullChain.length - 1 > lcaIndex + 1);
+
+  return {
+    singleChain: [],
+    lca,
+    hasHiddenIntermediate,
+    peers,
+  };
 }
 
 export interface ContextTreeNode {
