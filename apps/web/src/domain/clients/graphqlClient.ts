@@ -773,6 +773,26 @@ export class GraphqlRealmClient implements RealmDataClient {
     return (await res.json()) as PresignUploadResponse;
   }
 
+  async resolveMediaUrl(
+    readUrl: string,
+    auth: AuthSessionContext,
+  ): Promise<string> {
+    if (!readUrl.startsWith("/ext/media?")) {
+      return readUrl;
+    }
+    const headers = buildAuthHeaders(auth);
+    const res = await fetch(`${this.baseUrl}${readUrl}&redirect=false`, {
+      headers,
+    });
+    if (!res.ok) {
+      throw new Error(
+        `Resolve media URL failed (${res.status}): ${await res.text()}`,
+      );
+    }
+    const json = (await res.json()) as { readUrl: string };
+    return json.readUrl;
+  }
+
   async attachAssetMedia(
     assetId: string,
     r2ObjectKey: string,

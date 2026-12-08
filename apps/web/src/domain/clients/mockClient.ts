@@ -1105,6 +1105,13 @@ export class MockRealmClient implements RealmDataClient {
     };
   }
 
+  async resolveMediaUrl(
+    readUrl: string,
+    _auth: AuthSessionContext,
+  ): Promise<string> {
+    return readUrl;
+  }
+
   async attachAssetMedia(
     assetId: string,
     r2ObjectKey: string,

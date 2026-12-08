@@ -44,6 +44,7 @@ export interface BlockNoteCanvasProps {
   onOpenEntityDetail?: ((entityId: string, kind?: string) => void) | undefined;
   collaboration?: CollaborationConfig | undefined;
   uploadFile?: ((file: File) => Promise<string>) | undefined;
+  resolveFileUrl?: ((url: string) => Promise<string>) | undefined;
 }
 
 const activeDetailOpenerRef: {
@@ -138,6 +139,7 @@ export const BlockNoteCanvas: React.FC<BlockNoteCanvasProps> = ({
   onOpenEntityDetail,
   collaboration,
   uploadFile,
+  resolveFileUrl,
 }) => {
   const initialBlocks =
     Array.isArray(initialContentJson) && initialContentJson.length > 0
@@ -161,6 +163,7 @@ export const BlockNoteCanvas: React.FC<BlockNoteCanvasProps> = ({
           }
         : {}),
       ...(uploadFile ? { uploadFile } : {}),
+      ...(resolveFileUrl ? { resolveFileUrl } : {}),
     },
     [docId, collaboration?.provider],
   ) as unknown as BlockNoteEditor<

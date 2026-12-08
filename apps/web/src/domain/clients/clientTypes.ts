@@ -238,6 +238,7 @@ export interface RealmDataClient {
     req: PresignUploadRequest,
     auth: AuthSessionContext,
   ): Promise<PresignUploadResponse>;
+  resolveMediaUrl(readUrl: string, auth: AuthSessionContext): Promise<string>;
   attachAssetMedia(
     assetId: string,
     r2ObjectKey: string,

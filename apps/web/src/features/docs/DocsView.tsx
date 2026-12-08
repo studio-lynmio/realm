@@ -145,10 +145,10 @@ export const DocsView: React.FC<DocsViewProps> = ({
     }
 
     const ydoc = new Y.Doc();
-    const token = auth.accessToken ?? `dev:${auth.role}`;
+    const token = auth.accessToken ?? auth.role;
     const provider = new HocuspocusProvider({
       url: resolvedCollabWsUrl,
-      name: `document:${activeDocId}`,
+      name: `doc:${activeDocId}`,
       document: ydoc,
       token,
       onStatus: ({
@@ -224,9 +224,7 @@ export const DocsView: React.FC<DocsViewProps> = ({
 
       const uploadRes = await fetch(res.uploadUrl, {
         method: "PUT",
-        headers: {
-          "Content-Type": file.type || "application/octet-stream",
-        },
+        headers: res.requiredHeaders,
         body: file,
       });
 
@@ -723,6 +721,7 @@ export const DocsView: React.FC<DocsViewProps> = ({
               onOpenEntityDetail={handleOpenEntityDetail}
               collaboration={collaborationConfig}
               uploadFile={handleUploadFile}
+              resolveFileUrl={(url) => client.resolveMediaUrl(url, auth)}
             />
           </>
         ) : (

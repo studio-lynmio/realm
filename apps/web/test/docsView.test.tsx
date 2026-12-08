@@ -7,7 +7,7 @@ import {
 } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "../src/App";
-import { MockRealmClient } from "../src/domain/client";
+import { GraphqlRealmClient, MockRealmClient } from "../src/domain/client";
 import { EntityNotesSection } from "../src/features/entity-detail/EntityNotesSection";
 import { DocHeaderBar } from "../src/ui/doc/DocHeaderBar";
 import { DocPageTree, type DocTreeNodeData } from "../src/ui/doc/DocPageTree";
@@ -299,5 +299,73 @@ describe("Pages View (BlockNote) & Document Tree Integration", () => {
       />,
     );
     expect(screen.getByText(/Reconnecting/)).toBeInTheDocument();
+  });
+
+  it("GraphqlRealmClient.resolveMediaUrl calls /ext/media?...&redirect=false with auth headers", async () => {
+    const originalFetch = globalThis.fetch;
+    const fetchMock = vi.fn().mockImplementation(async (url: string) => {
+      if (url.includes("/ext/media") && url.includes("redirect=false")) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            readUrl: "https://r2.storage.com/presigned-media-download-url",
+          }),
+        };
+      }
+      return {
+        ok: false,
+        status: 404,
+        text: async () => "Not found",
+      };
+    });
+    globalThis.fetch = fetchMock;
+
+    try {
+      const client = new GraphqlRealmClient("http://localhost:3000");
+      const auth = {
+        role: "studio_artist" as const,
+        sub: "artist-test",
+        actorId: null,
+        accessToken: "test-token-123",
+      };
+
+      const mediaUrl = "/ext/media?key=realm%2Fmedia%2Fpages%2Fdoc-1%2Fimg.png";
+      const resolved = await client.resolveMediaUrl(mediaUrl, auth);
+
+      expect(resolved).toBe(
+        "https://r2.storage.com/presigned-media-download-url",
+      );
+      expect(fetchMock).toHaveBeenCalledWith(
+        "http://localhost:3000/ext/media?key=realm%2Fmedia%2Fpages%2Fdoc-1%2Fimg.png&redirect=false",
+        expect.objectContaining({
+          headers: expect.objectContaining({
+            Authorization: "Bearer test-token-123",
+          }),
+        }),
+      );
+
+      // Non-ext URLs should return unchanged without fetching
+      fetchMock.mockClear();
+      const directUrl = "https://cdn.example.com/image.png";
+      const resolvedDirect = await client.resolveMediaUrl(directUrl, auth);
+      expect(resolvedDirect).toBe(directUrl);
+      expect(fetchMock).not.toHaveBeenCalled();
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it("MockRealmClient.resolveMediaUrl returns readUrl unchanged", async () => {
+    const client = new MockRealmClient();
+    const auth = {
+      role: "studio_artist" as const,
+      sub: "artist-test",
+      actorId: null,
+      accessToken: null,
+    };
+    const readUrl = "/ext/media?key=realm%2Fmedia%2Fpages%2Fdoc-1%2Fimg.png";
+    const resolved = await client.resolveMediaUrl(readUrl, auth);
+    expect(resolved).toBe(readUrl);
   });
 });
