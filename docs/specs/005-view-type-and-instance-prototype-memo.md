@@ -31,7 +31,7 @@
 - **移除**顶部独立的 `Subtasks (Expanded / Collapsed)` 按钮。
 - **局部操作（单节点子树）**：右键任意有子任务的 Task（Context Menu）提供 `Expand subtasks` / `Collapse subtasks`（仅作用于该节点及其后代）；同时支持 `Alt/Option + 点击` 展开箭头递归展开/折叠子树。
 - **全局操作（全视图）**：收进右上角 **`⚙` 齿轮菜单**的 `Expand all` / `Collapse all`。
-- **个人独立持久化**：节点的折叠/展开状态（`collapsedTaskIds`）纯属个人阅读态，**不写入团队共享的 `omc_core.view_configs`，也不触发 `Save view` 脏状态**，直接按当前用户存于 `localStorage`（`realm.collapsedTasks.<sub|role>`）。
+- **个人 × Context 独立持久化**：每个大纲节点（bullet point / task）的折叠/展开状态（`collapsedTaskIds`）按 **`(用户 × 当前 Context/Scope)`** 独立存于 `localStorage`（`realm.collapsedTasks.<sub|role>.<scopeKey>`），例如在父项目总览里折叠某任务、钻进子镜头里展开同一任务互不影响；不写入团队共享的 `omc_core.view_configs`，也不触发 `Save view` 脏状态。
 
 ## 3. 双轨配置架构：局部 `View Options` × 全局 `Column Presets`
 
