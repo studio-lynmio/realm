@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(22);
+SELECT plan(23);
 
 -- Seed test entities as superuser (realm)
 INSERT INTO omc_core.entities (id, entity_kind, code, name, status, created_by, notes)
@@ -168,6 +168,12 @@ SELECT is(
      AND r.metadata->>'promoted_from' = 'entity_notes'),
   1,
   'promoted document has DOCUMENTS relationship with metadata'
+);
+
+SELECT is(
+  (SELECT notes FROM omc_core.entities WHERE id = '33333333-3333-4333-8333-333333333302'),
+  '',
+  'entity notes cleared after promotion'
 );
 
 -- 21-22: Status transitions

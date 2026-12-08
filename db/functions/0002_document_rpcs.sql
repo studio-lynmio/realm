@@ -456,6 +456,11 @@ BEGIN
   )
   ON CONFLICT (source_id, target_id, relationship_type) DO NOTHING;
 
+  -- Clear source entity notes on promote
+  UPDATE omc_core.entities
+  SET notes = ''
+  WHERE id = p_entity_id;
+
   RETURN v_doc;
 END;
 $$;

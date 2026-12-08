@@ -801,6 +801,7 @@ export const DocsView: React.FC<DocsViewProps> = ({
               key={`${activeDoc.id}-${reloadRevision}`}
               docId={activeDoc.id}
               initialContentJson={activeDoc.contentJson}
+              initialContentMd={activeDoc.contentMd}
               onChange={handleContentChange}
               mentionableEntities={mentionableEntities}
               onOpenEntityDetail={handleOpenEntityDetail}

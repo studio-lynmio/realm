@@ -1,0 +1,30 @@
+/* DocPageTree single-line row and hover action styles */
+.doc-page-tree .ant-tree-node-content-wrapper {
+  display: flex !important;
+  align-items: center !important;
+  min-width: 0 !important;
+  overflow: hidden !important;
+  height: 28px !important;
+  line-height: 28px !important;
+  padding: 0 4px !important;
+}
+
+.doc-page-tree .ant-tree-treenode {
+  padding: 1px 0 !important;
+  align-items: center !important;
+}
+
+.doc-page-tree .ant-tree-switcher {
+  line-height: 28px !important;
+  height: 28px !important;
+}
+
+.doc-page-tree .doc-tree-node-actions {
+  opacity: 0;
+  transition: opacity 0.15s ease-in-out;
+}
+
+.doc-page-tree .ant-tree-treenode:hover .doc-tree-node-actions,
+.doc-page-tree .ant-tree-treenode-selected .doc-tree-node-actions {
+  opacity: 1;
+}

@@ -1473,6 +1473,10 @@ export class MockRealmClient implements RealmDataClient {
       createdAt: new Date().toISOString(),
     });
 
+    if ("notes" in entity) {
+      (entity as { notes: string }).notes = "";
+    }
+
     return newDoc;
   }
 

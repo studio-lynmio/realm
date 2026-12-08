@@ -38,6 +38,7 @@ export interface CollaborationConfig {
 export interface BlockNoteCanvasProps {
   docId: string;
   initialContentJson?: unknown;
+  initialContentMd?: string | null | undefined;
   onChange?: ((contentJson: unknown, contentMd: string) => void) | undefined;
   editable?: boolean;
   mentionableEntities?: MentionableEntity[];
@@ -130,9 +131,44 @@ const realmDocSchema = BlockNoteSchema.create({
   },
 });
 
+const isDocumentEmpty = (
+  blocks: readonly {
+    type?: string;
+    content?: unknown;
+    children?: unknown[];
+  }[],
+): boolean => {
+  if (!blocks || blocks.length === 0) return true;
+  if (blocks.length > 1) return false;
+  const first = blocks[0];
+  if (!first) return true;
+  if (Array.isArray(first.children) && first.children.length > 0) return false;
+  if (first.type === "paragraph") {
+    const content = first.content;
+    if (!content) return true;
+    if (Array.isArray(content)) {
+      if (content.length === 0) return true;
+      if (
+        content.length === 1 &&
+        typeof content[0] === "object" &&
+        content[0] !== null &&
+        "type" in content[0] &&
+        content[0].type === "text" &&
+        !(content[0] as { text?: string }).text?.trim()
+      ) {
+        return true;
+      }
+    } else if (typeof content === "string" && content.trim() === "") {
+      return true;
+    }
+  }
+  return false;
+};
+
 export const BlockNoteCanvas: React.FC<BlockNoteCanvasProps> = ({
   docId,
   initialContentJson,
+  initialContentMd,
   onChange,
   editable = true,
   mentionableEntities = [],
@@ -150,6 +186,8 @@ export const BlockNoteCanvas: React.FC<BlockNoteCanvasProps> = ({
 
   const mentionableEntitiesRef = useRef(mentionableEntities);
   mentionableEntitiesRef.current = mentionableEntities;
+
+  const seededDocsRef = useRef<Set<string>>(new Set());
 
   const editor = useCreateBlockNote(
     {
@@ -176,6 +214,97 @@ export const BlockNoteCanvas: React.FC<BlockNoteCanvasProps> = ({
 
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
+
+  useEffect(() => {
+    if (!editor) return;
+    if (seededDocsRef.current.has(docId)) return;
+
+    let isMounted = true;
+
+    const attemptSeed = async () => {
+      if (!isMounted) return;
+      if (seededDocsRef.current.has(docId)) return;
+
+      const currentBlocks = editor.document;
+      if (!isDocumentEmpty(currentBlocks)) {
+        seededDocsRef.current.add(docId);
+        return;
+      }
+
+      if (initialContentMd && initialContentMd.trim().length > 0) {
+        try {
+          const parsed =
+            await editor.tryParseMarkdownToBlocks(initialContentMd);
+          if (
+            parsed &&
+            parsed.length > 0 &&
+            isMounted &&
+            !seededDocsRef.current.has(docId)
+          ) {
+            seededDocsRef.current.add(docId);
+            editor.replaceBlocks(editor.document, parsed);
+            return;
+          }
+        } catch (err) {
+          console.warn(
+            "Failed to parse initial markdown for doc seeding:",
+            err,
+          );
+        }
+      }
+
+      if (
+        initialBlocks &&
+        initialBlocks.length > 0 &&
+        isMounted &&
+        !seededDocsRef.current.has(docId)
+      ) {
+        seededDocsRef.current.add(docId);
+        editor.replaceBlocks(editor.document, initialBlocks);
+        return;
+      }
+
+      seededDocsRef.current.add(docId);
+    };
+
+    const provider = collaboration?.provider as
+      | {
+          isSynced?: boolean;
+          synced?: boolean;
+          on?: (event: string, callback: (...args: unknown[]) => void) => void;
+          off?: (event: string, callback: (...args: unknown[]) => void) => void;
+        }
+      | undefined;
+
+    if (provider) {
+      if (provider.isSynced || provider.synced) {
+        attemptSeed();
+      } else if (typeof provider.on === "function") {
+        const handleSynced = (data: unknown) => {
+          const state =
+            typeof data === "object" && data !== null && "state" in data
+              ? (data as { state?: boolean }).state
+              : undefined;
+          if (state !== false) {
+            attemptSeed();
+          }
+        };
+        provider.on("synced", handleSynced);
+        return () => {
+          isMounted = false;
+          if (typeof provider.off === "function") {
+            provider.off("synced", handleSynced);
+          }
+        };
+      }
+    } else {
+      attemptSeed();
+    }
+
+    return () => {
+      isMounted = false;
+    };
+  }, [editor, docId, collaboration?.provider, initialContentMd, initialBlocks]);
 
   useEffect(() => {
     if (!editor || !onChangeRef.current) return;

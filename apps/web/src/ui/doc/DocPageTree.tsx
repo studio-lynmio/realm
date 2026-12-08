@@ -11,6 +11,7 @@ import {
   IconRename,
   IconTrash,
 } from "../icons";
+import "./doc-tree.css";
 
 export interface DocTreeNodeData {
   key: string;
@@ -326,6 +327,7 @@ export const DocPageTree: React.FC<DocPageTreeProps> = ({
 
   return (
     <div
+      className="doc-page-tree"
       style={{
         display: "flex",
         flexDirection: "column",
