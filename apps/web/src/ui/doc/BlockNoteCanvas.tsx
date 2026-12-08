@@ -1,8 +1,12 @@
-import type { PartialBlock } from "@blocknote/core";
+import {
+  type BlockNoteEditor,
+  BlockNoteSchema,
+  type PartialBlock,
+} from "@blocknote/core";
 import { BlockNoteView } from "@blocknote/mantine";
 import { useCreateBlockNote } from "@blocknote/react";
 import type React from "react";
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import "@mantine/core/styles.css";
 import "@blocknote/mantine/style.css";
 import "./blocknote-realm.css";
@@ -25,9 +29,12 @@ export const BlockNoteCanvas: React.FC<BlockNoteCanvasProps> = ({
       ? (initialContentJson as PartialBlock[])
       : undefined;
 
-  const editor = useCreateBlockNote(
-    initialBlocks ? { initialContent: initialBlocks } : {},
-  );
+  const schema = useMemo(() => BlockNoteSchema.create(), []);
+
+  const editor = useCreateBlockNote({
+    schema,
+    ...(initialBlocks ? { initialContent: initialBlocks } : {}),
+  });
 
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
@@ -62,7 +69,13 @@ export const BlockNoteCanvas: React.FC<BlockNoteCanvasProps> = ({
         backgroundColor: "#0c0c0c",
       }}
     >
-      <BlockNoteView editor={editor as any} editable={editable} theme="dark" />
+      <BlockNoteView
+        editor={
+          editor as unknown as Parameters<typeof BlockNoteView>[0]["editor"]
+        }
+        editable={editable}
+        theme="dark"
+      />
     </div>
   );
 };

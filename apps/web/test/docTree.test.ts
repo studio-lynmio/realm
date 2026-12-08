@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   buildDocTree,
+  calculateDocDropSortOrder,
+  calculateMidpointSortOrder,
   extractMentionedEntityIds,
   getDocBreadcrumbs,
   isDescendantDoc,
@@ -168,6 +170,54 @@ describe("docTree", () => {
         },
       ];
       expect(extractMentionedEntityIds(content)).toEqual([]);
+    });
+  });
+
+  describe("calculateMidpointSortOrder & calculateDocDropSortOrder", () => {
+    const siblings = [
+      { sortOrder: 1000 },
+      { sortOrder: 2000 },
+      { sortOrder: 3000 },
+    ];
+
+    it("handles empty siblings by returning 1000", () => {
+      expect(calculateMidpointSortOrder([], 0)).toBe(1000);
+    });
+
+    it("calculates firstSort - 1000 when dropping at index 0 or below", () => {
+      expect(calculateMidpointSortOrder(siblings, 0)).toBe(0);
+      expect(calculateMidpointSortOrder(siblings, -1)).toBe(0);
+    });
+
+    it("calculates lastSort + 1000 when dropping at end or above", () => {
+      expect(calculateMidpointSortOrder(siblings, 3)).toBe(4000);
+      expect(calculateMidpointSortOrder(siblings, 5)).toBe(4000);
+    });
+
+    it("calculates midpoint (prev + next) / 2 when dropping in the middle", () => {
+      expect(calculateMidpointSortOrder(siblings, 1)).toBe(1500);
+      expect(calculateMidpointSortOrder(siblings, 2)).toBe(2500);
+    });
+
+    it("filters out movingDocId and targets correct parent siblings in calculateDocDropSortOrder", () => {
+      const docs: DocumentEntity[] = [
+        createMockDoc("d1", "D1", null, 1000),
+        createMockDoc("d2", "D2", null, 2000),
+        createMockDoc("d3", "D3", "p1", 500),
+        createMockDoc("moving", "Moving", null, 1500),
+      ];
+
+      // Drop 'moving' between d1 and d2 at root
+      const sortRootMiddle = calculateDocDropSortOrder(docs, "moving", null, 1);
+      expect(sortRootMiddle).toBe(1500);
+
+      // Drop 'moving' after d3 under parent 'p1'
+      const sortChildEnd = calculateDocDropSortOrder(docs, "moving", "p1", 1);
+      expect(sortChildEnd).toBe(1500);
+
+      // Drop 'moving' before d3 under parent 'p1'
+      const sortChildStart = calculateDocDropSortOrder(docs, "moving", "p1", 0);
+      expect(sortChildStart).toBe(-500);
     });
   });
 });

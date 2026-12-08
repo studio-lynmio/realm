@@ -147,9 +147,7 @@ BEGIN
       USING ERRCODE = 'P0002';
   END IF;
 
-  IF pg_has_role(v_role, 'studio_director', 'MEMBER') THEN
-    v_allowed := true;
-  ELSIF v_sub IS NOT NULL AND v_created_by = v_sub THEN
+  IF pg_has_role(v_role, 'studio_artist', 'MEMBER') THEN
     v_allowed := true;
   END IF;
 
@@ -220,9 +218,7 @@ BEGIN
       USING ERRCODE = 'P0002';
   END IF;
 
-  IF pg_has_role(v_role, 'studio_director', 'MEMBER') THEN
-    v_allowed := true;
-  ELSIF v_sub IS NOT NULL AND v_created_by = v_sub THEN
+  IF pg_has_role(v_role, 'studio_artist', 'MEMBER') THEN
     v_allowed := true;
   END IF;
 
@@ -335,9 +331,7 @@ BEGIN
       USING ERRCODE = 'P0002';
   END IF;
 
-  IF pg_has_role(v_role, 'studio_director', 'MEMBER') THEN
-    v_allowed := true;
-  ELSIF v_sub IS NOT NULL AND v_created_by = v_sub THEN
+  IF pg_has_role(v_role, 'studio_artist', 'MEMBER') THEN
     v_allowed := true;
   END IF;
 

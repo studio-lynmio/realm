@@ -1,10 +1,7 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "../src/App";
 import { MockRealmClient } from "../src/domain/client";
-import { DocsView } from "../src/features/docs/DocsView";
 import { DocHeaderBar } from "../src/ui/doc/DocHeaderBar";
 import { DocPageTree, type DocTreeNodeData } from "../src/ui/doc/DocPageTree";
 

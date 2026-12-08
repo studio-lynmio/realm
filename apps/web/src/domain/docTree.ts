@@ -171,3 +171,47 @@ export function extractMentionedEntityIds(contentJson: unknown): string[] {
   walk(contentJson);
   return Array.from(ids);
 }
+
+/**
+ * Calculates midpoint sort order for insertion at targetIndex among sorted siblings.
+ * - If siblings is empty: returns 1000.
+ * - If inserted at start (targetIndex <= 0): returns first.sortOrder - 1000.
+ * - If inserted at end (targetIndex >= siblings.length): returns last.sortOrder + 1000.
+ * - If inserted in middle: returns (prev.sortOrder + next.sortOrder) / 2.
+ */
+export function calculateMidpointSortOrder(
+  siblings: readonly { sortOrder: number }[],
+  targetIndex: number,
+): number {
+  if (siblings.length === 0) {
+    return 1000;
+  }
+  if (targetIndex <= 0) {
+    return (siblings[0]?.sortOrder ?? 1000) - 1000;
+  }
+  if (targetIndex >= siblings.length) {
+    return (siblings[siblings.length - 1]?.sortOrder ?? 1000) + 1000;
+  }
+  const prevSort = siblings[targetIndex - 1]?.sortOrder ?? 0;
+  const nextSort = siblings[targetIndex]?.sortOrder ?? prevSort + 1000;
+  return (prevSort + nextSort) / 2;
+}
+
+/**
+ * Calculates the sort order when moving a document to a target parent at a given target index.
+ */
+export function calculateDocDropSortOrder(
+  documents: readonly DocumentEntity[],
+  movingDocId: string,
+  targetParentId: string | null,
+  targetIndex: number,
+): number {
+  const siblings = documents
+    .filter(
+      (d) =>
+        (d.parentDocId ?? null) === (targetParentId ?? null) &&
+        d.id !== movingDocId,
+    )
+    .sort((a, b) => a.sortOrder - b.sortOrder);
+  return calculateMidpointSortOrder(siblings, targetIndex);
+}

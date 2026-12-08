@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(21);
+SELECT plan(22);
 
 -- Seed test entities as superuser (realm)
 INSERT INTO omc_core.entities (id, entity_kind, code, name, status, created_by, notes)
@@ -75,17 +75,25 @@ SELECT throws_ok(
   'optimistic lock conflict raises 40001'
 );
 
--- Another artist isolation
+-- Another artist collaboration allowed
 SELECT set_config('jwt.claims.sub', 'artist-2', true);
 
-SELECT throws_ok(
-  $$SELECT api.update_document_content((SELECT id FROM api.v1_documents WHERE code = 'DOC-ROOT1'), 'Hijack Document')$$,
-  '42501',
-  NULL,
-  'studio_artist cannot update another artist document'
+SELECT lives_ok(
+  $$SELECT api.update_document_content((SELECT id FROM api.v1_documents WHERE code = 'DOC-ROOT1'), 'Collaborative Edit By Artist 2')$$,
+  'studio_artist can collaboratively update team document created by another artist'
 );
 
--- Switch back to artist-1
+-- studio_anon is blocked from updating
+SELECT set_config('role', 'studio_anon', true);
+SELECT throws_ok(
+  $$SELECT api.update_document_content((SELECT id FROM api.v1_documents WHERE code = 'DOC-ROOT1'), 'Anon Hijack')$$,
+  '42501',
+  NULL,
+  'studio_anon cannot update document'
+);
+
+-- Switch back to studio_artist / artist-1
+SELECT set_config('role', 'studio_artist', true);
 SELECT set_config('jwt.claims.sub', 'artist-1', true);
 
 -- 11-14: Hierarchy & Cycle detection in api.move_document

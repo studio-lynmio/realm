@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { AuthSessionContext, RealmDataClient } from "../../domain/client";
 import {
   buildDocTree,
+  calculateDocDropSortOrder,
   type DocTreeNode,
   getDocBreadcrumbs,
   isDescendantDoc,
@@ -62,40 +63,103 @@ export const DocsView: React.FC<DocsViewProps> = ({
   const [localContentMd, setLocalContentMd] = useState("");
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("saved");
   const [searchFilter, setSearchFilter] = useState("");
+  const [reloadRevision, setReloadRevision] = useState(0);
 
-  const activeDocIdRef = useRef<string | null>(null);
-  const activeDocUpdatedAtRef = useRef<string | null>(null);
+  const draftRef = useRef<{
+    docId: string | null;
+    name: string;
+    icon: string | null;
+    contentJson: unknown;
+    contentMd: string;
+    expectedUpdatedAt: string | null;
+    dirty: boolean;
+  }>({
+    docId: null,
+    name: "",
+    icon: null,
+    contentJson: [],
+    contentMd: "",
+    expectedUpdatedAt: null,
+    dirty: false,
+  });
+
   const saveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+
+  const flushDraft = useCallback(
+    async (draft: typeof draftRef.current) => {
+      if (!draft.dirty || !draft.docId) return;
+      draft.dirty = false;
+      const saveInput: {
+        name: string;
+        icon: string | null;
+        contentJson: unknown;
+        contentMd: string;
+        expectedUpdatedAt?: string;
+      } = {
+        name: draft.name,
+        icon: draft.icon,
+        contentJson: draft.contentJson,
+        contentMd: draft.contentMd,
+      };
+      if (draft.expectedUpdatedAt) {
+        saveInput.expectedUpdatedAt = draft.expectedUpdatedAt;
+      }
+      try {
+        await client.updateDocumentContent(draft.docId, saveInput, auth);
+        void refetch();
+      } catch (e) {
+        console.error("Failed to flush document draft", e);
+      }
+    },
+    [client, auth, refetch],
+  );
 
   // Sync local editor state when switching active document
   useEffect(() => {
-    if (activeDoc && activeDoc.id !== activeDocIdRef.current) {
+    if (activeDoc && activeDoc.id !== draftRef.current.docId) {
+      if (draftRef.current.dirty && draftRef.current.docId) {
+        void flushDraft(draftRef.current);
+      }
       if (saveTimeoutRef.current) {
         clearTimeout(saveTimeoutRef.current);
         saveTimeoutRef.current = null;
       }
-      activeDocIdRef.current = activeDoc.id;
-      activeDocUpdatedAtRef.current = activeDoc.updatedAt;
+      draftRef.current = {
+        docId: activeDoc.id,
+        name: activeDoc.name,
+        icon: activeDoc.icon ?? null,
+        contentJson: activeDoc.contentJson,
+        contentMd: activeDoc.contentMd,
+        expectedUpdatedAt: activeDoc.updatedAt,
+        dirty: false,
+      };
       setLocalTitle(activeDoc.name);
       setLocalIcon(activeDoc.icon ?? null);
       setLocalContentJson(activeDoc.contentJson);
       setLocalContentMd(activeDoc.contentMd);
       setSaveStatus("saved");
-    } else if (activeDoc && activeDoc.id === activeDocIdRef.current) {
-      activeDocUpdatedAtRef.current = activeDoc.updatedAt;
+    } else if (activeDoc && activeDoc.id === draftRef.current.docId) {
+      draftRef.current.expectedUpdatedAt = activeDoc.updatedAt;
     }
-  }, [activeDoc]);
+  }, [activeDoc, flushDraft]);
+
+  // Clean up timer and flush draft on unmount
+  useEffect(() => {
+    return () => {
+      if (saveTimeoutRef.current) {
+        clearTimeout(saveTimeoutRef.current);
+      }
+      if (draftRef.current.dirty && draftRef.current.docId) {
+        void flushDraft(draftRef.current);
+      }
+    };
+  }, [flushDraft]);
 
   // Debounced auto-save execution
   const executeSave = useCallback(
-    async (patch: {
-      name?: string;
-      icon?: string | null;
-      contentJson?: unknown;
-      contentMd?: string;
-      force?: boolean;
-    }) => {
-      const docId = activeDocIdRef.current;
+    async (options?: { force?: boolean }) => {
+      const draft = draftRef.current;
+      const docId = draft.docId;
       if (!docId) return;
 
       setSaveStatus("saving");
@@ -106,13 +170,13 @@ export const DocsView: React.FC<DocsViewProps> = ({
         contentMd: string;
         expectedUpdatedAt?: string;
       } = {
-        name: patch.name ?? localTitle,
-        icon: patch.icon !== undefined ? patch.icon : localIcon,
-        contentJson: patch.contentJson ?? localContentJson,
-        contentMd: patch.contentMd ?? localContentMd,
+        name: draft.name,
+        icon: draft.icon,
+        contentJson: draft.contentJson,
+        contentMd: draft.contentMd,
       };
-      if (!patch.force && activeDocUpdatedAtRef.current) {
-        saveInput.expectedUpdatedAt = activeDocUpdatedAtRef.current;
+      if (!options?.force && draft.expectedUpdatedAt) {
+        saveInput.expectedUpdatedAt = draft.expectedUpdatedAt;
       }
 
       try {
@@ -121,7 +185,10 @@ export const DocsView: React.FC<DocsViewProps> = ({
           saveInput,
           auth,
         );
-        activeDocUpdatedAtRef.current = updated.updatedAt;
+        if (draftRef.current.docId === docId) {
+          draftRef.current.expectedUpdatedAt = updated.updatedAt;
+          draftRef.current.dirty = false;
+        }
         setSaveStatus("saved");
         void refetch();
       } catch (err: unknown) {
@@ -133,63 +200,63 @@ export const DocsView: React.FC<DocsViewProps> = ({
         }
       }
     },
-    [
-      client,
-      auth,
-      localTitle,
-      localIcon,
-      localContentJson,
-      localContentMd,
-      refetch,
-    ],
+    [client, auth, refetch],
   );
 
-  const scheduleSave = useCallback(
-    (patch: {
-      name?: string;
-      icon?: string | null;
-      contentJson?: unknown;
-      contentMd?: string;
-    }) => {
-      setSaveStatus("unsaved");
-      if (saveTimeoutRef.current) {
-        clearTimeout(saveTimeoutRef.current);
-      }
-      saveTimeoutRef.current = setTimeout(() => {
-        void executeSave(patch);
-      }, 1200);
-    },
-    [executeSave],
-  );
-
-  // Clean up timer on unmount
-  useEffect(() => {
-    return () => {
-      if (saveTimeoutRef.current) {
-        clearTimeout(saveTimeoutRef.current);
-      }
-    };
-  }, []);
+  const scheduleSave = useCallback(() => {
+    setSaveStatus("unsaved");
+    if (saveTimeoutRef.current) {
+      clearTimeout(saveTimeoutRef.current);
+    }
+    saveTimeoutRef.current = setTimeout(() => {
+      void executeSave();
+    }, 1200);
+  }, [executeSave]);
 
   const handleTitleChange = (nextTitle: string) => {
     setLocalTitle(nextTitle);
-    scheduleSave({ name: nextTitle });
+    draftRef.current.name = nextTitle;
+    draftRef.current.dirty = true;
+    scheduleSave();
   };
 
   const handleIconChange = (nextIcon: string) => {
     setLocalIcon(nextIcon);
-    scheduleSave({ icon: nextIcon });
+    draftRef.current.icon = nextIcon;
+    draftRef.current.dirty = true;
+    scheduleSave();
   };
 
   const handleContentChange = (contentJson: unknown, contentMd: string) => {
     setLocalContentJson(contentJson);
     setLocalContentMd(contentMd);
-    scheduleSave({ contentJson, contentMd });
+    draftRef.current.contentJson = contentJson;
+    draftRef.current.contentMd = contentMd;
+    draftRef.current.dirty = true;
+    scheduleSave();
   };
 
   const handleResolveConflict = async (action: "reload" | "overwrite") => {
     if (action === "reload") {
-      await refetch();
+      const res = await refetch();
+      const freshDocs = res.data ?? [];
+      const freshDoc = freshDocs.find((d) => d.id === activeDoc?.id);
+      if (freshDoc) {
+        draftRef.current = {
+          docId: freshDoc.id,
+          name: freshDoc.name,
+          icon: freshDoc.icon ?? null,
+          contentJson: freshDoc.contentJson,
+          contentMd: freshDoc.contentMd,
+          expectedUpdatedAt: freshDoc.updatedAt,
+          dirty: false,
+        };
+        setLocalTitle(freshDoc.name);
+        setLocalIcon(freshDoc.icon ?? null);
+        setLocalContentJson(freshDoc.contentJson);
+        setLocalContentMd(freshDoc.contentMd);
+      }
+      setReloadRevision((rev) => rev + 1);
       setSaveStatus("saved");
     } else {
       await executeSave({ force: true });
@@ -231,7 +298,9 @@ export const DocsView: React.FC<DocsViewProps> = ({
     try {
       if (docId === activeDoc?.id) {
         setLocalTitle(newTitle);
-        await executeSave({ name: newTitle });
+        draftRef.current.name = newTitle;
+        draftRef.current.dirty = false;
+        await executeSave({ force: true });
       } else {
         await client.updateDocumentContent(docId, { name: newTitle }, auth);
         await refetch();
@@ -252,11 +321,17 @@ export const DocsView: React.FC<DocsViewProps> = ({
     ) {
       return;
     }
+    const nextSortOrder = calculateDocDropSortOrder(
+      documents,
+      sourceDocId,
+      targetParentId,
+      dropPosition,
+    );
     try {
       await client.moveDocument(
         sourceDocId,
         targetParentId,
-        dropPosition * 10,
+        nextSortOrder,
         auth,
       );
       await refetch();
@@ -363,7 +438,7 @@ export const DocsView: React.FC<DocsViewProps> = ({
               onResolveConflict={handleResolveConflict}
             />
             <BlockNoteCanvas
-              key={activeDoc.id}
+              key={`${activeDoc.id}-${reloadRevision}`}
               docId={activeDoc.id}
               initialContentJson={activeDoc.contentJson}
               onChange={handleContentChange}
