@@ -1,6 +1,7 @@
 import { Spin } from "antd";
 import type { WorkCalendarConfig } from "../../domain/calendarProjection";
 import type { AuthSessionContext } from "../../domain/client";
+import type { RealmDataClient } from "../../domain/clients/clientTypes";
 import {
   type ExternalLinkRule,
   resolveExternalLink,
@@ -45,6 +46,7 @@ import {
 } from "../../ui/TaskOutlinerTable";
 import type { SubtasksDisplayMode } from "../../ui/ViewTopBar";
 import type { CoreKind } from "../CreateEntityModal";
+import { DocsView } from "../docs/DocsView";
 import type { ViewMode } from "./useWorkbenchUrlState";
 
 const GRID_COLUMNS: readonly GridColumnDef[] = [
@@ -56,10 +58,14 @@ const GRID_COLUMNS: readonly GridColumnDef[] = [
 ];
 
 export interface WorkbenchContentProps {
+  client: RealmDataClient;
   spinning: boolean;
   activeKind: CoreKind;
   viewMode: ViewMode;
   auth: AuthSessionContext;
+  selectedContextId?: string | null;
+  selectedDocId?: string | null;
+  onSelectDocId?: (docId: string | null) => void;
   groupBy: TaskGroupBy;
   subtasksDisplayMode: SubtasksDisplayMode;
   dimUnavailable: boolean;
@@ -153,10 +159,14 @@ export interface WorkbenchContentProps {
 }
 
 export function WorkbenchContent({
+  client,
   spinning,
   activeKind,
   viewMode,
   auth,
+  selectedContextId,
+  selectedDocId,
+  onSelectDocId,
   groupBy,
   subtasksDisplayMode,
   dimUnavailable,
@@ -323,6 +333,14 @@ export function WorkbenchContent({
             resolveExternalLink({ id: "preview", url }, externalLinkRules)
           }
           onSaveContextExternalLinks={onSaveContextExternalLinks}
+        />
+      ) : viewMode === "pages" ? (
+        <DocsView
+          client={client}
+          auth={auth}
+          contextId={selectedContextId ?? null}
+          selectedDocId={selectedDocId ?? null}
+          onSelectDocId={(id) => onSelectDocId?.(id)}
         />
       ) : viewMode === "grid" ? (
         <GridView

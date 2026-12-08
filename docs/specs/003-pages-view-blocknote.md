@@ -8,11 +8,11 @@
 
 Studio Lynmio 的文本沉淀体系明确拆分为三层，各司其职、互不越界：
 
-| 层级 | 承载形态 | 核心职责 | 存储与发布 |
-| :--- | :--- | :--- | :--- |
-| **1. 实体速记 (`Notes`)** | `omc_core.entities.notes`（已有，`0012`） | 贴在单条 Task / Asset / Context 下的轻量 Markdown 速记，支持 Outliner `showNotes` 就地展开 | `omc_core.entities.notes` (`text`) |
-| **2. 工作区协作页 (`Pages`)** | **本文设计**：`realm` 内置 `Pages` View（BlockNote） | 项目 Brief、会议纪要、镜号/资产长文说明、可嵌套页面树，支持多对多关联任务与资产 | `omc_core.documents` (`jsonb` + `text` + `bytea`) |
-| **3. 正式知识库 (`Docs`)** | **Zensical**（规划中，原 MkDocs） | 跨项目长期沉淀的正式 SOP、管线规范、架构手册 | Git Docs-as-Code 静态发布 |
+| 层级                          | 承载形态                                             | 核心职责                                                                                   | 存储与发布                                        |
+| :---------------------------- | :--------------------------------------------------- | :----------------------------------------------------------------------------------------- | :------------------------------------------------ |
+| **1. 实体速记 (`Notes`)**     | `omc_core.entities.notes`（已有，`0012`）            | 贴在单条 Task / Asset / Context 下的轻量 Markdown 速记，支持 Outliner `showNotes` 就地展开 | `omc_core.entities.notes` (`text`)                |
+| **2. 工作区协作页 (`Pages`)** | **本文设计**：`realm` 内置 `Pages` View（BlockNote） | 项目 Brief、会议纪要、镜号/资产长文说明、可嵌套页面树，支持多对多关联任务与资产            | `omc_core.documents` (`jsonb` + `text` + `bytea`) |
+| **3. 正式知识库 (`Docs`)**    | **Zensical**（规划中，原 MkDocs）                    | 跨项目长期沉淀的正式 SOP、管线规范、架构手册                                               | Git Docs-as-Code 静态发布                         |
 
 ### 核心设计决策
 
@@ -68,13 +68,13 @@ Studio Lynmio 的文本沉淀体系明确拆分为三层，各司其职、互不
 
 ### 3.2 核心 PL/pgSQL RPC 契约
 
-| RPC | 职责与关键约束 |
-| :--- | :--- |
-| `api.create_document(p_name, p_code, p_doc_type, p_parent_doc_id, p_context_id, p_icon, p_content_json, p_content_md)` | 生成 `DOC-XXXXXXXX` 默认编码，按同级最大 `sort_order + 1000` 追加，写入 `entities` + `documents` + `prov_activities(create)` |
-| `api.update_document_content(p_entity_id, p_name, p_content_json, p_content_md, p_icon, p_expected_updated_at)` | `FOR UPDATE` 行锁 + 乐观锁校验（若 `updated_at > p_expected_updated_at` 抛 `40001` 冲突）；高频自动保存只更新 `updated_at`，不刷爆 `prov_activities` |
-| `api.move_document(p_entity_id, p_new_parent_doc_id, p_sort_order)` | `WITH RECURSIVE` 祖先环检测（禁止拖入自身或任意后代），更新 `parent_doc_id` 与 `sort_order` |
-| `api.sync_document_mentions(p_doc_id, p_target_ids uuid[])` | 差量删除不再提及的 `REFERENCES` 边并插入新增的有效实体边（忽略已软删实体与自引用） |
-| `api.promote_entity_notes_to_document(p_entity_id)` | 读取实体 `name`、`notes` 及所属 `context_id`，调用 `create_document` 创建新 Page，并写入 `DOCUMENTS` 关系边（`metadata: {"promoted_from":"entity_notes"}`） |
+| RPC                                                                                                                    | 职责与关键约束                                                                                                                                              |
+| :--------------------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `api.create_document(p_name, p_code, p_doc_type, p_parent_doc_id, p_context_id, p_icon, p_content_json, p_content_md)` | 生成 `DOC-XXXXXXXX` 默认编码，按同级最大 `sort_order + 1000` 追加，写入 `entities` + `documents` + `prov_activities(create)`                                |
+| `api.update_document_content(p_entity_id, p_name, p_content_json, p_content_md, p_icon, p_expected_updated_at)`        | `FOR UPDATE` 行锁 + 乐观锁校验（若 `updated_at > p_expected_updated_at` 抛 `40001` 冲突）；高频自动保存只更新 `updated_at`，不刷爆 `prov_activities`        |
+| `api.move_document(p_entity_id, p_new_parent_doc_id, p_sort_order)`                                                    | `WITH RECURSIVE` 祖先环检测（禁止拖入自身或任意后代），更新 `parent_doc_id` 与 `sort_order`                                                                 |
+| `api.sync_document_mentions(p_doc_id, p_target_ids uuid[])`                                                            | 差量删除不再提及的 `REFERENCES` 边并插入新增的有效实体边（忽略已软删实体与自引用）                                                                          |
+| `api.promote_entity_notes_to_document(p_entity_id)`                                                                    | 读取实体 `name`、`notes` 及所属 `context_id`，调用 `create_document` 创建新 Page，并写入 `DOCUMENTS` 关系边（`metadata: {"promoted_from":"entity_notes"}`） |
 
 ## 4. Track C：协同引擎（A → B 渐进）与 R2 媒体扩展（`apps/api`）
 
@@ -109,17 +109,17 @@ Studio Lynmio 的文本沉淀体系明确拆分为三层，各司其职、互不
 
 ### 5.2 分层模块清单
 
-| 层级 | 模块路径 | 职责 |
-| :--- | :--- | :--- |
-| **domain** | `src/domain/types.ts` | 新增 `"document"`、`DocumentType`、`DocumentStatus`、`DocumentEntity`、`"DOCUMENTS"` / `"REFERENCES"` |
-| **domain** | `src/domain/docTree.ts` | 纯函数：扁平 `DocumentEntity[]` → 嵌套树、面包屑路径、拖拽环检测、提取 BlockNote JSON 中所有 `@mention` 实体 ID |
-| **domain** | `src/domain/clients/*` | `RealmDataClient` 新增 6 个文档方法，并在 `graphqlClient.ts` 与 `mockClient.ts`（含 `fixtures.ts` 示例页面）双端实现 |
-| **ui** | `src/ui/doc/DocPageTree.tsx` | 左侧 `Pages` 嵌套树（Ant Design `Tree` + `draggable` 排序嵌套、`+ Add page`、右键/悬浮新建子页/重命名/删除） |
-| **ui** | `src/ui/doc/DocHeaderBar.tsx` | 顶部 `↗ Link Task or Doc` 关联标签条 + 大标题内联编辑 + `CreatedBy · Last updated` 元信息 |
-| **ui** | `src/ui/doc/BlockNoteCanvas.tsx` | 封装 `@blocknote/core` + `@blocknote/react` + `@blocknote/mantine`；注册自定义行内组件 **`EntityMention`**（`@` 触发搜索并渲染可点击实体胶囊）；独立 CSS 变量文件覆写 Mantine 壳以匹配 Ant Design v6 暗黑主题（`#0c0c0c` / `#141414`，无 Tailwind 依赖） |
-| **features** | `src/features/docs/DocsView.tsx` | 拼装左树 + 右编辑区，管理选中页、防抖保存状态指示器、关联实体选择器，以及 Phase 2 的 Hocuspocus Provider 开关 |
-| **features** | `src/features/entity-detail/EntityNotesSection.tsx` | 在 `Notes` 标题栏新增 **Promote to Page** 按钮，升级后自动跳转到新建的 `Pages` 视图并选中该页 |
-| **features** | `src/features/workbench/WorkbenchContent.tsx` | `viewMode === "pages"` 时通过 `React.lazy` 懒加载 `DocsView`，不增加 Outliner/Kanban 首屏包体 |
+| 层级         | 模块路径                                            | 职责                                                                                                                                                                                                                                                     |
+| :----------- | :-------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **domain**   | `src/domain/types.ts`                               | 新增 `"document"`、`DocumentType`、`DocumentStatus`、`DocumentEntity`、`"DOCUMENTS"` / `"REFERENCES"`                                                                                                                                                    |
+| **domain**   | `src/domain/docTree.ts`                             | 纯函数：扁平 `DocumentEntity[]` → 嵌套树、面包屑路径、拖拽环检测、提取 BlockNote JSON 中所有 `@mention` 实体 ID                                                                                                                                          |
+| **domain**   | `src/domain/clients/*`                              | `RealmDataClient` 新增 6 个文档方法，并在 `graphqlClient.ts` 与 `mockClient.ts`（含 `fixtures.ts` 示例页面）双端实现                                                                                                                                     |
+| **ui**       | `src/ui/doc/DocPageTree.tsx`                        | 左侧 `Pages` 嵌套树（Ant Design `Tree` + `draggable` 排序嵌套、`+ Add page`、右键/悬浮新建子页/重命名/删除）                                                                                                                                             |
+| **ui**       | `src/ui/doc/DocHeaderBar.tsx`                       | 顶部 `↗ Link Task or Doc` 关联标签条 + 大标题内联编辑 + `CreatedBy · Last updated` 元信息                                                                                                                                                                |
+| **ui**       | `src/ui/doc/BlockNoteCanvas.tsx`                    | 封装 `@blocknote/core` + `@blocknote/react` + `@blocknote/mantine`；注册自定义行内组件 **`EntityMention`**（`@` 触发搜索并渲染可点击实体胶囊）；独立 CSS 变量文件覆写 Mantine 壳以匹配 Ant Design v6 暗黑主题（`#0c0c0c` / `#141414`，无 Tailwind 依赖） |
+| **features** | `src/features/docs/DocsView.tsx`                    | 拼装左树 + 右编辑区，管理选中页、防抖保存状态指示器、关联实体选择器，以及 Phase 2 的 Hocuspocus Provider 开关                                                                                                                                            |
+| **features** | `src/features/entity-detail/EntityNotesSection.tsx` | 在 `Notes` 标题栏新增 **Promote to Page** 按钮，升级后自动跳转到新建的 `Pages` 视图并选中该页                                                                                                                                                            |
+| **features** | `src/features/workbench/WorkbenchContent.tsx`       | `viewMode === "pages"` 时通过 `React.lazy` 懒加载 `DocsView`，不增加 Outliner/Kanban 首屏包体                                                                                                                                                            |
 
 ## 6. 实施里程碑与验证门禁
 

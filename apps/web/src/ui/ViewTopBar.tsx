@@ -8,11 +8,17 @@ import {
   IconGrid,
   IconGroup,
   IconKanban,
+  IconPage,
   IconSubtasks,
   KIND_ICONS,
 } from "./icons";
 
-export type TopBarViewMode = "outliner" | "grid" | "kanban" | "calendar";
+export type TopBarViewMode =
+  | "outliner"
+  | "grid"
+  | "kanban"
+  | "calendar"
+  | "pages";
 export type SubtasksDisplayMode = "expanded" | "collapsed";
 
 export interface ViewTopBarOption<T extends string = string> {
@@ -61,6 +67,8 @@ function renderViewIcon(mode: TopBarViewMode) {
       return <IconKanban size={15} />;
     case "calendar":
       return <IconCalendar size={15} />;
+    case "pages":
+      return <IconPage size={15} />;
   }
 }
 

@@ -20,7 +20,7 @@ import {
   readStoredDetailMode,
 } from "../EntityDetailView";
 
-export type ViewMode = "outliner" | "grid" | "kanban" | "calendar";
+export type ViewMode = "outliner" | "grid" | "kanban" | "calendar" | "pages";
 
 function readInitialUrlState(): {
   domain: WorkDomainId;
@@ -34,6 +34,7 @@ function readInitialUrlState(): {
   showClosed: boolean;
   showArchived: boolean;
   detail: string | null;
+  doc: string | null;
 } {
   if (typeof window === "undefined") {
     return {
@@ -48,6 +49,7 @@ function readInitialUrlState(): {
       showClosed: false,
       showArchived: false,
       detail: null,
+      doc: null,
     };
   }
   const params = new URLSearchParams(window.location.search);
@@ -62,6 +64,7 @@ function readInitialUrlState(): {
   const rawShowClosed = params.get("showClosed");
   const rawShowArchived = params.get("showArchived");
   const rawDetail = params.get("detail");
+  const rawDoc = params.get("doc");
 
   const fallbackKind: CoreKind =
     rawKind === "asset" || rawKind === "task" || rawKind === "context"
@@ -88,7 +91,9 @@ function readInitialUrlState(): {
       : fallbackKind;
 
   let view: ViewMode = "grid";
-  if (kind === "task") {
+  if (rawView === "pages") {
+    view = "pages";
+  } else if (kind === "task") {
     view =
       rawView === "grid" ||
       rawView === "kanban" ||
@@ -124,6 +129,7 @@ function readInitialUrlState(): {
   const showArchived = rawShowArchived === "1" || rawShowArchived === "true";
   const context = rawContext || null;
   const detail = rawDetail || null;
+  const doc = rawDoc || null;
   return {
     domain,
     perspective,
@@ -136,6 +142,7 @@ function readInitialUrlState(): {
     showClosed,
     showArchived,
     detail,
+    doc,
   };
 }
 
@@ -195,6 +202,9 @@ export function useWorkbenchUrlState() {
   const [selectedEntityId, setSelectedEntityId] = useState<string | null>(
     initialUrlState.detail,
   );
+  const [selectedDocId, setSelectedDocId] = useState<string | null>(
+    initialUrlState.doc,
+  );
   const [detailMode, setDetailMode] = useState<DetailContainerMode>(() =>
     readStoredDetailMode(),
   );
@@ -215,6 +225,7 @@ export function useWorkbenchUrlState() {
       setViewMode(next.view);
       setFocusedTaskId(next.focus);
       setSelectedEntityId(next.detail);
+      setSelectedDocId(next.doc);
       setGroupBy(next.groupBy);
       setVisibility(next.visibility);
       setShowClosed(next.showClosed);
@@ -268,6 +279,11 @@ export function useWorkbenchUrlState() {
     } else {
       url.searchParams.delete("detail");
     }
+    if (selectedDocId) {
+      url.searchParams.set("doc", selectedDocId);
+    } else {
+      url.searchParams.delete("doc");
+    }
 
     const nextUrl = `${url.pathname}${url.search}${url.hash}`;
     const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
@@ -279,6 +295,7 @@ export function useWorkbenchUrlState() {
       viewMode,
       focusedTaskId,
       selectedEntityId,
+      selectedDocId,
     ]);
 
     if (isPoppingRef.current) {
@@ -317,6 +334,7 @@ export function useWorkbenchUrlState() {
     showClosed,
     showArchived,
     selectedEntityId,
+    selectedDocId,
   ]);
 
   const toggleDimUnavailable = useCallback(() => {
@@ -469,6 +487,8 @@ export function useWorkbenchUrlState() {
     updateComposerFields,
     selectedEntityId,
     setSelectedEntityId,
+    selectedDocId,
+    setSelectedDocId,
     detailMode,
     setDetailMode,
     selectKind,

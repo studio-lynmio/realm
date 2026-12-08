@@ -6,6 +6,8 @@ import type {
   ContextType,
   DccSoftware,
   DistributionChannel,
+  DocumentEntity,
+  DocumentType,
   EntityExternalLink,
   EntityKind,
   NeighborhoodGraph,
@@ -82,6 +84,25 @@ export interface CreateChannelInput {
   targetRegion?: string | null;
   ownerId?: string | null;
   customAttrs?: Record<string, unknown>;
+}
+
+export interface CreateDocumentInput {
+  name: string;
+  code?: string;
+  docType?: DocumentType;
+  parentDocId?: string | null;
+  contextId?: string | null;
+  icon?: string | null;
+  contentJson?: unknown;
+  contentMd?: string;
+}
+
+export interface UpdateDocumentContentInput {
+  name?: string;
+  contentJson?: unknown;
+  contentMd?: string;
+  icon?: string | null;
+  expectedUpdatedAt?: string;
 }
 
 export interface UpdateEntityInput {
@@ -238,4 +259,32 @@ export interface RealmDataClient {
     autosave: boolean | undefined,
     auth: AuthSessionContext,
   ): Promise<ViewConfigRecord>;
+  listDocuments(
+    contextId: string | null | undefined,
+    auth: AuthSessionContext,
+  ): Promise<DocumentEntity[]>;
+  createDocument(
+    input: CreateDocumentInput,
+    auth: AuthSessionContext,
+  ): Promise<DocumentEntity>;
+  updateDocumentContent(
+    entityId: string,
+    input: UpdateDocumentContentInput,
+    auth: AuthSessionContext,
+  ): Promise<DocumentEntity>;
+  moveDocument(
+    entityId: string,
+    newParentDocId: string | null,
+    sortOrder: number,
+    auth: AuthSessionContext,
+  ): Promise<DocumentEntity>;
+  syncDocumentMentions(
+    docId: string,
+    targetIds: string[],
+    auth: AuthSessionContext,
+  ): Promise<void>;
+  promoteEntityNotesToDocument(
+    entityId: string,
+    auth: AuthSessionContext,
+  ): Promise<DocumentEntity>;
 }

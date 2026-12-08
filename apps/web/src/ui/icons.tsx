@@ -128,6 +128,7 @@ export const IconTrash = makeBoldIcon(Trash, 15);
 export const IconMilestone = makeBoldIcon(Diamond, 15);
 export const IconServiceTask = makeBoldIcon(GearSix, 15);
 export const IconMarkdown = makeBoldIcon(FileText, 15);
+export const IconPage = makeBoldIcon(FileText, 15);
 export const IconDescription = makeBoldIcon(TextAlignLeft, 15);
 export const IconChevronDown = makeBoldIcon(CaretDown, 11);
 export function IconCaretRight({ size = 13, color }: RealmIconProps) {

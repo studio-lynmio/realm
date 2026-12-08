@@ -1,4 +1,5 @@
 import { validateCustomAttrs } from "../customAttrsSchemas";
+import { isDescendantDoc } from "../docTree";
 import {
   ALL_FIXTURE_ENTITIES,
   FIXTURE_PROV_ACTIVITIES,
@@ -10,6 +11,7 @@ import {
   type Asset,
   type Context,
   type DistributionChannel,
+  type DocumentEntity,
   type EntityExternalLink,
   type EntityKind,
   getEntitySubtype,
@@ -30,8 +32,10 @@ import type {
   CreateAssetInput,
   CreateChannelInput,
   CreateContextInput,
+  CreateDocumentInput,
   CreateTaskInput,
   RealmDataClient,
+  UpdateDocumentContentInput,
   UpdateEntityInput,
   UpsertSavedViewInput,
 } from "./clientTypes";
@@ -1228,6 +1232,229 @@ export class MockRealmClient implements RealmDataClient {
     };
     this.viewConfigs.set(scopeKey, next);
     return structuredClone(next);
+  }
+
+  async listDocuments(
+    contextId: string | null | undefined,
+    _auth: AuthSessionContext,
+  ): Promise<DocumentEntity[]> {
+    const result: DocumentEntity[] = [];
+    for (const entity of this.entities.values()) {
+      if (entity.entityKind === "document" && entity.deletedAt === null) {
+        if (contextId === undefined) {
+          result.push(structuredClone(entity as DocumentEntity));
+        } else if (contextId === null) {
+          if (entity.contextId === null) {
+            result.push(structuredClone(entity as DocumentEntity));
+          }
+        } else if (entity.contextId === contextId) {
+          result.push(structuredClone(entity as DocumentEntity));
+        }
+      }
+    }
+    result.sort((a, b) => a.sortOrder - b.sortOrder);
+    return result;
+  }
+
+  async createDocument(
+    input: CreateDocumentInput,
+    auth: AuthSessionContext,
+  ): Promise<DocumentEntity> {
+    if (auth.role === "studio_anon") {
+      throw new Error("Permission denied: studio_artist or above required");
+    }
+    const id = makeUuid();
+    const now = new Date().toISOString();
+    let sortOrder = 0;
+    for (const ent of this.entities.values()) {
+      if (
+        ent.entityKind === "document" &&
+        ent.parentDocId === (input.parentDocId ?? null)
+      ) {
+        if (ent.sortOrder >= sortOrder) {
+          sortOrder = ent.sortOrder + 10;
+        }
+      }
+    }
+
+    const doc: DocumentEntity = {
+      id,
+      entityKind: "document",
+      code: input.code || `DOC-${this.entities.size + 1}`,
+      name: input.name,
+      description: "",
+      status: "draft",
+      docType: input.docType ?? "page",
+      parentDocId: input.parentDocId ?? null,
+      contextId: input.contextId ?? null,
+      sortOrder,
+      icon: input.icon ?? null,
+      contentJson: input.contentJson ?? [],
+      contentMd: input.contentMd ?? "",
+      notes: "",
+      externalLinks: [],
+      customAttrs: {},
+      createdBy: auth.sub ?? `dev:${auth.role}`,
+      createdAt: now,
+      updatedAt: now,
+      deletedAt: null,
+      archivedAt: null,
+    };
+
+    this.entities.set(id, doc);
+    this.recordProv(
+      "document_created" as ProvActivity["activityType"],
+      id,
+      auth,
+      {
+        docType: doc.docType,
+      },
+    );
+    return structuredClone(doc);
+  }
+
+  async updateDocumentContent(
+    entityId: string,
+    input: UpdateDocumentContentInput,
+    auth: AuthSessionContext,
+  ): Promise<DocumentEntity> {
+    if (auth.role === "studio_anon") {
+      throw new Error("Permission denied: studio_artist or above required");
+    }
+    const doc = this.entities.get(entityId) as DocumentEntity | undefined;
+    if (!doc || doc.entityKind !== "document" || doc.deletedAt !== null) {
+      throw new Error("Document not found");
+    }
+    if (input.expectedUpdatedAt) {
+      const expectedTime = new Date(input.expectedUpdatedAt).getTime();
+      const actualTime = new Date(doc.updatedAt).getTime();
+      if (expectedTime !== actualTime) {
+        throw new Error("Document has been modified by another user (40001)");
+      }
+    }
+
+    if (input.name !== undefined) doc.name = input.name;
+    if (input.contentJson !== undefined) doc.contentJson = input.contentJson;
+    if (input.contentMd !== undefined) doc.contentMd = input.contentMd;
+    if (input.icon !== undefined) doc.icon = input.icon;
+    doc.updatedAt = new Date().toISOString();
+
+    this.recordProv(
+      "document_updated" as ProvActivity["activityType"],
+      entityId,
+      auth,
+      {
+        hasContent: Boolean(input.contentJson || input.contentMd),
+      },
+    );
+    return structuredClone(doc);
+  }
+
+  async moveDocument(
+    entityId: string,
+    newParentDocId: string | null,
+    sortOrder: number,
+    auth: AuthSessionContext,
+  ): Promise<DocumentEntity> {
+    if (auth.role === "studio_anon") {
+      throw new Error("Permission denied: studio_artist or above required");
+    }
+    const doc = this.entities.get(entityId) as DocumentEntity | undefined;
+    if (!doc || doc.entityKind !== "document" || doc.deletedAt !== null) {
+      throw new Error("Document not found");
+    }
+
+    const allDocs = Array.from(this.entities.values()).filter(
+      (e): e is DocumentEntity =>
+        e.entityKind === "document" && e.deletedAt === null,
+    );
+    if (newParentDocId && isDescendantDoc(entityId, newParentDocId, allDocs)) {
+      throw new Error(
+        "Cannot move document into itself or its descendants (cycle detected)",
+      );
+    }
+
+    doc.parentDocId = newParentDocId;
+    doc.sortOrder = sortOrder;
+    doc.updatedAt = new Date().toISOString();
+
+    this.recordProv(
+      "document_moved" as ProvActivity["activityType"],
+      entityId,
+      auth,
+      {
+        newParentDocId,
+        sortOrder,
+      },
+    );
+    return structuredClone(doc);
+  }
+
+  async syncDocumentMentions(
+    docId: string,
+    targetIds: string[],
+    auth: AuthSessionContext,
+  ): Promise<void> {
+    if (auth.role === "studio_anon") {
+      throw new Error("Permission denied: studio_artist or above required");
+    }
+    this.relationships = this.relationships.filter(
+      (r) => !(r.relationshipType === "REFERENCES" && r.sourceId === docId),
+    );
+    const now = new Date().toISOString();
+    for (const tid of targetIds) {
+      this.relationships.push({
+        id: makeUuid(),
+        sourceId: docId,
+        targetId: tid,
+        relationshipType: "REFERENCES",
+        metadata: {},
+        createdBy: auth.sub ?? `dev:${auth.role}`,
+        createdAt: now,
+      });
+    }
+  }
+
+  async promoteEntityNotesToDocument(
+    entityId: string,
+    auth: AuthSessionContext,
+  ): Promise<DocumentEntity> {
+    if (auth.role === "studio_anon") {
+      throw new Error("Permission denied: studio_artist or above required");
+    }
+    const entity = this.entities.get(entityId);
+    if (!entity || entity.deletedAt !== null) {
+      throw new Error("Entity not found");
+    }
+
+    const notes = (entity as { notes?: string }).notes || "";
+    const code = `DOC-${entity.code}-NOTES`;
+    const name = `${entity.name} - Notes`;
+    const contextId =
+      (entity as { contextId?: string | null }).contextId ?? null;
+
+    const newDoc = await this.createDocument(
+      {
+        name,
+        code,
+        docType: "page",
+        contextId,
+        contentMd: notes,
+      },
+      auth,
+    );
+
+    this.relationships.push({
+      id: makeUuid(),
+      sourceId: newDoc.id,
+      targetId: entityId,
+      relationshipType: "DOCUMENTS",
+      metadata: {},
+      createdBy: auth.sub ?? `dev:${auth.role}`,
+      createdAt: new Date().toISOString(),
+    });
+
+    return newDoc;
   }
 
   private recordProv(

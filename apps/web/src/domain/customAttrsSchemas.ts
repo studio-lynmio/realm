@@ -251,6 +251,11 @@ export const CUSTOM_ATTRS_SCHEMA_REGISTRY: CustomAttrsSchemaRegistry = {
     "context:episode": CONTEXT_PRODUCTION_SCHEMA,
     "context:sequence": CONTEXT_PRODUCTION_SCHEMA,
     "context:shot": CONTEXT_PRODUCTION_SCHEMA,
+    "document:*": {
+      type: "object",
+      additionalProperties: false,
+      properties: {},
+    },
     "task:*": {
       type: "object",
       additionalProperties: false,

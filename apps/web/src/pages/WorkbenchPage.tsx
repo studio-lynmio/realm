@@ -122,6 +122,8 @@ export function WorkbenchPage({
     updateComposerFields,
     selectedEntityId,
     setSelectedEntityId,
+    selectedDocId,
+    setSelectedDocId,
     detailMode,
     setDetailMode,
   } = useWorkbenchUrlState();
@@ -318,16 +320,19 @@ export function WorkbenchPage({
           { label: "Grid", value: "grid" as const },
           { label: "Kanban", value: "kanban" as const },
           { label: "Calendar", value: "calendar" as const },
+          { label: "Pages", value: "pages" as const },
         ]
       : activeKind === "context"
         ? [
             { label: "Outliner", value: "outliner" as const },
             { label: "Grid", value: "grid" as const },
             { label: "Kanban", value: "kanban" as const },
+            { label: "Pages", value: "pages" as const },
           ]
         : [
             { label: "Grid", value: "grid" as const },
             { label: "Kanban", value: "kanban" as const },
+            { label: "Pages", value: "pages" as const },
           ];
 
   const sidebarTreeSection: SidebarTreeSection | undefined =
@@ -786,6 +791,7 @@ export function WorkbenchPage({
             )}
 
             <WorkbenchContent
+              client={client}
               spinning={
                 isPending ||
                 (entities.length > 0 && isFetching) ||
@@ -794,6 +800,9 @@ export function WorkbenchPage({
               activeKind={activeKind}
               viewMode={viewMode}
               auth={auth}
+              selectedContextId={selectedContextId}
+              selectedDocId={selectedDocId}
+              onSelectDocId={setSelectedDocId}
               groupBy={groupBy}
               subtasksDisplayMode={subtasksDisplayMode}
               dimUnavailable={dimUnavailable}

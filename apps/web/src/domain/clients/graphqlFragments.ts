@@ -83,6 +83,19 @@ export const CHANNEL_FIELDS = `
   ownerId
 `;
 
+export const DOCUMENT_FIELDS = `
+  ${ENTITY_BASE_FIELDS}
+  docType
+  parentDocId
+  contextId
+  sortOrder
+  icon
+  contentJson
+  contentMd
+  notes
+  externalLinks
+`;
+
 export function buildAuthHeaders(
   auth: AuthSessionContext,
 ): Record<string, string> {

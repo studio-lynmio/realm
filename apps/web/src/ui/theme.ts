@@ -147,6 +147,7 @@ export const KIND_COLOR_MAP: Record<string, string> = {
   context: "geekblue",
   participant: "cyan",
   distribution_channel: "gold",
+  document: "orange",
 };
 
 export const KIND_LABELS: Record<string, string> = {
@@ -155,6 +156,7 @@ export const KIND_LABELS: Record<string, string> = {
   context: "Context",
   participant: "Participant",
   distribution_channel: "Channel",
+  document: "Document",
 };
 
 export const PRIORITY_LABELS: Record<string, string> = {

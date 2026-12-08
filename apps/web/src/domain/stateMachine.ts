@@ -65,6 +65,11 @@ const STATUS_CATEGORY_MAP: Record<
     inactive: "not_started",
     archived: "closed",
   },
+  document: {
+    draft: "not_started",
+    active: "active",
+    archived: "closed",
+  },
 };
 
 export function getStatusCategory(
@@ -101,6 +106,7 @@ export const STATUS_OPTIONS_BY_KIND: Record<EntityKind, readonly string[]> = {
     "deprecated",
     "archived",
   ],
+  document: ["draft", "active", "archived"],
 };
 
 const ROLE_RANK: Record<RoleTier, number> = {
@@ -241,6 +247,24 @@ export function canTransitionStatus(
           allowed: false,
           reason: "分发渠道状态变更需要 studio_director 或 studio_admin",
         };
+  }
+
+  if (kind === "document") {
+    const allowedStatuses =
+      STATUS_OPTIONS_BY_KIND.document as readonly string[];
+    if (!allowedStatuses.includes(toStatus)) {
+      return { allowed: false, reason: `无效 Document 状态: ${toStatus}` };
+    }
+    if (
+      hasRoleAtLeast(ctx.role, "studio_director") ||
+      isArtistOwnerOrAssignee(ctx)
+    ) {
+      return { allowed: true };
+    }
+    return {
+      allowed: false,
+      reason: "studio_artist 仅可变更自己创建的文档状态",
+    };
   }
 
   const participantStatuses =

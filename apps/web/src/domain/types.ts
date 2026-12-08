@@ -9,7 +9,8 @@ export type EntityKind =
   | "task"
   | "context"
   | "participant"
-  | "distribution_channel";
+  | "distribution_channel"
+  | "document";
 
 export const ENTITY_KINDS: readonly EntityKind[] = [
   "asset",
@@ -17,6 +18,7 @@ export const ENTITY_KINDS: readonly EntityKind[] = [
   "context",
   "participant",
   "distribution_channel",
+  "document",
 ] as const;
 
 export type AssetType =
@@ -170,7 +172,9 @@ export type RelationshipType =
   | "OUTPUT_OF"
   | "ASSIGNED_TO"
   | "IN_CONTEXT"
-  | "DELIVERED_TO";
+  | "DELIVERED_TO"
+  | "DOCUMENTS"
+  | "REFERENCES";
 
 export const RELATIONSHIP_TYPES: readonly RelationshipType[] = [
   "DEPENDS_ON",
@@ -182,6 +186,8 @@ export const RELATIONSHIP_TYPES: readonly RelationshipType[] = [
   "ASSIGNED_TO",
   "IN_CONTEXT",
   "DELIVERED_TO",
+  "DOCUMENTS",
+  "REFERENCES",
 ] as const;
 
 export type ProvActivityType =
@@ -236,12 +242,30 @@ export type DistributionStatus =
 
 export type ParticipantStatus = "active" | "inactive" | "archived";
 
+export type DocumentType = "page" | "brief" | "meeting_note" | "spec";
+
+export const DOCUMENT_TYPES: readonly DocumentType[] = [
+  "page",
+  "brief",
+  "meeting_note",
+  "spec",
+] as const;
+
+export type DocumentStatus = "draft" | "active" | "archived";
+
+export const DOCUMENT_STATUSES: readonly DocumentStatus[] = [
+  "draft",
+  "active",
+  "archived",
+] as const;
+
 export type EntityStatus =
   | AssetStatus
   | TaskStatus
   | ContextStatus
   | DistributionStatus
-  | ParticipantStatus;
+  | ParticipantStatus
+  | DocumentStatus;
 
 export type CustomAttrsValue = Record<string, unknown>;
 
@@ -331,12 +355,25 @@ export interface DistributionChannel extends BaseEntity {
   ownerId: string | null;
 }
 
+export interface DocumentEntity extends BaseEntity {
+  entityKind: "document";
+  status: DocumentStatus;
+  docType: DocumentType;
+  parentDocId?: string | null;
+  contextId?: string | null;
+  sortOrder: number;
+  icon?: string | null;
+  contentJson: unknown;
+  contentMd: string;
+}
+
 export type RealmEntity =
   | Asset
   | Task
   | Context
   | Participant
-  | DistributionChannel;
+  | DistributionChannel
+  | DocumentEntity;
 
 export interface Relationship {
   id: string;
@@ -468,5 +505,7 @@ export function getEntitySubtype(entity: RealmEntity): string {
       return entity.participantType;
     case "distribution_channel":
       return entity.channelType;
+    case "document":
+      return entity.docType;
   }
 }

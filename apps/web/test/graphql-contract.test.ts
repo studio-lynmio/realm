@@ -50,16 +50,22 @@ describe("GraphqlRealmClient <-> PostGraphile schema.graphql contract", () => {
               v1ContextsList: [],
               v1ParticipantsList: [],
               v1DistributionChannelsList: [],
+              v1DocumentsList: [],
               v1RelationshipsList: [],
               v1ProvActivitiesList: [],
               getEntityNeighborhoodList: [],
               createAsset: { result: {} },
               createTask: { result: {} },
               createContext: { result: {} },
+              createDocument: { result: {} },
               updateAsset: { result: {} },
               updateTask: { result: {} },
               updateContext: { result: {} },
+              updateDocumentContent: { result: {} },
               moveTask: { result: {} },
+              moveDocument: { result: {} },
+              syncDocumentMentions: { clientMutationId: "1" },
+              promoteEntityNotesToDocument: { result: {} },
               setEntityArchived: { result: {} },
               setEntityExternalLinks: { result: {} },
               softDeleteEntity: { result: true },
@@ -83,6 +89,17 @@ describe("GraphqlRealmClient <-> PostGraphile schema.graphql contract", () => {
     await client.listEntities("context", TEST_AUTH);
     await client.listEntities("participant", TEST_AUTH);
     await client.listEntities("distribution_channel", TEST_AUTH);
+    await client.listEntities("document", TEST_AUTH);
+    await client.listDocuments(null, TEST_AUTH);
+    await client.createDocument({ name: "Doc 1", docType: "page" }, TEST_AUTH);
+    await client.updateDocumentContent(
+      dummyId,
+      { name: "Doc 1b", contentMd: "Updated" },
+      TEST_AUTH,
+    );
+    await client.moveDocument(dummyId, null, 10, TEST_AUTH);
+    await client.syncDocumentMentions(dummyId, [dummyId], TEST_AUTH);
+    await client.promoteEntityNotesToDocument(dummyId, TEST_AUTH);
     await client.createAsset(
       { code: "AST-1", name: "Asset 1", assetType: "character" },
       TEST_AUTH,

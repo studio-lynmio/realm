@@ -86,6 +86,44 @@ type CreateContextPayload {
   ): V1ContextEdge
 }
 
+"""All input for the `createDocument` mutation."""
+input CreateDocumentInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  pCode: String
+  pContentJson: JSON
+  pContentMd: String
+  pContextId: UUID
+  pDocType: String
+  pIcon: String
+  pName: String
+  pParentDocId: UUID
+}
+
+"""The output of our `createDocument` mutation."""
+type CreateDocumentPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+  result: V1Document
+
+  """An edge for our `V1Document`. May be used by Relay 1."""
+  v1DocumentEdge(
+    """The method to use when ordering `V1Document`."""
+    orderBy: [V1DocumentOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): V1DocumentEdge
+}
+
 """All input for the `createTask` mutation."""
 input CreateTaskInput {
   """
@@ -671,6 +709,39 @@ type MoveContextPayload {
   ): V1ContextEdge
 }
 
+"""All input for the `moveDocument` mutation."""
+input MoveDocumentInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  pEntityId: UUID
+  pNewParentDocId: UUID
+  pSortOrder: Float
+}
+
+"""The output of our `moveDocument` mutation."""
+type MoveDocumentPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+  result: V1Document
+
+  """An edge for our `V1Document`. May be used by Relay 1."""
+  v1DocumentEdge(
+    """The method to use when ordering `V1Document`."""
+    orderBy: [V1DocumentOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): V1DocumentEdge
+}
+
 """All input for the `moveTask` mutation."""
 input MoveTaskInput {
   """
@@ -720,6 +791,12 @@ type Mutation {
     """
     input: CreateContextInput!
   ): CreateContextPayload
+  createDocument(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: CreateDocumentInput!
+  ): CreateDocumentPayload
   createTask(
     """
     The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
@@ -858,12 +935,24 @@ type Mutation {
     """
     input: MoveContextInput!
   ): MoveContextPayload
+  moveDocument(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: MoveDocumentInput!
+  ): MoveDocumentPayload
   moveTask(
     """
     The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
     """
     input: MoveTaskInput!
   ): MoveTaskPayload
+  promoteEntityNotesToDocument(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: PromoteEntityNotesToDocumentInput!
+  ): PromoteEntityNotesToDocumentPayload
   setEntityArchived(
     """
     The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
@@ -888,6 +977,12 @@ type Mutation {
     """
     input: SoftDeleteEntityInput!
   ): SoftDeleteEntityPayload
+  syncDocumentMentions(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: SyncDocumentMentionsInput!
+  ): SyncDocumentMentionsPayload
   transitionEntityStatus(
     """
     The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
@@ -912,6 +1007,12 @@ type Mutation {
     """
     input: UpdateContextInput!
   ): UpdateContextPayload
+  updateDocumentContent(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: UpdateDocumentContentInput!
+  ): UpdateDocumentContentPayload
   updateTask(
     """
     The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
@@ -1035,6 +1136,37 @@ type PageInfo {
 
   """When paginating backwards, the cursor to continue."""
   startCursor: Cursor
+}
+
+"""All input for the `promoteEntityNotesToDocument` mutation."""
+input PromoteEntityNotesToDocumentInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  pEntityId: UUID
+}
+
+"""The output of our `promoteEntityNotesToDocument` mutation."""
+type PromoteEntityNotesToDocumentPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+  result: V1Document
+
+  """An edge for our `V1Document`. May be used by Relay 1."""
+  v1DocumentEdge(
+    """The method to use when ordering `V1Document`."""
+    orderBy: [V1DocumentOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): V1DocumentEdge
 }
 
 """The root query type which gives access points into the data universe."""
@@ -1252,6 +1384,63 @@ type Query implements Node {
     """The method to use when ordering `V1DistributionChannel`."""
     orderBy: [V1DistributionChannelOrderBy!]
   ): [V1DistributionChannel!]
+
+  """Get a single `V1Document`."""
+  v1Document(rowId: UUID!): V1Document
+
+  """Reads a single `V1Document` using its globally unique `ID`."""
+  v1DocumentById(
+    """
+    The globally unique `ID` to be used in selecting a single `V1Document`.
+    """
+    id: ID!
+  ): V1Document
+
+  """Reads and enables pagination through a set of `V1Document`."""
+  v1Documents(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """
+    A condition to be used in determining which values should be returned by the collection.
+    """
+    condition: V1DocumentCondition
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `V1Document`."""
+    orderBy: [V1DocumentOrderBy!] = [PRIMARY_KEY_ASC]
+  ): V1DocumentConnection
+
+  """Reads a set of `V1Document`."""
+  v1DocumentsList(
+    """
+    A condition to be used in determining which values should be returned by the collection.
+    """
+    condition: V1DocumentCondition
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Skip the first `n` values."""
+    offset: Int
+
+    """The method to use when ordering `V1Document`."""
+    orderBy: [V1DocumentOrderBy!]
+  ): [V1Document!]
 
   """Reads and enables pagination through a set of `V1Entity`."""
   v1Entities(
@@ -1770,6 +1959,31 @@ type SoftDeleteEntityPayload {
   result: Boolean
 }
 
+"""All input for the `syncDocumentMentions` mutation."""
+input SyncDocumentMentionsInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  pDocId: UUID
+  pTargetIds: [UUID]
+}
+
+"""The output of our `syncDocumentMentions` mutation."""
+type SyncDocumentMentionsPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
 """All input for the `transitionEntityStatus` mutation."""
 input TransitionEntityStatusInput {
   """
@@ -1907,6 +2121,42 @@ type UpdateContextPayload {
     """The method to use when ordering `V1Context`."""
     orderBy: [V1ContextOrderBy!]! = [PRIMARY_KEY_ASC]
   ): V1ContextEdge
+}
+
+"""All input for the `updateDocumentContent` mutation."""
+input UpdateDocumentContentInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  pContentJson: JSON
+  pContentMd: String
+  pEntityId: UUID
+  pExpectedUpdatedAt: Datetime
+  pIcon: String
+  pName: String
+}
+
+"""The output of our `updateDocumentContent` mutation."""
+type UpdateDocumentContentPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+  result: V1Document
+
+  """An edge for our `V1Document`. May be used by Relay 1."""
+  v1DocumentEdge(
+    """The method to use when ordering `V1Document`."""
+    orderBy: [V1DocumentOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): V1DocumentEdge
 }
 
 """All input for the `updateTask` mutation."""
@@ -2577,6 +2827,52 @@ type V1Context implements Node {
     orderBy: [V1ContextOrderBy!]
   ): [V1Context!]!
 
+  """Reads and enables pagination through a set of `V1Document`."""
+  v1DocumentsByContextId(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """
+    A condition to be used in determining which values should be returned by the collection.
+    """
+    condition: V1DocumentCondition
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `V1Document`."""
+    orderBy: [V1DocumentOrderBy!] = [PRIMARY_KEY_ASC]
+  ): V1DocumentConnection!
+
+  """Reads and enables pagination through a set of `V1Document`."""
+  v1DocumentsByContextIdList(
+    """
+    A condition to be used in determining which values should be returned by the collection.
+    """
+    condition: V1DocumentCondition
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Skip the first `n` values."""
+    offset: Int
+
+    """The method to use when ordering `V1Document`."""
+    orderBy: [V1DocumentOrderBy!]
+  ): [V1Document!]!
+
   """Reads and enables pagination through a set of `V1Task`."""
   v1TasksByContextId(
     """Read all values in the set after (below) this cursor."""
@@ -2900,6 +3196,216 @@ enum V1DistributionChannelOrderBy {
   STATUS_DESC
   TARGET_REGION_ASC
   TARGET_REGION_DESC
+  UPDATED_AT_ASC
+  UPDATED_AT_DESC
+}
+
+type V1Document implements Node {
+  archivedAt: Datetime
+  code: String
+  contentJson: JSON
+  contentMd: String
+
+  """Reads a single `V1Context` that is related to this `V1Document`."""
+  context: V1Context
+  contextId: UUID
+  createdAt: Datetime
+  createdBy: String
+  customAttrs: JSON
+  deletedAt: Datetime
+  description: String
+  docType: String
+  entityKind: String
+  externalLinks: JSON
+  icon: String
+
+  """
+  A globally unique identifier. Can be used in various places throughout the system to identify this single value.
+  """
+  id: ID!
+  name: String
+  notes: String
+
+  """Reads a single `V1Document` that is related to this `V1Document`."""
+  parentDoc: V1Document
+  parentDocId: UUID
+  rowId: UUID!
+  sortOrder: Float
+  status: String
+  updatedAt: Datetime
+
+  """Reads and enables pagination through a set of `V1Document`."""
+  v1DocumentsByParentDocId(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """
+    A condition to be used in determining which values should be returned by the collection.
+    """
+    condition: V1DocumentCondition
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `V1Document`."""
+    orderBy: [V1DocumentOrderBy!] = [PRIMARY_KEY_ASC]
+  ): V1DocumentConnection!
+
+  """Reads and enables pagination through a set of `V1Document`."""
+  v1DocumentsByParentDocIdList(
+    """
+    A condition to be used in determining which values should be returned by the collection.
+    """
+    condition: V1DocumentCondition
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Skip the first `n` values."""
+    offset: Int
+
+    """The method to use when ordering `V1Document`."""
+    orderBy: [V1DocumentOrderBy!]
+  ): [V1Document!]!
+}
+
+"""
+A condition to be used against `V1Document` object types. All fields are tested
+for equality and combined with a logical ‘and.’
+"""
+input V1DocumentCondition {
+  """Checks for equality with the object’s `archivedAt` field."""
+  archivedAt: Datetime
+
+  """Checks for equality with the object’s `code` field."""
+  code: String
+
+  """Checks for equality with the object’s `contentMd` field."""
+  contentMd: String
+
+  """Checks for equality with the object’s `contextId` field."""
+  contextId: UUID
+
+  """Checks for equality with the object’s `createdAt` field."""
+  createdAt: Datetime
+
+  """Checks for equality with the object’s `createdBy` field."""
+  createdBy: String
+
+  """Checks for equality with the object’s `deletedAt` field."""
+  deletedAt: Datetime
+
+  """Checks for equality with the object’s `description` field."""
+  description: String
+
+  """Checks for equality with the object’s `docType` field."""
+  docType: String
+
+  """Checks for equality with the object’s `entityKind` field."""
+  entityKind: String
+
+  """Checks for equality with the object’s `icon` field."""
+  icon: String
+
+  """Checks for equality with the object’s `name` field."""
+  name: String
+
+  """Checks for equality with the object’s `notes` field."""
+  notes: String
+
+  """Checks for equality with the object’s `parentDocId` field."""
+  parentDocId: UUID
+
+  """Checks for equality with the object’s `rowId` field."""
+  rowId: UUID
+
+  """Checks for equality with the object’s `sortOrder` field."""
+  sortOrder: Float
+
+  """Checks for equality with the object’s `status` field."""
+  status: String
+
+  """Checks for equality with the object’s `updatedAt` field."""
+  updatedAt: Datetime
+}
+
+"""A connection to a list of `V1Document` values."""
+type V1DocumentConnection {
+  """
+  A list of edges which contains the `V1Document` and cursor to aid in pagination.
+  """
+  edges: [V1DocumentEdge]!
+
+  """A list of `V1Document` objects."""
+  nodes: [V1Document]!
+
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+
+  """The count of *all* `V1Document` you could get from the connection."""
+  totalCount: Int!
+}
+
+"""A `V1Document` edge in the connection."""
+type V1DocumentEdge {
+  """A cursor for use in pagination."""
+  cursor: Cursor
+
+  """The `V1Document` at the end of the edge."""
+  node: V1Document
+}
+
+"""Methods to use when ordering `V1Document`."""
+enum V1DocumentOrderBy {
+  ARCHIVED_AT_ASC
+  ARCHIVED_AT_DESC
+  CODE_ASC
+  CODE_DESC
+  CONTENT_MD_ASC
+  CONTENT_MD_DESC
+  CONTEXT_ID_ASC
+  CONTEXT_ID_DESC
+  CREATED_AT_ASC
+  CREATED_AT_DESC
+  CREATED_BY_ASC
+  CREATED_BY_DESC
+  DELETED_AT_ASC
+  DELETED_AT_DESC
+  DESCRIPTION_ASC
+  DESCRIPTION_DESC
+  DOC_TYPE_ASC
+  DOC_TYPE_DESC
+  ENTITY_KIND_ASC
+  ENTITY_KIND_DESC
+  ICON_ASC
+  ICON_DESC
+  NAME_ASC
+  NAME_DESC
+  NATURAL
+  NOTES_ASC
+  NOTES_DESC
+  PARENT_DOC_ID_ASC
+  PARENT_DOC_ID_DESC
+  PRIMARY_KEY_ASC
+  PRIMARY_KEY_DESC
+  ROW_ID_ASC
+  ROW_ID_DESC
+  SORT_ORDER_ASC
+  SORT_ORDER_DESC
+  STATUS_ASC
+  STATUS_DESC
   UPDATED_AT_ASC
   UPDATED_AT_DESC
 }

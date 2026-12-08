@@ -2,6 +2,7 @@ import type {
   Asset,
   Context,
   DistributionChannel,
+  DocumentEntity,
   EntityExternalLink,
   EntityKind,
   NeighborhoodGraph,
@@ -22,8 +23,10 @@ import type {
   CreateAssetInput,
   CreateChannelInput,
   CreateContextInput,
+  CreateDocumentInput,
   CreateTaskInput,
   RealmDataClient,
+  UpdateDocumentContentInput,
   UpdateEntityInput,
   UpsertSavedViewInput,
 } from "./clientTypes";
@@ -32,6 +35,7 @@ import {
   buildAuthHeaders,
   CHANNEL_FIELDS,
   CONTEXT_FIELDS,
+  DOCUMENT_FIELDS,
   type GraphqlResponse,
   PARTICIPANT_FIELDS,
   TASK_FIELDS,
@@ -118,20 +122,35 @@ export class GraphqlRealmClient implements RealmDataClient {
         );
         return data.v1DistributionChannelsList;
       }
+      case "document": {
+        const data = await this.execute<{ v1DocumentsList: DocumentEntity[] }>(
+          `query ListDocuments { v1DocumentsList { ${DOCUMENT_FIELDS} } }`,
+          {},
+          auth,
+        );
+        return data.v1DocumentsList;
+      }
     }
   }
 
   async listAllEntities(auth: AuthSessionContext): Promise<RealmEntity[]> {
-    const [assets, tasks, contexts, participants, channels] = await Promise.all(
-      [
+    const [assets, tasks, contexts, participants, channels, documents] =
+      await Promise.all([
         this.listEntities("asset", auth),
         this.listEntities("task", auth),
         this.listEntities("context", auth),
         this.listEntities("participant", auth),
         this.listEntities("distribution_channel", auth),
-      ],
-    );
-    return [...assets, ...tasks, ...contexts, ...participants, ...channels];
+        this.listEntities("document", auth),
+      ]);
+    return [
+      ...assets,
+      ...tasks,
+      ...contexts,
+      ...participants,
+      ...channels,
+      ...documents,
+    ];
   }
 
   async getEntityById(
@@ -377,6 +396,14 @@ export class GraphqlRealmClient implements RealmDataClient {
       }
       case "participant": {
         throw new Error("Participant updates use upsertParticipant admin RPC");
+      }
+      case "document": {
+        const patch: UpdateDocumentContentInput = {};
+        if (input.name !== undefined) {
+          patch.name = input.name;
+        }
+        const doc = await this.updateDocumentContent(input.id, patch, auth);
+        return doc;
       }
     }
   }
@@ -872,5 +899,155 @@ export class GraphqlRealmClient implements RealmDataClient {
       auth,
     );
     return data.upsertViewConfig.result;
+  }
+
+  async listDocuments(
+    contextId: string | null | undefined,
+    auth: AuthSessionContext,
+  ): Promise<DocumentEntity[]> {
+    if (contextId === undefined) {
+      const data = await this.execute<{ v1DocumentsList: DocumentEntity[] }>(
+        `query ListDocuments { v1DocumentsList(orderBy: SORT_ORDER_ASC) { ${DOCUMENT_FIELDS} } }`,
+        {},
+        auth,
+      );
+      return data.v1DocumentsList;
+    }
+    const data = await this.execute<{ v1DocumentsList: DocumentEntity[] }>(
+      `query ListDocumentsByContext($condition: V1DocumentCondition!) {
+        v1DocumentsList(condition: $condition, orderBy: SORT_ORDER_ASC) {
+          ${DOCUMENT_FIELDS}
+        }
+      }`,
+      { condition: { contextId } },
+      auth,
+    );
+    return data.v1DocumentsList;
+  }
+
+  async createDocument(
+    input: CreateDocumentInput,
+    auth: AuthSessionContext,
+  ): Promise<DocumentEntity> {
+    const data = await this.execute<{
+      createDocument: { result: DocumentEntity };
+    }>(
+      `mutation CreateDocument($input: CreateDocumentInput!) {
+        createDocument(input: $input) {
+          result { ${DOCUMENT_FIELDS} }
+        }
+      }`,
+      {
+        input: {
+          pName: input.name,
+          pCode: input.code ?? null,
+          pDocType: input.docType ?? null,
+          pParentDocId: input.parentDocId ?? null,
+          pContextId: input.contextId ?? null,
+          pIcon: input.icon ?? null,
+          pContentJson: input.contentJson ?? null,
+          pContentMd: input.contentMd ?? null,
+        },
+      },
+      auth,
+    );
+    return data.createDocument.result;
+  }
+
+  async updateDocumentContent(
+    entityId: string,
+    input: UpdateDocumentContentInput,
+    auth: AuthSessionContext,
+  ): Promise<DocumentEntity> {
+    const data = await this.execute<{
+      updateDocumentContent: { result: DocumentEntity };
+    }>(
+      `mutation UpdateDocumentContent($input: UpdateDocumentContentInput!) {
+        updateDocumentContent(input: $input) {
+          result { ${DOCUMENT_FIELDS} }
+        }
+      }`,
+      {
+        input: {
+          pEntityId: entityId,
+          pName: input.name ?? null,
+          pContentJson: input.contentJson ?? null,
+          pContentMd: input.contentMd ?? null,
+          pIcon: input.icon ?? null,
+          pExpectedUpdatedAt: input.expectedUpdatedAt ?? null,
+        },
+      },
+      auth,
+    );
+    return data.updateDocumentContent.result;
+  }
+
+  async moveDocument(
+    entityId: string,
+    newParentDocId: string | null,
+    sortOrder: number,
+    auth: AuthSessionContext,
+  ): Promise<DocumentEntity> {
+    const data = await this.execute<{
+      moveDocument: { result: DocumentEntity };
+    }>(
+      `mutation MoveDocument($input: MoveDocumentInput!) {
+        moveDocument(input: $input) {
+          result { ${DOCUMENT_FIELDS} }
+        }
+      }`,
+      {
+        input: {
+          pEntityId: entityId,
+          pNewParentDocId: newParentDocId,
+          pSortOrder: sortOrder,
+        },
+      },
+      auth,
+    );
+    return data.moveDocument.result;
+  }
+
+  async syncDocumentMentions(
+    docId: string,
+    targetIds: string[],
+    auth: AuthSessionContext,
+  ): Promise<void> {
+    await this.execute<{ syncDocumentMentions: unknown }>(
+      `mutation SyncDocumentMentions($input: SyncDocumentMentionsInput!) {
+        syncDocumentMentions(input: $input) {
+          clientMutationId
+        }
+      }`,
+      {
+        input: {
+          pDocId: docId,
+          pTargetIds: targetIds,
+        },
+      },
+      auth,
+    );
+  }
+
+  async promoteEntityNotesToDocument(
+    entityId: string,
+    auth: AuthSessionContext,
+  ): Promise<DocumentEntity> {
+    const data = await this.execute<{
+      promoteEntityNotesToDocument: { result: DocumentEntity };
+    }>(
+      `mutation PromoteEntityNotesToDocument($input: PromoteEntityNotesToDocumentInput!) {
+        promoteEntityNotesToDocument(input: $input) {
+          result { ${DOCUMENT_FIELDS} }
+        }
+      }`,
+      {
+        input: {
+          pEntityId: entityId,
+        },
+      },
+      auth,
+    );
+    return data.promoteEntityNotesToDocument.result;
   }
 }
