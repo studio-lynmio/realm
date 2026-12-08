@@ -7,7 +7,7 @@ import {
   useReactTable,
 } from "@tanstack/react-table";
 import { App as AntdApp, Dropdown } from "antd";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import {
   type ExternalLinkItemView,
   type ExternalLinkRuleView,
@@ -41,6 +41,7 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
   nodes,
   compact,
   colWidths: propColWidths,
+  insetGutter = false,
   dndEnabled,
   dropIndicator,
   getAllowedNextStatuses,
@@ -94,6 +95,7 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
 }: {
   nodes: readonly OutlinerTreeNode<TTask>[];
   compact: boolean;
+  insetGutter?: boolean;
   dndEnabled: boolean;
   dropIndicator: DropIndicator | null;
   getAllowedNextStatuses?: ((task: TTask) => readonly string[]) | undefined;
@@ -269,6 +271,7 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
       buildOutlinerNameColumn({
         compact,
         indentPx,
+        insetGutter,
         dndEnabled,
         addingUnderId,
         setAddingUnderId,
@@ -487,6 +490,7 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
       message,
       selectedTaskIds,
       onToggleSelectTask,
+      insetGutter,
     ],
   );
 

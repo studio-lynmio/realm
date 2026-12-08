@@ -1151,7 +1151,7 @@ export function WorkbenchPage({
               style={{
                 flex: 1,
                 minHeight: 0,
-                overflow: "hidden",
+                overflow: viewMode === "pages" ? "hidden" : "auto",
                 display: "flex",
                 flexDirection: "column",
                 padding: viewMode === "pages" ? 0 : "0 16px 16px",

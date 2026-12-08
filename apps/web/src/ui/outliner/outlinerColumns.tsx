@@ -94,6 +94,7 @@ const actionBtnStyle: CSSProperties = {
 export interface BuildOutlinerNameColumnParams<TTask extends OutlinerTaskItem> {
   compact: boolean;
   indentPx: number;
+  insetGutter?: boolean;
   dndEnabled: boolean;
   addingUnderId: string | null;
   setAddingUnderId: (
@@ -145,6 +146,7 @@ export function buildOutlinerNameColumn<TTask extends OutlinerTaskItem>(
   const {
     compact,
     indentPx,
+    insetGutter = false,
     dndEnabled,
     addingUnderId,
     setAddingUnderId,
@@ -192,6 +194,8 @@ export function buildOutlinerNameColumn<TTask extends OutlinerTaskItem>(
       const hasAnySelection = (selectedTaskIds?.size ?? 0) > 0;
       const gutterWidth =
         dndEnabled || onToggleSelectTask ? OUTLINER_GUTTER_WIDTH : 0;
+      const inlineGutterWidth =
+        insetGutter && gutterWidth > 0 ? OUTLINER_GUTTER_WIDTH : 0;
 
       const commitNote = () => {
         const nextDesc = editingNoteValue.trim();
@@ -220,18 +224,31 @@ export function buildOutlinerNameColumn<TTask extends OutlinerTaskItem>(
           >
             {gutterWidth > 0 && (
               <div
-                style={{
-                  position: "absolute",
-                  left: -OUTLINER_GUTTER_WIDTH,
-                  top: 0,
-                  height: compact ? 32 : 36,
-                  width: OUTLINER_GUTTER_WIDTH,
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "flex-end",
-                  paddingRight: 4,
-                  gap: 4,
-                }}
+                style={
+                  insetGutter
+                    ? {
+                        width: OUTLINER_GUTTER_WIDTH,
+                        height: compact ? 32 : 36,
+                        flexShrink: 0,
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "flex-end",
+                        paddingRight: 4,
+                        gap: 4,
+                      }
+                    : {
+                        position: "absolute",
+                        left: -OUTLINER_GUTTER_WIDTH,
+                        top: 0,
+                        height: compact ? 32 : 36,
+                        width: OUTLINER_GUTTER_WIDTH,
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "flex-end",
+                        paddingRight: 4,
+                        gap: 4,
+                      }
+                }
               >
                 {dndEnabled ? (
                   <DragHandleButton taskId={task.id} taskCode={task.code} />
@@ -274,6 +291,7 @@ export function buildOutlinerNameColumn<TTask extends OutlinerTaskItem>(
                       style={{
                         position: "absolute",
                         left:
+                          inlineGutterWidth +
                           depthLevel * indentPx +
                           OUTLINER_CARET_WIDTH +
                           (compact ? 6 : 8) +
@@ -674,6 +692,7 @@ export function buildOutlinerNameColumn<TTask extends OutlinerTaskItem>(
             <div
               style={{
                 paddingLeft:
+                  inlineGutterWidth +
                   row.depth * indentPx +
                   OUTLINER_CARET_WIDTH +
                   (compact ? 6 : 8) +

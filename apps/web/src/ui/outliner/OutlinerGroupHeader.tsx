@@ -19,6 +19,7 @@ export function OutlinerGroupHeader<TTask extends OutlinerTaskItem>({
   isOver,
   onToggleCollapse,
   onStartAddTask,
+  leftInset = 0,
 }: {
   group: OutlinerGroup<TTask>;
   groupByMode: "status" | "stage" | "priority" | "context" | "none";
@@ -27,6 +28,7 @@ export function OutlinerGroupHeader<TTask extends OutlinerTaskItem>({
   isOver: boolean;
   onToggleCollapse: () => void;
   onStartAddTask?: () => void;
+  leftInset?: number;
 }) {
   const [hovered, setHovered] = useState(false);
   const { setNodeRef } = useDroppable({
@@ -49,7 +51,7 @@ export function OutlinerGroupHeader<TTask extends OutlinerTaskItem>({
         alignItems: "center",
         justifyContent: "flex-start",
         gap: 8,
-        padding: "6px 4px 6px 0",
+        padding: `6px 4px 6px ${leftInset}px`,
         borderRadius: 6,
         backgroundColor: isOver ? REALM_PALETTE.accentSubtle : "transparent",
         boxShadow: isOver

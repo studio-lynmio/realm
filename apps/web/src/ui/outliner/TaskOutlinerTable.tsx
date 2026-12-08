@@ -28,6 +28,7 @@ import {
   type DropIndicator,
   type DropZone,
   getOutlinerGlyphOffset,
+  OUTLINER_GUTTER_WIDTH,
   type OutlinerGroup,
   type OutlinerTaskItem,
   type OutlinerTreeNode,
@@ -447,6 +448,8 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
             : null;
 
   const hasGutter = Boolean(onMoveTask || onToggleSelectTask);
+  const insetGutter = hasGutter && !alignGlyphToCss;
+  const gutterOffset = insetGutter ? OUTLINER_GUTTER_WIDTH : 0;
   const glyphOffset = getOutlinerGlyphOffset(compact, hasGutter);
   const alignWrapperStyle = alignGlyphToCss
     ? {
@@ -513,7 +516,7 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
                 <th
                   style={{
                     padding: compact ? "4px 4px" : "5px 8px",
-                    paddingLeft: glyphOffset,
+                    paddingLeft: gutterOffset + glyphOffset,
                     fontWeight: 500,
                   }}
                 >
@@ -585,6 +588,7 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
                     isCollapsed={isCollapsed}
                     droppableEnabled={groupByMode === "status"}
                     isOver={overGroupKey === group.key}
+                    leftInset={gutterOffset}
                     onToggleCollapse={() =>
                       setCollapsedGroups((prev) => ({
                         ...prev,
@@ -610,6 +614,7 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
                       nodes={group.nodes}
                       compact={compact}
                       colWidths={colWidths}
+                      insetGutter={insetGutter}
                       subtasksDisplayMode={subtasksDisplayMode}
                       dimUnavailable={dimUnavailable}
                       showNotes={showNotes}
@@ -667,7 +672,7 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
                       <div
                         style={{
                           padding: "6px 10px",
-                          paddingLeft: glyphOffset,
+                          paddingLeft: gutterOffset + glyphOffset,
                           borderBottom: "1px solid rgba(255, 255, 255, 0.04)",
                         }}
                       >
