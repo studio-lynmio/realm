@@ -14,7 +14,9 @@ import {
   calculateDocDropSortOrder,
   type DocTreeNode,
   extractMentionedEntityIds,
+  getDescendantContextIds,
   getDocBreadcrumbs,
+  groupDocsByContext,
   isDescendantDoc,
 } from "../../domain/docTree";
 import { resolveCollabWsUrl } from "../../domain/runtimeConfig";
@@ -29,7 +31,11 @@ import {
   type LinkedEntityItem,
   type SaveStatus,
 } from "../../ui/doc/DocHeaderBar";
-import { DocPageTree, type DocTreeNodeData } from "../../ui/doc/DocPageTree";
+import {
+  type DocContextGroupData,
+  DocPageTree,
+  type DocTreeNodeData,
+} from "../../ui/doc/DocPageTree";
 
 export interface DocsViewProps {
   client: RealmDataClient;
@@ -52,12 +58,12 @@ export const DocsView: React.FC<DocsViewProps> = ({
 }) => {
   const { message } = AntdApp.useApp();
   const {
-    data: documents = [],
+    data: allDocuments = [],
     isLoading,
     refetch,
   } = useQuery({
-    queryKey: ["documents", contextId],
-    queryFn: () => client.listDocuments(contextId, auth),
+    queryKey: ["documents"],
+    queryFn: () => client.listDocuments(undefined, auth),
   });
 
   const { data: allEntities = [] } = useQuery({
@@ -69,6 +75,25 @@ export const DocsView: React.FC<DocsViewProps> = ({
     queryKey: ["relationships"],
     queryFn: () => client.listRelationships(auth),
   });
+
+  const contexts = useMemo(() => {
+    return allEntities.filter((e) => e.entityKind === "context");
+  }, [allEntities]);
+
+  const scopedContextIds = useMemo(() => {
+    if (!contextId) return null;
+    return getDescendantContextIds(contextId, contexts, relationships);
+  }, [contextId, contexts, relationships]);
+
+  const documents = useMemo(() => {
+    if (!scopedContextIds) {
+      return allDocuments;
+    }
+    return allDocuments.filter(
+      (d) =>
+        typeof d.contextId === "string" && scopedContextIds.has(d.contextId),
+    );
+  }, [allDocuments, scopedContextIds]);
 
   // Active document
   const activeDoc = useMemo(() => {
@@ -441,13 +466,23 @@ export const DocsView: React.FC<DocsViewProps> = ({
     }
   };
 
-  const handleCreateDoc = async (parentDocId?: string | null) => {
+  const handleCreateDoc = async (
+    parentDocId?: string | null,
+    overrideContextId?: string | null,
+  ) => {
     try {
+      let targetContextId = overrideContextId ?? contextId;
+      if (parentDocId) {
+        const parentDoc = allDocuments.find((d) => d.id === parentDocId);
+        if (parentDoc) {
+          targetContextId = parentDoc.contextId ?? null;
+        }
+      }
       const created = await client.createDocument(
         {
           name: "Untitled",
           parentDocId: parentDocId ?? null,
-          contextId,
+          contextId: targetContextId,
           docType: "page",
         },
         auth,
@@ -524,6 +559,31 @@ export const DocsView: React.FC<DocsViewProps> = ({
     }
   };
 
+  const contextMap = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const c of contexts) {
+      map.set(c.id, c.name);
+    }
+    return map;
+  }, [contexts]);
+
+  const toTreeNodeData = useCallback(
+    (node: DocTreeNode): DocTreeNodeData => {
+      return {
+        key: node.doc.id,
+        title: node.doc.name,
+        icon: node.doc.icon ?? null,
+        docType: node.doc.docType,
+        contextId: node.doc.contextId ?? null,
+        contextName: node.doc.contextId
+          ? (contextMap.get(node.doc.contextId) ?? null)
+          : "Global",
+        children: node.children.map(toTreeNodeData),
+      };
+    },
+    [contextMap],
+  );
+
   // Convert doc tree to UI TreeData
   const treeData = useMemo(() => {
     const filteredDocs = searchFilter.trim()
@@ -533,19 +593,26 @@ export const DocsView: React.FC<DocsViewProps> = ({
       : documents;
 
     const rawTree = buildDocTree(filteredDocs);
-
-    function toTreeNodeData(node: DocTreeNode): DocTreeNodeData {
-      return {
-        key: node.doc.id,
-        title: node.doc.name,
-        icon: node.doc.icon ?? null,
-        docType: node.doc.docType,
-        children: node.children.map(toTreeNodeData),
-      };
-    }
-
     return rawTree.map(toTreeNodeData);
-  }, [documents, searchFilter]);
+  }, [documents, searchFilter, toTreeNodeData]);
+
+  const contextGroups = useMemo<DocContextGroupData[]>(() => {
+    const filteredDocs = searchFilter.trim()
+      ? documents.filter((d) =>
+          d.name.toLowerCase().includes(searchFilter.trim().toLowerCase()),
+        )
+      : documents;
+
+    const rawGroups = groupDocsByContext(filteredDocs, contexts, contextId);
+
+    return rawGroups.map((g) => ({
+      key: g.contextId ?? "__no_context__",
+      contextId: g.contextId,
+      contextName: g.contextName,
+      totalCount: g.totalCount,
+      treeData: g.treeNodes.map(toTreeNodeData),
+    }));
+  }, [documents, contexts, contextId, searchFilter, toTreeNodeData]);
 
   // Breadcrumbs for active doc
   const breadcrumbs = useMemo(() => {
@@ -687,6 +754,8 @@ export const DocsView: React.FC<DocsViewProps> = ({
       <div style={{ width: 260, minWidth: 200, maxWidth: 360, height: "100%" }}>
         <DocPageTree
           treeData={treeData}
+          contextGroups={contextGroups}
+          activeContextId={contextId}
           selectedDocId={activeDoc?.id ?? null}
           onSelectDoc={(id) => onSelectDocId(id)}
           onCreateDoc={handleCreateDoc}

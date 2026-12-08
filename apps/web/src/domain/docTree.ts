@@ -215,3 +215,134 @@ export function calculateDocDropSortOrder(
     .sort((a, b) => a.sortOrder - b.sortOrder);
   return calculateMidpointSortOrder(siblings, targetIndex);
 }
+
+export interface DocContextGroup {
+  readonly contextId: string | null;
+  readonly contextName: string;
+  readonly treeNodes: DocTreeNode[];
+  readonly totalCount: number;
+}
+
+/**
+ * Traverses context hierarchy and PART_OF relationships to find all descendant context IDs of rootContextId.
+ */
+export function getDescendantContextIds(
+  rootContextId: string,
+  contexts: readonly {
+    id: string;
+    parentContextId?: string | null;
+    deletedAt?: string | null;
+  }[],
+  relationships: readonly {
+    relationshipType: string;
+    sourceId: string;
+    targetId: string;
+  }[],
+): Set<string> {
+  const childrenByParent = new Map<string, Set<string>>();
+  const linkChild = (parentId: string, childId: string) => {
+    const set = childrenByParent.get(parentId) ?? new Set<string>();
+    set.add(childId);
+    childrenByParent.set(parentId, set);
+  };
+  for (const ctx of contexts) {
+    if (!ctx.deletedAt && ctx.parentContextId) {
+      linkChild(ctx.parentContextId, ctx.id);
+    }
+  }
+  for (const rel of relationships) {
+    if (rel.relationshipType === "PART_OF") {
+      linkChild(rel.targetId, rel.sourceId);
+    }
+  }
+  const result = new Set<string>([rootContextId]);
+  const queue = [rootContextId];
+  while (queue.length > 0) {
+    const current = queue.shift();
+    if (!current) continue;
+    const children = childrenByParent.get(current);
+    if (!children) {
+      continue;
+    }
+    for (const childId of children) {
+      if (!result.has(childId)) {
+        result.add(childId);
+        queue.push(childId);
+      }
+    }
+  }
+  return result;
+}
+
+/**
+ * Groups documents by contextId into ordered groups:
+ * 1. rootContextId first (if provided and present in documents)
+ * 2. child contexts in the order of `contexts`
+ * 3. other contexts with documents
+ * 4. null ("Global Pages") last
+ */
+export function groupDocsByContext(
+  documents: readonly DocumentEntity[],
+  contexts: readonly { id: string; name: string }[],
+  rootContextId?: string | null,
+): DocContextGroup[] {
+  if (documents.length === 0) {
+    return [];
+  }
+
+  const contextMap = new Map<string, string>();
+  for (const c of contexts) {
+    contextMap.set(c.id, c.name);
+  }
+
+  const docsByContext = new Map<string | null, DocumentEntity[]>();
+  for (const doc of documents) {
+    const cId = doc.contextId ?? null;
+    const list = docsByContext.get(cId);
+    if (list) {
+      list.push(doc);
+    } else {
+      docsByContext.set(cId, [doc]);
+    }
+  }
+
+  const orderedContextIds: (string | null)[] = [];
+  const seen = new Set<string | null>();
+
+  if (rootContextId && docsByContext.has(rootContextId)) {
+    orderedContextIds.push(rootContextId);
+    seen.add(rootContextId);
+  }
+
+  for (const c of contexts) {
+    if (!seen.has(c.id) && docsByContext.has(c.id)) {
+      orderedContextIds.push(c.id);
+      seen.add(c.id);
+    }
+  }
+
+  for (const cId of docsByContext.keys()) {
+    if (cId !== null && !seen.has(cId)) {
+      orderedContextIds.push(cId);
+      seen.add(cId);
+    }
+  }
+
+  if (docsByContext.has(null)) {
+    orderedContextIds.push(null);
+  }
+
+  return orderedContextIds.map((cId) => {
+    const groupDocs = docsByContext.get(cId) ?? [];
+    const contextName =
+      cId === null
+        ? "Global Pages"
+        : (contextMap.get(cId) ?? "Unknown Context");
+    return {
+      contextId: cId,
+      contextName,
+      treeNodes: buildDocTree(groupDocs),
+      totalCount: groupDocs.length,
+    };
+  });
+}

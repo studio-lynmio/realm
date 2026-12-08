@@ -4,7 +4,9 @@ import {
   calculateDocDropSortOrder,
   calculateMidpointSortOrder,
   extractMentionedEntityIds,
+  getDescendantContextIds,
   getDocBreadcrumbs,
+  groupDocsByContext,
   isDescendantDoc,
 } from "../src/domain/docTree";
 import type { DocumentEntity } from "../src/domain/types";
@@ -218,6 +220,110 @@ describe("docTree", () => {
       // Drop 'moving' before d3 under parent 'p1'
       const sortChildStart = calculateDocDropSortOrder(docs, "moving", "p1", 0);
       expect(sortChildStart).toBe(-500);
+    });
+  });
+
+  describe("getDescendantContextIds", () => {
+    const contexts = [
+      { id: "root", parentContextId: null },
+      { id: "c1", parentContextId: "root" },
+      { id: "c2", parentContextId: "c1" },
+      { id: "other", parentContextId: null },
+      { id: "c3", parentContextId: null }, // linked via PART_OF
+    ];
+    const relationships = [
+      {
+        relationshipType: "PART_OF",
+        sourceId: "c3", // source PART_OF target (target is parent)
+        targetId: "c2",
+      },
+    ];
+
+    it("collects all descendant context IDs including root and PART_OF relations", () => {
+      const descendants = getDescendantContextIds(
+        "root",
+        contexts,
+        relationships,
+      );
+      expect(descendants).toEqual(new Set(["root", "c1", "c2", "c3"]));
+      expect(descendants.has("other")).toBe(false);
+    });
+
+    it("returns only root if no descendants", () => {
+      const descendants = getDescendantContextIds(
+        "other",
+        contexts,
+        relationships,
+      );
+      expect(descendants).toEqual(new Set(["other"]));
+    });
+  });
+
+  describe("groupDocsByContext", () => {
+    const contexts = [
+      { id: "ctx-a", name: "Sequence A" },
+      { id: "ctx-b", name: "Shot 010" },
+      { id: "ctx-c", name: "Shot 020" },
+    ];
+
+    const docGlobal = createMockDoc("d-global", "Global Doc", null, 10);
+    const docA = {
+      ...createMockDoc("d-a", "Doc A", null, 20),
+      contextId: "ctx-a",
+    };
+    const docB1 = {
+      ...createMockDoc("d-b1", "Doc B1", null, 30),
+      contextId: "ctx-b",
+    };
+    const docB2 = {
+      ...createMockDoc("d-b2", "Doc B2", "d-b1", 5),
+      contextId: "ctx-b",
+    };
+    const docC = {
+      ...createMockDoc("d-c", "Doc C", null, 40),
+      contextId: "ctx-c",
+    };
+
+    it("returns empty array for empty documents", () => {
+      expect(groupDocsByContext([], contexts)).toEqual([]);
+    });
+
+    it("groups documents by context and puts rootContextId first, followed by child contexts, then global", () => {
+      const docs = [docC, docGlobal, docB2, docA, docB1];
+      const groups = groupDocsByContext(docs, contexts, "ctx-b");
+
+      expect(groups).toHaveLength(4);
+      // ctx-b was rootContextId, so it comes first
+      expect(groups[0]?.contextId).toBe("ctx-b");
+      expect(groups[0]?.contextName).toBe("Shot 010");
+      expect(groups[0]?.totalCount).toBe(2);
+      expect(groups[0]?.treeNodes).toHaveLength(1);
+      expect(groups[0]?.treeNodes[0]?.children).toHaveLength(1);
+
+      // Remaining contexts follow contexts array order
+      expect(groups[1]?.contextId).toBe("ctx-a");
+      expect(groups[1]?.contextName).toBe("Sequence A");
+      expect(groups[1]?.totalCount).toBe(1);
+
+      expect(groups[2]?.contextId).toBe("ctx-c");
+      expect(groups[2]?.contextName).toBe("Shot 020");
+      expect(groups[2]?.totalCount).toBe(1);
+
+      // Global pages are last
+      expect(groups[3]?.contextId).toBeNull();
+      expect(groups[3]?.contextName).toBe("Global Pages");
+      expect(groups[3]?.totalCount).toBe(1);
+    });
+
+    it("orders by contexts array and puts global pages last when no rootContextId given", () => {
+      const docs = [docGlobal, docC, docA];
+      const groups = groupDocsByContext(docs, contexts, null);
+
+      expect(groups).toHaveLength(3);
+      expect(groups[0]?.contextId).toBe("ctx-a");
+      expect(groups[1]?.contextId).toBe("ctx-c");
+      expect(groups[2]?.contextId).toBeNull();
+      expect(groups[2]?.contextName).toBe("Global Pages");
     });
   });
 });

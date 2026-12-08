@@ -2,22 +2,45 @@ import type { TreeDataNode, TreeProps } from "antd";
 import { Button, Dropdown, Input, type MenuProps, Tooltip, Tree } from "antd";
 import type React from "react";
 import { useCallback, useMemo, useState } from "react";
-import { IconAdd, IconMore, IconPage, IconRename, IconTrash } from "../icons";
+import {
+  FIELD_ICONS,
+  IconAdd,
+  IconGroup,
+  IconMore,
+  IconPage,
+  IconRename,
+  IconTrash,
+} from "../icons";
 
 export interface DocTreeNodeData {
   key: string;
   title: string;
-  icon?: string | null;
+  icon?: string | null | undefined;
   docType: string;
-  isLeaf?: boolean;
-  children?: DocTreeNodeData[];
+  contextId?: string | null | undefined;
+  contextName?: string | null | undefined;
+  isLeaf?: boolean | undefined;
+  children?: DocTreeNodeData[] | undefined;
+}
+
+export interface DocContextGroupData {
+  key: string;
+  contextId: string | null;
+  contextName: string;
+  totalCount: number;
+  treeData: DocTreeNodeData[];
 }
 
 export interface DocPageTreeProps {
   treeData: DocTreeNodeData[];
+  contextGroups?: DocContextGroupData[];
+  activeContextId?: string | null;
   selectedDocId: string | null;
   onSelectDoc: (docId: string) => void;
-  onCreateDoc: (parentDocId?: string | null) => void;
+  onCreateDoc: (
+    parentDocId?: string | null,
+    overrideContextId?: string | null,
+  ) => void;
   onDeleteDoc?: (docId: string) => void;
   onRenameDoc?: (docId: string, newTitle: string) => void;
   onMoveDoc?: (
@@ -31,6 +54,8 @@ export interface DocPageTreeProps {
 
 export const DocPageTree: React.FC<DocPageTreeProps> = ({
   treeData,
+  contextGroups,
+  activeContextId,
   selectedDocId,
   onSelectDoc,
   onCreateDoc,
@@ -42,6 +67,22 @@ export const DocPageTree: React.FC<DocPageTreeProps> = ({
 }) => {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingTitle, setEditingTitle] = useState("");
+
+  const [groupByContext, setGroupByContext] = useState<boolean>(() => {
+    const saved = localStorage.getItem("realm.docsGroupByContext");
+    if (saved !== null) {
+      return saved === "true";
+    }
+    return (contextGroups?.length ?? 0) > 1;
+  });
+
+  const handleToggleGroupByContext = useCallback(() => {
+    setGroupByContext((prev) => {
+      const next = !prev;
+      localStorage.setItem("realm.docsGroupByContext", String(next));
+      return next;
+    });
+  }, []);
 
   const handleStartRename = useCallback((id: string, currentTitle: string) => {
     setEditingId(id);
@@ -58,8 +99,8 @@ export const DocPageTree: React.FC<DocPageTreeProps> = ({
     [editingTitle, onRenameDoc],
   );
 
-  const antdTreeData = useMemo(() => {
-    const renderTreeNodes = (nodes: DocTreeNodeData[]): TreeDataNode[] => {
+  const renderTreeNodes = useCallback(
+    (nodes: DocTreeNodeData[], isGrouped = false): TreeDataNode[] => {
       return nodes.map((node) => {
         const isSelected = selectedDocId === node.key;
         const isEditing = editingId === node.key;
@@ -113,23 +154,76 @@ export const DocPageTree: React.FC<DocPageTreeProps> = ({
               width: "100%",
               paddingRight: 4,
               overflow: "hidden",
+              gap: 6,
             }}
           >
-            <span
+            <div
               style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 6,
+                minWidth: 0,
+                flex: 1,
                 overflow: "hidden",
-                textOverflow: "ellipsis",
-                whiteSpace: "nowrap",
-                fontSize: 13,
-                fontWeight: isSelected ? 600 : 400,
-                color: isSelected ? "#ffffff" : "#cccccc",
               }}
             >
-              {node.title || "Untitled"}
-            </span>
+              <span
+                style={{
+                  fontSize: 13,
+                  display: "inline-flex",
+                  alignItems: "center",
+                  flexShrink: 0,
+                }}
+              >
+                {node.icon ? (
+                  <span>{node.icon}</span>
+                ) : (
+                  <IconPage size={13} color="#8c8c8c" />
+                )}
+              </span>
+              <span
+                style={{
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  whiteSpace: "nowrap",
+                  fontSize: 13,
+                  fontWeight: isSelected ? 600 : 400,
+                  color: isSelected ? "#ffffff" : "#cccccc",
+                }}
+              >
+                {node.title || "Untitled"}
+              </span>
+              {!isGrouped &&
+                node.contextId &&
+                node.contextId !== activeContextId &&
+                node.contextName && (
+                  <span
+                    style={{
+                      fontSize: 10,
+                      color: "#666666",
+                      backgroundColor: "#1a1a1a",
+                      padding: "1px 5px",
+                      borderRadius: 3,
+                      border: "1px solid #262626",
+                      flexShrink: 0,
+                      maxWidth: 80,
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    {node.contextName}
+                  </span>
+                )}
+            </div>
             <div
               className="doc-tree-node-actions"
-              style={{ display: "flex", alignItems: "center", gap: 2 }}
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 2,
+                flexShrink: 0,
+              }}
             >
               <Tooltip title="Add subpage">
                 <Button
@@ -168,37 +262,36 @@ export const DocPageTree: React.FC<DocPageTreeProps> = ({
 
         const treeNode: TreeDataNode = {
           key: node.key,
-          icon: (
-            <span
-              style={{ marginRight: 4, fontSize: 13, display: "inline-flex" }}
-            >
-              {node.icon ? (
-                <span>{node.icon}</span>
-              ) : (
-                <IconPage size={13} color="#8c8c8c" />
-              )}
-            </span>
-          ),
           title: titleContent,
         };
         if (node.children && node.children.length > 0) {
-          treeNode.children = renderTreeNodes(node.children);
+          treeNode.children = renderTreeNodes(node.children, isGrouped);
         }
         return treeNode;
       });
-    };
+    },
+    [
+      selectedDocId,
+      editingId,
+      editingTitle,
+      activeContextId,
+      onCreateDoc,
+      handleStartRename,
+      handleFinishRename,
+      onDeleteDoc,
+    ],
+  );
 
-    return renderTreeNodes(treeData);
-  }, [
-    treeData,
-    selectedDocId,
-    editingId,
-    editingTitle,
-    onCreateDoc,
-    handleStartRename,
-    handleFinishRename,
-    onDeleteDoc,
-  ]);
+  const antdTreeData = useMemo(() => {
+    return renderTreeNodes(treeData, false);
+  }, [treeData, renderTreeNodes]);
+
+  const allNodes = useMemo(() => {
+    if (groupByContext && contextGroups && contextGroups.length > 0) {
+      return contextGroups.flatMap((g) => g.treeData);
+    }
+    return treeData;
+  }, [groupByContext, contextGroups, treeData]);
 
   const handleDrop: TreeProps["onDrop"] = (info) => {
     if (!onMoveDoc) return;
@@ -212,7 +305,6 @@ export const DocPageTree: React.FC<DocPageTreeProps> = ({
       onMoveDoc(dragKey, dropKey, 0);
     } else {
       // Dropped before or after dropKey at same level
-      // Find parent of dropKey
       const findParent = (
         nodes: DocTreeNodeData[],
         targetKey: string,
@@ -227,7 +319,7 @@ export const DocPageTree: React.FC<DocPageTreeProps> = ({
         }
         return undefined;
       };
-      const parentId = findParent(treeData, dropKey) ?? null;
+      const parentId = findParent(allNodes, dropKey) ?? null;
       onMoveDoc(dragKey, parentId, dropPos);
     }
   };
@@ -263,15 +355,34 @@ export const DocPageTree: React.FC<DocPageTreeProps> = ({
         >
           Pages
         </span>
-        <Tooltip title="Create top-level page">
-          <Button
-            type="text"
-            size="small"
-            icon={<IconAdd size={14} />}
-            onClick={() => onCreateDoc(null)}
-            style={{ color: "#aaaaaa", height: 24, width: 24, padding: 0 }}
-          />
-        </Tooltip>
+        <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+          <Tooltip
+            title={groupByContext ? "Ungroup contexts" : "Group by context"}
+          >
+            <Button
+              type="text"
+              size="small"
+              icon={<IconGroup size={14} />}
+              onClick={handleToggleGroupByContext}
+              style={{
+                color: groupByContext ? "#1677ff" : "#777777",
+                backgroundColor: groupByContext ? "#112233" : "transparent",
+                height: 24,
+                width: 24,
+                padding: 0,
+              }}
+            />
+          </Tooltip>
+          <Tooltip title="Create top-level page">
+            <Button
+              type="text"
+              size="small"
+              icon={<IconAdd size={14} />}
+              onClick={() => onCreateDoc(null)}
+              style={{ color: "#aaaaaa", height: 24, width: 24, padding: 0 }}
+            />
+          </Tooltip>
+        </div>
       </div>
 
       {onSearchChange && (
@@ -294,7 +405,7 @@ export const DocPageTree: React.FC<DocPageTreeProps> = ({
           padding: "6px 4px",
         }}
       >
-        {antdTreeData.length === 0 ? (
+        {treeData.length === 0 ? (
           <div
             style={{
               padding: "24px 12px",
@@ -304,6 +415,100 @@ export const DocPageTree: React.FC<DocPageTreeProps> = ({
             }}
           >
             No pages yet. Click + to create one.
+          </div>
+        ) : groupByContext && contextGroups && contextGroups.length > 0 ? (
+          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            {contextGroups.map((group, idx) => {
+              const groupTreeData = renderTreeNodes(group.treeData, true);
+              return (
+                <div key={`group-${group.key}`}>
+                  <div
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      padding: "6px 8px 4px 8px",
+                      marginTop: idx === 0 ? 0 : 4,
+                      borderBottom: "1px solid #1a1a1a",
+                    }}
+                  >
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 6,
+                        minWidth: 0,
+                        overflow: "hidden",
+                      }}
+                    >
+                      <FIELD_ICONS.context size={13} color="#888888" />
+                      <span
+                        style={{
+                          fontSize: 11,
+                          fontWeight: 600,
+                          textTransform: "uppercase",
+                          letterSpacing: "0.04em",
+                          color: "#888888",
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                          whiteSpace: "nowrap",
+                        }}
+                      >
+                        {group.contextName}
+                      </span>
+                      <span style={{ fontSize: 10, color: "#555555" }}>
+                        {group.totalCount}
+                      </span>
+                    </div>
+                    <Tooltip title={`Add page to ${group.contextName}`}>
+                      <Button
+                        type="text"
+                        size="small"
+                        icon={<IconAdd size={12} />}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onCreateDoc(null, group.contextId);
+                        }}
+                        style={{
+                          width: 20,
+                          height: 20,
+                          padding: 0,
+                          color: "#888888",
+                        }}
+                      />
+                    </Tooltip>
+                  </div>
+                  {group.treeData.length === 0 ? (
+                    <div
+                      style={{
+                        padding: "6px 12px",
+                        color: "#444444",
+                        fontSize: 11,
+                      }}
+                    >
+                      No pages in context
+                    </div>
+                  ) : (
+                    <Tree
+                      blockNode
+                      draggable={Boolean(onMoveDoc)}
+                      selectedKeys={selectedDocId ? [selectedDocId] : []}
+                      onSelect={(keys) => {
+                        if (keys.length > 0) {
+                          onSelectDoc(String(keys[0]));
+                        }
+                      }}
+                      onDrop={handleDrop}
+                      treeData={groupTreeData}
+                      style={{
+                        backgroundColor: "transparent",
+                        color: "#cccccc",
+                      }}
+                    />
+                  )}
+                </div>
+              );
+            })}
           </div>
         ) : (
           <Tree
@@ -317,7 +522,6 @@ export const DocPageTree: React.FC<DocPageTreeProps> = ({
             }}
             onDrop={handleDrop}
             treeData={antdTreeData}
-            showIcon
             style={{
               backgroundColor: "transparent",
               color: "#cccccc",

@@ -457,6 +457,7 @@ export function useWorkbenchUrlState() {
     activeDomain,
     activePerspectiveId,
     selectedContextId,
+    setSelectedContextId,
     selectDomain,
     selectPerspective,
     selectContext,

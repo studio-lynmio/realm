@@ -98,7 +98,7 @@ export interface EntityDetailViewProps {
     sortOrder: number,
   ) => Promise<void> | void;
   onRelationshipsChanged?: () => void;
-  onNavigateToDocument?: (docId: string) => void;
+  onNavigateToDocument?: (docId: string, docContextId?: string | null) => void;
 }
 
 export function EntityDetailView({
@@ -795,7 +795,7 @@ export function EntityDetailView({
                           entity.id,
                           auth,
                         );
-                        onNavigateToDocument(doc.id);
+                        onNavigateToDocument(doc.id, doc.contextId ?? null);
                       } catch (err) {
                         setErrorMsg(
                           err instanceof Error

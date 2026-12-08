@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Alert, App as AntdApp } from "antd";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { AuthSessionContext, RealmDataClient } from "../domain/client";
+import { getDescendantContextIds } from "../domain/docTree";
 import {
   type ExternalLinkRule,
   loadExternalLinkRules,
@@ -94,6 +95,7 @@ export function WorkbenchPage({
     activeDomain,
     activePerspectiveId,
     selectedContextId,
+    setSelectedContextId,
     selectDomain,
     selectPerspective,
     selectContext,
@@ -962,13 +964,26 @@ export function WorkbenchPage({
           void queryClient.invalidateQueries({ queryKey: ["relationships"] });
           void queryClient.invalidateQueries({ queryKey: ["entities"] });
         }}
-        onNavigateToDocument={(docId) => {
+        onNavigateToDocument={(docId, docContextId) => {
           setSelectedEntityId(null);
+          if (docContextId && selectedContextId) {
+            const isDescendant =
+              docContextId === selectedContextId ||
+              getDescendantContextIds(
+                selectedContextId,
+                Array.from(contextById.values()),
+                relationships,
+              ).has(docContextId);
+            if (!isDescendant) {
+              setSelectedContextId(docContextId);
+            }
+          }
           setViewMode("pages");
           setSelectedDocId(docId);
           void queryClient.invalidateQueries({ queryKey: ["documents"] });
           void queryClient.invalidateQueries({ queryKey: ["relationships"] });
           void queryClient.invalidateQueries({ queryKey: ["entities"] });
+          message.success("Promoted notes to Page");
         }}
         composerVisibleFields={composerFields}
         composerFieldOptions={QUICK_TASK_FIELD_REGISTRY}
