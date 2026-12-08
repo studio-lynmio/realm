@@ -106,6 +106,9 @@ jobs:
     needs: [verify-and-test]
     if: (github.ref == 'refs/heads/main' && github.event_name == 'push') || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
+    env:
+      HAS_REGISTRY: ${{ secrets.REGISTRY_USERNAME != '' && secrets.REGISTRY_PASSWORD != '' }}
+      HAS_GITOPS_TOKEN: ${{ secrets.K8S_GITOPS_TOKEN != '' }}
 
     steps:
       - name: Checkout repository
@@ -119,7 +122,7 @@ jobs:
         uses: docker/setup-buildx-action@v3
 
       - name: Login to container registry
-        if: ${{ secrets.REGISTRY_USERNAME != '' && secrets.REGISTRY_PASSWORD != '' }}
+        if: env.HAS_REGISTRY == 'true'
         uses: docker/login-action@v3
         with:
           registry: ${{ secrets.REGISTRY_URL || 'git.lynmio.com' }}
@@ -127,7 +130,7 @@ jobs:
           password: ${{ secrets.REGISTRY_PASSWORD }}
 
       - name: Build and push realm-api, realm-web, and realm-db-migrate
-        if: ${{ secrets.REGISTRY_USERNAME != '' && secrets.REGISTRY_PASSWORD != '' }}
+        if: env.HAS_REGISTRY == 'true'
         env:
           REGISTRY_HOST: ${{ secrets.REGISTRY_URL || 'git.lynmio.com' }}
           IMAGE_NAMESPACE: ${{ secrets.IMAGE_NAMESPACE || 'studio-lynmio' }}
@@ -159,7 +162,7 @@ jobs:
             .
 
       - name: Build and push realm-postgres (on-demand only)
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.build_postgres == true && secrets.REGISTRY_USERNAME != '' && secrets.REGISTRY_PASSWORD != '' }}
+        if: github.event_name == 'workflow_dispatch' && inputs.build_postgres == true && env.HAS_REGISTRY == 'true'
         env:
           REGISTRY_HOST: ${{ secrets.REGISTRY_URL || 'git.lynmio.com' }}
           IMAGE_NAMESPACE: ${{ secrets.IMAGE_NAMESPACE || 'studio-lynmio' }}
@@ -177,7 +180,7 @@ jobs:
             .
 
       - name: Update image tags in studio-lynmio/k8s-gitops
-        if: ${{ secrets.K8S_GITOPS_TOKEN != '' }}
+        if: env.HAS_GITOPS_TOKEN == 'true'
         env:
           K8S_GITOPS_TOKEN: ${{ secrets.K8S_GITOPS_TOKEN }}
           GITOPS_REPO_URL: ${{ vars.K8S_GITOPS_REPO_URL || 'https://github.com/studio-lynmio/k8s-gitops.git' }}
