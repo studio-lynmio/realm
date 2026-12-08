@@ -1,4 +1,4 @@
-import { Button, Dropdown, Tooltip } from "antd";
+import { Button, Dropdown, type MenuProps, Tooltip } from "antd";
 import { useEffect, useMemo } from "react";
 import {
   IconCalendar,
@@ -26,6 +26,13 @@ export interface TopBarColumnOption {
   id: string;
   label: string;
   pinned?: boolean;
+}
+
+export interface TopBarViewPresetItem {
+  id: string;
+  name: string;
+  summary?: string;
+  isBuiltIn?: boolean;
 }
 
 export const TOP_BAR_COLUMN_OPTIONS: readonly TopBarColumnOption[] = [
@@ -100,6 +107,14 @@ export interface ViewTopBarProps {
   canPushToChildren?: boolean;
   onOpenPullModal?: () => void;
   canPullFromParent?: boolean;
+  activePresetId?: string;
+  isPresetModified?: boolean;
+  viewPresets?: TopBarViewPresetItem[];
+  onSelectPreset?: (id: string) => void;
+  onResetToActivePreset?: () => void;
+  onSaveCurrentToContextCustom?: () => void;
+  onSaveCurrentAsNewPreset?: () => void;
+  onDeleteCustomPreset?: (id: string) => void;
   newLabel?: string;
   onClickNew: () => void;
 }
@@ -166,6 +181,14 @@ export function ViewTopBar({
   canPushToChildren = false,
   onOpenPullModal,
   canPullFromParent = false,
+  activePresetId = "custom",
+  isPresetModified = false,
+  viewPresets = [],
+  onSelectPreset,
+  onResetToActivePreset,
+  onSaveCurrentToContextCustom,
+  onSaveCurrentAsNewPreset,
+  onDeleteCustomPreset,
   newLabel = "New",
   onClickNew,
 }: ViewTopBarProps) {
@@ -196,6 +219,209 @@ export function ViewTopBar({
     groupByOptions.find((o) => o.value === groupBy)?.label ?? groupBy;
   const currentVisibilityLabel =
     visibilityOptions.find((o) => o.value === visibility)?.label ?? visibility;
+
+  const activePresetItem = useMemo(
+    () => viewPresets.find((p) => p.id === activePresetId),
+    [viewPresets, activePresetId],
+  );
+  const presetLabel =
+    activePresetId === "custom"
+      ? "Custom"
+      : (activePresetItem?.name ?? "Preset");
+
+  const presetMenuItems = useMemo<NonNullable<MenuProps["items"]>>(() => {
+    const items: NonNullable<MenuProps["items"]> = [];
+    const builtIns = viewPresets.filter((p) => p.isBuiltIn);
+    const customs = viewPresets.filter((p) => !p.isBuiltIn);
+
+    for (const p of builtIns) {
+      items.push({
+        key: `preset:${p.id}`,
+        label: (
+          <span
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 16,
+              minWidth: 180,
+              width: "100%",
+            }}
+          >
+            <span
+              style={{
+                display: "inline-flex",
+                flexDirection: "column",
+                gap: 2,
+              }}
+            >
+              <span
+                style={{
+                  fontWeight: activePresetId === p.id ? 600 : 400,
+                  color: "var(--text-1)",
+                }}
+              >
+                {p.name}
+              </span>
+              {p.summary && (
+                <span
+                  style={{
+                    fontSize: "var(--fs-meta)",
+                    color: "var(--text-4)",
+                  }}
+                >
+                  {p.summary}
+                </span>
+              )}
+            </span>
+            {activePresetId === p.id && <IconCheck size={12} />}
+          </span>
+        ),
+      });
+    }
+
+    if (customs.length > 0) {
+      items.push({ type: "divider" as const });
+      for (const p of customs) {
+        items.push({
+          key: `preset:${p.id}`,
+          label: (
+            <span
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: 16,
+                minWidth: 180,
+                width: "100%",
+              }}
+            >
+              <span
+                style={{
+                  fontWeight: activePresetId === p.id ? 600 : 400,
+                  color: "var(--text-1)",
+                }}
+              >
+                {p.name}
+              </span>
+              <span
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 8,
+                }}
+              >
+                {activePresetId === p.id && <IconCheck size={12} />}
+                {onDeleteCustomPreset && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onDeleteCustomPreset(p.id);
+                    }}
+                    style={{
+                      border: "none",
+                      background: "transparent",
+                      color: "var(--text-4)",
+                      cursor: "pointer",
+                      fontSize: 14,
+                      padding: "0 2px",
+                      lineHeight: 1,
+                    }}
+                    title="Delete preset"
+                  >
+                    ×
+                  </button>
+                )}
+              </span>
+            </span>
+          ),
+        });
+      }
+    }
+
+    items.push({ type: "divider" as const });
+    items.push({
+      key: "custom",
+      label: (
+        <span
+          style={{
+            display: "inline-flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 16,
+            minWidth: 180,
+            width: "100%",
+          }}
+        >
+          <span
+            style={{
+              display: "inline-flex",
+              flexDirection: "column",
+              gap: 2,
+            }}
+          >
+            <span
+              style={{
+                fontWeight: activePresetId === "custom" ? 600 : 400,
+                color: "var(--text-1)",
+              }}
+            >
+              Custom
+            </span>
+            <span
+              style={{
+                fontSize: "var(--fs-meta)",
+                color: "var(--text-4)",
+              }}
+            >
+              Saved to this context
+            </span>
+          </span>
+          {activePresetId === "custom" && <IconCheck size={12} />}
+        </span>
+      ),
+    });
+
+    if (isPresetModified) {
+      items.push({ type: "divider" as const });
+      if (onSaveCurrentToContextCustom) {
+        items.push({
+          key: "save-to-context",
+          label: (
+            <span style={{ color: "var(--accent-yellow)" }}>
+              Save to this context (Custom)
+            </span>
+          ),
+        });
+      }
+      if (onResetToActivePreset) {
+        items.push({
+          key: "reset-to-preset",
+          label: `Reset to ${activePresetItem?.name ?? "Preset"}`,
+        });
+      }
+    }
+
+    if (onSaveCurrentAsNewPreset) {
+      items.push({ type: "divider" as const });
+      items.push({
+        key: "save-as-preset",
+        label: "+ Save current as preset…",
+      });
+    }
+
+    return items;
+  }, [
+    viewPresets,
+    activePresetId,
+    isPresetModified,
+    activePresetItem,
+    onDeleteCustomPreset,
+    onSaveCurrentToContextCustom,
+    onResetToActivePreset,
+    onSaveCurrentAsNewPreset,
+  ]);
 
   const filterLabel = useMemo(() => {
     const parts: string[] = [];
@@ -256,8 +482,59 @@ export function ViewTopBar({
             gap: 12,
           }}
         >
-          {/* LEFT: [ Group: Status ] [ Filter: Remaining ] [ ⋯ ] */}
+          {/* LEFT: [ Presets ▾ ] [ Group: Status ] [ Filter: Remaining ] [ ⋯ ] */}
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            {viewPresets.length > 0 && (
+              <Dropdown
+                trigger={["click"]}
+                menu={{
+                  items: presetMenuItems,
+                  onClick: ({ key }) => {
+                    if (key === "custom") {
+                      onSelectPreset?.("custom");
+                    } else if (key === "save-to-context") {
+                      onSaveCurrentToContextCustom?.();
+                    } else if (key === "reset-to-preset") {
+                      onResetToActivePreset?.();
+                    } else if (key === "save-as-preset") {
+                      onSaveCurrentAsNewPreset?.();
+                    } else if (key.startsWith("preset:")) {
+                      onSelectPreset?.(key.slice("preset:".length));
+                    }
+                  },
+                }}
+              >
+                <button
+                  type="button"
+                  aria-label="View preset"
+                  className={`realm-control-pill${isPresetModified ? " realm-control-pill--active" : ""}`}
+                >
+                  <span>{presetLabel}</span>
+                  {isPresetModified && (
+                    <span
+                      style={{
+                        display: "inline-block",
+                        width: 6,
+                        height: 6,
+                        borderRadius: "50%",
+                        backgroundColor: "var(--accent-yellow)",
+                        marginLeft: 4,
+                      }}
+                    />
+                  )}
+                  <span
+                    style={{
+                      marginLeft: 2,
+                      opacity: 0.7,
+                      display: "inline-flex",
+                    }}
+                  >
+                    <IconChevronDown size={11} />
+                  </span>
+                </button>
+              </Dropdown>
+            )}
+
             {showOutlinerControls && (
               <Dropdown
                 trigger={["click"]}

@@ -358,7 +358,6 @@ export function WorkbenchPage({
     toggleAutosave: toggleAutosaveView,
     revertCurrentView,
     globalColumnPresets,
-    activeColumnPreset,
     visibleColumns,
     toggleColumnOnActivePreset,
     createColumnPreset,
@@ -369,6 +368,14 @@ export function WorkbenchPage({
     pullViewOptionsFromTarget,
     currentViewOptions,
     viewConfigs,
+    activePresetId,
+    allViewPresets,
+    isPresetModified,
+    selectPreset,
+    resetToActivePreset,
+    saveCurrentToContextCustom,
+    saveCurrentAsNewPreset,
+    deleteCustomPreset,
   } = useWorkbenchViewConfigs({
     client,
     auth,
@@ -569,6 +576,38 @@ export function WorkbenchPage({
       },
     });
   }, [modal, createColumnPreset, visibleColumns, message]);
+
+  const handleSaveCurrentAsNewPreset = useCallback(() => {
+    let presetName = "";
+    modal.confirm({
+      title: "Save Current as View Preset",
+      content: (
+        <div style={{ marginTop: 12 }}>
+          <input
+            type="text"
+            placeholder="e.g. My Custom Sprint View"
+            className="ant-input"
+            onChange={(e) => {
+              presetName = e.target.value;
+            }}
+          />
+        </div>
+      ),
+      onOk: async () => {
+        const trimmed = presetName.trim();
+        if (!trimmed) {
+          message.warning("Preset name cannot be empty");
+          return;
+        }
+        try {
+          await saveCurrentAsNewPreset(trimmed);
+          message.success(`View preset "${trimmed}" saved`);
+        } catch {
+          message.error("Failed to save view preset");
+        }
+      },
+    });
+  }, [message, modal, saveCurrentAsNewPreset]);
 
   const handleCopyViewOptions = useCallback(() => {
     copyViewOptions();
@@ -1058,6 +1097,14 @@ export function WorkbenchPage({
                 onRevertView={revertCurrentView}
                 onExpandAll={expandAll}
                 onCollapseAll={() => collapseAll(allParentTaskIds)}
+                activePresetId={activePresetId}
+                isPresetModified={isPresetModified}
+                viewPresets={allViewPresets}
+                onSelectPreset={selectPreset}
+                onResetToActivePreset={resetToActivePreset}
+                onSaveCurrentToContextCustom={saveCurrentToContextCustom}
+                onSaveCurrentAsNewPreset={handleSaveCurrentAsNewPreset}
+                onDeleteCustomPreset={deleteCustomPreset}
                 globalColumnPresets={globalColumnPresets}
                 activeColumnPresetId={columnPresetId}
                 onSelectColumnPreset={selectColumnPreset}

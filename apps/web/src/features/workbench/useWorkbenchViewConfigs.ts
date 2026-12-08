@@ -1,9 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { AuthSessionContext, RealmDataClient } from "../../domain/client";
 import type { TaskVisibilityFilter } from "../../domain/taskAvailability";
 import type { TaskGroupBy } from "../../domain/taskTree";
 import type { SavedViewConfig, ViewConfigRecord } from "../../domain/types";
+import {
+  type ActiveViewPresetId,
+  type CustomViewPreset,
+  doesViewOptionsMatchPreset,
+  GLOBAL_VIEW_PRESETS_SCOPE_KEY,
+  loadActivePresetId,
+  resolveAllViewPresets,
+  saveActivePresetId,
+} from "../../domain/viewPresets";
 import {
   buildGlobalColumnPresetsScopeKey,
   buildLegacyViewScopeKey,
@@ -260,9 +269,33 @@ export function useWorkbenchViewConfigs(params: {
     ],
   );
 
+  const [activePresetId, setActivePresetIdState] =
+    useState<ActiveViewPresetId>(loadActivePresetId);
+
+  const allViewPresets = useMemo(
+    () => resolveAllViewPresets(viewConfigs),
+    [viewConfigs],
+  );
+
+  const activePreset = useMemo(
+    () =>
+      activePresetId === "custom"
+        ? null
+        : (allViewPresets.find((p) => p.id === activePresetId) ?? null),
+    [allViewPresets, activePresetId],
+  );
+
+  const isPresetModified = useMemo(() => {
+    if (activePresetId === "custom" || !activePreset) return false;
+    return !doesViewOptionsMatchPreset(
+      currentViewOptions,
+      activePreset.options,
+    );
+  }, [activePresetId, activePreset, currentViewOptions]);
+
   const isDirty = useMemo(
-    () => !configsEqual(currentConfig, baseline),
-    [currentConfig, baseline],
+    () => activePresetId === "custom" && !configsEqual(currentConfig, baseline),
+    [activePresetId, currentConfig, baseline],
   );
   const autosave = savedRecord?.autosave ?? false;
 
@@ -346,12 +379,38 @@ export function useWorkbenchViewConfigs(params: {
     const isInitial = isInitialMountRef.current;
     isInitialMountRef.current = false;
 
-    if (savedRecord) {
+    if (activePresetId !== "custom" && activePreset) {
+      const base = savedRecord
+        ? normalizeConfig(savedRecord.config, defaults)
+        : defaults;
+      applyConfig(
+        {
+          ...base,
+          ...activePreset.options,
+          viewMode,
+          subtasksDisplayMode,
+          columnPresetId,
+          showNotes: activePreset.options.showDescriptions,
+        },
+        isInitial,
+      );
+    } else if (savedRecord) {
       applyConfig(normalizeConfig(savedRecord.config, defaults), isInitial);
     } else if (!isInitial) {
       applyConfig(defaults, false);
     }
-  }, [applyConfig, defaults, isFetched, savedRecord, scopeKey]);
+  }, [
+    activePreset,
+    activePresetId,
+    applyConfig,
+    columnPresetId,
+    defaults,
+    isFetched,
+    savedRecord,
+    scopeKey,
+    subtasksDisplayMode,
+    viewMode,
+  ]);
 
   const debounceRef = useRef<number | null>(null);
   useEffect(() => {
@@ -359,7 +418,12 @@ export function useWorkbenchViewConfigs(params: {
       skipNextAutosaveRef.current = false;
       return;
     }
-    if (!autosave || !isDirty || auth.role === "studio_anon") {
+    if (
+      !autosave ||
+      !isDirty ||
+      auth.role === "studio_anon" ||
+      activePresetId !== "custom"
+    ) {
       return;
     }
     if (typeof window === "undefined") {
@@ -381,7 +445,15 @@ export function useWorkbenchViewConfigs(params: {
         debounceRef.current = null;
       }
     };
-  }, [auth.role, autosave, currentConfig, isDirty, scopeKey, upsertMutation]);
+  }, [
+    activePresetId,
+    auth.role,
+    autosave,
+    currentConfig,
+    isDirty,
+    scopeKey,
+    upsertMutation,
+  ]);
 
   const saveCurrentView = useCallback(() => {
     if (auth.role === "studio_anon") {
@@ -407,6 +479,163 @@ export function useWorkbenchViewConfigs(params: {
   const revertCurrentView = useCallback(() => {
     applyConfig(baseline, false);
   }, [applyConfig, baseline]);
+
+  // Cognitive View Presets Handlers
+  const selectPreset = useCallback(
+    (presetId: ActiveViewPresetId) => {
+      setActivePresetIdState(presetId);
+      saveActivePresetId(presetId);
+      if (presetId === "custom") {
+        applyConfig(baseline, false);
+      } else {
+        const target = allViewPresets.find((p) => p.id === presetId);
+        if (target) {
+          applyConfig(
+            {
+              ...baseline,
+              ...target.options,
+              viewMode,
+              subtasksDisplayMode,
+              columnPresetId,
+              showNotes: target.options.showDescriptions,
+            },
+            false,
+          );
+        }
+      }
+    },
+    [
+      allViewPresets,
+      applyConfig,
+      baseline,
+      columnPresetId,
+      subtasksDisplayMode,
+      viewMode,
+    ],
+  );
+
+  const resetToActivePreset = useCallback(() => {
+    if (activePresetId === "custom" || !activePreset) {
+      applyConfig(baseline, false);
+    } else {
+      applyConfig(
+        {
+          ...baseline,
+          ...activePreset.options,
+          viewMode,
+          subtasksDisplayMode,
+          columnPresetId,
+          showNotes: activePreset.options.showDescriptions,
+        },
+        false,
+      );
+    }
+  }, [
+    activePreset,
+    activePresetId,
+    applyConfig,
+    baseline,
+    columnPresetId,
+    subtasksDisplayMode,
+    viewMode,
+  ]);
+
+  const saveCurrentToContextCustom = useCallback(() => {
+    setActivePresetIdState("custom");
+    saveActivePresetId("custom");
+    if (auth.role === "studio_anon") return;
+    upsertMutation.mutate({
+      key: scopeKey,
+      config: currentConfig,
+    });
+  }, [auth.role, currentConfig, scopeKey, upsertMutation]);
+
+  const saveCurrentAsNewPreset = useCallback(
+    async (name: string) => {
+      if (auth.role === "studio_anon") return "custom";
+      const id = `preset-${name.toLowerCase().replace(/[^a-z0-9_-]/g, "-")}-${Date.now().toString(36)}`;
+      const existingGlobalRecord = viewConfigs.find(
+        (vc) => vc.scopeKey === GLOBAL_VIEW_PRESETS_SCOPE_KEY,
+      );
+      const existingPresets: CustomViewPreset[] = [];
+      if (
+        existingGlobalRecord &&
+        typeof existingGlobalRecord.config === "object" &&
+        existingGlobalRecord.config !== null
+      ) {
+        const candidate = existingGlobalRecord.config as { presets?: unknown };
+        if (Array.isArray(candidate.presets)) {
+          for (const p of candidate.presets) {
+            if (
+              p &&
+              typeof p === "object" &&
+              typeof (p as { id?: unknown }).id === "string" &&
+              typeof (p as { name?: unknown }).name === "string" &&
+              (p as { options?: unknown }).options
+            ) {
+              existingPresets.push(p as CustomViewPreset);
+            }
+          }
+        }
+      }
+      const nextCustomPresets: CustomViewPreset[] = [
+        ...existingPresets,
+        {
+          id,
+          name,
+          options: { ...currentViewOptions },
+        },
+      ];
+      await upsertMutation.mutateAsync({
+        key: GLOBAL_VIEW_PRESETS_SCOPE_KEY,
+        config: { presets: nextCustomPresets } as unknown as SavedViewConfig,
+      });
+      setActivePresetIdState(id);
+      saveActivePresetId(id);
+      return id;
+    },
+    [auth.role, currentViewOptions, upsertMutation, viewConfigs],
+  );
+
+  const deleteCustomPreset = useCallback(
+    async (presetId: string) => {
+      if (auth.role === "studio_anon") return;
+      const existingGlobalRecord = viewConfigs.find(
+        (vc) => vc.scopeKey === GLOBAL_VIEW_PRESETS_SCOPE_KEY,
+      );
+      if (!existingGlobalRecord) return;
+      const existingPresets: CustomViewPreset[] = [];
+      if (
+        typeof existingGlobalRecord.config === "object" &&
+        existingGlobalRecord.config !== null
+      ) {
+        const candidate = existingGlobalRecord.config as { presets?: unknown };
+        if (Array.isArray(candidate.presets)) {
+          for (const p of candidate.presets) {
+            if (
+              p &&
+              typeof p === "object" &&
+              typeof (p as { id?: unknown }).id === "string" &&
+              typeof (p as { name?: unknown }).name === "string" &&
+              (p as { options?: unknown }).options
+            ) {
+              if ((p as { id: string }).id !== presetId) {
+                existingPresets.push(p as CustomViewPreset);
+              }
+            }
+          }
+        }
+      }
+      await upsertMutation.mutateAsync({
+        key: GLOBAL_VIEW_PRESETS_SCOPE_KEY,
+        config: { presets: existingPresets } as unknown as SavedViewConfig,
+      });
+      if (activePresetId === presetId) {
+        selectPreset("custom");
+      }
+    },
+    [activePresetId, auth.role, selectPreset, upsertMutation, viewConfigs],
+  );
 
   // Global Column Presets (Track 2)
   const globalColumnPresets = useMemo(
@@ -602,5 +831,14 @@ export function useWorkbenchViewConfigs(params: {
     pullViewOptionsFromTarget,
     currentViewOptions,
     viewConfigs,
+    activePresetId,
+    activePreset,
+    allViewPresets,
+    isPresetModified,
+    selectPreset,
+    resetToActivePreset,
+    saveCurrentToContextCustom,
+    saveCurrentAsNewPreset,
+    deleteCustomPreset,
   };
 }
