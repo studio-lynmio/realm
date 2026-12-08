@@ -26,6 +26,7 @@ import {
   Kanban,
   Link,
   ListChecks,
+  MagnifyingGlass,
   Megaphone,
   MinusCircle,
   PencilSimple,
@@ -110,6 +111,7 @@ export const DOMAIN_ICONS = {
 
 export const IconAdd = makeBoldIcon(Plus, 14);
 export const IconRename = makeBoldIcon(PencilSimple, 14);
+export const IconSearch = makeBoldIcon(MagnifyingGlass, 14);
 export const IconCopyLink = makeBoldIcon(Link, 14);
 export const IconCopyId = makeBoldIcon(CopySimple, 14);
 export const IconMove = makeBoldIcon(SignOut, 14);

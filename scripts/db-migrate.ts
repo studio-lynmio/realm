@@ -204,8 +204,8 @@ function resolveDatabaseUrls(target: MigrateTarget): Array<{
   label: string;
   url: string;
 }> {
-  const devUrl = process.env["DATABASE_URL"] ?? DEFAULT_DEV_URL;
-  const testUrl = process.env["TEST_DATABASE_URL"] ?? DEFAULT_TEST_URL;
+  const devUrl = process.env.DATABASE_URL ?? DEFAULT_DEV_URL;
+  const testUrl = process.env.TEST_DATABASE_URL ?? DEFAULT_TEST_URL;
 
   if (target === "dev") {
     return [{ label: "dev", url: devUrl }];

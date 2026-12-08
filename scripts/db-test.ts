@@ -35,7 +35,7 @@ async function listTestFiles(testsDir: string): Promise<string[]> {
 }
 
 async function main(): Promise<void> {
-  const testDatabaseUrl = process.env["TEST_DATABASE_URL"] ?? DEFAULT_TEST_URL;
+  const testDatabaseUrl = process.env.TEST_DATABASE_URL ?? DEFAULT_TEST_URL;
 
   await resetAndMigrateTestDb(testDatabaseUrl);
 

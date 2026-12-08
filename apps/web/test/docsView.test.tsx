@@ -50,7 +50,7 @@ describe("Pages View (BlockNote) & Document Tree Integration", () => {
     );
 
     expect(screen.getByText("Overview")).toBeInTheDocument();
-    expect(screen.getByText("Add page")).toBeInTheDocument();
+    expect(screen.getByText(/add page/i)).toBeInTheDocument();
   });
 
   it("renders DocHeaderBar with title, breadcrumbs, and conflict alert", () => {

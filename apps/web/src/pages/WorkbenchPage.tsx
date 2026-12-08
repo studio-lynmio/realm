@@ -657,11 +657,13 @@ export function WorkbenchPage({
         style={{
           flex: 1,
           minWidth: 0,
-          padding: "0 24px 24px 44px",
+          padding: 0,
           backgroundColor: "#0c0c0c",
+          display: "flex",
+          flexDirection: "column",
+          overflow: "hidden",
           ...(isPlaceholderPerspective
             ? {
-                display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
               }
@@ -712,210 +714,236 @@ export function WorkbenchPage({
           </div>
         ) : (
           <>
-            {(selectedContextBreadcrumb.singleChain.length > 0 ||
-              selectedContextBreadcrumb.peers.length > 0 ||
-              selectedContextBreadcrumbs.length > 0 ||
-              (activeKind === "task" && focusedTaskId)) && (
-              <WorkbenchBreadcrumb
-                contextBreadcrumb={selectedContextBreadcrumb}
-                contextBreadcrumbs={selectedContextBreadcrumbs}
-                taskBreadcrumbs={
-                  activeKind === "task" && focusedTaskId ? taskBreadcrumbs : []
-                }
-                activeDetailId={
-                  (activeKind === "task" ? focusedTaskId : null) ??
-                  selectedContextId
-                }
-                onClearScope={() => {
-                  setFocusedTaskId(null);
-                  selectContext(null);
-                }}
-                onSelectContext={selectContext}
-                onSelectTaskId={setFocusedTaskId}
-                onOpenDetails={setSelectedEntityId}
-              />
-            )}
-
-            <ViewTopBar
-              viewMode={viewMode}
-              viewOptions={viewOptions}
-              onChangeViewMode={setViewMode}
-              showTaskControls={activeKind === "task" && viewMode !== "pages"}
-              showOutlinerControls={
-                activeKind === "task" && viewMode === "outliner"
-              }
-              groupBy={groupBy}
-              groupByOptions={GROUP_BY_OPTIONS}
-              onChangeGroupBy={(next) => setGroupBy(next as TaskGroupBy)}
-              subtasksDisplayMode={subtasksDisplayMode}
-              onChangeSubtasksDisplayMode={setSubtasksDisplayMode}
-              visibility={visibility}
-              visibilityOptions={[
-                { label: "Available", value: "available" },
-                { label: "Remaining", value: "remaining" },
-                { label: "All", value: "all" },
-              ]}
-              onChangeVisibility={(next) =>
-                setVisibility(next as TaskVisibilityFilter)
-              }
-              showClosed={showClosed}
-              onToggleShowClosed={() => setShowClosed((prev) => !prev)}
-              showArchived={showArchived}
-              onToggleShowArchived={() => setShowArchived((prev) => !prev)}
-              dimUnavailable={dimUnavailable}
-              onToggleDimUnavailable={toggleDimUnavailable}
-              showNotes={showNotes}
-              onToggleShowNotes={toggleShowNotes}
-              isViewDirty={isViewDirty}
-              autosaveView={autosaveView}
-              onSaveView={saveCurrentView}
-              onToggleAutosaveView={toggleAutosaveView}
-              onRevertView={revertCurrentView}
-              newLabel={
-                activeKind === "task"
-                  ? "Add Task"
-                  : activeKind === "asset"
-                    ? "Add Asset"
-                    : "Add Context"
-              }
-              onClickNew={() => {
-                setCreateParentTask(null);
-                setCreateOpen(true);
+            <div
+              style={{
+                padding: "0 16px",
+                borderBottom: "1px solid rgba(255, 255, 255, 0.08)",
               }}
-            />
+            >
+              {(selectedContextBreadcrumb.singleChain.length > 0 ||
+                selectedContextBreadcrumb.peers.length > 0 ||
+                selectedContextBreadcrumbs.length > 0 ||
+                (activeKind === "task" && focusedTaskId)) && (
+                <WorkbenchBreadcrumb
+                  contextBreadcrumb={selectedContextBreadcrumb}
+                  contextBreadcrumbs={selectedContextBreadcrumbs}
+                  taskBreadcrumbs={
+                    activeKind === "task" && focusedTaskId
+                      ? taskBreadcrumbs
+                      : []
+                  }
+                  activeDetailId={
+                    (activeKind === "task" ? focusedTaskId : null) ??
+                    selectedContextId
+                  }
+                  onClearScope={() => {
+                    setFocusedTaskId(null);
+                    selectContext(null);
+                  }}
+                  onSelectContext={selectContext}
+                  onSelectTaskId={setFocusedTaskId}
+                  onOpenDetails={setSelectedEntityId}
+                />
+              )}
+
+              <ViewTopBar
+                viewMode={viewMode}
+                viewOptions={viewOptions}
+                onChangeViewMode={setViewMode}
+                showTaskControls={activeKind === "task" && viewMode !== "pages"}
+                showOutlinerControls={
+                  activeKind === "task" && viewMode === "outliner"
+                }
+                groupBy={groupBy}
+                groupByOptions={GROUP_BY_OPTIONS}
+                onChangeGroupBy={(next) => setGroupBy(next as TaskGroupBy)}
+                subtasksDisplayMode={subtasksDisplayMode}
+                onChangeSubtasksDisplayMode={setSubtasksDisplayMode}
+                visibility={visibility}
+                visibilityOptions={[
+                  { label: "Available", value: "available" },
+                  { label: "Remaining", value: "remaining" },
+                  { label: "All", value: "all" },
+                ]}
+                onChangeVisibility={(next) =>
+                  setVisibility(next as TaskVisibilityFilter)
+                }
+                showClosed={showClosed}
+                onToggleShowClosed={() => setShowClosed((prev) => !prev)}
+                showArchived={showArchived}
+                onToggleShowArchived={() => setShowArchived((prev) => !prev)}
+                dimUnavailable={dimUnavailable}
+                onToggleDimUnavailable={toggleDimUnavailable}
+                showNotes={showNotes}
+                onToggleShowNotes={toggleShowNotes}
+                isViewDirty={isViewDirty}
+                autosaveView={autosaveView}
+                onSaveView={saveCurrentView}
+                onToggleAutosaveView={toggleAutosaveView}
+                onRevertView={revertCurrentView}
+                newLabel={
+                  activeKind === "task"
+                    ? "Add Task"
+                    : activeKind === "asset"
+                      ? "Add Asset"
+                      : "Add Context"
+                }
+                onClickNew={() => {
+                  setCreateParentTask(null);
+                  setCreateOpen(true);
+                }}
+              />
+            </div>
 
             {displayError && (
-              <Alert
-                type="error"
-                showIcon
-                closable
-                onClose={() => setErrorMsg(null)}
-                title={displayError}
-                style={{ marginBottom: 16 }}
-              />
+              <div style={{ padding: "8px 16px 0" }}>
+                <Alert
+                  type="error"
+                  showIcon
+                  closable
+                  onClose={() => setErrorMsg(null)}
+                  title={displayError}
+                  style={{ marginBottom: 8 }}
+                />
+              </div>
             )}
 
-            <WorkbenchContent
-              client={client}
-              spinning={
-                isPending ||
-                (entities.length > 0 && isFetching) ||
-                (activeKind === "task" && isFetchingRels)
-              }
-              activeKind={activeKind}
-              viewMode={viewMode}
-              auth={auth}
-              selectedContextId={selectedContextId}
-              defaultContextId={selectedContextId}
-              contextOptions={commandContexts}
-              selectedDocId={selectedDocId}
-              onSelectDocId={setSelectedDocId}
-              groupBy={groupBy}
-              subtasksDisplayMode={subtasksDisplayMode}
-              dimUnavailable={dimUnavailable}
-              showNotes={showNotes}
-              focusedTaskId={focusedTaskId}
-              showClosed={showClosed}
-              boardRevision={boardRevision}
-              collabWsUrl={collabWsUrl}
-              taskTreeGroups={taskTreeGroups}
-              allTaskEntities={allTaskEntities}
-              getTaskContextLabel={getTaskContextLabel}
-              getTaskContextLabels={getTaskContextLabels}
-              relationships={relationships}
-              composerFields={composerFields}
-              onChangeComposerFields={updateComposerFields}
-              selectedTaskIds={selectedTaskIds}
-              onToggleSelectTask={handleToggleSelectTask}
-              onSelectEntityId={setSelectedEntityId}
-              onFocusTask={handleFocusTask}
-              onCopyLink={handleCopyEntityLink}
-              onCopyMarkdownLink={handleCopyMarkdownLink}
-              onCopyCode={handleCopyEntityCode}
-              onOpenInNewTab={handleOpenInNewTab}
-              onOpenInDrawer={handleOpenInDrawer}
-              onToggleArchive={handleToggleArchive}
-              onDeleteTask={handleDeleteEntity}
-              onRenameTask={(task, nextName) => {
-                updateEntityMutation.mutate({ entity: task, name: nextName });
+            <div
+              style={{
+                flex: 1,
+                minHeight: 0,
+                overflow: "hidden",
+                display: "flex",
+                flexDirection: "column",
+                padding: viewMode === "pages" ? 0 : "0 16px 16px",
               }}
-              onUpdateDescription={(task, nextDescription) => {
-                updateEntityMutation.mutate({
-                  entity: task,
-                  description: nextDescription,
-                });
-              }}
-              onCreateSubtask={handleQuickCreateSubtask}
-              onCreateTaskInGroup={handleQuickCreateTaskInGroup}
-              onTransitionStatus={(task, toStatus) => {
-                transitionMutation.mutate({ entity: task, toStatus });
-              }}
-              onChangePriority={(task, priority) => {
-                updateEntityMutation.mutate({
-                  entity: task,
-                  priority: priority as TaskPriority,
-                });
-              }}
-              onUpdateSchedule={(task, patch) => {
-                updateEntityMutation.mutate({
-                  entity: task,
-                  schedulePatch: patch,
-                });
-              }}
-              onMoveTask={handleMoveTask}
-              onConvertTaskToContext={(task, contextType) =>
-                void handleConvertTaskToContext(
-                  task,
-                  contextType as ContextType,
-                )
-              }
-              onAssignTaskContext={(task, contextId, contextLabel) => {
-                updateEntityMutation.mutate({ entity: task, contextId });
-                if (contextLabel) {
-                  void message.success(`Moved to ${contextLabel}`);
+            >
+              <WorkbenchContent
+                client={client}
+                spinning={
+                  isPending ||
+                  (entities.length > 0 && isFetching) ||
+                  (activeKind === "task" && isFetchingRels)
                 }
-              }}
-              externalLinkRules={externalLinkRules}
-              onSaveExternalLinkRules={(nextRules) => {
-                setExternalLinkRules(nextRules);
-                saveExternalLinkRules(nextRules);
-              }}
-              onSaveTaskExternalLinks={async (task, nextLinks) => {
-                await client.setEntityExternalLinks(task.id, nextLinks, auth);
-                await queryClient.invalidateQueries({ queryKey: ["entities"] });
-              }}
-              gridRows={gridRows}
-              onCellUpdate={handleCellUpdate}
-              calendarItems={calendarItems}
-              calendarRevision={calendarRevision}
-              workCalendarConfig={workCalendarConfig}
-              onAddOverride={handleAddOverride}
-              onRemoveOverride={handleRemoveOverride}
-              onSelectCalendarItem={handleSelectCalendarItem}
-              onRescheduleCalendarItem={handleRescheduleCalendarItem}
-              kanbanColumns={kanbanColumns}
-              kanbanCards={kanbanCards}
-              onMoveCard={handleMoveCard}
-              contextTreeNodes={contextTreeNodes}
-              taskCountsByContextId={taskCountsByContextId}
-              onOpenContextTasks={(ctx) => selectContext(ctx.id)}
-              onAddSubContext={(parentCtx) => {
-                setCreateKindOverride("context");
-                setCreateParentContextId(parentCtx.id);
-                setCreateOpen(true);
-              }}
-              onRenameContext={(ctx, nextName) => {
-                updateEntityMutation.mutate({ entity: ctx, name: nextName });
-              }}
-              onTransitionContextStatus={(ctx, toStatus) => {
-                transitionMutation.mutate({ entity: ctx, toStatus });
-              }}
-              onMoveContext={handleMoveContext}
-              onSaveContextExternalLinks={async (ctx, nextLinks) => {
-                await client.setEntityExternalLinks(ctx.id, nextLinks, auth);
-                await queryClient.invalidateQueries({ queryKey: ["entities"] });
-              }}
-            />
+                activeKind={activeKind}
+                viewMode={viewMode}
+                auth={auth}
+                selectedContextId={selectedContextId}
+                defaultContextId={selectedContextId}
+                contextOptions={commandContexts}
+                selectedDocId={selectedDocId}
+                onSelectDocId={setSelectedDocId}
+                groupBy={groupBy}
+                subtasksDisplayMode={subtasksDisplayMode}
+                dimUnavailable={dimUnavailable}
+                showNotes={showNotes}
+                focusedTaskId={focusedTaskId}
+                showClosed={showClosed}
+                boardRevision={boardRevision}
+                collabWsUrl={collabWsUrl}
+                taskTreeGroups={taskTreeGroups}
+                allTaskEntities={allTaskEntities}
+                getTaskContextLabel={getTaskContextLabel}
+                getTaskContextLabels={getTaskContextLabels}
+                relationships={relationships}
+                composerFields={composerFields}
+                onChangeComposerFields={updateComposerFields}
+                selectedTaskIds={selectedTaskIds}
+                onToggleSelectTask={handleToggleSelectTask}
+                onSelectEntityId={setSelectedEntityId}
+                onFocusTask={handleFocusTask}
+                onCopyLink={handleCopyEntityLink}
+                onCopyMarkdownLink={handleCopyMarkdownLink}
+                onCopyCode={handleCopyEntityCode}
+                onOpenInNewTab={handleOpenInNewTab}
+                onOpenInDrawer={handleOpenInDrawer}
+                onToggleArchive={handleToggleArchive}
+                onDeleteTask={handleDeleteEntity}
+                onRenameTask={(task, nextName) => {
+                  updateEntityMutation.mutate({ entity: task, name: nextName });
+                }}
+                onUpdateDescription={(task, nextDescription) => {
+                  updateEntityMutation.mutate({
+                    entity: task,
+                    description: nextDescription,
+                  });
+                }}
+                onCreateSubtask={handleQuickCreateSubtask}
+                onCreateTaskInGroup={handleQuickCreateTaskInGroup}
+                onTransitionStatus={(task, toStatus) => {
+                  transitionMutation.mutate({ entity: task, toStatus });
+                }}
+                onChangePriority={(task, priority) => {
+                  updateEntityMutation.mutate({
+                    entity: task,
+                    priority: priority as TaskPriority,
+                  });
+                }}
+                onUpdateSchedule={(task, patch) => {
+                  updateEntityMutation.mutate({
+                    entity: task,
+                    schedulePatch: patch,
+                  });
+                }}
+                onMoveTask={handleMoveTask}
+                onConvertTaskToContext={(task, contextType) =>
+                  void handleConvertTaskToContext(
+                    task,
+                    contextType as ContextType,
+                  )
+                }
+                onAssignTaskContext={(task, contextId, contextLabel) => {
+                  updateEntityMutation.mutate({ entity: task, contextId });
+                  if (contextLabel) {
+                    void message.success(`Moved to ${contextLabel}`);
+                  }
+                }}
+                externalLinkRules={externalLinkRules}
+                onSaveExternalLinkRules={(nextRules) => {
+                  setExternalLinkRules(nextRules);
+                  saveExternalLinkRules(nextRules);
+                }}
+                onSaveTaskExternalLinks={async (task, nextLinks) => {
+                  await client.setEntityExternalLinks(task.id, nextLinks, auth);
+                  await queryClient.invalidateQueries({
+                    queryKey: ["entities"],
+                  });
+                }}
+                gridRows={gridRows}
+                onCellUpdate={handleCellUpdate}
+                calendarItems={calendarItems}
+                calendarRevision={calendarRevision}
+                workCalendarConfig={workCalendarConfig}
+                onAddOverride={handleAddOverride}
+                onRemoveOverride={handleRemoveOverride}
+                onSelectCalendarItem={handleSelectCalendarItem}
+                onRescheduleCalendarItem={handleRescheduleCalendarItem}
+                kanbanColumns={kanbanColumns}
+                kanbanCards={kanbanCards}
+                onMoveCard={handleMoveCard}
+                contextTreeNodes={contextTreeNodes}
+                taskCountsByContextId={taskCountsByContextId}
+                onOpenContextTasks={(ctx) => selectContext(ctx.id)}
+                onAddSubContext={(parentCtx) => {
+                  setCreateKindOverride("context");
+                  setCreateParentContextId(parentCtx.id);
+                  setCreateOpen(true);
+                }}
+                onRenameContext={(ctx, nextName) => {
+                  updateEntityMutation.mutate({ entity: ctx, name: nextName });
+                }}
+                onTransitionContextStatus={(ctx, toStatus) => {
+                  transitionMutation.mutate({ entity: ctx, toStatus });
+                }}
+                onMoveContext={handleMoveContext}
+                onSaveContextExternalLinks={async (ctx, nextLinks) => {
+                  await client.setEntityExternalLinks(ctx.id, nextLinks, auth);
+                  await queryClient.invalidateQueries({
+                    queryKey: ["entities"],
+                  });
+                }}
+              />
+            </div>
           </>
         )}
       </main>

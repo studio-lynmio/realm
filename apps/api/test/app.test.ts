@@ -416,7 +416,9 @@ describe("HTTP app, middleware ordering, GraphQL & R2 presign sidecar", () => {
     });
     expect(mediaRes.status).toBe(302);
     expect(mediaRes.headers.get("cache-control")).toBe("private, max-age=240");
-    const redirectUrl = new URL(mediaRes.headers.get("location")!);
+    const location = mediaRes.headers.get("location");
+    expect(location).toBeTruthy();
+    const redirectUrl = new URL(location ?? "");
     expect(redirectUrl.origin).toBe("https://acct.r2.cloudflarestorage.com");
     expect(redirectUrl.pathname).toBe(`/realm-assets-test/${body.objectKey}`);
     expect(redirectUrl.searchParams.get("response-content-disposition")).toBe(
@@ -440,7 +442,9 @@ describe("HTTP app, middleware ordering, GraphQL & R2 presign sidecar", () => {
       },
     );
     expect(svgRes.status).toBe(302);
-    const svgRedirectUrl = new URL(svgRes.headers.get("location")!);
+    const svgLocation = svgRes.headers.get("location");
+    expect(svgLocation).toBeTruthy();
+    const svgRedirectUrl = new URL(svgLocation ?? "");
     expect(
       svgRedirectUrl.searchParams.get("response-content-disposition"),
     ).toBe("attachment");

@@ -743,15 +743,23 @@ export const DocsView: React.FC<DocsViewProps> = ({
     <div
       style={{
         display: "flex",
-        height: "calc(100vh - 96px)",
-        minHeight: 560,
+        flex: 1,
+        height: "100%",
         width: "100%",
-        backgroundColor: "#0c0c0c",
+        backgroundColor: "#141414",
         overflow: "hidden",
       }}
     >
       {/* Nested Pages Tree Sidebar */}
-      <div style={{ width: 260, minWidth: 200, maxWidth: 360, height: "100%" }}>
+      <div
+        style={{
+          width: 260,
+          minWidth: 200,
+          maxWidth: 360,
+          height: "100%",
+          backgroundColor: "#141414",
+        }}
+      >
         <DocPageTree
           treeData={treeData}
           contextGroups={contextGroups}
@@ -775,6 +783,9 @@ export const DocsView: React.FC<DocsViewProps> = ({
           flexDirection: "column",
           height: "100%",
           overflow: "hidden",
+          backgroundColor: "#0c0c0c",
+          borderTopLeftRadius: 10,
+          boxShadow: "-1px 0 0 rgba(255, 255, 255, 0.04)",
         }}
       >
         {activeDoc ? (

@@ -1,14 +1,27 @@
-import type { TreeDataNode, TreeProps } from "antd";
-import { Button, Dropdown, Input, type MenuProps, Tooltip, Tree } from "antd";
+import type { InputRef, TreeDataNode, TreeProps } from "antd";
+import {
+  App,
+  Button,
+  Dropdown,
+  Input,
+  type MenuProps,
+  Tag,
+  Tooltip,
+  Tree,
+} from "antd";
 import type React from "react";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   FIELD_ICONS,
   IconAdd,
+  IconCheck,
+  IconChevronDown,
+  IconCopyLink,
   IconGroup,
   IconMore,
   IconPage,
   IconRename,
+  IconSearch,
   IconTrash,
 } from "../icons";
 import "./doc-tree.css";
@@ -53,6 +66,34 @@ export interface DocPageTreeProps {
   onSearchChange?: (val: string) => void;
 }
 
+function getAllKeys(nodes: DocTreeNodeData[]): string[] {
+  const keys: string[] = [];
+  const traverse = (items: DocTreeNodeData[]) => {
+    for (const item of items) {
+      keys.push(item.key);
+      if (item.children && item.children.length > 0) {
+        traverse(item.children);
+      }
+    }
+  };
+  traverse(nodes);
+  return keys;
+}
+
+function getAllParentKeys(nodes: DocTreeNodeData[]): string[] {
+  const keys: string[] = [];
+  const traverse = (items: DocTreeNodeData[]) => {
+    for (const item of items) {
+      if (item.children && item.children.length > 0) {
+        keys.push(item.key);
+        traverse(item.children);
+      }
+    }
+  };
+  traverse(nodes);
+  return keys;
+}
+
 export const DocPageTree: React.FC<DocPageTreeProps> = ({
   treeData,
   contextGroups,
@@ -66,16 +107,58 @@ export const DocPageTree: React.FC<DocPageTreeProps> = ({
   searchValue = "",
   onSearchChange,
 }) => {
+  const { message } = App.useApp();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingTitle, setEditingTitle] = useState("");
+  const [showSearch, setShowSearch] = useState(false);
+  const searchInputRef = useRef<InputRef>(null);
 
   const [groupByContext, setGroupByContext] = useState<boolean>(() => {
     const saved = localStorage.getItem("realm.docsGroupByContext");
     if (saved !== null) {
       return saved === "true";
     }
-    return (contextGroups?.length ?? 0) > 1;
+    return true;
   });
+
+  const [collapsedGroupKeys, setCollapsedGroupKeys] = useState<Set<string>>(
+    () => new Set(),
+  );
+
+  const allNodes = useMemo(() => {
+    if (groupByContext && contextGroups && contextGroups.length > 0) {
+      return contextGroups.flatMap((g) => g.treeData);
+    }
+    return treeData;
+  }, [groupByContext, contextGroups, treeData]);
+
+  const [expandedKeys, setExpandedKeys] = useState<string[]>(() =>
+    getAllParentKeys(allNodes),
+  );
+
+  // Auto-expand newly added parent nodes
+  useEffect(() => {
+    const parentKeys = getAllParentKeys(allNodes);
+    setExpandedKeys((prev) => {
+      const existing = new Set(prev);
+      let changed = false;
+      for (const pk of parentKeys) {
+        if (!existing.has(pk)) {
+          existing.add(pk);
+          changed = true;
+        }
+      }
+      return changed ? Array.from(existing) : prev;
+    });
+  }, [allNodes]);
+
+  useEffect(() => {
+    if (showSearch) {
+      setTimeout(() => {
+        searchInputRef.current?.focus();
+      }, 50);
+    }
+  }, [showSearch]);
 
   const handleToggleGroupByContext = useCallback(() => {
     setGroupByContext((prev) => {
@@ -84,6 +167,30 @@ export const DocPageTree: React.FC<DocPageTreeProps> = ({
       return next;
     });
   }, []);
+
+  const handleToggleGroup = useCallback((groupKey: string) => {
+    setCollapsedGroupKeys((prev) => {
+      const next = new Set(prev);
+      if (next.has(groupKey)) {
+        next.delete(groupKey);
+      } else {
+        next.add(groupKey);
+      }
+      return next;
+    });
+  }, []);
+
+  const handleExpandAll = useCallback(() => {
+    setCollapsedGroupKeys(new Set());
+    setExpandedKeys(getAllKeys(allNodes));
+  }, [allNodes]);
+
+  const handleCollapseAll = useCallback(() => {
+    if (contextGroups) {
+      setCollapsedGroupKeys(new Set(contextGroups.map((g) => g.key)));
+    }
+    setExpandedKeys([]);
+  }, [contextGroups]);
 
   const handleStartRename = useCallback((id: string, currentTitle: string) => {
     setEditingId(id);
@@ -98,6 +205,17 @@ export const DocPageTree: React.FC<DocPageTreeProps> = ({
       setEditingId(null);
     },
     [editingTitle, onRenameDoc],
+  );
+
+  const handleCopyLink = useCallback(
+    (docId: string) => {
+      const url = new URL(window.location.href);
+      url.searchParams.set("view", "pages");
+      url.searchParams.set("doc", docId);
+      void navigator.clipboard.writeText(url.toString());
+      void message.success("Page link copied to clipboard");
+    },
+    [message],
   );
 
   const renderTreeNodes = useCallback(
@@ -118,6 +236,12 @@ export const DocPageTree: React.FC<DocPageTreeProps> = ({
             label: "Rename",
             icon: <IconRename size={13} />,
             onClick: () => handleStartRename(node.key, node.title),
+          },
+          {
+            key: "copy-link",
+            label: "Copy link",
+            icon: <IconCopyLink size={13} />,
+            onClick: () => handleCopyLink(node.key),
           },
           ...(onDeleteDoc
             ? [
@@ -146,119 +270,125 @@ export const DocPageTree: React.FC<DocPageTreeProps> = ({
             style={{ width: "80%", fontSize: 13, height: 24 }}
           />
         ) : (
-          <div
-            key={`content-${node.key}`}
-            style={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              width: "100%",
-              paddingRight: 4,
-              overflow: "hidden",
-              gap: 6,
-            }}
+          <Dropdown
+            key={`dropdown-${node.key}`}
+            trigger={["contextMenu"]}
+            menu={{ items: menuItems }}
           >
             <div
+              key={`content-${node.key}`}
               style={{
                 display: "flex",
                 alignItems: "center",
-                gap: 6,
-                minWidth: 0,
-                flex: 1,
+                justifyContent: "space-between",
+                width: "100%",
+                paddingRight: 4,
                 overflow: "hidden",
+                gap: 6,
               }}
             >
-              <span
+              <div
                 style={{
-                  fontSize: 13,
-                  display: "inline-flex",
+                  display: "flex",
                   alignItems: "center",
+                  gap: 6,
+                  minWidth: 0,
+                  flex: 1,
+                  overflow: "hidden",
+                }}
+              >
+                <span
+                  style={{
+                    fontSize: 13,
+                    display: "inline-flex",
+                    alignItems: "center",
+                    flexShrink: 0,
+                  }}
+                >
+                  {node.icon ? (
+                    <span>{node.icon}</span>
+                  ) : (
+                    <IconPage size={13} color="#8c8c8c" />
+                  )}
+                </span>
+                <span
+                  style={{
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                    whiteSpace: "nowrap",
+                    fontSize: 13,
+                    fontWeight: isSelected ? 600 : 400,
+                    color: isSelected ? "#ffffff" : "#cccccc",
+                  }}
+                >
+                  {node.title || "Untitled"}
+                </span>
+                {!isGrouped &&
+                  node.contextId &&
+                  node.contextId !== activeContextId &&
+                  node.contextName && (
+                    <span
+                      style={{
+                        fontSize: 10,
+                        color: "#666666",
+                        backgroundColor: "#1a1a1a",
+                        padding: "1px 5px",
+                        borderRadius: 3,
+                        border: "1px solid #262626",
+                        flexShrink: 0,
+                        maxWidth: 80,
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
+                        whiteSpace: "nowrap",
+                      }}
+                    >
+                      {node.contextName}
+                    </span>
+                  )}
+              </div>
+              <div
+                className="doc-tree-node-actions"
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 2,
                   flexShrink: 0,
                 }}
               >
-                {node.icon ? (
-                  <span>{node.icon}</span>
-                ) : (
-                  <IconPage size={13} color="#8c8c8c" />
-                )}
-              </span>
-              <span
-                style={{
-                  overflow: "hidden",
-                  textOverflow: "ellipsis",
-                  whiteSpace: "nowrap",
-                  fontSize: 13,
-                  fontWeight: isSelected ? 600 : 400,
-                  color: isSelected ? "#ffffff" : "#cccccc",
-                }}
-              >
-                {node.title || "Untitled"}
-              </span>
-              {!isGrouped &&
-                node.contextId &&
-                node.contextId !== activeContextId &&
-                node.contextName && (
-                  <span
-                    style={{
-                      fontSize: 10,
-                      color: "#666666",
-                      backgroundColor: "#1a1a1a",
-                      padding: "1px 5px",
-                      borderRadius: 3,
-                      border: "1px solid #262626",
-                      flexShrink: 0,
-                      maxWidth: 80,
-                      overflow: "hidden",
-                      textOverflow: "ellipsis",
-                      whiteSpace: "nowrap",
+                <Tooltip title="Add subpage">
+                  <Button
+                    type="text"
+                    size="small"
+                    icon={<IconAdd size={12} />}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onCreateDoc(node.key);
                     }}
-                  >
-                    {node.contextName}
-                  </span>
-                )}
+                    style={{
+                      width: 20,
+                      height: 20,
+                      padding: 0,
+                      color: "#888888",
+                    }}
+                  />
+                </Tooltip>
+                <Dropdown menu={{ items: menuItems }} trigger={["click"]}>
+                  <Button
+                    type="text"
+                    size="small"
+                    icon={<IconMore size={12} />}
+                    onClick={(e) => e.stopPropagation()}
+                    style={{
+                      width: 20,
+                      height: 20,
+                      padding: 0,
+                      color: "#888888",
+                    }}
+                  />
+                </Dropdown>
+              </div>
             </div>
-            <div
-              className="doc-tree-node-actions"
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: 2,
-                flexShrink: 0,
-              }}
-            >
-              <Tooltip title="Add subpage">
-                <Button
-                  type="text"
-                  size="small"
-                  icon={<IconAdd size={12} />}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onCreateDoc(node.key);
-                  }}
-                  style={{
-                    width: 20,
-                    height: 20,
-                    padding: 0,
-                    color: "#888888",
-                  }}
-                />
-              </Tooltip>
-              <Dropdown menu={{ items: menuItems }} trigger={["click"]}>
-                <Button
-                  type="text"
-                  size="small"
-                  icon={<IconMore size={12} />}
-                  onClick={(e) => e.stopPropagation()}
-                  style={{
-                    width: 20,
-                    height: 20,
-                    padding: 0,
-                    color: "#888888",
-                  }}
-                />
-              </Dropdown>
-            </div>
-          </div>
+          </Dropdown>
         );
 
         const treeNode: TreeDataNode = {
@@ -279,6 +409,7 @@ export const DocPageTree: React.FC<DocPageTreeProps> = ({
       onCreateDoc,
       handleStartRename,
       handleFinishRename,
+      handleCopyLink,
       onDeleteDoc,
     ],
   );
@@ -286,13 +417,6 @@ export const DocPageTree: React.FC<DocPageTreeProps> = ({
   const antdTreeData = useMemo(() => {
     return renderTreeNodes(treeData, false);
   }, [treeData, renderTreeNodes]);
-
-  const allNodes = useMemo(() => {
-    if (groupByContext && contextGroups && contextGroups.length > 0) {
-      return contextGroups.flatMap((g) => g.treeData);
-    }
-    return treeData;
-  }, [groupByContext, contextGroups, treeData]);
 
   const handleDrop: TreeProps["onDrop"] = (info) => {
     if (!onMoveDoc) return;
@@ -325,6 +449,163 @@ export const DocPageTree: React.FC<DocPageTreeProps> = ({
     }
   };
 
+  const moreMenuItems: MenuProps["items"] = [
+    {
+      key: "group-by-context",
+      label: (
+        <span
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 12,
+            minWidth: 150,
+          }}
+        >
+          <span>Group by Context</span>
+          {groupByContext && <IconCheck size={12} color="#1677ff" />}
+        </span>
+      ),
+      icon: <IconGroup size={13} />,
+      onClick: handleToggleGroupByContext,
+    },
+    { type: "divider" },
+    {
+      key: "expand-all",
+      label: "Expand all",
+      onClick: handleExpandAll,
+    },
+    {
+      key: "collapse-all",
+      label: "Collapse all",
+      onClick: handleCollapseAll,
+    },
+  ];
+
+  const createMenuProps: MenuProps = {
+    items: [
+      {
+        key: "create-page",
+        label: "Page",
+        icon: <IconPage size={13} />,
+        onClick: () => onCreateDoc(null),
+      },
+      { type: "divider" },
+      {
+        key: "embed-docs",
+        disabled: true,
+        label: (
+          <span
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 12,
+            }}
+          >
+            <span>Embed Docs / URL</span>
+            <Tag
+              bordered={false}
+              style={{
+                margin: 0,
+                fontSize: 10,
+                padding: "0 4px",
+                backgroundColor: "rgba(255, 255, 255, 0.08)",
+                color: "#888888",
+              }}
+            >
+              Soon
+            </Tag>
+          </span>
+        ),
+      },
+      {
+        key: "pdf-file",
+        disabled: true,
+        label: (
+          <span
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 12,
+            }}
+          >
+            <span>PDF / File</span>
+            <Tag
+              bordered={false}
+              style={{
+                margin: 0,
+                fontSize: 10,
+                padding: "0 4px",
+                backgroundColor: "rgba(255, 255, 255, 0.08)",
+                color: "#888888",
+              }}
+            >
+              Soon
+            </Tag>
+          </span>
+        ),
+      },
+      {
+        key: "whiteboard",
+        disabled: true,
+        label: (
+          <span
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 12,
+            }}
+          >
+            <span>Whiteboard</span>
+            <Tag
+              bordered={false}
+              style={{
+                margin: 0,
+                fontSize: 10,
+                padding: "0 4px",
+                backgroundColor: "rgba(255, 255, 255, 0.08)",
+                color: "#888888",
+              }}
+            >
+              Soon
+            </Tag>
+          </span>
+        ),
+      },
+      {
+        key: "sheet",
+        disabled: true,
+        label: (
+          <span
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 12,
+            }}
+          >
+            <span>Sheet</span>
+            <Tag
+              bordered={false}
+              style={{
+                margin: 0,
+                fontSize: 10,
+                padding: "0 4px",
+                backgroundColor: "rgba(255, 255, 255, 0.08)",
+                color: "#888888",
+              }}
+            >
+              Soon
+            </Tag>
+          </span>
+        ),
+      },
+    ],
+  };
+
   return (
     <div
       className="doc-page-tree"
@@ -332,8 +613,8 @@ export const DocPageTree: React.FC<DocPageTreeProps> = ({
         display: "flex",
         flexDirection: "column",
         height: "100%",
-        backgroundColor: "#111111",
-        borderRight: "1px solid #1f1f1f",
+        backgroundColor: "#141414",
+        borderRight: "1px solid rgba(255, 255, 255, 0.07)",
         userSelect: "none",
       }}
     >
@@ -343,7 +624,7 @@ export const DocPageTree: React.FC<DocPageTreeProps> = ({
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
-          borderBottom: "1px solid #1a1a1a",
+          borderBottom: "1px solid rgba(255, 255, 255, 0.05)",
         }}
       >
         <span
@@ -357,45 +638,57 @@ export const DocPageTree: React.FC<DocPageTreeProps> = ({
         >
           Pages
         </span>
-        <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
-          <Tooltip
-            title={groupByContext ? "Ungroup contexts" : "Group by context"}
-          >
+        <div style={{ display: "flex", alignItems: "center", gap: 2 }}>
+          <Tooltip title="Search pages">
             <Button
               type="text"
               size="small"
-              icon={<IconGroup size={14} />}
-              onClick={handleToggleGroupByContext}
+              icon={<IconSearch size={13} />}
+              onClick={() => {
+                setShowSearch((prev) => !prev);
+              }}
               style={{
-                color: groupByContext ? "#1677ff" : "#777777",
-                backgroundColor: groupByContext ? "#112233" : "transparent",
-                height: 24,
-                width: 24,
+                color: showSearch ? "#1677ff" : "#888888",
+                height: 22,
+                width: 22,
                 padding: 0,
               }}
             />
           </Tooltip>
-          <Tooltip title="Create top-level page">
+          <Dropdown menu={{ items: moreMenuItems }} trigger={["click"]}>
             <Button
               type="text"
               size="small"
-              icon={<IconAdd size={14} />}
-              onClick={() => onCreateDoc(null)}
-              style={{ color: "#aaaaaa", height: 24, width: 24, padding: 0 }}
+              icon={<IconMore size={13} />}
+              style={{ color: "#888888", height: 22, width: 22, padding: 0 }}
             />
-          </Tooltip>
+          </Dropdown>
         </div>
       </div>
 
-      {onSearchChange && (
-        <div style={{ padding: "6px 10px" }}>
-          <Input.Search
+      {showSearch && onSearchChange && (
+        <div style={{ padding: "6px 8px" }}>
+          <Input
+            ref={searchInputRef}
             size="small"
-            placeholder="Search pages..."
+            placeholder="Search pages... (Esc to close)"
             value={searchValue}
             onChange={(e) => onSearchChange(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") {
+                e.stopPropagation();
+                onSearchChange("");
+                setShowSearch(false);
+              }
+            }}
             allowClear
-            style={{ width: "100%" }}
+            prefix={<IconSearch size={12} color="#666666" />}
+            style={{
+              width: "100%",
+              fontSize: 12,
+              backgroundColor: "#1c1c1c",
+              borderColor: "rgba(255, 255, 255, 0.12)",
+            }}
           />
         </div>
       )}
@@ -416,22 +709,34 @@ export const DocPageTree: React.FC<DocPageTreeProps> = ({
               fontSize: 12,
             }}
           >
-            No pages yet. Click + to create one.
+            No pages yet. Click Add Page below to create one.
           </div>
         ) : groupByContext && contextGroups && contextGroups.length > 0 ? (
-          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
             {contextGroups.map((group, idx) => {
               const groupTreeData = renderTreeNodes(group.treeData, true);
+              const isCollapsed = collapsedGroupKeys.has(group.key);
+
               return (
                 <div key={`group-${group.key}`}>
-                  <div
+                  <button
+                    type="button"
+                    onClick={() => handleToggleGroup(group.key)}
                     style={{
                       display: "flex",
                       alignItems: "center",
                       justifyContent: "space-between",
                       padding: "6px 8px 4px 8px",
+                      cursor: "pointer",
+                      userSelect: "none",
                       marginTop: idx === 0 ? 0 : 4,
-                      borderBottom: "1px solid #1a1a1a",
+                      borderBottom: "1px solid rgba(255, 255, 255, 0.05)",
+                      borderTop: "none",
+                      borderLeft: "none",
+                      borderRight: "none",
+                      background: "none",
+                      width: "100%",
+                      textAlign: "left",
                     }}
                   >
                     <div
@@ -443,6 +748,19 @@ export const DocPageTree: React.FC<DocPageTreeProps> = ({
                         overflow: "hidden",
                       }}
                     >
+                      <span
+                        style={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          transform: isCollapsed
+                            ? "rotate(-90deg)"
+                            : "rotate(0deg)",
+                          transition: "transform 0.15s ease",
+                          flexShrink: 0,
+                        }}
+                      >
+                        <IconChevronDown size={11} color="#666666" />
+                      </span>
                       <FIELD_ICONS.context size={13} color="#888888" />
                       <span
                         style={{
@@ -479,35 +797,38 @@ export const DocPageTree: React.FC<DocPageTreeProps> = ({
                         }}
                       />
                     </Tooltip>
-                  </div>
-                  {group.treeData.length === 0 ? (
-                    <div
-                      style={{
-                        padding: "6px 12px",
-                        color: "#444444",
-                        fontSize: 11,
-                      }}
-                    >
-                      No pages in context
-                    </div>
-                  ) : (
-                    <Tree
-                      blockNode
-                      draggable={Boolean(onMoveDoc)}
-                      selectedKeys={selectedDocId ? [selectedDocId] : []}
-                      onSelect={(keys) => {
-                        if (keys.length > 0) {
-                          onSelectDoc(String(keys[0]));
-                        }
-                      }}
-                      onDrop={handleDrop}
-                      treeData={groupTreeData}
-                      style={{
-                        backgroundColor: "transparent",
-                        color: "#cccccc",
-                      }}
-                    />
-                  )}
+                  </button>
+                  {!isCollapsed &&
+                    (group.treeData.length === 0 ? (
+                      <div
+                        style={{
+                          padding: "6px 12px",
+                          color: "#444444",
+                          fontSize: 11,
+                        }}
+                      >
+                        No pages in context
+                      </div>
+                    ) : (
+                      <Tree
+                        blockNode
+                        draggable={onMoveDoc ? { icon: false } : false}
+                        expandedKeys={expandedKeys}
+                        onExpand={(keys) => setExpandedKeys(keys as string[])}
+                        selectedKeys={selectedDocId ? [selectedDocId] : []}
+                        onSelect={(keys) => {
+                          if (keys.length > 0) {
+                            onSelectDoc(String(keys[0]));
+                          }
+                        }}
+                        onDrop={handleDrop}
+                        treeData={groupTreeData}
+                        style={{
+                          backgroundColor: "transparent",
+                          color: "#cccccc",
+                        }}
+                      />
+                    ))}
                 </div>
               );
             })}
@@ -515,7 +836,9 @@ export const DocPageTree: React.FC<DocPageTreeProps> = ({
         ) : (
           <Tree
             blockNode
-            draggable={Boolean(onMoveDoc)}
+            draggable={onMoveDoc ? { icon: false } : false}
+            expandedKeys={expandedKeys}
+            onExpand={(keys) => setExpandedKeys(keys as string[])}
             selectedKeys={selectedDocId ? [selectedDocId] : []}
             onSelect={(keys) => {
               if (keys.length > 0) {
@@ -532,21 +855,54 @@ export const DocPageTree: React.FC<DocPageTreeProps> = ({
         )}
       </div>
 
-      <div style={{ padding: "8px 10px", borderTop: "1px solid #1a1a1a" }}>
+      <div
+        style={{
+          padding: "8px 10px",
+          borderTop: "1px solid rgba(255, 255, 255, 0.06)",
+          display: "flex",
+          alignItems: "center",
+          gap: 4,
+        }}
+      >
         <Button
-          type="dashed"
-          block
+          type="text"
           size="small"
           icon={<IconAdd size={13} />}
           onClick={() => onCreateDoc(null)}
           style={{
-            color: "#888888",
-            borderColor: "#262626",
+            flex: 1,
+            height: 28,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "flex-start",
+            padding: "0 8px",
+            backgroundColor: "rgba(255, 255, 255, 0.04)",
+            color: "#cccccc",
             fontSize: 12,
+            borderRadius: 4,
           }}
         >
-          Add page
+          Add Page
         </Button>
+        <Dropdown
+          menu={createMenuProps}
+          trigger={["click"]}
+          placement="topRight"
+        >
+          <Button
+            type="text"
+            size="small"
+            icon={<IconChevronDown size={12} />}
+            style={{
+              width: 28,
+              height: 28,
+              padding: 0,
+              backgroundColor: "rgba(255, 255, 255, 0.04)",
+              color: "#888888",
+              borderRadius: 4,
+            }}
+          />
+        </Dropdown>
       </div>
     </div>
   );
