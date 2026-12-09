@@ -467,9 +467,9 @@ async function main(): Promise<void> {
       await client.query(
         `
           INSERT INTO omc_core.tasks (
-            entity_id, entity_kind, task_type, priority, assignee_id, context_id, estimated_hours, frame_range, sort_order
+            entity_id, entity_kind, task_functional_class, task_structural_class, priority, assignee_id, context_id, estimated_hours, frame_range, sort_order
           )
-          VALUES ($1, 'task', $2, $3, $4, $5, $6, $7, $8)
+          VALUES ($1, 'task', $2, 'abstract_task', $3, $4, $5, $6, $7, $8)
           ON CONFLICT (entity_id) DO NOTHING
         `,
         [

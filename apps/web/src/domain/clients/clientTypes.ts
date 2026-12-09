@@ -25,11 +25,14 @@ import type {
   SavedView,
   SavedViewConfig,
   SavedViewState,
+  ServiceConnectorType,
   SoftDeleteBatchResult,
   Task,
+  TaskFunctionalClass,
   TaskKind,
   TaskOperationPayload,
   TaskPriority,
+  TaskStructuralClass,
   TaskType,
   TrashEntityItem,
   ViewConfigRecord,
@@ -57,7 +60,11 @@ export interface CreateAssetInput {
 export interface CreateTaskInput {
   code: string;
   name: string;
-  taskType: TaskType;
+  taskFunctionalClass?: TaskFunctionalClass;
+  taskStructuralClass?: TaskStructuralClass;
+  serviceConnectorType?: ServiceConnectorType | null;
+  /** @deprecated Use taskFunctionalClass */
+  taskType?: TaskType;
   priority?: TaskPriority;
   assigneeId?: string | null;
   contextId?: string | null;
@@ -69,6 +76,7 @@ export interface CreateTaskInput {
   frameRange?: string | null;
   customAttrs?: Record<string, unknown>;
   parentTaskId?: string | null;
+  /** @deprecated Use taskStructuralClass */
   taskKind?: TaskKind;
   lensKeys?: readonly string[];
   isSkipable?: boolean;
@@ -127,6 +135,11 @@ export interface UpdateEntityInput {
   usdPath?: string | null;
   contextId?: string | null;
   // Task fields
+  taskFunctionalClass?: TaskFunctionalClass;
+  taskStructuralClass?: TaskStructuralClass;
+  serviceConnectorType?: ServiceConnectorType | null;
+  clearServiceConnectorType?: boolean;
+  /** @deprecated Use taskFunctionalClass */
   taskType?: TaskType;
   priority?: TaskPriority;
   assigneeId?: string | null;
@@ -137,6 +150,7 @@ export interface UpdateEntityInput {
   estimatedHours?: number | null;
   actualHours?: number | null;
   frameRange?: string | null;
+  /** @deprecated Use taskStructuralClass */
   taskKind?: TaskKind;
   isSkipable?: boolean;
   clearDeferUntil?: boolean;

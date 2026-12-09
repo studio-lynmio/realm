@@ -118,6 +118,10 @@ function main(): void {
       }
       const targetRel = path.relative(SRC_ROOT, resolved);
       if (targetRel.startsWith("..")) {
+        // Allow generated ontology metadata imports from root ontology/generated
+        if (resolved.includes(path.join("ontology", "generated"))) {
+          continue;
+        }
         violations.push(
           `${relFromSrc}: escapes src/ boundary ("${specifier}")`,
         );

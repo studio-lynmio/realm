@@ -170,15 +170,18 @@ class InMemoryEtlDbExecutor implements DbExecutor {
       const id = params[0] as string;
       this.tasks.set(id, {
         entity_id: id,
+        task_functional_class: params[1],
+        task_structural_class: params[2],
+        service_connector_type: params[3],
         task_type: params[1],
-        priority: params[2],
-        assignee_id: params[3],
-        context_id: params[4],
-        start_at: params[5],
-        due_at: params[6],
-        estimated_hours: params[7],
-        actual_hours: params[8],
-        frame_range: params[9],
+        priority: params[4],
+        assignee_id: params[5],
+        context_id: params[6],
+        start_at: params[7],
+        due_at: params[8],
+        estimated_hours: params[9],
+        actual_hours: params[10],
+        frame_range: params[11],
       });
       return { rows: [], rowCount: 1 };
     }

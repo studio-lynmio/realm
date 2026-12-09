@@ -1,4 +1,12 @@
 import { TASK_STATUSES_BY_PHASE } from "./stateMachine";
+import {
+  getServiceConnectorPrefLabel,
+  getTaskFunctionalClassPrefLabel,
+  getTaskStructuralClassPrefLabel,
+  SERVICE_CONNECTOR_TYPES,
+  TASK_FUNCTIONAL_CLASSES,
+  TASK_STRUCTURAL_CLASSES,
+} from "./taskTaxonomy";
 import { TASK_KINDS, TASK_PRIORITIES, TASK_TYPES } from "./types";
 
 export interface FieldOption<V = string> {
@@ -156,6 +164,51 @@ export const TASK_FILTER_FIELDS: readonly Field[] = [
       label: p === "none" ? "None" : p.charAt(0).toUpperCase() + p.slice(1),
     })),
     defaultValue: "medium",
+  },
+  {
+    name: "taskStructuralClass",
+    label: "Task Structural Class",
+    operators: [OPERATORS.EQUAL, OPERATORS.NOT_EQUAL, OPERATORS.IN],
+    values: TASK_STRUCTURAL_CLASSES.map((k) => ({
+      name: k,
+      value: k,
+      label: getTaskStructuralClassPrefLabel(k),
+    })),
+    defaultValue: "abstract_task",
+  },
+  {
+    name: "taskFunctionalClass",
+    label: "Task Functional Class",
+    operators: [
+      OPERATORS.EQUAL,
+      OPERATORS.NOT_EQUAL,
+      OPERATORS.IN,
+      OPERATORS.NOT_IN,
+    ],
+    values: TASK_FUNCTIONAL_CLASSES.map((t) => ({
+      name: t,
+      value: t,
+      label: getTaskFunctionalClassPrefLabel(t),
+    })),
+    defaultValue: "modeling",
+  },
+  {
+    name: "serviceConnectorType",
+    label: "Service Connector",
+    operators: [
+      OPERATORS.EQUAL,
+      OPERATORS.NOT_EQUAL,
+      OPERATORS.IN,
+      OPERATORS.NOT_IN,
+      OPERATORS.NULL,
+      OPERATORS.NOT_NULL,
+    ],
+    values: SERVICE_CONNECTOR_TYPES.map((c) => ({
+      name: c,
+      value: c,
+      label: getServiceConnectorPrefLabel(c),
+    })),
+    defaultValue: "mail",
   },
   {
     name: "taskKind",

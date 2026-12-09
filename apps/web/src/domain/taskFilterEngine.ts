@@ -401,31 +401,61 @@ export function evaluateTaskFilterRule(
       }
     }
 
+    case "taskStructuralClass":
     case "taskKind": {
+      const rawActual = task.taskStructuralClass ?? task.taskKind;
+      const actual =
+        (rawActual as string) === "task" ? "abstract_task" : rawActual;
+      const normalizeVal = (v: unknown) => (v === "task" ? "abstract_task" : v);
+      const normalizedValue = Array.isArray(value)
+        ? value.map(normalizeVal)
+        : normalizeVal(value);
       switch (operator) {
         case "=":
-          return task.taskKind === value;
+          return actual === normalizedValue;
         case "!=":
-          return task.taskKind !== value;
+          return actual !== normalizedValue;
         case "in":
-          return compareValuesIn(task.taskKind, value, false);
+          return compareValuesIn(actual, normalizedValue, false);
         case "notIn":
-          return compareValuesIn(task.taskKind, value, true);
+          return compareValuesIn(actual, normalizedValue, true);
         default:
           return true;
       }
     }
 
+    case "taskFunctionalClass":
     case "taskType": {
+      const actual = task.taskFunctionalClass ?? task.taskType;
       switch (operator) {
         case "=":
-          return task.taskType === value;
+          return actual === value;
         case "!=":
-          return task.taskType !== value;
+          return actual !== value;
         case "in":
-          return compareValuesIn(task.taskType, value, false);
+          return compareValuesIn(actual, value, false);
         case "notIn":
-          return compareValuesIn(task.taskType, value, true);
+          return compareValuesIn(actual, value, true);
+        default:
+          return true;
+      }
+    }
+
+    case "serviceConnectorType": {
+      const actual = task.serviceConnectorType ?? null;
+      switch (operator) {
+        case "=":
+          return actual === value;
+        case "!=":
+          return actual !== value;
+        case "in":
+          return compareValuesIn(actual, value, false);
+        case "notIn":
+          return compareValuesIn(actual, value, true);
+        case "null":
+          return actual === null;
+        case "notNull":
+          return actual !== null;
         default:
           return true;
       }
@@ -616,9 +646,29 @@ export function normalizeRuleGroup(group: RuleGroupType): RuleGroupType {
     if (isRuleGroup(r)) {
       return normalizeRuleGroup(r);
     }
-    const field = r.field === "stateGroup" ? "lifecyclePhase" : r.field;
-    if (field !== r.field) {
-      return { ...r, field };
+    let field = r.field;
+    let value = r.value;
+    if (field === "stateGroup") {
+      field = "lifecyclePhase";
+    } else if (field === "taskType") {
+      field = "taskFunctionalClass";
+    } else if (field === "taskKind") {
+      field = "taskStructuralClass";
+    }
+    if (field === "taskStructuralClass") {
+      if (value === "task") {
+        value = "abstract_task";
+      } else if (Array.isArray(value)) {
+        value = value.map((v) => (v === "task" ? "abstract_task" : v));
+      } else if (typeof value === "string" && value.includes(",")) {
+        value = value
+          .split(",")
+          .map((s) => (s.trim() === "task" ? "abstract_task" : s.trim()))
+          .join(",");
+      }
+    }
+    if (field !== r.field || value !== r.value) {
+      return { ...r, field, value };
     }
     return r;
   });
