@@ -18,6 +18,8 @@ CREATE INDEX IF NOT EXISTS idx_webhook_outbox_pending
   ON omc_core.webhook_outbox (next_attempt_at, id)
   WHERE status = 'pending';
 
+GRANT SELECT ON TABLE omc_core.webhook_outbox TO studio_admin, studio_director, studio_artist;
+
 -- Helper to enqueue webhook event atomically and notify listener
 CREATE OR REPLACE FUNCTION omc_core.enqueue_webhook_event(
   p_event_type text,

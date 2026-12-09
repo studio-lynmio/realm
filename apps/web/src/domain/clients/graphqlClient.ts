@@ -1570,4 +1570,24 @@ export class GraphqlRealmClient implements RealmDataClient {
       purgedCount: res?.purged_count ?? 0,
     };
   }
+
+  async getCurrentParticipant(
+    auth: AuthSessionContext,
+  ): Promise<Participant | null> {
+    if (auth.role === "studio_anon") {
+      return null;
+    }
+    const data = await this.execute<{
+      currentParticipant: Participant | null;
+    }>(
+      `query GetCurrentParticipant {
+        currentParticipant {
+          ${PARTICIPANT_FIELDS}
+        }
+      }`,
+      {},
+      auth,
+    );
+    return data.currentParticipant ?? null;
+  }
 }

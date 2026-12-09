@@ -58,7 +58,7 @@ describe("EntityAttachmentsSection", () => {
       />,
     );
 
-    expect(screen.getByText(/Drop files here or/i)).toBeDefined();
+    expect(screen.getByRole("button", { name: /Attach file/i })).toBeDefined();
     expect(screen.getByText("screenshot.png")).toBeDefined();
     expect(screen.getByText("50.0 KB")).toBeDefined();
     expect(screen.getByText("render.mp4")).toBeDefined();

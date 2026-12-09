@@ -307,6 +307,25 @@ function WorkbenchPageInner({
   );
   const isPlaceholderPerspective = activePerspective?.status === "placeholder";
 
+  const { data: currentParticipant } = useQuery({
+    queryKey: ["current-participant", auth.role, auth.sub],
+    queryFn: () =>
+      client.getCurrentParticipant
+        ? client.getCurrentParticipant(auth)
+        : Promise.resolve(null),
+    enabled: auth.role !== "studio_anon" && auth.actorId === null,
+  });
+
+  const effectiveAuth = useMemo<AuthSessionContext>(() => {
+    if (auth.role === "studio_anon" || auth.actorId !== null) {
+      return auth;
+    }
+    if (currentParticipant?.id) {
+      return { ...auth, actorId: currentParticipant.id };
+    }
+    return auth;
+  }, [auth, currentParticipant]);
+
   const {
     queryKey,
     relationshipsQueryKey,
@@ -335,7 +354,7 @@ function WorkbenchPageInner({
     kanbanCards,
   } = useWorkbenchData({
     client,
-    auth,
+    auth: effectiveAuth,
     activeDomain,
     activeKind,
     activePerspective,
@@ -354,20 +373,26 @@ function WorkbenchPageInner({
     statusGroupOrder,
   });
 
-  const effectiveAuth = useMemo<AuthSessionContext>(() => {
-    if (auth.actorId !== null || auth.role === "studio_anon") return auth;
-    const matched =
-      (auth.sub
-        ? participants.find(
-            (p) =>
-              p.code?.toLowerCase() === auth.sub?.toLowerCase() ||
-              p.email?.toLowerCase().startsWith(auth.sub?.toLowerCase() ?? ""),
-          )
-        : undefined) ??
-      participants.find((p) => p.roleTier === auth.role) ??
-      participants[0];
-    return matched?.id ? { ...auth, actorId: matched.id } : auth;
-  }, [auth, participants]);
+  useEffect(() => {
+    if (
+      auth.role !== "studio_anon" &&
+      auth.actorId === null &&
+      currentParticipant === null &&
+      !isPending &&
+      participants.length > 0
+    ) {
+      console.warn(
+        `[WorkbenchPage] Current sub "${auth.sub ?? "null"}" has no matching active participant in database. actorId remains null.`,
+      );
+    }
+  }, [
+    auth.role,
+    auth.actorId,
+    auth.sub,
+    currentParticipant,
+    isPending,
+    participants.length,
+  ]);
 
   const {
     workCalendarConfig,

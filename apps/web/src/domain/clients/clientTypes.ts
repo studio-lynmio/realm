@@ -12,6 +12,7 @@ import type {
   EntityKind,
   LensDefinition,
   NeighborhoodGraph,
+  Participant,
   PresignUploadRequest,
   PresignUploadResponse,
   ProvActivity,
@@ -163,6 +164,7 @@ export interface UpsertSavedViewInput {
 }
 
 export interface RealmDataClient {
+  getCurrentParticipant?(auth: AuthSessionContext): Promise<Participant | null>;
   listLensDefinitions?(auth: AuthSessionContext): Promise<LensDefinition[]>;
   listEntities(
     kind: EntityKind,

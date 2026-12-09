@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(60);
+SELECT plan(58);
 
 -- Seed test participants
 INSERT INTO omc_core.entities (id, entity_kind, code, name, status, created_by)
@@ -437,9 +437,9 @@ SELECT set_config('jwt.claims.sub', 'director-1', true);
 
 -- 51: Director rejected on start when reserved by ws-art1
 SELECT throws_ok(
-  $$SELECT api.task_start((SELECT id FROM api.v1_tasks WHERE code = 'TSK-AUTH-PARITY')$$,
+  $$SELECT api.task_start((SELECT id FROM api.v1_tasks WHERE code = 'TSK-AUTH-PARITY'))$$,
   '42501',
-  'Permission denied: only Actual Owner can start reserved task. Business Administrators must delegate or release+claim first.',
+  'Permission denied: only Actual Owner can start reserved task (Business Administrators must delegate or release first)',
   '§7.1.1: Business Admin cannot start reserved task owned by another user'
 );
 
@@ -455,9 +455,9 @@ SELECT set_config('jwt.claims.sub', 'director-1', true);
 
 -- 52: Director rejected on stop when in_progress by ws-art1
 SELECT throws_ok(
-  $$SELECT api.task_stop((SELECT id FROM api.v1_tasks WHERE code = 'TSK-AUTH-PARITY')$$,
+  $$SELECT api.task_stop((SELECT id FROM api.v1_tasks WHERE code = 'TSK-AUTH-PARITY'))$$,
   '42501',
-  'Permission denied: only Actual Owner can stop task. Business Administrators must delegate or release+claim first.',
+  'Permission denied: only Actual Owner can stop in_progress task (Business Administrators must delegate or release first)',
   '§7.1.1: Business Admin cannot stop in_progress task owned by another user'
 );
 
@@ -465,7 +465,7 @@ SELECT throws_ok(
 SELECT throws_ok(
   $$SELECT api.task_complete((SELECT id FROM api.v1_tasks WHERE code = 'TSK-AUTH-PARITY'), '{"result": 1}'::jsonb)$$,
   '42501',
-  'Permission denied: only Actual Owner can complete task. Business Administrators must delegate or release+claim first.',
+  'Permission denied: only Actual Owner can complete task (Business Administrators must delegate or release first)',
   '§7.1.1: Business Admin cannot complete in_progress task owned by another user'
 );
 
@@ -473,7 +473,7 @@ SELECT throws_ok(
 SELECT throws_ok(
   $$SELECT api.task_fail((SELECT id FROM api.v1_tasks WHERE code = 'TSK-AUTH-PARITY'), 'Blocked by external dependency')$$,
   '42501',
-  'Permission denied: only Actual Owner can fail task. Business Administrators must delegate or release+claim first.',
+  'Permission denied: only Actual Owner can fail task (Business Administrators must delegate or release first)',
   '§7.1.1: Business Admin cannot fail in_progress task owned by another user'
 );
 
@@ -494,11 +494,14 @@ SELECT api.create_task('TSK-PARENT-1', 'Parent Task 1', 'modeling');
 SELECT api.create_task('TSK-CHILD-READY', 'Child Task Ready', 'modeling');
 SELECT api.create_task('TSK-CHILD-DONE', 'Child Task Done', 'modeling');
 
+RESET ROLE;
 -- Form PART_OF relationships
-INSERT INTO omc_core.relationships (subject_id, predicate, object_id)
+INSERT INTO omc_core.relationships (source_id, relationship_type, target_id, created_by)
 VALUES
-  ((SELECT id FROM api.v1_tasks WHERE code = 'TSK-CHILD-READY'), 'PART_OF', (SELECT id FROM api.v1_tasks WHERE code = 'TSK-PARENT-1')),
-  ((SELECT id FROM api.v1_tasks WHERE code = 'TSK-CHILD-DONE'), 'PART_OF', (SELECT id FROM api.v1_tasks WHERE code = 'TSK-PARENT-1'));
+  ((SELECT id FROM api.v1_tasks WHERE code = 'TSK-CHILD-READY'), 'PART_OF', (SELECT id FROM api.v1_tasks WHERE code = 'TSK-PARENT-1'), 'admin-1'),
+  ((SELECT id FROM api.v1_tasks WHERE code = 'TSK-CHILD-DONE'), 'PART_OF', (SELECT id FROM api.v1_tasks WHERE code = 'TSK-PARENT-1'), 'admin-1');
+SET LOCAL ROLE studio_artist;
+SELECT set_config('jwt.claims.sub', 'ws-art1', true);
 
 -- Finish TSK-CHILD-DONE
 SELECT api.task_claim((SELECT id FROM api.v1_tasks WHERE code = 'TSK-CHILD-DONE'));
@@ -530,9 +533,12 @@ SELECT is(
 SELECT api.create_task('TSK-PARENT-SUSP', 'Parent Suspend Task', 'modeling');
 SELECT api.create_task('TSK-CHILD-ACT', 'Child Active Task', 'modeling');
 
-INSERT INTO omc_core.relationships (subject_id, predicate, object_id)
+RESET ROLE;
+INSERT INTO omc_core.relationships (source_id, relationship_type, target_id, created_by)
 VALUES
-  ((SELECT id FROM api.v1_tasks WHERE code = 'TSK-CHILD-ACT'), 'PART_OF', (SELECT id FROM api.v1_tasks WHERE code = 'TSK-PARENT-SUSP'));
+  ((SELECT id FROM api.v1_tasks WHERE code = 'TSK-CHILD-ACT'), 'PART_OF', (SELECT id FROM api.v1_tasks WHERE code = 'TSK-PARENT-SUSP'), 'admin-1');
+SET LOCAL ROLE studio_artist;
+SELECT set_config('jwt.claims.sub', 'ws-art1', true);
 
 SELECT api.task_claim((SELECT id FROM api.v1_tasks WHERE code = 'TSK-PARENT-SUSP'));
 SELECT api.task_start((SELECT id FROM api.v1_tasks WHERE code = 'TSK-PARENT-SUSP'));

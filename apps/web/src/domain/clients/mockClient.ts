@@ -17,6 +17,7 @@ import {
   getEntitySubtype,
   type LensDefinition,
   type NeighborhoodGraph,
+  type Participant,
   type PresignUploadRequest,
   type PresignUploadResponse,
   type ProvActivity,
@@ -2483,5 +2484,27 @@ export class MockRealmClient implements RealmDataClient {
       startedAt: now,
       endedAt: now,
     });
+  }
+
+  async getCurrentParticipant(
+    auth: AuthSessionContext,
+  ): Promise<Participant | null> {
+    if (auth.role === "studio_anon") {
+      return null;
+    }
+    const participants: Participant[] = [];
+    for (const entity of this.entities.values()) {
+      if (entity.entityKind === "participant" && entity.deletedAt === null) {
+        participants.push(entity as Participant);
+      }
+    }
+    if (auth.actorId) {
+      const byActorId = participants.find((p) => p.id === auth.actorId);
+      if (byActorId) {
+        return byActorId;
+      }
+    }
+    const byRole = participants.find((p) => p.roleTier === auth.role);
+    return byRole ?? null;
   }
 }

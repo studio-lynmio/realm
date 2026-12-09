@@ -1680,6 +1680,7 @@ DECLARE
   v_actor_sub text := COALESCE(v_sub, v_role);
   v_actor_id uuid;
   v_e omc_core.entities%ROWTYPE;
+  v_t omc_core.tasks%ROWTYPE;
   v_descendant_id uuid;
   v_desc_status text;
   v_row api.v1_tasks;
@@ -1738,6 +1739,10 @@ BEGIN
     )
   );
 
+  SELECT * INTO v_t
+  FROM omc_core.tasks
+  WHERE entity_id = p_task_id;
+
   PERFORM omc_core.enqueue_webhook_event(
     'task.exited',
     p_task_id,
@@ -1779,6 +1784,7 @@ DECLARE
   v_actor_sub text := COALESCE(v_sub, v_role);
   v_actor_id uuid;
   v_e omc_core.entities%ROWTYPE;
+  v_t omc_core.tasks%ROWTYPE;
   v_row api.v1_tasks;
 BEGIN
   SELECT p.entity_id INTO v_actor_id
@@ -1841,6 +1847,10 @@ BEGIN
       'fault_data', p_fault_data
     )
   );
+
+  SELECT * INTO v_t
+  FROM omc_core.tasks
+  WHERE entity_id = p_task_id;
 
   PERFORM omc_core.enqueue_webhook_event(
     'task.protocol_error',

@@ -39,7 +39,7 @@ SELECT lives_ok(
 
 -- Complete task: should enqueue task.completed
 SELECT lives_ok(
-  $$SELECT api.task_complete((SELECT id FROM api.v1_tasks WHERE code = 'TSK-OUTBOX-1'), 'Completed successfully')$$,
+  $$SELECT api.task_complete((SELECT id FROM api.v1_tasks WHERE code = 'TSK-OUTBOX-1'), '{"notes": "Completed successfully"}'::jsonb)$$,
   'artist completes task'
 );
 
