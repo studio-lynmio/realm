@@ -1,7 +1,8 @@
 # SDD 002 (Draft / Memo): Ontology Lenses, Dual Sidebar & Stage/Status Decoupling
 
-- **Status**: Draft Memo (Ontology & Naming TBD — Placeholder-First)
-- **Date**: 2026-12-07
+- **Status**: Partially Superseded by SDD 007 (Sidebar 1 Naming & OMC Entity Predicates Finalized; Sections 3 & 5 remain active)
+- **Date**: 2026-12-07 (Updated 2026-12-09)
+- **Related**: [SDD 007 — Sidebar Lenses OMC Entity Predicates & Implementation Plan](./007-sidebar-lenses-omc-predicates-and-plan.md), [SDD 006 — WS-HumanTask 1.1 Lifecycle](./006-ws-humantask-lifecycle-and-review-loop.md)
 - **Scope**: `ontology/`, `db/`, `apps/web/`
 
 ## 1. 核心原则（反文件夹树、反提前写死）
@@ -15,15 +16,17 @@
 
 ### 2.1 Sidebar 1（最左 56px 一级工作域，职能视角 / Lenses）
 
-| 序号 | 工作域（暂定名）         | 定位与职责                                                          | 当前本体就绪度                                                                  |
-| ---- | ------------------------ | ------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| 1    | **Portfolio**            | 战略组合、跨项目盘子、里程碑与全局日历                              | 部分就绪（`Context (project)` + `Milestone` + `Calendar`），其余占位            |
-| 2    | **Discovery**            | 类 Jira Product Discovery：创意/立项探索（3D 资产或社媒宣传片均可） | 待定型（先放明显占位符）                                                        |
-| 3    | **Assets**               | 经典 3D 美术资产管线细分                                            | 已就绪（`Asset` + 资产类 `Task`）                                               |
-| 4    | **Shots**                | 经典镜头管线（集/场/镜）                                            | 已就绪（`Context (episode/sequence/shot)` + 镜头类 `Task`）                     |
-| 5    | **GTM & Ops**            | 发行上架、社媒宣传与工作室运营杂事                                  | 部分就绪（`DistributionChannel`），任务分类待定型（先占位）                     |
-| 6    | **Engineering**          | TD / TA / Pipeline Engineer 工具与自动化                            | 部分就绪（`task_kind = 'service_task'`、`pipeline_tool`），分类待定型（先占位） |
-| —    | **Ontology**（底部独立） | 原始全量实体入口（`All Tasks / Assets / Contexts / Channels`）      | 已就绪                                                                          |
+> **更新说明（2026-12-09）**：核心 5 + 1 侧边栏模块命名与纯 OMC 实体筛选谓词已在 **SDD 007** 中定稿，下表同步为正式命名。
+
+| 序号 | 工作域（正式名）         | 定位与职责                                                                            | 本体锚点（详见 SDD 007）                                                                  |
+| ---- | ------------------------ | ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| 1    | **Creative Development** | 影视/动画前期开发（剧本、概念设定、分镜、Previs 等并行件套，独立状态）                | `omc:NarrativeContext` + `omc:Concept`/`Script`/`Storyboard` + SKOS `creative_dev_*`      |
+| 2    | **Asset Creation**       | 3D 美术与制作资产管线（角色、道具、场景、绑定、材质、毛发等）                         | `omc:Depiction`/`ProductionObject`/`CGModel`/`CG_Rig` + SKOS `asset_creation_task`        |
+| 3    | **Shot Creation**        | 镜头级制作管线（集/场/镜：Layout、动画、动捕、灯光、特效、渲染、镜头级合成）          | `omc:ProductionSceneContext` + `omc:Shot` + SKOS `shot_creation_task`                     |
+| 4    | **Post Production**      | 后期剪辑、精剪套底、音频混音、母版与发行交付                                          | `omc:EditorialSequenceContext` + `omc:AudioComposition` + `DistributionChannel`           |
+| 5    | **R&D**                  | TD / TA / Pipeline 工具、插件、HDA、Shader 库、色彩与管线自动化                       | `omc:Software` / `omc:ProceduralAsset` / `omc:ConfigurationFile` + `service_task`         |
+| 6    | **`...`（可拓展槽位）**  | 非影视工作域动态拓展入口（如官网维护 `Web Ops`、服务器/k3s 运维 `Cluster Ops` 等）    | `omc:Infrastructure` 子类（如 `lynmio:WebProperty`、`lynmio:ComputeCluster`），与制片隔离 |
+| —    | **Portfolio / Ontology** | 全局跨项目盘子/日历 与 原始全量实体入口（`All Tasks / Assets / Contexts / Channels`） | 跨 Lens 全局视图与原始图谱入口                                                            |
 
 ### 2.2 Sidebar 2（200px 可折叠二级视角面板）
 
@@ -58,11 +61,11 @@
 - **`TASK_KINDS`（3 个正交的 BPMN 执行形态）**：
   - `task`（人工任务）、`milestone`（零工时里程碑）、`service_task`（自动化管线任务）
 
-### 待决策事项（留作后续本体论评审）
+### 决策状态更新
 
-1. `task_type` 是否需要重命名或拆分为更通用的职能域 + 细分子工序（以自然承接 Discovery、GTM/Ops、TA/Engineering 任务，而不破坏 3D/VFX OMC 映射）？
-2. `stage / phase` 的最终字段命名、归属实体范围（仅 `Asset` / `Context`，还是全部 `Entity`），以及是否需要跨阶段的多维成熟度标记？
-3. 何时把 `0006`–`0010` 迁移与新本体决策一并回写进 `ontology/omc-profile.yaml` 并解除 LinkML 生成器冻结？
+1. ~~`task_type` 是否需要重命名或拆分为更通用的职能域 + 细分子工序~~ → **已决议（见 [SDD 007](./007-sidebar-lenses-omc-predicates-and-plan.md)）**：不引入人造 `domain` 列，改由 OMC v2.8 原生顶层类（`CreativeWork` / `Software` / `Infrastructure`）+ SKOS `skos:broader` 受控词表树驱动 5 + 1 侧边栏模块筛选。
+2. `stage / phase` 的最终字段命名、归属实体范围（仅 `Asset` / `Context`，还是全部 `Entity`），以及是否需要跨阶段的多维成熟度标记（仍保持解耦原则，待后续细化）。
+3. `ontology/omc-profile.yaml` 增量更新与 LinkML 生成器恢复节奏 → **已排入 [SDD 007 §6 Phase 1](./007-sidebar-lenses-omc-predicates-and-plan.md#6-分阶段实施计划phased-implementation-plan)**。
 
 ## 5. 三层外链解析与继承模型（Own × Inherited × Class SOP Docs）
 

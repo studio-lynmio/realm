@@ -17,9 +17,10 @@ describe("SDD 007 Pure OMC v2.8 5+1 Sidebar Lenses & Taxonomy Registry", () => {
     window.localStorage.clear();
   });
 
-  it("registers all 5 core lenses and ontology in WORK_DOMAINS with standard perspectives", () => {
+  it("registers global OPM, all 5 core lenses, and ontology in WORK_DOMAINS with standard perspectives", () => {
     const coreLensIds = WORK_DOMAINS.map((d) => d.id);
     expect(coreLensIds).toEqual([
+      "opm",
       "creative_development",
       "asset_creation",
       "shot_creation",
@@ -38,8 +39,8 @@ describe("SDD 007 Pure OMC v2.8 5+1 Sidebar Lenses & Taxonomy Registry", () => {
     }
   });
 
-  it("maps legacy domain IDs to modern core lenses via LEGACY_DOMAIN_MAP", () => {
-    expect(LEGACY_DOMAIN_MAP.opm).toBe("creative_development");
+  it("maps legacy domain IDs to modern core lenses via LEGACY_DOMAIN_MAP and keeps OPM global", () => {
+    expect(LEGACY_DOMAIN_MAP.opm).toBeUndefined();
     expect(LEGACY_DOMAIN_MAP.discovery).toBe("creative_development");
     expect(LEGACY_DOMAIN_MAP.assets).toBe("asset_creation");
     expect(LEGACY_DOMAIN_MAP.shots).toBe("shot_creation");
@@ -47,7 +48,7 @@ describe("SDD 007 Pure OMC v2.8 5+1 Sidebar Lenses & Taxonomy Registry", () => {
     expect(LEGACY_DOMAIN_MAP.engineering).toBe("rnd");
 
     expect(getWorkDomain("shots").id).toBe("shot_creation");
-    expect(getWorkDomain("opm").id).toBe("creative_development");
+    expect(getWorkDomain("opm").id).toBe("opm");
     expect(isWorkDomainId("opm")).toBe(true);
     expect(isWorkDomainId("creative_development")).toBe(true);
   });
@@ -221,14 +222,13 @@ describe("SDD 007 Pure OMC v2.8 5+1 Sidebar Lenses & Taxonomy Registry", () => {
     expect(screen.queryByText("Screenplay Outline")).not.toBeInTheDocument();
   });
 
-  it("normalizes legacy domain URL query parameters to modern lensKeys in useWorkbenchData", async () => {
+  it("normalizes legacy domain URL query parameters and keeps OPM cross-lens global", async () => {
     const client = new MockRealmClient();
 
-    // Seed task with creative_development lens
     await client.createTask(
       {
-        code: "TSK-OPM-001",
-        name: "Legacy OPM Script",
+        code: "TSK-DISC-001",
+        name: "Legacy Discovery Script",
         taskType: "writing",
         priority: "high",
         taskKind: "task",
@@ -242,11 +242,28 @@ describe("SDD 007 Pure OMC v2.8 5+1 Sidebar Lenses & Taxonomy Registry", () => {
       },
     );
 
-    // Render with legacy domain=opm
+    await client.createTask(
+      {
+        code: "TSK-SHOT-002",
+        name: "Cross-Lens Shot Task",
+        taskType: "layout",
+        priority: "medium",
+        taskKind: "task",
+        lensKeys: ["shot_creation"],
+      },
+      {
+        role: "studio_director",
+        sub: "director-test",
+        actorId: null,
+        accessToken: null,
+      },
+    );
+
+    // Legacy domain=discovery normalizes to creative_development
     window.history.replaceState(
       null,
       "",
-      "/?domain=opm&perspective=opm_tasks&kind=task&view=outliner",
+      "/?domain=discovery&perspective=creative_dev_tasks&kind=task&view=outliner",
     );
 
     render(
@@ -261,9 +278,16 @@ describe("SDD 007 Pure OMC v2.8 5+1 Sidebar Lenses & Taxonomy Registry", () => {
       />,
     );
 
-    // Entity with lensKeys=['creative_development'] should be visible under legacy domain=opm
     await waitFor(() => {
-      expect(screen.getByText("Legacy OPM Script")).toBeInTheDocument();
+      expect(screen.getByText("Legacy Discovery Script")).toBeInTheDocument();
+    });
+    expect(screen.queryByText("Cross-Lens Shot Task")).not.toBeInTheDocument();
+
+    // Switching to global OPM shows tasks across all lenses
+    fireEvent.click(screen.getByRole("button", { name: "OPM" }));
+    await waitFor(() => {
+      expect(screen.getByText("Legacy Discovery Script")).toBeInTheDocument();
+      expect(screen.getByText("Cross-Lens Shot Task")).toBeInTheDocument();
     });
   });
 });

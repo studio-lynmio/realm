@@ -336,6 +336,7 @@ export function useWorkbenchData(params: {
         return false;
       }
       if (
+        normalizedDomain !== "opm" &&
         normalizedDomain !== "ontology" &&
         entity.lensKeys !== undefined &&
         entity.lensKeys !== null
@@ -722,7 +723,7 @@ export function useWorkbenchData(params: {
   const sidebarContextTree = useMemo<SidebarTreeNode[]>(() => {
     const normalizedDomain = LEGACY_DOMAIN_MAP[activeDomain] ?? activeDomain;
     const relevantContexts =
-      normalizedDomain === "ontology"
+      normalizedDomain === "opm" || normalizedDomain === "ontology"
         ? contextEntities
         : contextEntities.filter(
             (c) => !c.lensKeys || c.lensKeys.includes(normalizedDomain),

@@ -1,6 +1,7 @@
 import type { LensDefinition } from "./types";
 
 export type CoreWorkDomainId =
+  | "opm"
   | "creative_development"
   | "asset_creation"
   | "shot_creation"
@@ -9,7 +10,6 @@ export type CoreWorkDomainId =
   | "ontology";
 
 export type LegacyWorkDomainId =
-  | "opm"
   | "discovery"
   | "assets"
   | "shots"
@@ -43,6 +43,25 @@ export interface WorkDomainSpec {
 }
 
 export const WORK_DOMAINS: readonly WorkDomainSpec[] = [
+  {
+    id: "opm",
+    label: "OPM",
+    placement: "primary",
+    perspectives: [
+      {
+        id: "opm_all_tasks",
+        label: "All Tasks",
+        status: "ready",
+        target: { kind: "task", view: "outliner" },
+      },
+      {
+        id: "opm_no_context",
+        label: "No Context",
+        status: "ready",
+        target: { kind: "task", view: "outliner", unassignedOnly: true },
+      },
+    ],
+  },
   {
     id: "creative_development",
     label: "Creative Dev",
@@ -184,7 +203,6 @@ export const WORK_DOMAINS: readonly WorkDomainSpec[] = [
 ];
 
 export const LEGACY_DOMAIN_MAP: Record<string, CoreWorkDomainId> = {
-  opm: "creative_development",
   discovery: "creative_development",
   assets: "asset_creation",
   shots: "shot_creation",
