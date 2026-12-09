@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(58);
+SELECT plan(60);
 
 -- Seed test participants
 INSERT INTO omc_core.entities (id, entity_kind, code, name, status, created_by)

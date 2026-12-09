@@ -8,6 +8,9 @@ describe("lynmioModdle BPMN 2.0 extension descriptor", () => {
     expect(lynmioModdle.prefix).toBe("lynmio");
     expect(lynmioModdle.uri).toBe("https://lynmio.com/schema/bpmn/1.0");
     expect(lynmioModdle.uri).toBe(LYNMIO_MODDLE_NAMESPACE);
+    // Must preserve PascalCase XML tags (<lynmio:Instructions>, <lynmio:FormSchema>, etc.)
+    // to match apps/workflow-engine/src/workflow_engine/parser.py XPath queries.
+    expect("xml" in lynmioModdle).toBe(false);
   });
 
   it("extends bpmn:UserTask with scalar attributes and zero taskStructuralClass", () => {

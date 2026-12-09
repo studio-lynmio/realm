@@ -2,9 +2,6 @@
   "name": "Lynmio",
   "uri": "https://lynmio.com/schema/bpmn/1.0",
   "prefix": "lynmio",
-  "xml": {
-    "tagAlias": "lowerCase"
-  },
   "types": [
     {
       "name": "UserTaskExtension",
