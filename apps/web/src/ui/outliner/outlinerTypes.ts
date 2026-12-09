@@ -26,6 +26,7 @@ export const DEFAULT_COMPOSER_FIELD_OPTIONS: ReadonlyArray<{
   { key: "context", label: "Context" },
   { key: "taskType", label: "Task Type" },
   { key: "taskKind", label: "Task Kind" },
+  { key: "taskStructuralClass", label: "Structural Class" },
 ];
 
 export interface OutlinerTaskItem {
@@ -46,6 +47,11 @@ export interface OutlinerTaskItem {
   assigneeId?: string | null | undefined;
   faultName?: string | null | undefined;
   faultData?: Record<string, unknown> | null | undefined;
+  taskStructuralClass?: string | null | undefined;
+  taskKind?: string | null | undefined;
+  taskFunctionalClass?: string | null | undefined;
+  taskType?: string | null | undefined;
+  serviceConnectorType?: string | null | undefined;
 }
 
 export interface OutlinerTreeNode<

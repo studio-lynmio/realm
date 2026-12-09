@@ -16,6 +16,7 @@ import {
   KIND_ICONS,
 } from "../icons";
 import { StatusGlyph } from "../status-glyph";
+import { TaskStructuralMarker } from "../TaskStructuralMarker";
 import { REALM_PALETTE } from "../theme";
 import { DragHandleButton } from "./OutlinerRow";
 import {
@@ -456,6 +457,11 @@ export function buildOutlinerNameColumn<TTask extends OutlinerTaskItem>(
                 </button>
               </Tooltip>
             )}
+
+            <TaskStructuralMarker
+              structuralClass={task.taskStructuralClass ?? task.taskKind}
+              size={13}
+            />
 
             {isEditing ? (
               <Input

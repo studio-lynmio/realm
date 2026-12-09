@@ -11,13 +11,24 @@ import { useMemo, useRef, useState } from "react";
 import { FIELD_ICONS, IconGear, KIND_ICONS, PriorityFlagIcon } from "./icons";
 import { type SchedulePatch, SchedulePopover } from "./SchedulePopover";
 import { StatusGlyph } from "./status-glyph";
+import { getTaskStructuralIcon } from "./TaskStructuralMarker";
 import {
   formatHoursAsDays,
   formatPriorityLabel,
   PRIORITY_FLAG_COLORS,
 } from "./theme";
 
-export type InlineTaskKind = "task" | "milestone" | "service_task";
+export type InlineTaskKind =
+  | "abstract_task"
+  | "task"
+  | "user_task"
+  | "manual_task"
+  | "service_task"
+  | "script_task"
+  | "business_rule_task"
+  | "send_task"
+  | "receive_task"
+  | "milestone";
 
 export interface InlineTaskDraft {
   title: string;
@@ -28,6 +39,7 @@ export interface InlineTaskDraft {
   estimatedHours: number | null;
   taskType: string;
   taskKind: InlineTaskKind;
+  taskStructuralClass?: InlineTaskKind;
   contextId?: string | null | undefined;
 }
 
@@ -50,14 +62,22 @@ export interface InlineTaskComposerProps {
 
 const PRIORITY_VALUES = ["urgent", "high", "medium", "low", "none"] as const;
 
-const TASK_KIND_OPTIONS: ReadonlyArray<{
+export const TASK_STRUCTURAL_OPTIONS: ReadonlyArray<{
   value: InlineTaskKind;
   label: string;
 }> = [
-  { value: "task", label: "Task" },
-  { value: "milestone", label: "Milestone" },
+  { value: "abstract_task", label: "Abstract Task" },
+  { value: "user_task", label: "User Task" },
+  { value: "manual_task", label: "Manual Task" },
   { value: "service_task", label: "Service Task" },
+  { value: "script_task", label: "Script Task" },
+  { value: "business_rule_task", label: "Business Rule Task" },
+  { value: "send_task", label: "Send Task" },
+  { value: "receive_task", label: "Receive Task" },
+  { value: "milestone", label: "Milestone" },
 ];
+
+export const TASK_KIND_OPTIONS = TASK_STRUCTURAL_OPTIONS;
 
 function formatSlotLabel(raw: string): string {
   return raw
@@ -110,7 +130,7 @@ export function InlineTaskComposer({
     defaultContextId ?? null,
   );
   const [taskType, setTaskType] = useState(defaultTaskType);
-  const [taskKind, setTaskKind] = useState<InlineTaskKind>("task");
+  const [taskKind, setTaskKind] = useState<InlineTaskKind>("abstract_task");
   const [submitting, setSubmitting] = useState(false);
 
   const handleSave = async () => {
@@ -129,6 +149,7 @@ export function InlineTaskComposer({
         estimatedHours,
         taskType,
         taskKind,
+        taskStructuralClass: taskKind,
         contextId,
       });
       if (keepOpenOnSubmit) {
@@ -393,24 +414,38 @@ export function InlineTaskComposer({
           );
         }
 
-        if (fieldKey === "taskKind") {
-          const kindLabel =
-            TASK_KIND_OPTIONS.find((k) => k.value === taskKind)?.label ??
-            "Task";
+        if (fieldKey === "taskKind" || fieldKey === "taskStructuralClass") {
+          const defaultOpt = TASK_STRUCTURAL_OPTIONS[0] ?? {
+            value: "abstract_task" as InlineTaskKind,
+            label: "Abstract Task",
+          };
+          const kindOpt =
+            TASK_STRUCTURAL_OPTIONS.find(
+              (k) =>
+                k.value === taskKind ||
+                (taskKind === "task" && k.value === "abstract_task"),
+            ) ?? defaultOpt;
+          const kindLabel = kindOpt.label;
+          const icon = getTaskStructuralIcon(kindOpt.value, 13) ?? (
+            <KIND_ICONS.task size={13} />
+          );
           return (
             <Dropdown
-              key="taskKind"
+              key={fieldKey}
               trigger={["click"]}
               menu={{
-                items: TASK_KIND_OPTIONS.map((k) => ({
+                items: TASK_STRUCTURAL_OPTIONS.map((k) => ({
                   key: k.value,
                   label: k.label,
+                  icon: getTaskStructuralIcon(k.value, 13) ?? (
+                    <KIND_ICONS.task size={13} />
+                  ),
                 })),
                 onClick: ({ key }) => setTaskKind(key as InlineTaskKind),
               }}
             >
               <button type="button" style={slotBtnBase}>
-                <KIND_ICONS.task size={13} />
+                {icon}
                 <span>{kindLabel}</span>
               </button>
             </Dropdown>

@@ -1,7 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Alert, App as AntdApp, Input } from "antd";
 import { useEffect, useMemo, useState } from "react";
-import type { AuthSessionContext, RealmDataClient } from "../../domain/client";
 import {
   type ExternalLinkRule,
   loadExternalLinkRules,
@@ -16,10 +15,8 @@ import type {
   Participant,
   ProvActivity,
   RealmEntity,
-  Relationship,
   Task,
 } from "../../domain/types";
-import type { InlineTaskDraft } from "../../ui/InlineTaskComposer";
 import type { TaskActionDescriptor } from "../../ui/outliner/outlinerTypes";
 import { TaskActionModal } from "../workbench/TaskActionModal";
 import { EntityAttachmentsSection } from "./EntityAttachmentsSection";
@@ -171,6 +168,9 @@ export function EntityDetailView(props: EntityDetailViewProps) {
     handlePriorityChange,
     handleTaskTypeChange,
     handleTaskKindChange,
+    handleTaskFunctionalClassChange,
+    handleTaskStructuralClassChange,
+    handleServiceConnectorTypeChange,
     handleScheduleChange,
   } = useEntityDetailMutations({
     entity,
@@ -186,7 +186,7 @@ export function EntityDetailView(props: EntityDetailViewProps) {
   });
 
   const currentTaskActions: readonly TaskActionDescriptor[] = useMemo(() => {
-    if (!entity || entity.entityKind !== "task") return [];
+    if (entity?.entityKind !== "task") return [];
     return getAvailableTaskOperations({
       task: entity,
       role: auth.role,
@@ -337,7 +337,10 @@ export function EntityDetailView(props: EntityDetailViewProps) {
         <EntityIdentityBar
           entity={entity}
           editable={editable}
+          onChangeTaskStructuralClass={handleTaskStructuralClassChange}
           onChangeTaskKind={handleTaskKindChange}
+          onChangeServiceConnectorType={handleServiceConnectorTypeChange}
+          onChangeTaskFunctionalClass={handleTaskFunctionalClassChange}
           onChangeTaskType={handleTaskTypeChange}
           {...(entity.entityKind === "task"
             ? {
