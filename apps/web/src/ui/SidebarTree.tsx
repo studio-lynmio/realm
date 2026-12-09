@@ -194,6 +194,9 @@ function SidebarTreeRow({
         setDragRef(el);
       }}
       {...(dndEnabled && !isRenaming ? { ...attributes, ...listeners } : {})}
+      onContextMenu={(e) => {
+        e.stopPropagation();
+      }}
       role="treeitem"
       tabIndex={isRenaming ? -1 : 0}
       aria-selected={isActive}

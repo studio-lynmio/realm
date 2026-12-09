@@ -12,6 +12,7 @@ import type {
 } from "../../domain/types";
 import type { InlineTaskDraft } from "../../ui/InlineTaskComposer";
 import type { DetailContainerMode } from "../EntityDetailView";
+import { useUndoOptional } from "../undo/UndoContext";
 import type { ViewMode } from "./useWorkbenchUrlState";
 
 export function useWorkbenchActions(params: {
@@ -47,13 +48,38 @@ export function useWorkbenchActions(params: {
 
   const { message } = AntdApp.useApp();
   const queryClient = useQueryClient();
+  const undo = useUndoOptional();
+
+  const buildEntityUrl = useCallback(
+    (entity: { id: string; entityKind: string }) => {
+      const url = new URL(window.location.href);
+      url.searchParams.set("kind", entity.entityKind);
+      url.searchParams.set("detail", entity.id);
+      return url.toString();
+    },
+    [],
+  );
+
+  const handleCopyEntityLink = useCallback(
+    (entity: { id: string; entityKind: string }) => {
+      if (typeof window === "undefined") {
+        return;
+      }
+      const targetUrl = buildEntityUrl(entity);
+      if (navigator.clipboard?.writeText) {
+        void navigator.clipboard.writeText(targetUrl);
+      }
+      void message.success("Link copied");
+    },
+    [buildEntityUrl, message],
+  );
 
   const handleQuickCreateSubtask = useCallback(
     async (parentTask: Task, title: string, draft?: InlineTaskDraft) => {
       setErrorMsg(null);
       const suffix = Date.now().toString(36).toUpperCase().slice(-4);
       try {
-        await client.createTask(
+        const created = await client.createTask(
           {
             code: `${parentTask.code}-${suffix}`,
             name: title,
@@ -77,13 +103,67 @@ export function useWorkbenchActions(params: {
           queryClient.invalidateQueries({ queryKey: ["entities"] }),
           queryClient.invalidateQueries({ queryKey: ["relationships"] }),
         ]);
+        if (undo && !undo.isApplying) {
+          undo.pushUndo(
+            {
+              category: "create",
+              label: `Create subtask "${title}"`,
+              subtitle: `in ${parentTask.name}`,
+              undo: async () => {
+                await client.deleteEntity(created.id, auth);
+              },
+              redo: async () => {
+                await client.restoreEntity(created.id, false, auth);
+              },
+              toastActions: [
+                {
+                  key: "undo",
+                  label: "Undo",
+                  shortcutHint: "Z",
+                  onClick: async () => {
+                    await undo.undoLatest();
+                  },
+                },
+                {
+                  key: "copy-url",
+                  label: "Copy URL",
+                  shortcutHint: "2",
+                  onClick: () => {
+                    handleCopyEntityLink(created);
+                  },
+                },
+                {
+                  key: "view-task",
+                  label: "View task",
+                  shortcutHint: "1",
+                  primary: true,
+                  onClick: () => {
+                    setSelectedEntityId(created.id);
+                  },
+                },
+              ],
+            },
+            {
+              showToast: true,
+              toastTitle: `Created subtask "${title}"`,
+            },
+          );
+        }
       } catch (err) {
         setErrorMsg(
           `Failed to create subtask: ${err instanceof Error ? err.message : String(err)}`,
         );
       }
     },
-    [auth, client, queryClient, setErrorMsg],
+    [
+      auth,
+      client,
+      queryClient,
+      setErrorMsg,
+      undo,
+      handleCopyEntityLink,
+      setSelectedEntityId,
+    ],
   );
 
   const handleQuickCreateTaskInGroup = useCallback(
@@ -132,6 +212,51 @@ export function useWorkbenchActions(params: {
           queryClient.invalidateQueries({ queryKey: ["entities"] }),
           queryClient.invalidateQueries({ queryKey: ["relationships"] }),
         ]);
+        if (undo && !undo.isApplying) {
+          undo.pushUndo(
+            {
+              category: "create",
+              label: `Create task "${title}"`,
+              undo: async () => {
+                await client.deleteEntity(created.id, auth);
+              },
+              redo: async () => {
+                await client.restoreEntity(created.id, false, auth);
+              },
+              toastActions: [
+                {
+                  key: "undo",
+                  label: "Undo",
+                  shortcutHint: "Z",
+                  onClick: async () => {
+                    await undo.undoLatest();
+                  },
+                },
+                {
+                  key: "copy-url",
+                  label: "Copy URL",
+                  shortcutHint: "2",
+                  onClick: () => {
+                    handleCopyEntityLink(created);
+                  },
+                },
+                {
+                  key: "view-task",
+                  label: "View task",
+                  shortcutHint: "1",
+                  primary: true,
+                  onClick: () => {
+                    setSelectedEntityId(created.id);
+                  },
+                },
+              ],
+            },
+            {
+              showToast: true,
+              toastTitle: `Created task "${title}"`,
+            },
+          );
+        }
       } catch (err) {
         setErrorMsg(
           `Failed to create task: ${err instanceof Error ? err.message : String(err)}`,
@@ -146,6 +271,9 @@ export function useWorkbenchActions(params: {
       queryClient,
       selectedContextId,
       setErrorMsg,
+      undo,
+      handleCopyEntityLink,
+      setSelectedEntityId,
     ],
   );
 
@@ -156,30 +284,6 @@ export function useWorkbenchActions(params: {
       setFocusedTaskId(taskId);
     },
     [setActiveKind, setFocusedTaskId, setViewMode],
-  );
-
-  const buildEntityUrl = useCallback(
-    (entity: { id: string; entityKind: string }) => {
-      const url = new URL(window.location.href);
-      url.searchParams.set("kind", entity.entityKind);
-      url.searchParams.set("detail", entity.id);
-      return url.toString();
-    },
-    [],
-  );
-
-  const handleCopyEntityLink = useCallback(
-    (entity: { id: string; entityKind: string }) => {
-      if (typeof window === "undefined") {
-        return;
-      }
-      const targetUrl = buildEntityUrl(entity);
-      if (navigator.clipboard?.writeText) {
-        void navigator.clipboard.writeText(targetUrl);
-      }
-      void message.success("Link copied");
-    },
-    [buildEntityUrl, message],
   );
 
   const handleCopyMarkdownLink = useCallback(

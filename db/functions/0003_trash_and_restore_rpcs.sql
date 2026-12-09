@@ -402,6 +402,35 @@ BEGIN
       USING ERRCODE = '22023';
   END IF;
 
+  -- Pass 1: Roots first (items whose direct parent is NOT in p_entity_ids)
+  FOREACH v_id IN ARRAY p_entity_ids LOOP
+    IF v_id = ANY(v_all_restored) THEN
+      CONTINUE;
+    END IF;
+
+    IF EXISTS (
+      SELECT 1 FROM omc_core.documents d WHERE d.entity_id = v_id AND d.parent_doc_id = ANY(p_entity_ids)
+      UNION ALL
+      SELECT 1 FROM omc_core.contexts c WHERE c.entity_id = v_id AND c.parent_context_id = ANY(p_entity_ids)
+      UNION ALL
+      SELECT 1 FROM omc_core.relationships r WHERE r.source_id = v_id AND r.relationship_type = 'PART_OF' AND r.target_id = ANY(p_entity_ids)
+    ) THEN
+      CONTINUE;
+    END IF;
+
+    v_res := api.restore_entity(v_id, p_restore_ancestors);
+    SELECT array_agg(x::uuid)
+      INTO v_ret_ids
+    FROM jsonb_array_elements_text(v_res->'restored_ids') AS x;
+
+    IF v_ret_ids IS NOT NULL THEN
+      v_all_restored := array_cat(v_all_restored, v_ret_ids);
+    END IF;
+
+    v_any_detached := v_any_detached OR COALESCE((v_res->>'detached_from_deleted_parent')::boolean, false);
+  END LOOP;
+
+  -- Pass 2: Remaining items
   FOREACH v_id IN ARRAY p_entity_ids LOOP
     IF v_id = ANY(v_all_restored) THEN
       CONTINUE;

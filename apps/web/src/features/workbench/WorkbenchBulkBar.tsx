@@ -1,9 +1,12 @@
 import { Flag } from "@phosphor-icons/react";
+import { useQueryClient } from "@tanstack/react-query";
 import { App as AntdApp, Button, Dropdown, Typography } from "antd";
+import type { AuthSessionContext, RealmDataClient } from "../../domain/client";
 import { STATUS_OPTIONS_BY_KIND } from "../../domain/stateMachine";
 import {
   type RealmEntity,
   TASK_PRIORITIES,
+  type Task,
   type TaskPriority,
 } from "../../domain/types";
 import { FIELD_ICONS } from "../../ui/icons";
@@ -13,10 +16,13 @@ import {
   PRIORITY_FLAG_COLORS,
   STATUS_LABELS,
 } from "../../ui/theme";
+import { useUndoOptional } from "../undo/UndoContext";
 
 export interface WorkbenchBulkBarProps {
   selectedTaskIds: ReadonlySet<string>;
   entityById: ReadonlyMap<string, RealmEntity>;
+  client?: RealmDataClient;
+  auth?: AuthSessionContext;
   onTransitionStatus: (entity: RealmEntity, toStatus: string) => void;
   onChangePriority: (entity: RealmEntity, priority: TaskPriority) => void;
   onArchive: (entity: RealmEntity) => void;
@@ -27,6 +33,8 @@ export interface WorkbenchBulkBarProps {
 export function WorkbenchBulkBar({
   selectedTaskIds,
   entityById,
+  client,
+  auth,
   onTransitionStatus,
   onChangePriority,
   onArchive,
@@ -34,6 +42,260 @@ export function WorkbenchBulkBar({
   onClearSelection,
 }: WorkbenchBulkBarProps) {
   const { modal } = AntdApp.useApp();
+  const queryClient = useQueryClient();
+  const undo = useUndoOptional();
+
+  const handleBatchStatus = async (key: string) => {
+    const targets: RealmEntity[] = [];
+    for (const id of selectedTaskIds) {
+      const target = entityById.get(id);
+      if (target && target.status !== key) {
+        targets.push(target);
+      }
+    }
+    if (targets.length === 0) {
+      onClearSelection();
+      return;
+    }
+    if (!client || !auth) {
+      for (const target of targets) {
+        onTransitionStatus(target, key);
+      }
+      onClearSelection();
+      return;
+    }
+    const prevMap = targets.map((t) => ({ id: t.id, status: t.status }));
+    await Promise.all(
+      targets.map((t) =>
+        client.transitionEntityStatus(
+          t.id,
+          key,
+          `Batch transition to ${key}`,
+          auth,
+        ),
+      ),
+    );
+    onClearSelection();
+    await queryClient.invalidateQueries({ queryKey: ["entities"] });
+    if (undo && !undo.isApplying) {
+      undo.pushUndo(
+        {
+          category: "batch",
+          label: `Move ${targets.length} tasks to ${STATUS_LABELS[key] ?? key}`,
+          undo: async () => {
+            await Promise.all(
+              prevMap.map((p) =>
+                client.transitionEntityStatus(
+                  p.id,
+                  p.status,
+                  "Revert batch status",
+                  auth,
+                ),
+              ),
+            );
+            await queryClient.invalidateQueries({ queryKey: ["entities"] });
+          },
+          redo: async () => {
+            await Promise.all(
+              targets.map((t) =>
+                client.transitionEntityStatus(
+                  t.id,
+                  key,
+                  `Redo batch transition to ${key}`,
+                  auth,
+                ),
+              ),
+            );
+            await queryClient.invalidateQueries({ queryKey: ["entities"] });
+          },
+        },
+        {
+          showToast: true,
+          toastTitle: `Status of ${targets.length} tasks set to ${STATUS_LABELS[key] ?? key}`,
+        },
+      );
+    }
+  };
+
+  const handleBatchPriority = async (key: TaskPriority) => {
+    const targets: Task[] = [];
+    for (const id of selectedTaskIds) {
+      const target = entityById.get(id);
+      if (target?.entityKind === "task" && (target as Task).priority !== key) {
+        targets.push(target as Task);
+      }
+    }
+    if (targets.length === 0) {
+      onClearSelection();
+      return;
+    }
+    if (!client || !auth) {
+      for (const target of targets) {
+        onChangePriority(target, key);
+      }
+      onClearSelection();
+      return;
+    }
+    const prevMap = targets.map((t) => ({ id: t.id, priority: t.priority }));
+    await Promise.all(
+      targets.map((t) =>
+        client.updateEntity(
+          { id: t.id, entityKind: "task", priority: key },
+          auth,
+        ),
+      ),
+    );
+    onClearSelection();
+    await queryClient.invalidateQueries({ queryKey: ["entities"] });
+    if (undo && !undo.isApplying) {
+      undo.pushUndo(
+        {
+          category: "batch",
+          label: `Set priority of ${targets.length} tasks to ${formatPriorityLabel(key)}`,
+          undo: async () => {
+            await Promise.all(
+              prevMap.map((p) =>
+                client.updateEntity(
+                  { id: p.id, entityKind: "task", priority: p.priority },
+                  auth,
+                ),
+              ),
+            );
+            await queryClient.invalidateQueries({ queryKey: ["entities"] });
+          },
+          redo: async () => {
+            await Promise.all(
+              targets.map((t) =>
+                client.updateEntity(
+                  { id: t.id, entityKind: "task", priority: key },
+                  auth,
+                ),
+              ),
+            );
+            await queryClient.invalidateQueries({ queryKey: ["entities"] });
+          },
+        },
+        {
+          showToast: true,
+          toastTitle: `Priority of ${targets.length} tasks set to ${formatPriorityLabel(key)}`,
+        },
+      );
+    }
+  };
+
+  const handleBatchArchive = async () => {
+    const targets: RealmEntity[] = [];
+    for (const id of selectedTaskIds) {
+      const target = entityById.get(id);
+      if (target && !target.archivedAt) {
+        targets.push(target);
+      }
+    }
+    if (targets.length === 0) {
+      onClearSelection();
+      return;
+    }
+    if (!client || !auth) {
+      for (const target of targets) {
+        onArchive(target);
+      }
+      onClearSelection();
+      return;
+    }
+    await Promise.all(
+      targets.map((t) => client.setEntityArchived(t.id, true, auth)),
+    );
+    onClearSelection();
+    await queryClient.invalidateQueries({ queryKey: ["entities"] });
+    if (undo && !undo.isApplying) {
+      undo.pushUndo(
+        {
+          category: "batch",
+          label: `Archive ${targets.length} tasks`,
+          undo: async () => {
+            await Promise.all(
+              targets.map((t) => client.setEntityArchived(t.id, false, auth)),
+            );
+            await queryClient.invalidateQueries({ queryKey: ["entities"] });
+          },
+          redo: async () => {
+            await Promise.all(
+              targets.map((t) => client.setEntityArchived(t.id, true, auth)),
+            );
+            await queryClient.invalidateQueries({ queryKey: ["entities"] });
+          },
+        },
+        {
+          showToast: true,
+          toastTitle: `Archived ${targets.length} tasks`,
+        },
+      );
+    }
+  };
+
+  const handleBatchDelete = async () => {
+    const ids = Array.from(selectedTaskIds);
+    const count = ids.length;
+    if (count === 0) return;
+
+    const performDelete = async () => {
+      if (!client || !auth) {
+        for (const id of ids) {
+          const target = entityById.get(id);
+          if (target) {
+            onDelete(target);
+          }
+        }
+        onClearSelection();
+        return;
+      }
+      await client.softDeleteEntities(ids, auth);
+      onClearSelection();
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["entities"] }),
+        queryClient.invalidateQueries({ queryKey: ["relationships"] }),
+      ]);
+      if (undo && !undo.isApplying) {
+        undo.pushUndo(
+          {
+            category: "batch",
+            label: `Delete ${count} tasks`,
+            undo: async () => {
+              await client.restoreEntities(ids, false, auth);
+              await Promise.all([
+                queryClient.invalidateQueries({ queryKey: ["entities"] }),
+                queryClient.invalidateQueries({ queryKey: ["relationships"] }),
+              ]);
+            },
+            redo: async () => {
+              await client.softDeleteEntities(ids, auth);
+              await Promise.all([
+                queryClient.invalidateQueries({ queryKey: ["entities"] }),
+                queryClient.invalidateQueries({ queryKey: ["relationships"] }),
+              ]);
+            },
+          },
+          {
+            showToast: true,
+            toastTitle: `Deleted ${count} tasks`,
+          },
+        );
+      }
+    };
+
+    if (count < 5) {
+      await performDelete();
+    } else {
+      modal.confirm({
+        title: `Delete ${count} selected item${count > 1 ? "s" : ""}?`,
+        content: "Selected items and nested subtasks will be removed.",
+        okText: "Delete",
+        okButtonProps: { danger: true },
+        cancelText: "Cancel",
+        onOk: performDelete,
+      });
+    }
+  };
 
   return (
     <div
@@ -80,13 +342,7 @@ export function WorkbenchBulkBar({
             ),
           })),
           onClick: ({ key }) => {
-            for (const id of selectedTaskIds) {
-              const target = entityById.get(id);
-              if (target && target.status !== key) {
-                onTransitionStatus(target, key);
-              }
-            }
-            onClearSelection();
+            void handleBatchStatus(key);
           },
         }}
       >
@@ -120,57 +376,18 @@ export function WorkbenchBulkBar({
             ),
           })),
           onClick: ({ key }) => {
-            for (const id of selectedTaskIds) {
-              const target = entityById.get(id);
-              if (target?.entityKind === "task") {
-                onChangePriority(target, key as TaskPriority);
-              }
-            }
-            onClearSelection();
+            void handleBatchPriority(key as TaskPriority);
           },
         }}
       >
         <Button size="small">Priority</Button>
       </Dropdown>
 
-      <Button
-        size="small"
-        onClick={() => {
-          for (const id of selectedTaskIds) {
-            const target = entityById.get(id);
-            if (target) {
-              onArchive(target);
-            }
-          }
-          onClearSelection();
-        }}
-      >
+      <Button size="small" onClick={() => void handleBatchArchive()}>
         Archive
       </Button>
 
-      <Button
-        size="small"
-        danger
-        onClick={() => {
-          const count = selectedTaskIds.size;
-          modal.confirm({
-            title: `Delete ${count} selected item${count > 1 ? "s" : ""}?`,
-            content: "Selected items and nested subtasks will be removed.",
-            okText: "Delete",
-            okButtonProps: { danger: true },
-            cancelText: "Cancel",
-            onOk: () => {
-              for (const id of selectedTaskIds) {
-                const target = entityById.get(id);
-                if (target) {
-                  onDelete(target);
-                }
-              }
-              onClearSelection();
-            },
-          });
-        }}
-      >
+      <Button size="small" danger onClick={() => void handleBatchDelete()}>
         Delete
       </Button>
 

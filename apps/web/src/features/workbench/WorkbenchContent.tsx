@@ -1,4 +1,5 @@
-import { Dropdown, Spin } from "antd";
+import { Spin } from "antd";
+import { useCallback, useMemo } from "react";
 import type { WorkCalendarConfig } from "../../domain/calendarProjection";
 import type { AuthSessionContext } from "../../domain/client";
 import type { RealmDataClient } from "../../domain/clients/clientTypes";
@@ -27,6 +28,7 @@ import {
   type TaskPriority,
 } from "../../domain/types";
 import { type CalendarScheduleItem, CalendarView } from "../../ui/CalendarView";
+import { CanvasContextMenu } from "../../ui/CanvasContextMenu";
 import {
   type ContextOutlinerNode,
   ContextOutlinerTable,
@@ -47,6 +49,7 @@ import {
 import type { SubtasksDisplayMode } from "../../ui/ViewTopBar";
 import type { CoreKind } from "../CreateEntityModal";
 import { DocsView } from "../docs/DocsView";
+import { useUndoOptional } from "../undo/UndoContext";
 import type { ViewMode } from "./useWorkbenchUrlState";
 
 const GRID_COLUMNS: readonly GridColumnDef[] = [
@@ -134,6 +137,7 @@ export interface WorkbenchContentProps {
   onConvertTaskToContext?: (task: Task, contextType: string) => void;
   externalLinkRules: readonly ExternalLinkRule[];
   onSaveExternalLinkRules: (nextRules: ExternalLinkRule[]) => void;
+  onOpenTrash?: () => void;
   onSaveTaskExternalLinks: (
     task: Task,
     nextLinks: EntityExternalLink[],
@@ -255,31 +259,51 @@ export function WorkbenchContent({
   onTransitionContextStatus,
   onMoveContext,
   onSaveContextExternalLinks,
+  onOpenTrash,
 }: WorkbenchContentProps) {
+  const undo = useUndoOptional();
+  const canUndo = (undo?.undoStack.length ?? 0) > 0;
+  const canRedo = (undo?.redoStack.length ?? 0) > 0;
+  const handleUndo = useCallback(() => {
+    void undo?.undoLatest();
+  }, [undo]);
+  const handleRedo = useCallback(() => {
+    void undo?.redoLatest();
+  }, [undo]);
+
+  const extraMenuItems = useMemo(() => {
+    if (activeKind === "task" && viewMode === "outliner") {
+      return [
+        {
+          key: "expand-all",
+          label: "Expand all",
+          onClick: () => onExpandAll?.(),
+        },
+        {
+          key: "collapse-all",
+          label: "Collapse all",
+          onClick: () => onCollapseAll?.(),
+        },
+      ];
+    }
+    return undefined;
+  }, [activeKind, viewMode, onExpandAll, onCollapseAll]);
+
   return (
     <Spin
       spinning={spinning}
       className="realm-workbench-spin"
       style={{ height: "100%" }}
     >
-      {activeKind === "task" && viewMode === "outliner" ? (
-        <Dropdown
-          trigger={["contextMenu"]}
-          menu={{
-            items: [
-              {
-                key: "expand-all",
-                label: "Expand all",
-                onClick: () => onExpandAll?.(),
-              },
-              {
-                key: "collapse-all",
-                label: "Collapse all",
-                onClick: () => onCollapseAll?.(),
-              },
-            ],
-          }}
-        >
+      <CanvasContextMenu
+        canUndo={canUndo}
+        canRedo={canRedo}
+        onUndo={handleUndo}
+        onRedo={handleRedo}
+        onOpenTrash={onOpenTrash}
+        extraMenuItems={extraMenuItems}
+      >
+        {activeKind === "task" && viewMode === "outliner" ? (
           <div
             style={{
               minHeight: "100%",
@@ -371,83 +395,83 @@ export function WorkbenchContent({
               onSaveTaskExternalLinks={onSaveTaskExternalLinks}
             />
           </div>
-        </Dropdown>
-      ) : activeKind === "context" && viewMode === "outliner" ? (
-        <ContextOutlinerTable<Context>
-          nodes={contextTreeNodes}
-          taskCountsByContextId={taskCountsByContextId}
-          getAllowedNextStatuses={(ctx) =>
-            getAllowedNextStatuses({
-              role: auth.role,
-              sub: auth.sub,
-              actorId: auth.actorId,
-              entity: ctx,
-            })
-          }
-          onOpenDetail={(ctx) => onSelectEntityId(ctx.id)}
-          onOpenContextTasks={onOpenContextTasks}
-          onAddSubContext={onAddSubContext}
-          onRenameContext={onRenameContext}
-          onTransitionStatus={onTransitionContextStatus}
-          onMoveContext={onMoveContext}
-          onToggleArchive={onToggleArchive}
-          onDeleteContext={onDeleteTask}
-          onCopyLink={onCopyLink}
-          onCopyCode={onCopyCode}
-          onOpenInNewTab={onOpenInNewTab}
-          externalLinkRules={externalLinkRules}
-          onSaveExternalLinkRules={onSaveExternalLinkRules}
-          resolveContextExternalLinks={(ctx) =>
-            (ctx.externalLinks ?? [])
-              .map((l) => resolveExternalLink(l, externalLinkRules))
-              .filter((r): r is NonNullable<typeof r> => r !== null)
-          }
-          resolveCandidateExternalLink={(url) =>
-            resolveExternalLink({ id: "preview", url }, externalLinkRules)
-          }
-          onSaveContextExternalLinks={onSaveContextExternalLinks}
-        />
-      ) : viewMode === "pages" ? (
-        <DocsView
-          client={client}
-          auth={auth}
-          contextId={selectedContextId ?? null}
-          selectedDocId={selectedDocId ?? null}
-          onSelectDocId={(id) => onSelectDocId?.(id)}
-          onOpenEntityDetail={(id) => onSelectEntityId(id)}
-          collabWsUrl={collabWsUrl}
-        />
-      ) : viewMode === "grid" ? (
-        <GridView
-          rows={gridRows}
-          columns={GRID_COLUMNS}
-          onRowClick={(row) => {
-            onSelectEntityId(String(row.id));
-          }}
-          onCellUpdate={onCellUpdate}
-        />
-      ) : viewMode === "calendar" && activeKind === "task" ? (
-        <CalendarView
-          items={calendarItems}
-          resetKey={`${calendarRevision}-${workCalendarConfig.overrides.length}`}
-          overrides={workCalendarConfig.overrides}
-          onAddOverride={onAddOverride}
-          onRemoveOverride={onRemoveOverride}
-          onSelectItem={onSelectCalendarItem}
-          onRescheduleItem={(id, start, end) =>
-            void onRescheduleCalendarItem(id, start, end)
-          }
-        />
-      ) : (
-        <KanbanView
-          key={`${activeKind}-${boardRevision}-${showClosed}`}
-          columns={kanbanColumns}
-          cards={kanbanCards}
-          resetKey={`${activeKind}-${boardRevision}-${showClosed}`}
-          onMoveCard={onMoveCard}
-          onSelectCard={onSelectEntityId}
-        />
-      )}
+        ) : activeKind === "context" && viewMode === "outliner" ? (
+          <ContextOutlinerTable<Context>
+            nodes={contextTreeNodes}
+            taskCountsByContextId={taskCountsByContextId}
+            getAllowedNextStatuses={(ctx) =>
+              getAllowedNextStatuses({
+                role: auth.role,
+                sub: auth.sub,
+                actorId: auth.actorId,
+                entity: ctx,
+              })
+            }
+            onOpenDetail={(ctx) => onSelectEntityId(ctx.id)}
+            onOpenContextTasks={onOpenContextTasks}
+            onAddSubContext={onAddSubContext}
+            onRenameContext={onRenameContext}
+            onTransitionStatus={onTransitionContextStatus}
+            onMoveContext={onMoveContext}
+            onToggleArchive={onToggleArchive}
+            onDeleteContext={onDeleteTask}
+            onCopyLink={onCopyLink}
+            onCopyCode={onCopyCode}
+            onOpenInNewTab={onOpenInNewTab}
+            externalLinkRules={externalLinkRules}
+            onSaveExternalLinkRules={onSaveExternalLinkRules}
+            resolveContextExternalLinks={(ctx) =>
+              (ctx.externalLinks ?? [])
+                .map((l) => resolveExternalLink(l, externalLinkRules))
+                .filter((r): r is NonNullable<typeof r> => r !== null)
+            }
+            resolveCandidateExternalLink={(url) =>
+              resolveExternalLink({ id: "preview", url }, externalLinkRules)
+            }
+            onSaveContextExternalLinks={onSaveContextExternalLinks}
+          />
+        ) : viewMode === "pages" ? (
+          <DocsView
+            client={client}
+            auth={auth}
+            contextId={selectedContextId ?? null}
+            selectedDocId={selectedDocId ?? null}
+            onSelectDocId={(id) => onSelectDocId?.(id)}
+            onOpenEntityDetail={(id) => onSelectEntityId(id)}
+            collabWsUrl={collabWsUrl}
+          />
+        ) : viewMode === "grid" ? (
+          <GridView
+            rows={gridRows}
+            columns={GRID_COLUMNS}
+            onRowClick={(row) => {
+              onSelectEntityId(String(row.id));
+            }}
+            onCellUpdate={onCellUpdate}
+          />
+        ) : viewMode === "calendar" && activeKind === "task" ? (
+          <CalendarView
+            items={calendarItems}
+            resetKey={`${calendarRevision}-${workCalendarConfig.overrides.length}`}
+            overrides={workCalendarConfig.overrides}
+            onAddOverride={onAddOverride}
+            onRemoveOverride={onRemoveOverride}
+            onSelectItem={onSelectCalendarItem}
+            onRescheduleItem={(id, start, end) =>
+              void onRescheduleCalendarItem(id, start, end)
+            }
+          />
+        ) : (
+          <KanbanView
+            key={`${activeKind}-${boardRevision}-${showClosed}`}
+            columns={kanbanColumns}
+            cards={kanbanCards}
+            resetKey={`${activeKind}-${boardRevision}-${showClosed}`}
+            onMoveCard={onMoveCard}
+            onSelectCard={onSelectEntityId}
+          />
+        )}
+      </CanvasContextMenu>
     </Spin>
   );
 }

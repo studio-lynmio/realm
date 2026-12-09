@@ -36,6 +36,7 @@ import {
   DocPageTree,
   type DocTreeNodeData,
 } from "../../ui/doc/DocPageTree";
+import { useUndoOptional } from "../undo/UndoContext";
 
 export interface DocsViewProps {
   client: RealmDataClient;
@@ -118,6 +119,7 @@ export const DocsView: React.FC<DocsViewProps> = ({
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("saved");
   const [searchFilter, setSearchFilter] = useState("");
   const [reloadRevision, setReloadRevision] = useState(0);
+  const undo = useUndoOptional();
 
   const draftRef = useRef<{
     docId: string | null;
@@ -497,12 +499,35 @@ export const DocsView: React.FC<DocsViewProps> = ({
   };
 
   const handleDeleteDoc = async (docId: string) => {
+    const targetDoc = documents.find((d) => d.id === docId);
+    const docName = targetDoc?.name || "Document";
     try {
       await client.deleteEntity(docId, auth);
       await refetch();
       if (activeDoc?.id === docId) {
         const remaining = documents.filter((d) => d.id !== docId);
         onSelectDocId(remaining[0]?.id ?? null);
+      }
+      if (undo && !undo.isApplying) {
+        undo.pushUndo(
+          {
+            category: "delete",
+            label: `Delete document "${docName}"`,
+            undo: async () => {
+              await client.restoreEntity(docId, false, auth);
+              await refetch();
+              onSelectDocId(docId);
+            },
+            redo: async () => {
+              await client.deleteEntity(docId, auth);
+              await refetch();
+            },
+          },
+          {
+            showToast: true,
+            toastTitle: `Deleted document "${docName}"`,
+          },
+        );
       }
     } catch (e) {
       message.error(
@@ -512,6 +537,8 @@ export const DocsView: React.FC<DocsViewProps> = ({
   };
 
   const handleRenameDoc = async (docId: string, newTitle: string) => {
+    const targetDoc = documents.find((d) => d.id === docId);
+    const oldTitle = targetDoc?.name ?? "";
     try {
       if (docId === activeDoc?.id) {
         setLocalTitle(newTitle);
@@ -521,6 +548,42 @@ export const DocsView: React.FC<DocsViewProps> = ({
       } else {
         await client.updateDocumentContent(docId, { name: newTitle }, auth);
         await refetch();
+      }
+      if (oldTitle && oldTitle !== newTitle && undo && !undo.isApplying) {
+        undo.pushUndo(
+          {
+            category: "update",
+            label: `Rename document "${oldTitle}" to "${newTitle}"`,
+            undo: async () => {
+              await client.updateDocumentContent(
+                docId,
+                { name: oldTitle },
+                auth,
+              );
+              await refetch();
+              if (activeDoc?.id === docId) {
+                setLocalTitle(oldTitle);
+                draftRef.current.name = oldTitle;
+              }
+            },
+            redo: async () => {
+              await client.updateDocumentContent(
+                docId,
+                { name: newTitle },
+                auth,
+              );
+              await refetch();
+              if (activeDoc?.id === docId) {
+                setLocalTitle(newTitle);
+                draftRef.current.name = newTitle;
+              }
+            },
+          },
+          {
+            showToast: true,
+            toastTitle: `Renamed to "${newTitle}"`,
+          },
+        );
       }
     } catch (e) {
       message.error(
@@ -540,6 +603,9 @@ export const DocsView: React.FC<DocsViewProps> = ({
     ) {
       return;
     }
+    const targetDoc = documents.find((d) => d.id === sourceDocId);
+    const oldParentId = targetDoc?.parentDocId ?? null;
+    const oldSortOrder = targetDoc?.sortOrder ?? 0;
     const nextSortOrder = calculateDocDropSortOrder(
       documents,
       sourceDocId,
@@ -554,6 +620,36 @@ export const DocsView: React.FC<DocsViewProps> = ({
         auth,
       );
       await refetch();
+      if (undo && !undo.isApplying) {
+        undo.pushUndo(
+          {
+            category: "move",
+            label: `Move document "${targetDoc?.name ?? ""}"`,
+            undo: async () => {
+              await client.moveDocument(
+                sourceDocId,
+                oldParentId,
+                oldSortOrder,
+                auth,
+              );
+              await refetch();
+            },
+            redo: async () => {
+              await client.moveDocument(
+                sourceDocId,
+                targetParentId,
+                nextSortOrder,
+                auth,
+              );
+              await refetch();
+            },
+          },
+          {
+            showToast: true,
+            toastTitle: "Moved document",
+          },
+        );
+      }
     } catch (e) {
       message.error(e instanceof Error ? e.message : "Failed to move document");
     }

@@ -39,6 +39,7 @@ import {
   type ParentTaskRef,
 } from "../features/CreateEntityModal";
 import { EntityDetailView } from "../features/EntityDetailView";
+import { UndoProvider, useUndo } from "../features/undo";
 import { useOutlinerCollapseState } from "../features/workbench/useOutlinerCollapseState";
 import { useWorkbenchActions } from "../features/workbench/useWorkbenchActions";
 import { useWorkbenchCalendar } from "../features/workbench/useWorkbenchCalendar";
@@ -55,6 +56,7 @@ import {
 import { WorkbenchBreadcrumb } from "../features/workbench/WorkbenchBreadcrumb";
 import { WorkbenchBulkBar } from "../features/workbench/WorkbenchBulkBar";
 import { WorkbenchContent } from "../features/workbench/WorkbenchContent";
+import { ActionToastHost } from "../ui/ActionToastHost";
 import {
   AppSidebar,
   type SidebarRoleOption,
@@ -136,7 +138,7 @@ export interface WorkbenchPageProps {
   collabWsUrl?: string | null | undefined;
 }
 
-export function WorkbenchPage({
+function WorkbenchPageInner({
   client,
   auth,
   onChangeRole,
@@ -144,6 +146,7 @@ export function WorkbenchPage({
   onSignOut,
   collabWsUrl,
 }: WorkbenchPageProps) {
+  const { toasts, dismissToast } = useUndo();
   const {
     activeDomain,
     activePerspectiveId,
@@ -980,6 +983,7 @@ export function WorkbenchPage({
 
       <main
         style={{
+          position: "relative",
           flex: 1,
           minWidth: 0,
           padding: 0,
@@ -1323,6 +1327,7 @@ export function WorkbenchPage({
             </div>
           </>
         )}
+        <ActionToastHost toasts={toasts} onDismiss={dismissToast} />
       </main>
 
       <EntityDetailView
@@ -1423,6 +1428,8 @@ export function WorkbenchPage({
           <WorkbenchBulkBar
             selectedTaskIds={selectedTaskIds}
             entityById={entityById}
+            client={client}
+            auth={auth}
             onTransitionStatus={(entity, toStatus) => {
               transitionMutation.mutate({ entity, toStatus });
             }}
@@ -1485,5 +1492,13 @@ export function WorkbenchPage({
         }}
       />
     </div>
+  );
+}
+
+export function WorkbenchPage(props: WorkbenchPageProps) {
+  return (
+    <UndoProvider>
+      <WorkbenchPageInner {...props} />
+    </UndoProvider>
   );
 }

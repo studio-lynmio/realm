@@ -555,15 +555,20 @@ export function EntityDetailView({
       ),
     ...(onDeleteEntity
       ? {
-          onConfirmDelete: () =>
-            modal.confirm({
-              title: "Delete this item?",
-              content: `"${entity.name}" and any nested subtasks will be removed.`,
-              okText: "Delete",
-              okButtonProps: { danger: true },
-              cancelText: "Cancel",
-              onOk: () => onDeleteEntity(entity),
-            }),
+          onConfirmDelete: () => {
+            if (entity.entityKind === "context") {
+              modal.confirm({
+                title: "Delete this context?",
+                content: `"${entity.name}" and any nested items will be removed.`,
+                okText: "Delete",
+                okButtonProps: { danger: true },
+                cancelText: "Cancel",
+                onOk: () => onDeleteEntity(entity),
+              });
+            } else {
+              onDeleteEntity(entity);
+            }
+          },
         }
       : {}),
   });
