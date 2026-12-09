@@ -1430,7 +1430,6 @@ function WorkbenchPageInner({
           void queryClient.invalidateQueries({ queryKey: ["documents"] });
           void queryClient.invalidateQueries({ queryKey: ["relationships"] });
           void queryClient.invalidateQueries({ queryKey: ["entities"] });
-          message.success("Promoted notes to Page");
         }}
         composerVisibleFields={composerFields}
         composerFieldOptions={QUICK_TASK_FIELD_REGISTRY}

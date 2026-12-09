@@ -72,6 +72,7 @@ export function EntityDetailView(props: EntityDetailViewProps) {
     onMoveTask,
     onTransitionTaskStatus,
     onRelationshipsChanged,
+    onNavigateToDocument,
   } = props;
 
   const { modal, message } = AntdApp.useApp();
@@ -493,6 +494,8 @@ export function EntityDetailView(props: EntityDetailViewProps) {
               auth={auth}
               editable={editable}
               onUpdateEntity={onUpdated}
+              {...(onNavigateToDocument ? { onNavigateToDocument } : {})}
+              {...(onRelationshipsChanged ? { onRelationshipsChanged } : {})}
             />
           </div>
 

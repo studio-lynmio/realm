@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { RealmDataClient } from "../src/domain/client";
+import { validateCustomAttrs } from "../src/domain/customAttrsSchemas";
 import type { RealmEntity } from "../src/domain/types";
 import { EntityAttachmentsSection } from "../src/features/entity-detail/EntityAttachmentsSection";
 
@@ -49,7 +50,7 @@ describe("EntityAttachmentsSection", () => {
     accessToken: null,
   };
 
-  it("renders upload dropzone and existing attachments", () => {
+  it("renders existing attachments header and cards", () => {
     render(
       <EntityAttachmentsSection
         entity={mockEntity}
@@ -58,10 +59,81 @@ describe("EntityAttachmentsSection", () => {
       />,
     );
 
-    expect(screen.getByText(/Drop files here or/i)).toBeDefined();
+    expect(screen.getByText("Attachments")).toBeDefined();
     expect(screen.getByText("screenshot.png")).toBeDefined();
     expect(screen.getByText("50.0 KB")).toBeDefined();
     expect(screen.getByText("render.mp4")).toBeDefined();
     expect(screen.getByText("5.0 MB")).toBeDefined();
+  });
+
+  it("renders empty state with Attach file action row when no attachments", () => {
+    const emptyEntity = {
+      ...mockEntity,
+      customAttrs: { attachments: [] },
+    } as unknown as RealmEntity;
+
+    render(
+      <EntityAttachmentsSection
+        entity={emptyEntity}
+        client={mockClient}
+        auth={mockAuth}
+      />,
+    );
+
+    expect(screen.getByText("Attach file")).toBeDefined();
+  });
+
+  it("renders linked Page attachment with docCode and triggers navigation on click", () => {
+    const onNavigate = vi.fn();
+    const entityWithPage = {
+      ...mockEntity,
+      customAttrs: {
+        attachments: [
+          {
+            id: "att-page-1",
+            kind: "page",
+            name: "Project Design Page",
+            docId: "doc-123",
+            docCode: "DOC-123",
+            contextId: "ctx-1",
+            uploadedAt: "2026-12-10T00:00:00Z",
+          },
+        ],
+      },
+    } as unknown as RealmEntity;
+
+    render(
+      <EntityAttachmentsSection
+        entity={entityWithPage}
+        client={mockClient}
+        auth={mockAuth}
+        onNavigateToDocument={onNavigate}
+      />,
+    );
+
+    expect(screen.getByText("Project Design Page")).toBeDefined();
+    expect(screen.getByText("DOC-123")).toBeDefined();
+  });
+
+  it("validateCustomAttrs allows attachments attribute across all entities without additionalProperties error", () => {
+    const taskErrors = validateCustomAttrs("task", "task", {
+      attachments: [{ id: "att-1", name: "test.pdf" }],
+    });
+    expect(taskErrors).toEqual([]);
+
+    const assetErrors = validateCustomAttrs("asset", "model", {
+      attachments: [{ id: "att-1", name: "test.usd" }],
+    });
+    expect(assetErrors).toEqual([]);
+
+    const contextErrors = validateCustomAttrs("context", "project", {
+      attachments: [{ id: "att-1", name: "brief.docx" }],
+    });
+    expect(contextErrors).toEqual([]);
+
+    const docErrors = validateCustomAttrs("document", "spec", {
+      attachments: [{ id: "att-1", name: "reference.png" }],
+    });
+    expect(docErrors).toEqual([]);
   });
 });

@@ -342,6 +342,10 @@ export function validateCustomAttrs(
 
   if (schema.additionalProperties === false) {
     for (const key of Object.keys(values)) {
+      // "attachments" is a system-reserved attribute allowed across all entities
+      if (key === "attachments") {
+        continue;
+      }
       if (!(key in schema.properties)) {
         errors.push({
           field: key,
