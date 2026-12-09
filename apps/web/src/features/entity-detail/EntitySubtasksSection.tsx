@@ -161,7 +161,7 @@ export function EntitySubtasksSection({
   const defaultOutlinerColumns = useMemo(
     () =>
       DEFAULT_GLOBAL_COLUMN_PRESETS.outliner?.find((p) => p.id === "default")
-        ?.visibleColumns ?? ["owner", "status", "priority", "dates", "source"],
+        ?.visibleColumns ?? ["owner", "status", "priority", "dates", "actions"],
     [],
   );
 

@@ -457,20 +457,10 @@ export function ViewPresetBar(props: ViewPresetBarProps) {
       {isCustomMode && (
         <>
           {onTogglePinCustom && (
-            <Tooltip
-              title={
-                isCustomPinned
-                  ? "Pinned to Custom (ignores global preset)"
-                  : "Pin Custom view for this context"
-              }
-            >
+            <Tooltip title={isCustomPinned ? "Unpin" : "Pin"}>
               <button
                 type="button"
-                aria-label={
-                  isCustomPinned
-                    ? "Pinned to Custom (ignores global preset)"
-                    : "Pin Custom view for this context"
-                }
+                aria-label={isCustomPinned ? "Unpin" : "Pin"}
                 className={`realm-control-pill${isCustomPinned ? " realm-control-pill--active" : ""}`}
                 style={{ padding: "0 8px" }}
                 onClick={onTogglePinCustom}

@@ -13,6 +13,7 @@ import {
   type OutlinerTreeNode,
 } from "./outlinerTypes";
 import {
+  DEFAULT_OUTLINER_COLUMN_ORDER,
   OUTLINER_COLUMN_SIZING_STORAGE_KEY,
   type OutlinerTableStateResult,
   useOutlinerTableState,
@@ -33,16 +34,7 @@ export function useOutlinerColumnState({
 }: UseOutlinerColumnStateParams) {
   const tableState = useOutlinerTableState({
     ...(visibleColumns !== undefined ? { visibleColumns } : {}),
-    defaultColumnOrder: [
-      "name",
-      "owner",
-      "status",
-      "actions",
-      "priority",
-      "dates",
-      "estimate",
-      "source",
-    ],
+    defaultColumnOrder: DEFAULT_OUTLINER_COLUMN_ORDER,
     storageKey: OUTLINER_COLUMN_SIZING_STORAGE_KEY,
     initialColumnPinning: { left: ["name"], right: [] },
     sizingResetRevision,

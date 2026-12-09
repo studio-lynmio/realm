@@ -352,13 +352,8 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
         setEditingRowId,
         editingName,
         setEditingName,
-        showNotes:
-          showDescriptions !== undefined ? showDescriptions : showNotes,
-        editingNoteRowId,
         setEditingNoteRowId,
-        editingNoteValue,
         setEditingNoteValue,
-        editingNoteCaretOffset,
         setEditingNoteCaretOffset,
         onUpdateDescription,
         getTaskAvailability,
@@ -735,7 +730,7 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
                 display: "flex",
                 alignItems: "center",
                 minHeight: compact ? 36 : 42,
-                padding: compact ? "0 6px" : "0 8px",
+                padding: "0 4px",
                 maxWidth: "100%",
                 minWidth: 0,
                 overflow: "hidden",
@@ -774,11 +769,6 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
       addingUnderId,
       editingRowId,
       editingName,
-      showNotes,
-      showDescriptions,
-      editingNoteRowId,
-      editingNoteValue,
-      editingNoteCaretOffset,
       onUpdateDescription,
       getAllowedNextStatuses,
       getStatusStage,
@@ -917,6 +907,11 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
           const task = row.original.task;
           const dropZone =
             dropIndicator?.targetTaskId === task.id ? dropIndicator.zone : null;
+          const effectiveShowNotes =
+            showDescriptions !== undefined ? showDescriptions : showNotes;
+          const hasGutter = Boolean(
+            dndEnabled || onToggleSelectTask || onSelectRow,
+          );
           return (
             <OutlinerRow
               key={row.id}
@@ -928,6 +923,30 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
               isEditing={
                 editingRowId === task.id || editingNoteRowId === task.id
               }
+              showNotes={effectiveShowNotes}
+              hasGutter={hasGutter}
+              isEditingNote={editingNoteRowId === task.id}
+              editingNoteValue={editingNoteValue}
+              editingNoteCaretOffset={editingNoteCaretOffset}
+              canEditDescription={Boolean(onUpdateDescription)}
+              onStartEditNote={(targetTask, caretOffset) => {
+                setEditingNoteCaretOffset(caretOffset);
+                setEditingNoteRowId(targetTask.id);
+                setEditingNoteValue(targetTask.description ?? "");
+              }}
+              onChangeEditingNoteValue={setEditingNoteValue}
+              onCommitEditNote={(targetTask) => {
+                const nextDesc = editingNoteValue.trim();
+                setEditingNoteRowId(null);
+                setEditingNoteCaretOffset(null);
+                if (nextDesc !== (targetTask.description ?? "").trim()) {
+                  void onUpdateDescription?.(targetTask, nextDesc);
+                }
+              }}
+              onCancelEditNote={() => {
+                setEditingNoteRowId(null);
+                setEditingNoteCaretOffset(null);
+              }}
               composerVisibleFields={composerVisibleFields}
               composerFieldOptions={composerFieldOptions}
               onChangeComposerFields={onChangeComposerFields}

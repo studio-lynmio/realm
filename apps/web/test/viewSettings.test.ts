@@ -144,19 +144,30 @@ describe("domain/viewSettings", () => {
     ]);
   });
 
-  it("verifies canonical OUTLINER_COLUMN_OPTIONS includes estimate and excludes ghost code", () => {
+  it("verifies canonical OUTLINER_COLUMN_OPTIONS places actions rightmost, includes estimate, and excludes ghost code", () => {
     const ids = OUTLINER_COLUMN_OPTIONS.map((c) => c.id);
     expect(ids).toEqual([
       "name",
       "owner",
       "status",
-      "actions",
       "priority",
       "dates",
       "estimate",
       "source",
+      "actions",
     ]);
     expect(ids).not.toContain("code");
     expect(ids).toContain("estimate");
+
+    const defaultPreset = resolveGlobalColumnPresets([], "outliner").find(
+      (p) => p.id === "default",
+    );
+    expect(defaultPreset?.visibleColumns).toEqual([
+      "owner",
+      "status",
+      "priority",
+      "dates",
+      "actions",
+    ]);
   });
 });

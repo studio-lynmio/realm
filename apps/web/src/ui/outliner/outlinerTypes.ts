@@ -346,7 +346,7 @@ export function computeOutlinerColumnWidths<
           ),
     priority: clampWidth(maxPriorityLabelPx + 42, 64, compact ? 92 : 104),
     dates: clampWidth(maxDatesTextPx + 28, 72, compact ? 145 : 185),
-    source: clampWidth(maxSourceLabelPx + 42, 142, 175),
+    source: clampWidth(maxSourceLabelPx + 42, 156, 185),
   };
 }
 

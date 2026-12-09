@@ -1,13 +1,14 @@
 import { useDraggable, useDroppable } from "@dnd-kit/core";
 import { DotsSixVertical } from "@phosphor-icons/react";
 import { flexRender, type Row } from "@tanstack/react-table";
-import { Dropdown, type MenuProps } from "antd";
+import { Dropdown, Input, type MenuProps } from "antd";
 import { Fragment, useState } from "react";
 import {
   InlineTaskComposer,
   type InlineTaskDraft,
 } from "../InlineTaskComposer";
 import { REALM_PALETTE } from "../theme";
+import { getClickCharOffset } from "./outlinerColumns";
 import {
   type DropZone,
   OUTLINER_CARET_WIDTH,
@@ -48,6 +49,16 @@ export function OutlinerRow<TTask extends OutlinerTaskItem>({
   dropZone,
   addingUnderId,
   isEditing,
+  showNotes,
+  hasGutter,
+  isEditingNote,
+  editingNoteValue,
+  editingNoteCaretOffset,
+  canEditDescription,
+  onStartEditNote,
+  onChangeEditingNoteValue,
+  onCommitEditNote,
+  onCancelEditNote,
   composerVisibleFields,
   composerFieldOptions,
   onChangeComposerFields,
@@ -65,6 +76,16 @@ export function OutlinerRow<TTask extends OutlinerTaskItem>({
   dropZone: DropZone | null;
   addingUnderId: string | null;
   isEditing: boolean;
+  showNotes: boolean;
+  hasGutter: boolean;
+  isEditingNote: boolean;
+  editingNoteValue: string;
+  editingNoteCaretOffset: number | null;
+  canEditDescription: boolean;
+  onStartEditNote: (task: TTask, caretOffset: number | null) => void;
+  onChangeEditingNoteValue: (val: string) => void;
+  onCommitEditNote: (task: TTask) => void;
+  onCancelEditNote: () => void;
   composerVisibleFields: readonly string[];
   composerFieldOptions: ReadonlyArray<{ key: string; label: string }>;
   onChangeComposerFields?: ((keys: string[]) => void) | undefined;
@@ -98,6 +119,11 @@ export function OutlinerRow<TTask extends OutlinerTaskItem>({
 
   const cellPadding = compact ? "2px 4px" : "3px 8px";
   const indentPx = compact ? 16 : 20;
+  const trimmedNote = task.description?.trim() ?? "";
+  const hasNote = trimmedNote.length > 0;
+  const showNoteRow = showNotes && (hasNote || isEditingNote);
+  const inlineGutterWidth =
+    insetGutter && hasGutter ? OUTLINER_GUTTER_WIDTH : 0;
 
   return (
     <Fragment>
@@ -141,6 +167,7 @@ export function OutlinerRow<TTask extends OutlinerTaskItem>({
             "realm-outliner-row",
             compact ? "realm-outliner-row--compact" : "",
             isEditing ? "realm-outliner-row--editing" : "",
+            showNoteRow ? "realm-outliner-row--has-note" : "",
             dropZone === "inside" ? "realm-outliner-row--drop-inside" : "",
           ]
             .filter(Boolean)
@@ -208,6 +235,121 @@ export function OutlinerRow<TTask extends OutlinerTaskItem>({
           })}
         </tr>
       </Dropdown>
+      {showNoteRow && (
+        <tr className="realm-outliner-note-row">
+          <td
+            colSpan={row.getVisibleCells().length}
+            style={{
+              position: "relative",
+              padding: 0,
+              paddingLeft:
+                inlineGutterWidth +
+                row.depth * indentPx +
+                OUTLINER_CARET_WIDTH +
+                (compact ? 6 : 8) +
+                20 +
+                (compact ? 6 : 8),
+              paddingRight: 16,
+              paddingBottom: compact ? 6 : 7,
+            }}
+          >
+            {row.depth > 0 &&
+              Array.from({ length: row.depth }, (_, i) => i).map(
+                (depthLevel) => (
+                  <span
+                    key={`${task.id}-note-guide-${depthLevel}`}
+                    aria-hidden="true"
+                    style={{
+                      position: "absolute",
+                      left:
+                        inlineGutterWidth +
+                        depthLevel * indentPx +
+                        OUTLINER_CARET_WIDTH +
+                        (compact ? 6 : 8) +
+                        10,
+                      top: -2,
+                      bottom: -2,
+                      width: 1,
+                      backgroundColor: "rgba(255, 255, 255, 0.08)",
+                      pointerEvents: "none",
+                    }}
+                  />
+                ),
+              )}
+            {isEditingNote ? (
+              <Input.TextArea
+                autoFocus
+                autoSize={{ minRows: 1, maxRows: 4 }}
+                aria-label={`Inline description for ${task.code}`}
+                value={editingNoteValue}
+                onFocus={(e) => {
+                  const pos =
+                    editingNoteCaretOffset ?? e.currentTarget.value.length;
+                  const clamped = Math.max(
+                    0,
+                    Math.min(pos, e.currentTarget.value.length),
+                  );
+                  e.currentTarget.setSelectionRange(clamped, clamped);
+                }}
+                onChange={(e) => onChangeEditingNoteValue(e.target.value)}
+                onClick={(e) => e.stopPropagation()}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") {
+                    e.stopPropagation();
+                    onCancelEditNote();
+                  } else if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    onCommitEditNote(task);
+                  }
+                }}
+                onBlur={() => onCommitEditNote(task)}
+                style={{
+                  fontSize: "var(--fs-control)",
+                  lineHeight: "20px",
+                  color: "var(--text-body)",
+                  padding: "2px 4px",
+                  backgroundColor: "rgba(255, 255, 255, 0.03)",
+                  borderColor: "rgba(255, 255, 255, 0.14)",
+                }}
+              />
+            ) : (
+              <button
+                type="button"
+                className="realm-inline-note"
+                onClick={(e) => {
+                  if (canEditDescription) {
+                    e.stopPropagation();
+                    const offset = getClickCharOffset(
+                      e.currentTarget,
+                      e.clientX,
+                      e.clientY,
+                    );
+                    onStartEditNote(task, offset);
+                  } else {
+                    onOpenDetail(task);
+                  }
+                }}
+                style={{
+                  width: "100%",
+                  border: "none",
+                  background: "transparent",
+                  padding: 0,
+                  textAlign: "left",
+                  fontSize: "var(--fs-control)",
+                  lineHeight: "20px",
+                  color: "var(--text-body)",
+                  whiteSpace: "pre-line",
+                  wordBreak: "break-word",
+                  cursor: canEditDescription ? "text" : "pointer",
+                }}
+              >
+                {trimmedNote}
+              </button>
+            )}
+          </td>
+        </tr>
+      )}
       {addingUnderId === task.id &&
         (() => {
           const childGlyphX =

@@ -42,11 +42,11 @@ export const TOP_BAR_COLUMN_OPTIONS: readonly TopBarColumnOption[] = [
   { id: "name", label: "Task", pinned: true },
   { id: "owner", label: "Owner" },
   { id: "status", label: "Status" },
-  { id: "actions", label: "Actions" },
   { id: "priority", label: "Priority" },
   { id: "dates", label: "Dates" },
   { id: "estimate", label: "Estimate" },
   { id: "source", label: "Source" },
+  { id: "actions", label: "Actions" },
 ];
 
 export type TopBarViewMode =
@@ -213,14 +213,7 @@ export function ViewTopBar({
   columnOptions = TOP_BAR_COLUMN_OPTIONS,
   activeColumnPresetId = "default",
   onSelectColumnPreset,
-  visibleColumns = [
-    "actions",
-    "owner",
-    "status",
-    "priority",
-    "dates",
-    "source",
-  ],
+  visibleColumns = ["owner", "status", "priority", "dates", "actions"],
   onToggleColumn,
   onUpdateColumnPreset,
   onResetColumnPreset,

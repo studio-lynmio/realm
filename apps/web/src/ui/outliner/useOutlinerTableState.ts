@@ -237,21 +237,23 @@ export interface OutlinerTableStateResult {
   isGroupPartiallySelected: (groupTaskIds: readonly string[]) => boolean;
 }
 
+export const DEFAULT_OUTLINER_COLUMN_ORDER: readonly string[] = [
+  "name",
+  "owner",
+  "status",
+  "priority",
+  "dates",
+  "estimate",
+  "source",
+  "actions",
+] as const;
+
 export function useOutlinerTableState(
   options: UseOutlinerTableStateOptions = {},
 ): OutlinerTableStateResult {
   const {
     visibleColumns,
-    defaultColumnOrder = [
-      "name",
-      "owner",
-      "status",
-      "actions",
-      "priority",
-      "dates",
-      "estimate",
-      "source",
-    ],
+    defaultColumnOrder = DEFAULT_OUTLINER_COLUMN_ORDER,
     storageKey = OUTLINER_COLUMN_SIZING_STORAGE_KEY,
     initialSorting = [],
     initialColumnPinning = { left: ["name"], right: [] },

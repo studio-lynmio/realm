@@ -142,11 +142,11 @@ export const OUTLINER_COLUMN_OPTIONS: ColumnDefinitionOption[] = [
   { id: "name", label: "Task", defaultVisible: true, pinned: true },
   { id: "owner", label: "Owner", defaultVisible: true },
   { id: "status", label: "Status", defaultVisible: true },
-  { id: "actions", label: "Actions", defaultVisible: false },
   { id: "priority", label: "Priority", defaultVisible: true },
   { id: "dates", label: "Dates", defaultVisible: true },
   { id: "estimate", label: "Estimate", defaultVisible: false },
-  { id: "source", label: "Source", defaultVisible: true },
+  { id: "source", label: "Source", defaultVisible: false },
+  { id: "actions", label: "Actions", defaultVisible: true },
 ];
 
 export const DEFAULT_GLOBAL_COLUMN_PRESETS: Record<
@@ -157,13 +157,13 @@ export const DEFAULT_GLOBAL_COLUMN_PRESETS: Record<
     {
       id: "default",
       name: "Default",
-      visibleColumns: ["owner", "status", "priority", "dates"],
+      visibleColumns: ["owner", "status", "priority", "dates", "actions"],
       isDefault: true,
     },
     {
       id: "focus",
       name: "Focus",
-      visibleColumns: ["actions", "priority", "dates"],
+      visibleColumns: ["priority", "dates", "actions"],
       isDefault: true,
     },
     {
@@ -450,7 +450,7 @@ export function resolveGlobalColumnPresets(
     {
       id: "default",
       name: "Default",
-      visibleColumns: ["owner", "status", "priority", "dates"],
+      visibleColumns: ["owner", "status", "priority", "dates", "actions"],
       isDefault: true,
     },
   ];
@@ -473,7 +473,7 @@ export function resolveGlobalColumnPresets(
             ? (p.visibleColumns as string[])
             : Array.isArray(p.visible)
               ? (p.visible as string[])
-              : ["owner", "status", "priority", "dates"];
+              : ["owner", "status", "priority", "dates", "actions"];
           const isDefault =
             builtInIds.has(p.id as string) || Boolean(p.isDefault);
           return {

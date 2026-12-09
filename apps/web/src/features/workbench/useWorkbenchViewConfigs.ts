@@ -910,7 +910,7 @@ export function useWorkbenchViewConfigs(params: {
       globalColumnPresets[0] ?? {
         id: "default",
         name: "Default",
-        visibleColumns: ["owner", "status", "priority", "dates", "source"],
+        visibleColumns: ["owner", "status", "priority", "dates", "actions"],
       }
     );
   }, [globalColumnPresets, columnPresetId]);

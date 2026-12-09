@@ -505,16 +505,39 @@ tr.realm-outliner-row:focus-within:not(.realm-outliner-row--editing)
   pointer-events: auto;
 }
 
+tr.realm-outliner-row--has-note {
+  border-bottom: none;
+}
+
+tr.realm-outliner-note-row {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  background-color: transparent;
+  transition: background-color 0.12s ease;
+}
+
+tr.realm-outliner-row:hover + tr.realm-outliner-note-row,
+tr.realm-outliner-note-row:hover,
+tr.realm-outliner-row:has(+ tr.realm-outliner-note-row:hover) {
+  background-color: var(--bg-hover);
+}
+
+.realm-source-cell {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+}
+
 .realm-source-cell__hover {
   display: none;
 }
 
-tr.realm-outliner-row:hover .realm-source-cell__idle,
+.realm-source-cell:hover .realm-source-cell__idle,
 .realm-source-cell--open .realm-source-cell__idle {
   display: none;
 }
 
-tr.realm-outliner-row:hover .realm-source-cell__hover,
+.realm-source-cell:hover .realm-source-cell__hover,
 .realm-source-cell--open .realm-source-cell__hover {
   display: inline-flex;
 }
