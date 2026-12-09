@@ -423,14 +423,21 @@ BEGIN
       USING ERRCODE = '23514';
   END IF;
 
-  -- 2. Validate require_output_of edge if configured
+  -- 2. Validate require_output_of edge if configured (counterpart must not be soft-deleted)
   IF v_gate.require_output_of THEN
     IF NOT EXISTS (
-      SELECT 1 FROM omc_core.relationships r
+      SELECT 1
+      FROM omc_core.relationships r
+      JOIN omc_core.entities counterpart
+        ON counterpart.id = CASE
+          WHEN r.source_id = p_entity_id THEN r.target_id
+          ELSE r.source_id
+        END
       WHERE (r.source_id = p_entity_id OR r.target_id = p_entity_id)
         AND r.relationship_type = 'OUTPUT_OF'
+        AND counterpart.deleted_at IS NULL
     ) THEN
-      RAISE EXCEPTION 'Entity % (%:%) failed stage gate for status %: required OUTPUT_OF relationship is missing',
+      RAISE EXCEPTION 'Entity % (%:%) failed stage gate for status %: required OUTPUT_OF relationship is missing or counterpart is deleted',
         p_entity_id, v_kind, v_subtype, p_target_status
         USING ERRCODE = '23514';
     END IF;

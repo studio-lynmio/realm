@@ -87,8 +87,8 @@ describe("SDD 007 Pure OMC v2.8 5+1 Sidebar Lenses & Taxonomy Registry", () => {
         isEnabled: true,
       }),
       buildWorkDomainFromLens({
-        lensKey: "infra:web",
-        displayName: "Web Infra",
+        lensKey: "infra:web_ops",
+        displayName: "Web Ops",
         groupKind: "extensible",
         anchorOmcClass: "lynmio:WebProperty",
         contextTypes: ["web_property"],
@@ -138,7 +138,7 @@ describe("SDD 007 Pure OMC v2.8 5+1 Sidebar Lenses & Taxonomy Registry", () => {
     // Clicking extensible menu opens dropdown
     fireEvent.click(moreBtn);
     expect(screen.getByText("Studio Ops")).toBeInTheDocument();
-    expect(screen.getByText("Web Infra")).toBeInTheDocument();
+    expect(screen.getByText("Web Ops")).toBeInTheDocument();
 
     fireEvent.click(screen.getByText("Studio Ops"));
     expect(onSelectDomain).toHaveBeenCalledWith("infra:studio_ops");
@@ -219,5 +219,51 @@ describe("SDD 007 Pure OMC v2.8 5+1 Sidebar Lenses & Taxonomy Registry", () => {
 
     // Screenplay Outline should no longer be visible
     expect(screen.queryByText("Screenplay Outline")).not.toBeInTheDocument();
+  });
+
+  it("normalizes legacy domain URL query parameters to modern lensKeys in useWorkbenchData", async () => {
+    const client = new MockRealmClient();
+
+    // Seed task with creative_development lens
+    await client.createTask(
+      {
+        code: "TSK-OPM-001",
+        name: "Legacy OPM Script",
+        taskType: "writing",
+        priority: "high",
+        taskKind: "task",
+        lensKeys: ["creative_development"],
+      },
+      {
+        role: "studio_director",
+        sub: "director-test",
+        actorId: null,
+        accessToken: null,
+      },
+    );
+
+    // Render with legacy domain=opm
+    window.history.replaceState(
+      null,
+      "",
+      "/?domain=opm&perspective=opm_tasks&kind=task&view=outliner",
+    );
+
+    render(
+      <App
+        client={client}
+        auth={{
+          role: "studio_director",
+          sub: "director-test",
+          actorId: null,
+          accessToken: null,
+        }}
+      />,
+    );
+
+    // Entity with lensKeys=['creative_development'] should be visible under legacy domain=opm
+    await waitFor(() => {
+      expect(screen.getByText("Legacy OPM Script")).toBeInTheDocument();
+    });
   });
 });

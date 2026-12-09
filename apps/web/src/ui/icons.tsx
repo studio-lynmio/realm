@@ -114,6 +114,8 @@ export const DOMAIN_ICONS: Record<string, ComponentType<RealmIconProps>> = {
   ontology: makeBoldIcon(Graph, 18),
   // Extensible / Fallback
   extensible: makeBoldIcon(DotsThree, 18),
+  "infra:web_ops": makeBoldIcon(Compass, 18),
+  "infra:cluster_ops": makeBoldIcon(GearSix, 18),
   "infra:web": makeBoldIcon(Compass, 18),
   "infra:cluster": makeBoldIcon(GearSix, 18),
   "infra:studio_ops": makeBoldIcon(Wrench, 18),

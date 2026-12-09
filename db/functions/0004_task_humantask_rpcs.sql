@@ -933,6 +933,9 @@ BEGIN
       USING ERRCODE = '42501';
   END IF;
 
+  -- Validate stage gate if configured
+  PERFORM omc_core.assert_stage_gate(p_task_id, 'completed');
+
   UPDATE omc_core.entities
   SET status = 'completed'
   WHERE id = p_task_id;
@@ -1710,6 +1713,9 @@ BEGIN
   v_round := COALESCE((v_e.custom_attrs->>'review_round')::int, 1);
 
   -- 1. Complete original task
+  -- Validate stage gate if configured
+  PERFORM omc_core.assert_stage_gate(p_task_id, 'completed');
+
   UPDATE omc_core.entities
   SET status = 'completed'
   WHERE id = p_task_id;

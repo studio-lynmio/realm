@@ -31,9 +31,10 @@ import {
   type Task,
   type TaskSortBy,
 } from "../../domain/types";
-import type {
-  PerspectiveSpec,
-  WorkDomainId,
+import {
+  LEGACY_DOMAIN_MAP,
+  type PerspectiveSpec,
+  type WorkDomainId,
 } from "../../domain/workbenchLenses";
 import type { SidebarTreeNode } from "../../ui/AppSidebar";
 import type {
@@ -246,17 +247,13 @@ export function useWorkbenchData(params: {
   const { data: taskEntitiesForCountsRaw = [] } = useQuery<RealmEntity[]>({
     queryKey: ["entities", "task", auth.role, auth.sub],
     queryFn: () => client.listEntities("task", auth),
-    enabled:
-      activeKind === "context" ||
-      activeDomain !== "ontology",
+    enabled: activeKind === "context" || activeDomain !== "ontology",
   });
 
   const { data: contextEntitiesRaw = [] } = useQuery<RealmEntity[]>({
     queryKey: ["entities", "context", auth.role, auth.sub],
     queryFn: () => client.listEntities("context", auth),
-    enabled:
-      activeDomain !== "ontology" ||
-      selectedContextId !== null,
+    enabled: activeDomain !== "ontology" || selectedContextId !== null,
   });
 
   const { data: statusTransitions = [] } = useQuery<ProvActivity[]>({
@@ -323,6 +320,7 @@ export function useWorkbenchData(params: {
       activePerspective?.status === "ready"
         ? activePerspective.target
         : undefined;
+    const normalizedDomain = LEGACY_DOMAIN_MAP[activeDomain] ?? activeDomain;
     const base = entities.filter((entity) => {
       if (entity.deletedAt) {
         return false;
@@ -338,11 +336,11 @@ export function useWorkbenchData(params: {
         return false;
       }
       if (
-        activeDomain !== "ontology" &&
+        normalizedDomain !== "ontology" &&
         entity.lensKeys !== undefined &&
         entity.lensKeys !== null
       ) {
-        if (!entity.lensKeys.includes(activeDomain)) {
+        if (!entity.lensKeys.includes(normalizedDomain)) {
           return false;
         }
       }
@@ -408,6 +406,7 @@ export function useWorkbenchData(params: {
     visibility,
     showClosed,
     showArchived,
+    activeDomain,
   ]);
 
   const entityById = useMemo(() => {
@@ -721,13 +720,14 @@ export function useWorkbenchData(params: {
   }, [activeKind, visibleEntities, relationships]);
 
   const sidebarContextTree = useMemo<SidebarTreeNode[]>(() => {
+    const normalizedDomain = LEGACY_DOMAIN_MAP[activeDomain] ?? activeDomain;
     const relevantContexts =
-      activeDomain === "ontology"
+      normalizedDomain === "ontology"
         ? contextEntities
         : contextEntities.filter(
-            (c) => !c.lensKeys || c.lensKeys.includes(activeDomain),
+            (c) => !c.lensKeys || c.lensKeys.includes(normalizedDomain),
           );
-    if (relevantContexts.length === 0 && activeDomain === "ontology") {
+    if (relevantContexts.length === 0 && normalizedDomain === "ontology") {
       return [];
     }
     return buildSidebarContextTree(

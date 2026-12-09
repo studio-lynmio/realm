@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(13);
+SELECT plan(15);
 
 -- Seed test participants
 INSERT INTO omc_core.entities (id, entity_kind, code, name, status, created_by)
@@ -181,6 +181,65 @@ SELECT is(
   (SELECT status FROM api.v1_assets WHERE code = 'AST-GATE-PKG'),
   'approved',
   'distribution_package status is now approved'
+);
+
+-- ============================================================================
+-- Section 5: WS-HumanTask api.task_complete stage gate enforcement
+-- ============================================================================
+
+-- Reset role to superuser to insert stage gate
+RESET ROLE;
+
+-- Add a stage gate for conform_finish tasks entering completed
+INSERT INTO omc_core.stage_gate_schemas (
+  entity_kind, subtype, target_status, schema_json, require_output_of, description
+)
+VALUES (
+  'task', 'conform_finish', 'completed',
+  '{"type": "object", "required": ["pipeline_step"], "properties": {"pipeline_step": {"type": "string"}}}'::json,
+  false,
+  'conform_finish tasks require pipeline_step in custom_attrs upon completion'
+)
+ON CONFLICT (entity_kind, subtype, target_status) DO UPDATE
+SET schema_json = EXCLUDED.schema_json, require_output_of = EXCLUDED.require_output_of;
+
+-- Switch to admin to create task
+SET LOCAL ROLE studio_admin;
+SELECT set_config('jwt.claims.sub', 'gate-admin', true);
+
+-- Create a conform_finish task (defaults to ready status, open to all artists)
+SELECT api.create_task(
+  'TSK-GATE-CONFORM',
+  'Conform Finish Task',
+  'conform_finish',
+  p_context_id => (SELECT id FROM api.v1_contexts WHERE code = 'CTX-GATE-TEST')
+);
+
+-- Switch to artist to claim/start task
+SET LOCAL ROLE studio_artist;
+SELECT set_config('jwt.claims.sub', 'gate-artist', true);
+
+SELECT api.task_claim((SELECT id FROM api.v1_tasks WHERE code = 'TSK-GATE-CONFORM'));
+SELECT api.task_start((SELECT id FROM api.v1_tasks WHERE code = 'TSK-GATE-CONFORM'));
+
+-- 1. api.task_complete without pipeline_step must fail with ERRCODE = 23514
+SELECT throws_ok(
+  $$ SELECT api.task_complete((SELECT id FROM api.v1_tasks WHERE code = 'TSK-GATE-CONFORM')) $$,
+  '23514',
+  NULL,
+  'api.task_complete fails when conform_finish task custom_attrs lacks pipeline_step'
+);
+
+-- Update task custom_attrs with pipeline_step
+SELECT api.update_task(
+  (SELECT id FROM api.v1_tasks WHERE code = 'TSK-GATE-CONFORM'),
+  p_custom_attrs => '{"pipeline_step": "final_conform_v1"}'::jsonb
+);
+
+-- 2. api.task_complete with pipeline_step succeeds
+SELECT lives_ok(
+  $$ SELECT api.task_complete((SELECT id FROM api.v1_tasks WHERE code = 'TSK-GATE-CONFORM')) $$,
+  'api.task_complete succeeds when conform_finish task satisfies stage gate'
 );
 
 SELECT * FROM finish();
