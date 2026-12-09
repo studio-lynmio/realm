@@ -550,15 +550,61 @@ export function useWorkbenchData(params: {
 
   const gridRows = useMemo(
     () =>
-      visibleEntities.map((entity) => ({
-        id: entity.id,
-        code: entity.code,
-        name: entity.name,
-        subtype: getEntitySubtype(entity),
-        status: entity.status,
-        createdBy: entity.createdBy,
-      })),
-    [visibleEntities],
+      visibleEntities.map((entity) => {
+        const base = {
+          id: entity.id,
+          code: entity.code,
+          name: entity.name,
+          subtype: getEntitySubtype(entity),
+          status: entity.status,
+          createdBy: entity.createdBy,
+          entityKind: entity.entityKind,
+          archivedAt: entity.archivedAt ?? null,
+          updatedAt: entity.updatedAt,
+        };
+
+        if (entity.entityKind === "task") {
+          return {
+            ...base,
+            priority: entity.priority,
+            contextName: entity.contextId
+              ? (contextNameById.get(entity.contextId) ?? "")
+              : "",
+            dueAt: entity.dueAt ? entity.dueAt.slice(0, 10) : "",
+            estimatedHours: entity.estimatedHours ?? null,
+          };
+        }
+
+        if (entity.entityKind === "asset") {
+          return {
+            ...base,
+            dccSoftware: entity.dccSoftware ?? "",
+            versionLabel: entity.versionLabel ?? "",
+            contextName: entity.contextId
+              ? (contextNameById.get(entity.contextId) ?? "")
+              : "",
+          };
+        }
+
+        if (entity.entityKind === "context") {
+          const frameRange =
+            entity.frameStart != null && entity.frameEnd != null
+              ? `${entity.frameStart}–${entity.frameEnd}`
+              : entity.frameStart != null
+                ? `${entity.frameStart}–`
+                : entity.frameEnd != null
+                  ? `–${entity.frameEnd}`
+                  : "";
+          return {
+            ...base,
+            frameRange,
+            fps: entity.fps ?? null,
+          };
+        }
+
+        return base;
+      }),
+    [visibleEntities, contextNameById],
   );
 
   const kanbanColumns = useMemo<KanbanColumnDef[]>(

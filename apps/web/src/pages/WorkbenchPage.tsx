@@ -41,6 +41,8 @@ import {
   type ParentTaskRef,
 } from "../features/CreateEntityModal";
 import { EntityDetailView } from "../features/EntityDetailView";
+import { TrashView } from "../features/trash/TrashView";
+import { UndoProvider, useUndo } from "../features/undo";
 import { useOutlinerCollapseState } from "../features/workbench/useOutlinerCollapseState";
 import { useWorkbenchActions } from "../features/workbench/useWorkbenchActions";
 import { useWorkbenchCalendar } from "../features/workbench/useWorkbenchCalendar";
@@ -57,8 +59,10 @@ import {
 import { WorkbenchBreadcrumb } from "../features/workbench/WorkbenchBreadcrumb";
 import { WorkbenchBulkBar } from "../features/workbench/WorkbenchBulkBar";
 import { WorkbenchContent } from "../features/workbench/WorkbenchContent";
+import { ActionToastHost } from "../ui/ActionToastHost";
 import {
   AppSidebar,
+  type SidebarDomainId,
   type SidebarRoleOption,
   type SidebarTreeSection,
 } from "../ui/AppSidebar";
@@ -138,7 +142,7 @@ export interface WorkbenchPageProps {
   collabWsUrl?: string | null | undefined;
 }
 
-export function WorkbenchPage({
+function WorkbenchPageInner({
   client,
   auth,
   onChangeRole,
@@ -146,6 +150,7 @@ export function WorkbenchPage({
   onSignOut,
   collabWsUrl,
 }: WorkbenchPageProps) {
+  const { toasts, dismissToast } = useUndo();
   const {
     activeDomain,
     activePerspectiveId,
@@ -210,6 +215,11 @@ export function WorkbenchPage({
     () => new Set(),
   );
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reset selection when switching viewMode or activeKind
+  useEffect(() => {
+    setSelectedTaskIds(new Set());
+  }, [viewMode, activeKind]);
+
   const [showContextBadge, setShowContextBadge] = useState<boolean>(true);
   const [showDependencyBadges, setShowDependencyBadges] =
     useState<boolean>(true);
@@ -232,6 +242,89 @@ export function WorkbenchPage({
   const [pullModalOpen, setPullModalOpen] = useState(false);
   const [clipboardRevision, setClipboardRevision] = useState(0);
 
+  const [trashOpen, setTrashOpen] = useState<boolean>(() => {
+    if (typeof window === "undefined") return false;
+    return new URLSearchParams(window.location.search).get("trash") === "1";
+  });
+
+  const handleSetTrashOpen = useCallback((open: boolean) => {
+    setTrashOpen(open);
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      if (open) {
+        url.searchParams.set("trash", "1");
+      } else {
+        url.searchParams.delete("trash");
+      }
+      window.history.replaceState(
+        null,
+        "",
+        `${url.pathname}${url.search}${url.hash}`,
+      );
+    }
+  }, []);
+
+  const handleSelectDomain = useCallback(
+    (domainId: SidebarDomainId) => {
+      setErrorMsg(null);
+      handleSetTrashOpen(false);
+      selectDomain(domainId);
+    },
+    [handleSetTrashOpen, selectDomain],
+  );
+
+  const handleSelectPerspective = useCallback(
+    (perspectiveId: string) => {
+      setErrorMsg(null);
+      handleSetTrashOpen(false);
+      selectPerspective(perspectiveId);
+    },
+    [handleSetTrashOpen, selectPerspective],
+  );
+
+  const handleSelectContext = useCallback(
+    (contextId: string | null) => {
+      handleSetTrashOpen(false);
+      selectContext(contextId);
+    },
+    [handleSetTrashOpen, selectContext],
+  );
+
+  const handleOpenContextsOutliner = useCallback(() => {
+    handleSetTrashOpen(false);
+    openContextsOutliner();
+  }, [handleSetTrashOpen, openContextsOutliner]);
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && trashOpen) {
+        const target = e.target as HTMLElement | null;
+        if (
+          target &&
+          (target.tagName === "INPUT" ||
+            target.tagName === "TEXTAREA" ||
+            target.isContentEditable ||
+            target.closest(".ant-modal-wrap, .ant-modal, .ant-dropdown"))
+        ) {
+          return;
+        }
+        handleSetTrashOpen(false);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [trashOpen, handleSetTrashOpen]);
+
+  useEffect(() => {
+    const handlePopState = () => {
+      const isTrash =
+        new URLSearchParams(window.location.search).get("trash") === "1";
+      setTrashOpen(isTrash);
+    };
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, []);
+
   const handleToggleSelectTask = useCallback((task: Task) => {
     setSelectedTaskIds((prev) => {
       const next = new Set(prev);
@@ -245,6 +338,13 @@ export function WorkbenchPage({
   }, []);
 
   const queryClient = useQueryClient();
+
+  const trashQuery = useQuery({
+    queryKey: ["trash", auth.role, auth.sub],
+    queryFn: () => client.listTrashEntities(null, 200, 0, auth),
+    enabled: auth.role !== "studio_anon",
+  });
+  const trashItems = trashQuery.data ?? [];
 
   const { data: lensDefinitions = [] } = useQuery<LensDefinition[]>({
     queryKey: ["lens-definitions", auth.role],
@@ -695,8 +795,8 @@ export function WorkbenchPage({
           emptyText: "No contexts yet",
           nodes: sidebarContextTree,
           activeNodeId: selectedContextId,
-          onSelectNode: (id) => selectContext(id),
-          onClickTitle: openContextsOutliner,
+          onSelectNode: (id) => handleSelectContext(id),
+          onClickTitle: handleOpenContextsOutliner,
           titleActive: activeKind === "context" && !selectedContextId,
           onMoveNode: handleMoveContext,
           renamingNodeId: renamingContextId,
@@ -848,6 +948,7 @@ export function WorkbenchPage({
         id: "all-tasks",
         label: "All Tasks",
         onSelect: () => {
+          handleSetTrashOpen(false);
           const taskPersp = activeDomainSpec.perspectives.find(
             (p) => p.target?.kind === "task",
           );
@@ -860,6 +961,7 @@ export function WorkbenchPage({
         id: "no-context",
         label: "No Context",
         onSelect: () => {
+          handleSetTrashOpen(false);
           const noCtxPersp = activeDomainSpec.perspectives.find(
             (p) => p.target?.unassignedOnly,
           );
@@ -871,7 +973,12 @@ export function WorkbenchPage({
       {
         id: "manage-contexts",
         label: "Manage Contexts",
-        onSelect: () => openContextsOutliner(),
+        onSelect: () => handleOpenContextsOutliner(),
+      },
+      {
+        id: "open-trash",
+        label: "Open Trash",
+        onSelect: () => handleSetTrashOpen(true),
       },
       {
         id: "new-task",
@@ -897,6 +1004,7 @@ export function WorkbenchPage({
         id: "view-outliner",
         label: "Switch to Outliner",
         onSelect: () => {
+          handleSetTrashOpen(false);
           setActiveKind("task");
           setViewMode("outliner");
         },
@@ -905,6 +1013,7 @@ export function WorkbenchPage({
         id: "view-calendar",
         label: "Switch to Calendar",
         onSelect: () => {
+          handleSetTrashOpen(false);
           setActiveKind("task");
           setViewMode("calendar");
         },
@@ -913,6 +1022,7 @@ export function WorkbenchPage({
         id: "view-kanban",
         label: "Switch to Kanban",
         onSelect: () => {
+          handleSetTrashOpen(false);
           setActiveKind("task");
           setViewMode("kanban");
         },
@@ -921,7 +1031,8 @@ export function WorkbenchPage({
     [
       activeDomain,
       activeDomainSpec.perspectives,
-      openContextsOutliner,
+      handleOpenContextsOutliner,
+      handleSetTrashOpen,
       selectPerspective,
       selectedContextId,
       setActiveKind,
@@ -983,14 +1094,8 @@ export function WorkbenchPage({
         activePerspectiveId={effectivePerspectiveId}
         userLabel={userLabel}
         onSignOut={onSignOut}
-        onSelectDomain={(domainId) => {
-          setErrorMsg(null);
-          selectDomain(domainId);
-        }}
-        onSelectPerspective={(perspectiveId) => {
-          setErrorMsg(null);
-          selectPerspective(perspectiveId);
-        }}
+        onSelectDomain={handleSelectDomain}
+        onSelectPerspective={handleSelectPerspective}
         treeSection={sidebarTreeSection}
         role={auth.role}
         roleOptions={ROLE_OPTIONS}
@@ -1002,10 +1107,14 @@ export function WorkbenchPage({
               }
             : undefined
         }
+        trashCount={trashItems.length}
+        trashActive={trashOpen}
+        onOpenTrash={() => handleSetTrashOpen(true)}
       />
 
       <main
         style={{
+          position: "relative",
           flex: 1,
           minWidth: 0,
           padding: 0,
@@ -1013,7 +1122,7 @@ export function WorkbenchPage({
           display: "flex",
           flexDirection: "column",
           overflow: "hidden",
-          ...(isPlaceholderPerspective
+          ...(isPlaceholderPerspective && !trashOpen
             ? {
                 alignItems: "center",
                 justifyContent: "center",
@@ -1021,7 +1130,28 @@ export function WorkbenchPage({
             : {}),
         }}
       >
-        {isPlaceholderPerspective ? (
+        {trashOpen ? (
+          <TrashView
+            items={trashItems}
+            isLoading={trashQuery.isLoading}
+            auth={auth}
+            client={client}
+            onBack={() => handleSetTrashOpen(false)}
+            onRefresh={() => void trashQuery.refetch()}
+            onViewEntity={(item) => {
+              handleSetTrashOpen(false);
+              if (item.entityKind === "document") {
+                setSelectedDocId(item.id);
+                setViewMode("pages");
+              } else if (item.entityKind === "context") {
+                selectContext(item.id);
+                setSelectedEntityId(item.id);
+              } else {
+                setSelectedEntityId(item.id);
+              }
+            }}
+          />
+        ) : isPlaceholderPerspective ? (
           <div
             style={{
               maxWidth: 420,
@@ -1089,9 +1219,9 @@ export function WorkbenchPage({
                   }
                   onClearScope={() => {
                     setFocusedTaskId(null);
-                    selectContext(null);
+                    handleSelectContext(null);
                   }}
-                  onSelectContext={selectContext}
+                  onSelectContext={handleSelectContext}
                   onSelectTaskId={setFocusedTaskId}
                   onOpenDetails={setSelectedEntityId}
                 />
@@ -1219,6 +1349,7 @@ export function WorkbenchPage({
                 activeKind={activeKind}
                 viewMode={viewMode}
                 auth={auth}
+                onOpenTrash={() => handleSetTrashOpen(true)}
                 selectedContextId={selectedContextId}
                 defaultContextId={selectedContextId}
                 contextOptions={commandContexts}
@@ -1251,7 +1382,9 @@ export function WorkbenchPage({
                 relationships={relationships}
                 composerFields={composerFields}
                 onChangeComposerFields={updateComposerFields}
+                entityById={entityById}
                 selectedTaskIds={selectedTaskIds}
+                onSelectionChange={(ids) => setSelectedTaskIds(new Set(ids))}
                 onToggleSelectTask={handleToggleSelectTask}
                 onSelectEntityId={setSelectedEntityId}
                 onFocusTask={handleFocusTask}
@@ -1275,6 +1408,9 @@ export function WorkbenchPage({
                 onCreateTaskInGroup={handleQuickCreateTaskInGroup}
                 onTransitionStatus={(task, toStatus) => {
                   transitionMutation.mutate({ entity: task, toStatus });
+                }}
+                onTransitionEntityStatus={(entity, toStatus) => {
+                  transitionMutation.mutate({ entity, toStatus });
                 }}
                 onChangePriority={(task, priority) => {
                   updateEntityMutation.mutate({
@@ -1328,7 +1464,7 @@ export function WorkbenchPage({
                 onMoveCard={handleMoveCard}
                 contextTreeNodes={contextTreeNodes}
                 taskCountsByContextId={taskCountsByContextId}
-                onOpenContextTasks={(ctx) => selectContext(ctx.id)}
+                onOpenContextTasks={(ctx) => handleSelectContext(ctx.id)}
                 onAddSubContext={(parentCtx) => {
                   setCreateKindOverride("context");
                   setCreateParentContextId(parentCtx.id);
@@ -1351,6 +1487,7 @@ export function WorkbenchPage({
             </div>
           </>
         )}
+        <ActionToastHost toasts={toasts} onDismiss={dismissToast} />
       </main>
 
       <EntityDetailView
@@ -1370,7 +1507,7 @@ export function WorkbenchPage({
         onClose={() => setSelectedEntityId(null)}
         onUpdated={handleDrawerUpdated}
         onSelectEntityId={setSelectedEntityId}
-        onSelectContext={selectContext}
+        onSelectContext={handleSelectContext}
         onFocusTask={handleFocusTask}
         onCopyLink={handleCopyEntityLink}
         onCopyMarkdownLink={handleCopyMarkdownLink}
@@ -1445,12 +1582,15 @@ export function WorkbenchPage({
         }}
       />
 
-      {activeKind === "task" &&
-        viewMode === "outliner" &&
+      {!trashOpen &&
+        activeKind === "task" &&
+        (viewMode === "outliner" || viewMode === "grid") &&
         selectedTaskIds.size > 0 && (
           <WorkbenchBulkBar
             selectedTaskIds={selectedTaskIds}
             entityById={entityById}
+            client={client}
+            auth={auth}
             onTransitionStatus={(entity, toStatus) => {
               transitionMutation.mutate({ entity, toStatus });
             }}
@@ -1473,8 +1613,11 @@ export function WorkbenchPage({
         contexts={commandContexts}
         tasks={commandTasks}
         quickActions={commandQuickActions}
-        onSelectContext={(contextId) => selectContext(contextId)}
-        onSelectTask={(taskId) => setSelectedEntityId(taskId)}
+        onSelectContext={(contextId) => handleSelectContext(contextId)}
+        onSelectTask={(taskId) => {
+          handleSetTrashOpen(false);
+          setSelectedEntityId(taskId);
+        }}
       />
 
       <PasteViewOptionsModal
@@ -1513,5 +1656,13 @@ export function WorkbenchPage({
         }}
       />
     </div>
+  );
+}
+
+export function WorkbenchPage(props: WorkbenchPageProps) {
+  return (
+    <UndoProvider>
+      <WorkbenchPageInner {...props} />
+    </UndoProvider>
   );
 }

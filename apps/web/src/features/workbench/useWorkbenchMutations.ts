@@ -6,12 +6,15 @@ import {
 import { useCallback } from "react";
 import type { AuthSessionContext, RealmDataClient } from "../../domain/client";
 import type {
+  Context,
   RealmEntity,
   Relationship,
+  Task,
   TaskOperationPayload,
   TaskPriority,
 } from "../../domain/types";
 import type { SchedulePatch } from "../../ui/SchedulePopover";
+import { useUndoOptional } from "../undo/UndoContext";
 
 export function useWorkbenchMutations(params: {
   client: RealmDataClient;
@@ -39,6 +42,7 @@ export function useWorkbenchMutations(params: {
   } = params;
 
   const queryClient = useQueryClient();
+  const undo = useUndoOptional();
 
   const updateEntityMutation = useMutation({
     mutationFn: (vars: {
@@ -136,9 +140,226 @@ export function useWorkbenchMutations(params: {
         `Update failed (reverted): ${err instanceof Error ? err.message : String(err)}`,
       );
     },
+    onSuccess: (_data, vars) => {
+      if (!undo || undo.isApplying) return;
+      if (vars.name !== undefined && vars.name !== vars.entity.name) {
+        const oldName = vars.entity.name;
+        const newName = vars.name;
+        undo.pushUndo(
+          {
+            category: "update",
+            label: `Rename "${oldName}" to "${newName}"`,
+            undo: async () => {
+              await client.updateEntity(
+                {
+                  id: vars.entity.id,
+                  entityKind: vars.entity.entityKind,
+                  name: oldName,
+                },
+                auth,
+              );
+            },
+            redo: async () => {
+              await client.updateEntity(
+                {
+                  id: vars.entity.id,
+                  entityKind: vars.entity.entityKind,
+                  name: newName,
+                },
+                auth,
+              );
+            },
+          },
+          { showToast: true, toastTitle: `Renamed to "${newName}"` },
+        );
+      } else if (
+        vars.priority !== undefined &&
+        vars.entity.entityKind === "task" &&
+        (vars.entity as Task).priority !== vars.priority
+      ) {
+        const oldPriority = (vars.entity as Task).priority;
+        const newPriority = vars.priority;
+        undo.pushUndo(
+          {
+            category: "update",
+            label: `Set priority of "${vars.entity.name}" to ${newPriority}`,
+            undo: async () => {
+              await client.updateEntity(
+                {
+                  id: vars.entity.id,
+                  entityKind: "task",
+                  priority: oldPriority,
+                },
+                auth,
+              );
+            },
+            redo: async () => {
+              await client.updateEntity(
+                {
+                  id: vars.entity.id,
+                  entityKind: "task",
+                  priority: newPriority,
+                },
+                auth,
+              );
+            },
+          },
+          { showToast: true, toastTitle: `Priority set to ${newPriority}` },
+        );
+      } else if (
+        vars.contextId !== undefined &&
+        (vars.entity.entityKind === "task" ||
+          vars.entity.entityKind === "asset")
+      ) {
+        const oldCtx = (vars.entity as Task).contextId ?? null;
+        const newCtx = vars.contextId;
+        undo.pushUndo(
+          {
+            category: "update",
+            label: `Move "${vars.entity.name}" to context`,
+            undo: async () => {
+              await client.updateEntity(
+                {
+                  id: vars.entity.id,
+                  entityKind: vars.entity.entityKind,
+                  contextId: oldCtx,
+                },
+                auth,
+              );
+            },
+            redo: async () => {
+              await client.updateEntity(
+                {
+                  id: vars.entity.id,
+                  entityKind: vars.entity.entityKind,
+                  contextId: newCtx,
+                },
+                auth,
+              );
+            },
+          },
+          { showToast: true, toastTitle: "Moved to context" },
+        );
+      } else if (
+        vars.description !== undefined &&
+        vars.description !== vars.entity.description
+      ) {
+        const oldDesc = vars.entity.description;
+        const newDesc = vars.description;
+        undo.pushUndo(
+          {
+            category: "update",
+            label: `Update description of "${vars.entity.name}"`,
+            undo: async () => {
+              await client.updateEntity(
+                {
+                  id: vars.entity.id,
+                  entityKind: vars.entity.entityKind,
+                  description: oldDesc,
+                },
+                auth,
+              );
+            },
+            redo: async () => {
+              await client.updateEntity(
+                {
+                  id: vars.entity.id,
+                  entityKind: vars.entity.entityKind,
+                  description: newDesc,
+                },
+                auth,
+              );
+            },
+          },
+          { showToast: true, toastTitle: "Updated description" },
+        );
+      } else if (vars.schedulePatch && vars.entity.entityKind === "task") {
+        const task = vars.entity as Task;
+        const sp = vars.schedulePatch;
+        const oldDefer = task.deferUntil ?? null;
+        const oldPlanned = task.plannedAt ?? null;
+        const oldDue = task.dueAt ?? null;
+        const oldHours = task.estimatedHours ?? null;
+        const hasChange =
+          (sp.deferUntil !== undefined && sp.deferUntil !== oldDefer) ||
+          (sp.plannedAt !== undefined && sp.plannedAt !== oldPlanned) ||
+          (sp.dueAt !== undefined && sp.dueAt !== oldDue) ||
+          (sp.estimatedHours !== undefined && sp.estimatedHours !== oldHours);
+
+        if (hasChange) {
+          const newSp = sp;
+          undo.pushUndo(
+            {
+              category: "update",
+              label: `Update schedule of "${vars.entity.name}"`,
+              undo: async () => {
+                await client.updateEntity(
+                  {
+                    id: vars.entity.id,
+                    entityKind: "task",
+                    ...(sp.deferUntil !== undefined
+                      ? oldDefer === null
+                        ? { clearDeferUntil: true }
+                        : { deferUntil: oldDefer }
+                      : {}),
+                    ...(sp.plannedAt !== undefined
+                      ? oldPlanned === null
+                        ? { clearPlannedAt: true }
+                        : { plannedAt: oldPlanned }
+                      : {}),
+                    ...(sp.dueAt !== undefined
+                      ? oldDue === null
+                        ? { clearDueAt: true }
+                        : { dueAt: oldDue }
+                      : {}),
+                    ...(sp.estimatedHours !== undefined
+                      ? oldHours === null
+                        ? { clearEstimatedHours: true }
+                        : { estimatedHours: oldHours }
+                      : {}),
+                  },
+                  auth,
+                );
+              },
+              redo: async () => {
+                await client.updateEntity(
+                  {
+                    id: vars.entity.id,
+                    entityKind: "task",
+                    ...(newSp.deferUntil !== undefined
+                      ? newSp.deferUntil === null
+                        ? { clearDeferUntil: true }
+                        : { deferUntil: newSp.deferUntil }
+                      : {}),
+                    ...(newSp.plannedAt !== undefined
+                      ? newSp.plannedAt === null
+                        ? { clearPlannedAt: true }
+                        : { plannedAt: newSp.plannedAt }
+                      : {}),
+                    ...(newSp.dueAt !== undefined
+                      ? newSp.dueAt === null
+                        ? { clearDueAt: true }
+                        : { dueAt: newSp.dueAt }
+                      : {}),
+                    ...(newSp.estimatedHours !== undefined
+                      ? newSp.estimatedHours === null
+                        ? { clearEstimatedHours: true }
+                        : { estimatedHours: newSp.estimatedHours }
+                      : {}),
+                  },
+                  auth,
+                );
+              },
+            },
+            { showToast: true, toastTitle: "Updated schedule" },
+          );
+        }
+      }
+    },
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: ["entities"] });
       void queryClient.invalidateQueries({ queryKey: ["relationships"] });
+      void queryClient.invalidateQueries({ queryKey: ["trash"] });
     },
   });
 
@@ -172,9 +393,40 @@ export function useWorkbenchMutations(params: {
         `Status transition failed (reverted): ${err instanceof Error ? err.message : String(err)}`,
       );
     },
+    onSuccess: (_data, vars) => {
+      if (!undo || undo.isApplying) return;
+      if (vars.entity.status !== vars.toStatus) {
+        const oldStatus = vars.entity.status;
+        const newStatus = vars.toStatus;
+        undo.pushUndo(
+          {
+            category: "status",
+            label: `Move "${vars.entity.name}" to ${newStatus}`,
+            undo: async () => {
+              await client.transitionEntityStatus(
+                vars.entity.id,
+                oldStatus,
+                `Revert status to ${oldStatus}`,
+                auth,
+              );
+            },
+            redo: async () => {
+              await client.transitionEntityStatus(
+                vars.entity.id,
+                newStatus,
+                `Transition to ${newStatus}`,
+                auth,
+              );
+            },
+          },
+          { showToast: true, toastTitle: `Status set to ${newStatus}` },
+        );
+      }
+    },
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: ["entities"] });
       void queryClient.invalidateQueries({ queryKey: ["relationships"] });
+      void queryClient.invalidateQueries({ queryKey: ["trash"] });
     },
   });
 
@@ -196,6 +448,13 @@ export function useWorkbenchMutations(params: {
       const previousRels = queryClient.getQueryData<Relationship[]>(
         relationshipsQueryKey,
       );
+      const prevRel = relationships.find(
+        (r) => r.sourceId === vars.taskId && r.relationshipType === "PART_OF",
+      );
+      const previousParentTaskId = prevRel?.targetId ?? null;
+      const prevTask = entityById.get(vars.taskId) as Task | undefined;
+      const previousSortOrder = prevTask?.sortOrder ?? 0;
+      const taskName = prevTask?.name ?? "Task";
 
       queryClient.setQueryData<RealmEntity[]>(queryKey, (old = []) =>
         old.map((item) =>
@@ -230,7 +489,13 @@ export function useWorkbenchMutations(params: {
         },
       );
 
-      return { previousEntities, previousRels };
+      return {
+        previousEntities,
+        previousRels,
+        previousParentTaskId,
+        previousSortOrder,
+        taskName,
+      };
     },
     onError: (err, _vars, context) => {
       if (context?.previousEntities) {
@@ -243,9 +508,34 @@ export function useWorkbenchMutations(params: {
         `Move failed (reverted): ${err instanceof Error ? err.message : String(err)}`,
       );
     },
+    onSuccess: (_data, vars, context) => {
+      if (!undo || undo.isApplying || !context) return;
+      const oldParent = context.previousParentTaskId;
+      const oldSort = context.previousSortOrder;
+      const newParent = vars.newParentTaskId;
+      const newSort = vars.sortOrder;
+      const taskName = context.taskName;
+      undo.pushUndo(
+        {
+          category: "move",
+          label: `Move task "${taskName}"`,
+          undo: async () => {
+            await client.moveTask(vars.taskId, oldParent, oldSort, auth);
+          },
+          redo: async () => {
+            await client.moveTask(vars.taskId, newParent, newSort, auth);
+          },
+        },
+        {
+          showToast: true,
+          toastTitle: "Moved task",
+        },
+      );
+    },
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: ["entities"] });
       void queryClient.invalidateQueries({ queryKey: ["relationships"] });
+      void queryClient.invalidateQueries({ queryKey: ["trash"] });
     },
   });
 
@@ -274,9 +564,34 @@ export function useWorkbenchMutations(params: {
         `Archive failed (reverted): ${err instanceof Error ? err.message : String(err)}`,
       );
     },
+    onSuccess: (_data, vars) => {
+      if (!undo || undo.isApplying) return;
+      const willArchive = vars.archived;
+      undo.pushUndo(
+        {
+          category: "archive",
+          label: willArchive
+            ? `Archive "${vars.entity.name}"`
+            : `Unarchive "${vars.entity.name}"`,
+          undo: async () => {
+            await client.setEntityArchived(vars.entity.id, !willArchive, auth);
+          },
+          redo: async () => {
+            await client.setEntityArchived(vars.entity.id, willArchive, auth);
+          },
+        },
+        {
+          showToast: true,
+          toastTitle: willArchive
+            ? `Archived "${vars.entity.name}"`
+            : `Unarchived "${vars.entity.name}"`,
+        },
+      );
+    },
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: ["entities"] });
       void queryClient.invalidateQueries({ queryKey: ["relationships"] });
+      void queryClient.invalidateQueries({ queryKey: ["trash"] });
     },
   });
 
@@ -324,9 +639,31 @@ export function useWorkbenchMutations(params: {
         `Delete failed (reverted): ${err instanceof Error ? err.message : String(err)}`,
       );
     },
+    onSuccess: (_data, vars) => {
+      if (!undo || undo.isApplying) return;
+      undo.pushUndo(
+        {
+          category: "delete",
+          label: `Delete "${vars.entity.name}"`,
+          subtitle:
+            vars.entity.entityKind === "task" ? "Task" : vars.entity.entityKind,
+          undo: async () => {
+            await client.restoreEntity(vars.entity.id, false, auth);
+          },
+          redo: async () => {
+            await client.deleteEntity(vars.entity.id, auth);
+          },
+        },
+        {
+          showToast: true,
+          toastTitle: `Deleted "${vars.entity.name}"`,
+        },
+      );
+    },
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: ["entities"] });
       void queryClient.invalidateQueries({ queryKey: ["relationships"] });
+      void queryClient.invalidateQueries({ queryKey: ["trash"] });
     },
   });
 
@@ -357,6 +694,10 @@ export function useWorkbenchMutations(params: {
       const prevRelationships = queryClient.getQueryData<Relationship[]>(
         relationshipsQueryKey,
       );
+      const prevCtx = entityById.get(vars.contextId) as Context | undefined;
+      const previousParentContextId = prevCtx?.parentContextId ?? null;
+      const previousSortOrder = prevCtx?.sortOrder ?? 0;
+      const contextName = prevCtx?.name ?? "Context";
       queryClient.setQueryData<RealmEntity[]>(contextsQueryKey, (old = []) =>
         old.map((item) =>
           item.id === vars.contextId && item.entityKind === "context"
@@ -395,7 +736,14 @@ export function useWorkbenchMutations(params: {
           ];
         },
       );
-      return { prevContexts, prevRelationships, contextsQueryKey };
+      return {
+        prevContexts,
+        prevRelationships,
+        contextsQueryKey,
+        previousParentContextId,
+        previousSortOrder,
+        contextName,
+      };
     },
     onError: (err, _vars, context) => {
       if (context?.prevContexts) {
@@ -414,29 +762,77 @@ export function useWorkbenchMutations(params: {
         `Move context failed (reverted): ${err instanceof Error ? err.message : String(err)}`,
       );
     },
+    onSuccess: (_data, vars, context) => {
+      if (!undo || undo.isApplying || !context) return;
+      const oldParent = context.previousParentContextId;
+      const oldSort = context.previousSortOrder;
+      const newParent = vars.newParentContextId;
+      const newSort = vars.sortOrder;
+      const contextName = context.contextName;
+      undo.pushUndo(
+        {
+          category: "move",
+          label: `Move context "${contextName}"`,
+          undo: async () => {
+            await client.moveContext(vars.contextId, oldParent, oldSort, auth);
+          },
+          redo: async () => {
+            await client.moveContext(vars.contextId, newParent, newSort, auth);
+          },
+        },
+        {
+          showToast: true,
+          toastTitle: "Moved context",
+        },
+      );
+    },
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: ["entities"] });
       void queryClient.invalidateQueries({ queryKey: ["relationships"] });
+      void queryClient.invalidateQueries({ queryKey: ["trash"] });
     },
   });
 
   const handleCellUpdate = useCallback(
     (rowId: string, columnId: string, value: unknown) => {
-      if (columnId !== "name") {
-        return;
-      }
       const target = entityById.get(rowId);
       if (!target) {
         return;
       }
-      const nextName =
-        typeof value === "string" ? value.trim() : String(value ?? "").trim();
-      if (!nextName || nextName === target.name) {
-        return;
+      if (columnId === "name") {
+        const nextName =
+          typeof value === "string" ? value.trim() : String(value ?? "").trim();
+        if (!nextName || nextName === target.name) {
+          return;
+        }
+        updateEntityMutation.mutate({ entity: target, name: nextName });
+      } else if (columnId === "status") {
+        if (target.entityKind === "task") {
+          return;
+        }
+        const nextStatus =
+          typeof value === "string" ? value.trim() : String(value ?? "").trim();
+        if (!nextStatus || nextStatus === target.status) {
+          return;
+        }
+        transitionMutation.mutate({ entity: target, toStatus: nextStatus });
+      } else if (columnId === "priority") {
+        if (target.entityKind !== "task") {
+          return;
+        }
+        const nextPriority =
+          typeof value === "string" ? value.trim() : String(value ?? "").trim();
+        const currentPriority = (target as Task).priority ?? "medium";
+        if (!nextPriority || nextPriority === currentPriority) {
+          return;
+        }
+        updateEntityMutation.mutate({
+          entity: target,
+          priority: nextPriority as TaskPriority,
+        });
       }
-      updateEntityMutation.mutate({ entity: target, name: nextName });
     },
-    [entityById, updateEntityMutation],
+    [entityById, transitionMutation, updateEntityMutation],
   );
 
   const handleMoveCard = useCallback(

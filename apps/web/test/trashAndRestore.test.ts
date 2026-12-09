@@ -284,4 +284,36 @@ describe("MockRealmClient Trash and Restore", () => {
     expect(docs.some((d) => d.id === docP.id)).toBe(true);
     expect(docs.some((d) => d.id === docC.id)).toBe(true);
   });
+
+  it("handles restoreEntities in reverse order [child, parent] without severing parent link", async () => {
+    const client = new MockRealmClient();
+
+    const docP = await client.createDocument(
+      { name: "Doc Rev Parent", code: "DOC-REV-P" },
+      ARTIST1_AUTH,
+    );
+    const docC = await client.createDocument(
+      { name: "Doc Rev Child", code: "DOC-REV-C", parentDocId: docP.id },
+      ARTIST1_AUTH,
+    );
+
+    await client.softDeleteEntities([docP.id, docC.id], ARTIST1_AUTH);
+
+    // Call restoreEntities passing [childId, parentId] in reverse order
+    const res = await client.restoreEntities(
+      [docC.id, docP.id],
+      false,
+      ARTIST1_AUTH,
+    );
+
+    expect(res.detachedFromDeletedParent).toBe(false);
+    expect(res.restoredCount).toBe(2);
+    expect(res.restoredEntityIds).toContain(docP.id);
+    expect(res.restoredEntityIds).toContain(docC.id);
+
+    const docs = await client.listDocuments(null, ARTIST1_AUTH);
+    const restoredC = docs.find((d) => d.id === docC.id);
+    expect(restoredC).toBeDefined();
+    expect(restoredC?.parentDocId).toBe(docP.id);
+  });
 });

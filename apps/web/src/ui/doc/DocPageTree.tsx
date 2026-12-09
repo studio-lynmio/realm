@@ -277,6 +277,11 @@ export const DocPageTree: React.FC<DocPageTreeProps> = ({
           >
             <div
               key={`content-${node.key}`}
+              role="treeitem"
+              tabIndex={-1}
+              onContextMenu={(e) => {
+                e.stopPropagation();
+              }}
               style={{
                 display: "flex",
                 alignItems: "center",

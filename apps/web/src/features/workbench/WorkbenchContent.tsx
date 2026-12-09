@@ -1,5 +1,5 @@
-import { Dropdown, Spin } from "antd";
-import { useCallback, useState } from "react";
+import { App as AntdApp, Dropdown, type MenuProps, Spin } from "antd";
+import { useCallback, useMemo, useState } from "react";
 import type { WorkCalendarConfig } from "../../domain/calendarProjection";
 import type { AuthSessionContext } from "../../domain/client";
 import type { RealmDataClient } from "../../domain/clients/clientTypes";
@@ -12,6 +12,7 @@ import {
   getAvailableTaskOperations,
   getStatusCategory,
   STATUS_CATEGORY_LABELS,
+  STATUS_OPTIONS_BY_KIND,
   type TaskOperationDescriptor,
 } from "../../domain/stateMachine";
 import {
@@ -23,15 +24,18 @@ import { isDescendantTask, type TaskGroupBy } from "../../domain/taskTree";
 import {
   type Context,
   type EntityExternalLink,
+  type EntityKind,
   type Participant,
   type RealmEntity,
   type Relationship,
+  TASK_PRIORITIES,
   TASK_TYPES,
   type Task,
   type TaskOperationPayload,
   type TaskPriority,
 } from "../../domain/types";
 import { type CalendarScheduleItem, CalendarView } from "../../ui/CalendarView";
+import { CanvasContextMenu } from "../../ui/CanvasContextMenu";
 import {
   type ContextOutlinerNode,
   ContextOutlinerTable,
@@ -52,16 +56,9 @@ import {
 import type { SubtasksDisplayMode } from "../../ui/ViewTopBar";
 import type { CoreKind } from "../CreateEntityModal";
 import { DocsView } from "../docs/DocsView";
+import { useUndoOptional } from "../undo/UndoContext";
 import { TaskActionModal } from "./TaskActionModal";
 import type { ViewMode } from "./useWorkbenchUrlState";
-
-const GRID_COLUMNS: readonly GridColumnDef[] = [
-  { id: "code", header: "Code", width: 150 },
-  { id: "name", header: "Name", flexgrow: 1, editable: true },
-  { id: "subtype", header: "Subtype", width: 140 },
-  { id: "status", header: "Status", width: 130 },
-  { id: "createdBy", header: "Created By", width: 150 },
-];
 
 export interface WorkbenchContentProps {
   client: RealmDataClient;
@@ -125,6 +122,9 @@ export interface WorkbenchContentProps {
     draft?: InlineTaskDraft,
   ) => Promise<void>;
   onTransitionStatus: (task: Task, toStatus: string) => void;
+  onTransitionEntityStatus?:
+    | ((entity: RealmEntity, toStatus: string) => void)
+    | undefined;
   onChangePriority: (task: Task, priority: string) => void;
   onUpdateSchedule: (task: Task, patch: SchedulePatch) => void;
   onMoveTask: (
@@ -145,6 +145,9 @@ export interface WorkbenchContentProps {
   participants?: readonly Participant[];
   externalLinkRules: readonly ExternalLinkRule[];
   onSaveExternalLinkRules: (nextRules: ExternalLinkRule[]) => void;
+  onOpenTrash?: () => void;
+  entityById?: ReadonlyMap<string, RealmEntity>;
+  onSelectionChange?: (selectedIds: string[]) => void;
   onSaveTaskExternalLinks: (
     task: Task,
     nextLinks: EntityExternalLink[],
@@ -238,6 +241,7 @@ export function WorkbenchContent({
   onCreateSubtask,
   onCreateTaskInGroup,
   onTransitionStatus,
+  onTransitionEntityStatus,
   onChangePriority,
   onUpdateSchedule,
   onMoveTask,
@@ -246,6 +250,8 @@ export function WorkbenchContent({
   externalLinkRules,
   onSaveExternalLinkRules,
   onSaveTaskExternalLinks,
+  entityById,
+  onSelectionChange,
   gridRows,
   onCellUpdate,
   calendarItems,
@@ -266,9 +272,21 @@ export function WorkbenchContent({
   onTransitionContextStatus,
   onMoveContext,
   onSaveContextExternalLinks,
+  onOpenTrash,
   onExecuteTaskOperation,
   participants,
 }: WorkbenchContentProps) {
+  const { modal } = AntdApp.useApp();
+  const undo = useUndoOptional();
+  const canUndo = (undo?.undoStack.length ?? 0) > 0;
+  const canRedo = (undo?.redoStack.length ?? 0) > 0;
+  const handleUndo = useCallback(() => {
+    void undo?.undoLatest();
+  }, [undo]);
+  const handleRedo = useCallback(() => {
+    void undo?.redoLatest();
+  }, [undo]);
+
   const [actionModalState, setActionModalState] = useState<{
     task: Task;
     action: TaskOperationDescriptor;
@@ -328,30 +346,304 @@ export function WorkbenchContent({
     [auth, relationships, onExecuteTaskOperation],
   );
 
+  const extraMenuItems = useMemo(() => {
+    if (activeKind === "task" && viewMode === "outliner") {
+      return [
+        {
+          key: "expand-all",
+          label: "Expand all",
+          onClick: () => onExpandAll?.(),
+        },
+        {
+          key: "collapse-all",
+          label: "Collapse all",
+          onClick: () => onCollapseAll?.(),
+        },
+      ];
+    }
+    if (viewMode === "grid" && selectedTaskIds.size > 0) {
+      return [
+        {
+          key: "clear-selection",
+          label: `Clear selection (${selectedTaskIds.size})`,
+          onClick: () => onSelectionChange?.([]),
+        },
+      ];
+    }
+    return undefined;
+  }, [
+    activeKind,
+    viewMode,
+    onExpandAll,
+    onCollapseAll,
+    selectedTaskIds.size,
+    onSelectionChange,
+  ]);
+
+  const gridColumns = useMemo<readonly GridColumnDef[]>(() => {
+    const statusCandidates = (STATUS_OPTIONS_BY_KIND[
+      activeKind as EntityKind
+    ] ?? []) as readonly string[];
+    const statusOptions = statusCandidates.map((st) => ({
+      id: st,
+      label: st.replace(/_/g, " "),
+    }));
+
+    const taskPriorityOptions = TASK_PRIORITIES.map((p) => ({
+      id: p,
+      label: p.charAt(0).toUpperCase() + p.slice(1),
+    }));
+
+    const baseCols: GridColumnDef[] = [
+      { id: "code", header: "Code", width: 140 },
+      {
+        id: "name",
+        header: "Name",
+        flexgrow: 1,
+        editable: true,
+        editorType: "text",
+      },
+      { id: "subtype", header: "Subtype", width: 130 },
+      {
+        id: "status",
+        header: "Status",
+        width: 130,
+        editable: activeKind !== "task",
+        editorType: "richselect",
+        options: statusOptions,
+      },
+    ];
+
+    if (activeKind === "task") {
+      baseCols.push(
+        {
+          id: "priority",
+          header: "Priority",
+          width: 110,
+          editable: true,
+          editorType: "richselect",
+          options: taskPriorityOptions,
+        },
+        { id: "contextName", header: "Context", width: 140 },
+        { id: "dueAt", header: "Due Date", width: 130 },
+        { id: "estimatedHours", header: "Est. Hours", width: 100 },
+      );
+    } else if (activeKind === "asset") {
+      baseCols.push(
+        { id: "dccSoftware", header: "DCC Software", width: 130 },
+        { id: "versionLabel", header: "Version", width: 110 },
+        { id: "contextName", header: "Context", width: 140 },
+      );
+    } else if (activeKind === "context") {
+      baseCols.push(
+        { id: "frameRange", header: "Frame Range", width: 130 },
+        { id: "fps", header: "FPS", width: 90 },
+      );
+    }
+
+    baseCols.push(
+      { id: "createdBy", header: "Created By", width: 130 },
+      { id: "updatedAt", header: "Updated At", width: 140 },
+    );
+
+    return baseCols;
+  }, [activeKind]);
+
+  const [gridMenuState, setGridMenuState] = useState<{
+    open: boolean;
+    target: RealmEntity | null;
+    x: number;
+    y: number;
+  }>({
+    open: false,
+    target: null,
+    x: 0,
+    y: 0,
+  });
+
+  const rowMenuItems = useMemo(() => {
+    const target = gridMenuState.target;
+    if (!target) return [];
+
+    let statusChildren: Array<{
+      key: string;
+      label: string;
+      onClick: () => void;
+    }> = [];
+
+    if (target.entityKind === "task") {
+      const taskOps = getAvailableTaskOperations({
+        task: target as Task,
+        role: auth.role,
+        sub: auth.sub,
+        actorId: auth.actorId,
+        relationships,
+      }).filter((op) => !op.disabled);
+
+      statusChildren = taskOps.map((op) => ({
+        key: `action-${op.key}`,
+        label: op.label,
+        onClick: () => {
+          setGridMenuState((prev) => ({ ...prev, open: false }));
+          void handleTaskAction(target as Task, op.key);
+        },
+      }));
+    } else {
+      const allowedStatuses = getAllowedNextStatuses({
+        role: auth.role,
+        sub: auth.sub,
+        actorId: auth.actorId,
+        entity: target,
+      });
+
+      statusChildren = allowedStatuses.map((st) => ({
+        key: `status-${st}`,
+        label: st.replace(/_/g, " "),
+        onClick: () => {
+          if (onTransitionEntityStatus) {
+            onTransitionEntityStatus(target, st);
+          } else if (target.entityKind === "context") {
+            onTransitionContextStatus(target as Context, st);
+          }
+          setGridMenuState((prev) => ({ ...prev, open: false }));
+        },
+      }));
+    }
+
+    const priorityChildren =
+      target.entityKind === "task"
+        ? TASK_PRIORITIES.map((p) => ({
+            key: `priority-${p}`,
+            label: p.charAt(0).toUpperCase() + p.slice(1),
+            onClick: () => {
+              onChangePriority(target as Task, p);
+              setGridMenuState((prev) => ({ ...prev, open: false }));
+            },
+          }))
+        : [];
+
+    const items: NonNullable<MenuProps["items"]> = [
+      {
+        key: "open-detail",
+        label: "Open details",
+        onClick: () => {
+          onSelectEntityId(target.id);
+          setGridMenuState((prev) => ({ ...prev, open: false }));
+        },
+      },
+      { type: "divider" },
+      {
+        key: "copy-link",
+        label: "Copy link",
+        onClick: () => {
+          onCopyLink(target);
+          setGridMenuState((prev) => ({ ...prev, open: false }));
+        },
+      },
+      {
+        key: "copy-id",
+        label: "Copy ID",
+        onClick: () => {
+          onCopyCode(target);
+          setGridMenuState((prev) => ({ ...prev, open: false }));
+        },
+      },
+      {
+        key: "open-tab",
+        label: "Open in new tab",
+        onClick: () => {
+          onOpenInNewTab(target);
+          setGridMenuState((prev) => ({ ...prev, open: false }));
+        },
+      },
+      { type: "divider" },
+    ];
+
+    if (statusChildren.length > 0) {
+      items.push({
+        key: "status-submenu",
+        label: target.entityKind === "task" ? "Actions" : "Status",
+        children: statusChildren,
+      });
+    }
+
+    if (priorityChildren.length > 0) {
+      items.push({
+        key: "priority-submenu",
+        label: "Priority",
+        children: priorityChildren,
+      });
+    }
+
+    items.push(
+      { type: "divider" },
+      {
+        key: "archive",
+        label: target.archivedAt ? "Restore from archive" : "Archive",
+        onClick: () => {
+          onToggleArchive(target);
+          setGridMenuState((prev) => ({ ...prev, open: false }));
+        },
+      },
+      {
+        key: "delete",
+        danger: true,
+        label: "Delete",
+        onClick: () => {
+          setGridMenuState((prev) => ({ ...prev, open: false }));
+          if (target.entityKind === "context") {
+            modal.confirm({
+              title: `Delete context "${target.name}"?`,
+              content:
+                "Deleting this context will move it and all its nested sub-contexts, tasks, and assets to the Trash. You can restore them from Trash.",
+              okText: "Delete",
+              okButtonProps: { danger: true },
+              onOk: () => {
+                onDeleteTask(target);
+              },
+            });
+          } else {
+            onDeleteTask(target);
+          }
+        },
+      },
+    );
+
+    return items;
+  }, [
+    gridMenuState.target,
+    auth,
+    onSelectEntityId,
+    onCopyLink,
+    onCopyCode,
+    onOpenInNewTab,
+    onTransitionEntityStatus,
+    onTransitionContextStatus,
+    onChangePriority,
+    onToggleArchive,
+    onDeleteTask,
+    modal.confirm,
+    relationships,
+    handleTaskAction,
+  ]);
+
   return (
     <Spin
       spinning={spinning}
       className="realm-workbench-spin"
       style={{ height: "100%" }}
     >
-      {activeKind === "task" && viewMode === "outliner" ? (
-        <Dropdown
-          trigger={["contextMenu"]}
-          menu={{
-            items: [
-              {
-                key: "expand-all",
-                label: "Expand all",
-                onClick: () => onExpandAll?.(),
-              },
-              {
-                key: "collapse-all",
-                label: "Collapse all",
-                onClick: () => onCollapseAll?.(),
-              },
-            ],
-          }}
-        >
+      <CanvasContextMenu
+        canUndo={canUndo}
+        canRedo={canRedo}
+        latestUndoLabel={undo?.latestUndo?.label ?? null}
+        latestRedoLabel={undo?.latestRedo?.label ?? null}
+        onUndo={handleUndo}
+        onRedo={handleRedo}
+        onOpenTrash={onOpenTrash}
+        extraMenuItems={extraMenuItems}
+      >
+        {activeKind === "task" && viewMode === "outliner" ? (
           <div
             style={{
               minHeight: "100%",
@@ -453,83 +745,122 @@ export function WorkbenchContent({
               onSaveTaskExternalLinks={onSaveTaskExternalLinks}
             />
           </div>
-        </Dropdown>
-      ) : activeKind === "context" && viewMode === "outliner" ? (
-        <ContextOutlinerTable<Context>
-          nodes={contextTreeNodes}
-          taskCountsByContextId={taskCountsByContextId}
-          getAllowedNextStatuses={(ctx) =>
-            getAllowedNextStatuses({
-              role: auth.role,
-              sub: auth.sub,
-              actorId: auth.actorId,
-              entity: ctx,
-            })
-          }
-          onOpenDetail={(ctx) => onSelectEntityId(ctx.id)}
-          onOpenContextTasks={onOpenContextTasks}
-          onAddSubContext={onAddSubContext}
-          onRenameContext={onRenameContext}
-          onTransitionStatus={onTransitionContextStatus}
-          onMoveContext={onMoveContext}
-          onToggleArchive={onToggleArchive}
-          onDeleteContext={onDeleteTask}
-          onCopyLink={onCopyLink}
-          onCopyCode={onCopyCode}
-          onOpenInNewTab={onOpenInNewTab}
-          externalLinkRules={externalLinkRules}
-          onSaveExternalLinkRules={onSaveExternalLinkRules}
-          resolveContextExternalLinks={(ctx) =>
-            (ctx.externalLinks ?? [])
-              .map((l) => resolveExternalLink(l, externalLinkRules))
-              .filter((r): r is NonNullable<typeof r> => r !== null)
-          }
-          resolveCandidateExternalLink={(url) =>
-            resolveExternalLink({ id: "preview", url }, externalLinkRules)
-          }
-          onSaveContextExternalLinks={onSaveContextExternalLinks}
-        />
-      ) : viewMode === "pages" ? (
-        <DocsView
-          client={client}
-          auth={auth}
-          contextId={selectedContextId ?? null}
-          selectedDocId={selectedDocId ?? null}
-          onSelectDocId={(id) => onSelectDocId?.(id)}
-          onOpenEntityDetail={(id) => onSelectEntityId(id)}
-          collabWsUrl={collabWsUrl}
-        />
-      ) : viewMode === "grid" ? (
-        <GridView
-          rows={gridRows}
-          columns={GRID_COLUMNS}
-          onRowClick={(row) => {
-            onSelectEntityId(String(row.id));
-          }}
-          onCellUpdate={onCellUpdate}
-        />
-      ) : viewMode === "calendar" && activeKind === "task" ? (
-        <CalendarView
-          items={calendarItems}
-          resetKey={`${calendarRevision}-${workCalendarConfig.overrides.length}`}
-          overrides={workCalendarConfig.overrides}
-          onAddOverride={onAddOverride}
-          onRemoveOverride={onRemoveOverride}
-          onSelectItem={onSelectCalendarItem}
-          onRescheduleItem={(id, start, end) =>
-            void onRescheduleCalendarItem(id, start, end)
-          }
-        />
-      ) : (
-        <KanbanView
-          key={`${activeKind}-${boardRevision}-${showClosed}`}
-          columns={kanbanColumns}
-          cards={kanbanCards}
-          resetKey={`${activeKind}-${boardRevision}-${showClosed}`}
-          onMoveCard={onMoveCard}
-          onSelectCard={onSelectEntityId}
-        />
-      )}
+        ) : activeKind === "context" && viewMode === "outliner" ? (
+          <ContextOutlinerTable<Context>
+            nodes={contextTreeNodes}
+            taskCountsByContextId={taskCountsByContextId}
+            getAllowedNextStatuses={(ctx) =>
+              getAllowedNextStatuses({
+                role: auth.role,
+                sub: auth.sub,
+                actorId: auth.actorId,
+                entity: ctx,
+              })
+            }
+            onOpenDetail={(ctx) => onSelectEntityId(ctx.id)}
+            onOpenContextTasks={onOpenContextTasks}
+            onAddSubContext={onAddSubContext}
+            onRenameContext={onRenameContext}
+            onTransitionStatus={onTransitionContextStatus}
+            onMoveContext={onMoveContext}
+            onToggleArchive={onToggleArchive}
+            onDeleteContext={onDeleteTask}
+            onCopyLink={onCopyLink}
+            onCopyCode={onCopyCode}
+            onOpenInNewTab={onOpenInNewTab}
+            externalLinkRules={externalLinkRules}
+            onSaveExternalLinkRules={onSaveExternalLinkRules}
+            resolveContextExternalLinks={(ctx) =>
+              (ctx.externalLinks ?? [])
+                .map((l) => resolveExternalLink(l, externalLinkRules))
+                .filter((r): r is NonNullable<typeof r> => r !== null)
+            }
+            resolveCandidateExternalLink={(url) =>
+              resolveExternalLink({ id: "preview", url }, externalLinkRules)
+            }
+            onSaveContextExternalLinks={onSaveContextExternalLinks}
+          />
+        ) : viewMode === "pages" ? (
+          <DocsView
+            client={client}
+            auth={auth}
+            contextId={selectedContextId ?? null}
+            selectedDocId={selectedDocId ?? null}
+            onSelectDocId={(id) => onSelectDocId?.(id)}
+            onOpenEntityDetail={(id) => onSelectEntityId(id)}
+            collabWsUrl={collabWsUrl}
+          />
+        ) : viewMode === "grid" ? (
+          <>
+            <GridView
+              rows={gridRows}
+              columns={gridColumns}
+              selectedIds={selectedTaskIds}
+              onSelectionChange={onSelectionChange}
+              onOpenRowDetail={(row) => {
+                onSelectEntityId(String(row.id));
+              }}
+              onRowContextMenu={(row, event) => {
+                const target =
+                  entityById?.get(String(row.id)) ??
+                  (row as unknown as RealmEntity);
+                setGridMenuState({
+                  open: true,
+                  target,
+                  x: event.clientX,
+                  y: event.clientY,
+                });
+              }}
+              onCellUpdate={onCellUpdate}
+              undoRevision={undo?.revision ?? 0}
+            />
+            {gridMenuState.open && (
+              <Dropdown
+                open={gridMenuState.open}
+                onOpenChange={(nextOpen) => {
+                  if (!nextOpen) {
+                    setGridMenuState((prev) => ({ ...prev, open: false }));
+                  }
+                }}
+                menu={{ items: rowMenuItems }}
+                destroyOnHidden
+              >
+                <div
+                  style={{
+                    position: "fixed",
+                    left: gridMenuState.x,
+                    top: gridMenuState.y,
+                    width: 1,
+                    height: 1,
+                    pointerEvents: "none",
+                  }}
+                />
+              </Dropdown>
+            )}
+          </>
+        ) : viewMode === "calendar" && activeKind === "task" ? (
+          <CalendarView
+            items={calendarItems}
+            resetKey={`${calendarRevision}-${workCalendarConfig.overrides.length}`}
+            overrides={workCalendarConfig.overrides}
+            onAddOverride={onAddOverride}
+            onRemoveOverride={onRemoveOverride}
+            onSelectItem={onSelectCalendarItem}
+            onRescheduleItem={(id, start, end) =>
+              void onRescheduleCalendarItem(id, start, end)
+            }
+          />
+        ) : (
+          <KanbanView
+            key={`${activeKind}-${boardRevision}-${showClosed}`}
+            columns={kanbanColumns}
+            cards={kanbanCards}
+            resetKey={`${activeKind}-${boardRevision}-${showClosed}`}
+            onMoveCard={onMoveCard}
+            onSelectCard={onSelectEntityId}
+          />
+        )}
+      </CanvasContextMenu>
       <TaskActionModal
         open={actionModalState !== null}
         task={actionModalState?.task ?? null}

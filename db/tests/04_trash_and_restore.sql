@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(33);
+SELECT plan(35);
 
 -- ===========================================================================
 -- Setup test participants and initial entities (as superuser realm)
@@ -290,6 +290,33 @@ SELECT is(
   test_count_active('DOC-IP', 'DOC-IC'),
   2,
   'Both parent and child are restored active'
+);
+
+-- Reverse order restore: [child, parent] preserves parent_doc_id link
+INSERT INTO test_ids (code, id)
+SELECT 'DOC-REV-P', (api.create_document('Rev Parent', 'DOC-REV-P', 'page', NULL, '44444444-4444-4444-8444-444444444410')).id;
+
+INSERT INTO test_ids (code, id)
+SELECT 'DOC-REV-C', (api.create_document('Rev Child', 'DOC-REV-C', 'page', (SELECT id FROM test_ids WHERE code = 'DOC-REV-P'), '44444444-4444-4444-8444-444444444410')).id;
+
+SELECT api.soft_delete_entities(ARRAY[
+  (SELECT id FROM test_ids WHERE code = 'DOC-REV-P'),
+  (SELECT id FROM test_ids WHERE code = 'DOC-REV-C')
+]);
+
+SELECT is(
+  (SELECT (api.restore_entities(ARRAY[
+    (SELECT id FROM test_ids WHERE code = 'DOC-REV-C'),
+    (SELECT id FROM test_ids WHERE code = 'DOC-REV-P')
+  ], false)->>'detached_from_deleted_parent')::boolean),
+  false,
+  'Reverse order restore preserves link without detachment'
+);
+
+SELECT is(
+  (SELECT parent_doc_id FROM omc_core.documents WHERE entity_id = (SELECT id FROM test_ids WHERE code = 'DOC-REV-C')),
+  (SELECT id FROM test_ids WHERE code = 'DOC-REV-P'),
+  'DOC-REV-C parent_doc_id is still DOC-REV-P'
 );
 
 -- ===========================================================================

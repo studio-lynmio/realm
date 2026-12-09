@@ -160,7 +160,7 @@ export function buildTaskContextMenu<TTask extends OutlinerTaskItem>(params: {
 }): MenuProps {
   const {
     row,
-    modal,
+    modal: _modal,
     getAllowedNextStatuses,
     onCopyMarkdownLink,
     onStartRename,
@@ -416,14 +416,7 @@ export function buildTaskContextMenu<TTask extends OutlinerTaskItem>(params: {
       danger: true,
       onClick: ({ domEvent }) => {
         domEvent.stopPropagation();
-        modal.confirm({
-          title: "Delete this item?",
-          content: `"${task.name}" and any nested subtasks will be removed.`,
-          okText: "Delete",
-          okButtonProps: { danger: true },
-          cancelText: "Cancel",
-          onOk: () => onDeleteTask(task),
-        });
+        void onDeleteTask(task);
       },
     });
   }

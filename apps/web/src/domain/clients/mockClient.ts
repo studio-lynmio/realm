@@ -1470,10 +1470,23 @@ export class MockRealmClient implements RealmDataClient {
       throw new Error("p_entity_ids cannot be empty");
     }
 
+    const idSet = new Set(entityIds);
+    const rootsFirst: string[] = [];
+    const rest: string[] = [];
+    for (const id of entityIds) {
+      const parentId = this.getParentEntityId(id);
+      if (parentId && idSet.has(parentId)) {
+        rest.push(id);
+      } else {
+        rootsFirst.push(id);
+      }
+    }
+    const orderedIds = [...rootsFirst, ...rest];
+
     const allToRestore = new Set<string>();
     let anyDetached = false;
 
-    for (const rootId of entityIds) {
+    for (const rootId of orderedIds) {
       if (allToRestore.has(rootId)) {
         continue;
       }
