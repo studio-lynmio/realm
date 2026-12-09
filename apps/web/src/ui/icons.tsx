@@ -35,6 +35,7 @@ import {
   Pulse,
   PushPin,
   PushPinSlash,
+  Scissors,
   SidebarSimple,
   SignOut,
   Stack,
@@ -102,15 +103,35 @@ export const KIND_ICONS = {
   context: makeBoldIcon(Folders, 17),
 } as const;
 
-export const DOMAIN_ICONS = {
+export const DOMAIN_ICONS: Record<string, ComponentType<RealmIconProps>> = {
+  // 5 Core Lenses
+  creative_development: makeBoldIcon(Compass, 18),
+  asset_creation: makeBoldIcon(Cube, 18),
+  shot_creation: makeBoldIcon(FilmStrip, 18),
+  post_production: makeBoldIcon(Scissors, 18),
+  rnd: makeBoldIcon(Wrench, 18),
+  // Bottom
+  ontology: makeBoldIcon(Graph, 18),
+  // Extensible / Fallback
+  extensible: makeBoldIcon(DotsThree, 18),
+  "infra:web_ops": makeBoldIcon(Compass, 18),
+  "infra:cluster_ops": makeBoldIcon(GearSix, 18),
+  "infra:web": makeBoldIcon(Compass, 18),
+  "infra:cluster": makeBoldIcon(GearSix, 18),
+  "infra:studio_ops": makeBoldIcon(Wrench, 18),
+  // Legacy aliases
   opm: makeBoldIcon(Briefcase, 18),
   discovery: makeBoldIcon(Compass, 18),
   assets: makeBoldIcon(Cube, 18),
   shots: makeBoldIcon(FilmStrip, 18),
   gtm_ops: makeBoldIcon(Megaphone, 18),
   engineering: makeBoldIcon(Wrench, 18),
-  ontology: makeBoldIcon(Graph, 18),
-} as const;
+};
+
+export function getDomainIcon(id: string): ComponentType<RealmIconProps> {
+  const icon = DOMAIN_ICONS[id] ?? DOMAIN_ICONS.extensible;
+  return icon ?? makeBoldIcon(DotsThree, 18);
+}
 
 export const IconAdd = makeBoldIcon(Plus, 14);
 export const IconRename = makeBoldIcon(PencilSimple, 14);

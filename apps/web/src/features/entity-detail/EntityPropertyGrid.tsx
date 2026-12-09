@@ -6,6 +6,8 @@ import {
   type Task,
 } from "../../domain/types";
 import { FIELD_ICONS, IconBlocking, IconWaitingOn } from "../../ui/icons";
+import type { TaskActionDescriptor } from "../../ui/outliner/outlinerTypes";
+import { TaskStatusActionPopover } from "../../ui/outliner/TaskStatusActionPopover";
 import { type SchedulePatch, SchedulePopover } from "../../ui/SchedulePopover";
 import { PriorityTag, StatusTag } from "../../ui/StatusTag";
 import { StatusGlyph } from "../../ui/status-glyph";
@@ -21,6 +23,8 @@ export interface EntityPropertyGridProps {
   blockingTasks: readonly Task[];
   onScheduleChange: (patch: SchedulePatch) => Promise<void> | void;
   onSelectEntityId?: (id: string) => void;
+  taskActions?: readonly TaskActionDescriptor[];
+  onTaskActionSelect?: (actionKey: string) => void;
 }
 
 export function EntityPropertyGrid({
@@ -33,6 +37,8 @@ export function EntityPropertyGrid({
   blockingTasks,
   onScheduleChange,
   onSelectEntityId,
+  taskActions,
+  onTaskActionSelect,
 }: EntityPropertyGridProps) {
   return (
     <>
@@ -63,7 +69,14 @@ export function EntityPropertyGrid({
           <span>Status</span>
         </span>
         <div>
-          {statusMenuItems.length > 0 ? (
+          {entity.entityKind === "task" && taskActions && onTaskActionSelect ? (
+            <TaskStatusActionPopover
+              status={entity.status}
+              actions={taskActions}
+              onActionSelect={onTaskActionSelect}
+              disabled={!editable || saving}
+            />
+          ) : statusMenuItems.length > 0 ? (
             <Dropdown
               trigger={["click"]}
               menu={{ items: statusMenuItems }}

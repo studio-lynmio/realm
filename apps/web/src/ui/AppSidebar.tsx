@@ -1,7 +1,14 @@
 import { Check, Trash } from "@phosphor-icons/react";
 import { Dropdown, type MenuProps, Tooltip } from "antd";
 import { useState } from "react";
-import { DOMAIN_ICONS, IconAdd, IconSidebar, KIND_ICONS } from "./icons";
+import {
+  DOMAIN_ICONS,
+  getDomainIcon,
+  IconAdd,
+  IconMore,
+  IconSidebar,
+  KIND_ICONS,
+} from "./icons";
 import {
   SidebarTreeList,
   type SidebarTreeNode,
@@ -10,14 +17,7 @@ import {
 
 export type { SidebarTreeNode, SidebarTreeSection };
 
-export type SidebarDomainId =
-  | "opm"
-  | "discovery"
-  | "assets"
-  | "shots"
-  | "gtm_ops"
-  | "engineering"
-  | "ontology";
+export type SidebarDomainId = string;
 
 export interface SidebarPerspectiveItem {
   id: string;
@@ -55,7 +55,7 @@ function readStoredSidebarCollapsed(): boolean {
 }
 
 function renderDomainIcon(id: SidebarDomainId) {
-  const Icon = DOMAIN_ICONS[id];
+  const Icon = getDomainIcon(id);
   return <Icon size={18} />;
 }
 
@@ -75,6 +75,7 @@ function renderPerspectiveIcon(item: SidebarPerspectiveItem) {
 
 export interface AppSidebarProps {
   domains: readonly SidebarDomainItem[];
+  extensibleLenses?: readonly SidebarDomainItem[];
   activeDomain: SidebarDomainId;
   activePerspectiveId: string;
   onSelectDomain: (domainId: SidebarDomainId) => void;
@@ -92,6 +93,7 @@ export interface AppSidebarProps {
 
 export function AppSidebar({
   domains,
+  extensibleLenses,
   activeDomain,
   activePerspectiveId,
   onSelectDomain,
@@ -124,10 +126,49 @@ export function AppSidebar({
     setCollapsedPersisted(!collapsed);
   };
 
+  const allDomains = [
+    ...domains,
+    ...(extensibleLenses ?? []).filter(
+      (l) => !domains.some((d) => d.id === l.id),
+    ),
+  ];
   const primaryDomains = domains.filter((d) => d.placement === "primary");
   const bottomDomains = domains.filter((d) => d.placement === "bottom");
   const currentDomain =
-    domains.find((d) => d.id === activeDomain) ?? domains[domains.length - 1];
+    allDomains.find((d) => d.id === activeDomain) ??
+    domains[domains.length - 1];
+
+  const isExtensibleActive = (extensibleLenses ?? []).some(
+    (l) => l.id === activeDomain,
+  );
+  const activeExtensibleLens = (extensibleLenses ?? []).find(
+    (l) => l.id === activeDomain,
+  );
+
+  const extensibleMenuItems: MenuProps["items"] = (extensibleLenses ?? []).map(
+    (lens) => {
+      const isSelected = lens.id === activeDomain;
+      const Icon = getDomainIcon(lens.id);
+      return {
+        key: lens.id,
+        icon: <Icon size={16} />,
+        label: (
+          <span
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 16,
+              minWidth: 140,
+            }}
+          >
+            <span>{lens.label}</span>
+            {isSelected && <Check size={12} weight="bold" />}
+          </span>
+        ),
+      };
+    },
+  );
 
   const roleInfo = roleOptions.find((opt) => opt.value === role) ?? {
     value: role,
@@ -268,6 +309,44 @@ export function AppSidebar({
     );
   };
 
+  const renderExtensibleMenuButton = () => {
+    if (!extensibleLenses || extensibleLenses.length === 0) {
+      return null;
+    }
+    const tooltipTitle = activeExtensibleLens
+      ? `More Lenses: ${activeExtensibleLens.label}`
+      : "More Lenses (...)";
+
+    return (
+      <Dropdown
+        key="extensible-lenses-dropdown"
+        placement="rightTop"
+        trigger={["click"]}
+        menu={{
+          items: extensibleMenuItems,
+          onClick: ({ key }) => {
+            onSelectDomain(key);
+            if (collapsed) {
+              setCollapsedPersisted(false);
+            }
+          },
+        }}
+      >
+        <Tooltip title={tooltipTitle} placement="right">
+          <button
+            type="button"
+            aria-label="More lenses"
+            aria-haspopup="true"
+            aria-pressed={isExtensibleActive}
+            className={`realm-rail-btn${isExtensibleActive ? " realm-rail-btn--active" : ""}`}
+          >
+            <IconMore size={18} />
+          </button>
+        </Tooltip>
+      </Dropdown>
+    );
+  };
+
   return (
     <aside
       aria-label="Primary navigation"
@@ -334,6 +413,7 @@ export function AppSidebar({
           }}
         >
           {primaryDomains.map(renderDomainButton)}
+          {renderExtensibleMenuButton()}
         </nav>
 
         {/* Bottom ontology domain + role switcher */}
@@ -495,6 +575,7 @@ export function AppSidebar({
               const isActive = item.id === activePerspectiveId;
               const isPlaceholder = item.status === "placeholder";
               const icon = renderPerspectiveIcon(item);
+
               return (
                 <button
                   key={item.id}

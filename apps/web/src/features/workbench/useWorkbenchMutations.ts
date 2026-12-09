@@ -10,6 +10,7 @@ import type {
   RealmEntity,
   Relationship,
   Task,
+  TaskOperationPayload,
   TaskPriority,
 } from "../../domain/types";
 import type { SchedulePatch } from "../../ui/SchedulePopover";
@@ -806,6 +807,9 @@ export function useWorkbenchMutations(params: {
         }
         updateEntityMutation.mutate({ entity: target, name: nextName });
       } else if (columnId === "status") {
+        if (target.entityKind === "task") {
+          return;
+        }
         const nextStatus =
           typeof value === "string" ? value.trim() : String(value ?? "").trim();
         if (!nextStatus || nextStatus === target.status) {
@@ -893,9 +897,36 @@ export function useWorkbenchMutations(params: {
     [deleteEntityMutation],
   );
 
+  const executeTaskOperationMutation = useMutation({
+    mutationFn: (vars: { taskId: string; payload: TaskOperationPayload }) =>
+      client.executeTaskOperation(vars.taskId, vars.payload, auth),
+    onSuccess: () => {
+      onBoardChanged();
+    },
+    onError: (err) => {
+      setErrorMsg(
+        `Task operation failed: ${err instanceof Error ? err.message : String(err)}`,
+      );
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: ["entities"] });
+      void queryClient.invalidateQueries({ queryKey: ["relationships"] });
+      void queryClient.invalidateQueries({ queryKey: ["status-transitions"] });
+    },
+  });
+
+  const handleExecuteTaskOperation = useCallback(
+    async (taskId: string, payload: TaskOperationPayload) => {
+      return executeTaskOperationMutation.mutateAsync({ taskId, payload });
+    },
+    [executeTaskOperationMutation],
+  );
+
   return {
     updateEntityMutation,
     transitionMutation,
+    executeTaskOperationMutation,
+    handleExecuteTaskOperation,
     archiveMutation,
     deleteEntityMutation,
     handleCellUpdate,

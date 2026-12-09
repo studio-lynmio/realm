@@ -10,6 +10,7 @@ import type {
   DocumentType,
   EntityExternalLink,
   EntityKind,
+  LensDefinition,
   NeighborhoodGraph,
   PresignUploadRequest,
   PresignUploadResponse,
@@ -26,6 +27,7 @@ import type {
   SoftDeleteBatchResult,
   Task,
   TaskKind,
+  TaskOperationPayload,
   TaskPriority,
   TaskType,
   TrashEntityItem,
@@ -48,6 +50,7 @@ export interface CreateAssetInput {
   usdPath?: string | null;
   contextId?: string | null;
   customAttrs?: Record<string, unknown>;
+  lensKeys?: readonly string[];
 }
 
 export interface CreateTaskInput {
@@ -66,6 +69,8 @@ export interface CreateTaskInput {
   customAttrs?: Record<string, unknown>;
   parentTaskId?: string | null;
   taskKind?: TaskKind;
+  lensKeys?: readonly string[];
+  isSkipable?: boolean;
 }
 
 export interface CreateContextInput {
@@ -77,6 +82,7 @@ export interface CreateContextInput {
   frameEnd?: number | null;
   fps?: number | null;
   customAttrs?: Record<string, unknown>;
+  lensKeys?: readonly string[];
 }
 
 export interface CreateChannelInput {
@@ -131,6 +137,7 @@ export interface UpdateEntityInput {
   actualHours?: number | null;
   frameRange?: string | null;
   taskKind?: TaskKind;
+  isSkipable?: boolean;
   clearDeferUntil?: boolean;
   clearPlannedAt?: boolean;
   clearDueAt?: boolean;
@@ -156,6 +163,7 @@ export interface UpsertSavedViewInput {
 }
 
 export interface RealmDataClient {
+  listLensDefinitions?(auth: AuthSessionContext): Promise<LensDefinition[]>;
   listEntities(
     kind: EntityKind,
     auth: AuthSessionContext,
@@ -170,6 +178,11 @@ export interface RealmDataClient {
     auth: AuthSessionContext,
   ): Promise<Asset>;
   createTask(input: CreateTaskInput, auth: AuthSessionContext): Promise<Task>;
+  executeTaskOperation(
+    taskId: string,
+    payload: TaskOperationPayload,
+    auth: AuthSessionContext,
+  ): Promise<Task>;
   createContext(
     input: CreateContextInput,
     auth: AuthSessionContext,

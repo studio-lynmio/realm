@@ -8,7 +8,12 @@ import {
   resolveExternalLink,
   saveExternalLinkRules,
 } from "../../domain/externalLinks";
-import { canEditEntity } from "../../domain/stateMachine";
+import {
+  canEditEntity,
+  getAvailableTaskOperations,
+  isTerminalTaskStatus,
+  type TaskOperationDescriptor,
+} from "../../domain/stateMachine";
 import {
   buildMultiContextBreadcrumb,
   getEntityContextIds,
@@ -18,14 +23,18 @@ import {
 } from "../../domain/taskTree";
 import type {
   Context,
+  Participant,
   ProvActivity,
   RealmEntity,
   Relationship,
   Task,
+  TaskOperationPayload,
   TaskPriority,
 } from "../../domain/types";
 import { ExternalLinksControl } from "../../ui/ExternalLinksControl";
 import type { InlineTaskDraft } from "../../ui/InlineTaskComposer";
+import type { TaskActionDescriptor } from "../../ui/outliner/outlinerTypes";
+import { TaskActionModal } from "../workbench/TaskActionModal";
 import { EntityDetailHeader } from "./EntityDetailHeader";
 import {
   DETAIL_MODE_STORAGE_KEY,
@@ -313,11 +322,7 @@ export function EntityDetailView({
       }
       if (entity.status !== "completed" && rel.targetId === entity.id) {
         const source = taskById.get(rel.sourceId);
-        if (
-          source &&
-          source.status !== "completed" &&
-          source.status !== "cancelled"
-        ) {
+        if (source && !isTerminalTaskStatus(source.status)) {
           blocking.push(source);
         }
       }
@@ -331,6 +336,21 @@ export function EntityDetailView({
       entity ? client.listProvActivities(entity.id, auth) : Promise.resolve([]),
     enabled: Boolean(entity),
   });
+
+  const { data: participants = [] } = useQuery<Participant[]>({
+    queryKey: ["participants", auth.role, auth.sub],
+    queryFn: async () => {
+      const list = await client.listEntities("participant", auth);
+      return list.filter(
+        (e): e is Participant => e.entityKind === "participant",
+      );
+    },
+  });
+
+  const [actionModalState, setActionModalState] = useState<{
+    task: Task;
+    action: TaskOperationDescriptor;
+  } | null>(null);
 
   const editable = entity
     ? canEditEntity({
@@ -362,6 +382,144 @@ export function EntityDetailView({
     setErrorMsg,
     onUpdated,
   });
+
+  const currentTaskActions: readonly TaskActionDescriptor[] = useMemo(() => {
+    if (!entity || entity.entityKind !== "task") return [];
+    return getAvailableTaskOperations({
+      task: entity,
+      role: auth.role,
+      sub: auth.sub,
+      actorId: auth.actorId,
+      relationships,
+    });
+  }, [entity, auth, relationships]);
+
+  const handleTaskAction = useCallback(
+    async (task: Task, actionKey: string) => {
+      const ops = getAvailableTaskOperations({
+        task,
+        role: auth.role,
+        sub: auth.sub,
+        actorId: auth.actorId,
+        relationships,
+      });
+      const desc = ops.find((o) => o.key === actionKey);
+      if (!desc || desc.disabled) return;
+
+      if (desc.requiresInput) {
+        setActionModalState({ task, action: desc });
+        return;
+      }
+
+      let payload: TaskOperationPayload | null = null;
+      switch (desc.operation) {
+        case "activate":
+          payload = { operation: "activate" };
+          break;
+        case "claim":
+          payload = { operation: "claim" };
+          break;
+        case "start":
+          payload = { operation: "start" };
+          break;
+        case "stop":
+          payload = { operation: "stop" };
+          break;
+        case "release":
+          payload = { operation: "release" };
+          break;
+        case "resume":
+          payload = { operation: "resume" };
+          break;
+        case "complete":
+          payload = { operation: "complete" };
+          break;
+        case "complete_review":
+          payload = { operation: "complete_review", decision: "approved" };
+          break;
+        default:
+          break;
+      }
+
+      if (!payload) return;
+
+      try {
+        if (entity && task.id === entity.id) {
+          await runEntityUpdate(() =>
+            client.executeTaskOperation(
+              task.id,
+              payload as TaskOperationPayload,
+              auth,
+            ),
+          );
+        } else {
+          const updated = await client.executeTaskOperation(
+            task.id,
+            payload,
+            auth,
+          );
+          if (onTransitionTaskStatus) {
+            await onTransitionTaskStatus(task, updated.status);
+          }
+        }
+        message.success(`Task ${desc.label} executed`);
+      } catch (err) {
+        setErrorMsg(
+          err instanceof Error
+            ? err.message
+            : "Failed to execute task operation",
+        );
+      }
+    },
+    [
+      auth,
+      client,
+      entity,
+      message,
+      onTransitionTaskStatus,
+      relationships,
+      runEntityUpdate,
+    ],
+  );
+
+  const handleExecuteModalAction = useCallback(
+    async (taskId: string, payload: TaskOperationPayload) => {
+      try {
+        if (entity && taskId === entity.id) {
+          await runEntityUpdate(() =>
+            client.executeTaskOperation(taskId, payload, auth),
+          );
+        } else {
+          const targetTask = allTasks.find((t) => t.id === taskId);
+          const updated = await client.executeTaskOperation(
+            taskId,
+            payload,
+            auth,
+          );
+          if (targetTask && onTransitionTaskStatus) {
+            await onTransitionTaskStatus(targetTask, updated.status);
+          }
+        }
+        message.success("Task action completed");
+        setActionModalState(null);
+      } catch (err) {
+        setErrorMsg(
+          err instanceof Error
+            ? err.message
+            : "Failed to execute task operation",
+        );
+      }
+    },
+    [
+      allTasks,
+      auth,
+      client,
+      entity,
+      message,
+      onTransitionTaskStatus,
+      runEntityUpdate,
+    ],
+  );
 
   const handleToggleContext = useCallback(
     async (contextId: string, attach: boolean) => {
@@ -700,6 +858,14 @@ export function EntityDetailView({
           waitingOnTasks={waitingOnTasks}
           blockingTasks={blockingTasks}
           onScheduleChange={handleScheduleChange}
+          {...(entity.entityKind === "task"
+            ? {
+                taskActions: currentTaskActions,
+                onTaskActionSelect: (key: string) => {
+                  void handleTaskAction(entity as Task, key);
+                },
+              }
+            : {})}
           {...(onSelectEntityId ? { onSelectEntityId } : {})}
         />
 
@@ -748,6 +914,16 @@ export function EntityDetailView({
                   (entity.entityKind === "task" ? entity.contextId : null)
                 }
                 contextOptions={contextOptions}
+                getTaskActions={(t) =>
+                  getAvailableTaskOperations({
+                    task: t,
+                    role: auth.role,
+                    sub: auth.sub,
+                    actorId: auth.actorId,
+                    relationships,
+                  })
+                }
+                onTaskAction={handleTaskAction}
                 {...(onChangeComposerFields ? { onChangeComposerFields } : {})}
                 {...(taskTypeOptions ? { taskTypeOptions } : {})}
                 {...(onSelectEntityId ? { onSelectEntityId } : {})}
@@ -849,24 +1025,38 @@ export function EntityDetailView({
   );
 
   return (
-    <EntityDetailShell
-      containerMode={containerMode}
-      rightCollapsed={rightCollapsed}
-      rightTab={rightTab}
-      onSelectRightTab={setRightTab}
-      headerTitle={headerTitle}
-      leftWorkspace={leftWorkspace}
-      rightPanelContent={
-        <EntityRightPanelContent
-          entity={entity}
-          rightTab={rightTab}
-          provActivities={provActivities}
-          entityRelationships={entityRelationships}
-          taskById={taskById}
-          {...(onSelectEntityId ? { onSelectEntityId } : {})}
+    <>
+      <EntityDetailShell
+        containerMode={containerMode}
+        rightCollapsed={rightCollapsed}
+        rightTab={rightTab}
+        onSelectRightTab={setRightTab}
+        headerTitle={headerTitle}
+        leftWorkspace={leftWorkspace}
+        rightPanelContent={
+          <EntityRightPanelContent
+            entity={entity}
+            rightTab={rightTab}
+            provActivities={provActivities}
+            entityRelationships={entityRelationships}
+            taskById={taskById}
+            {...(onSelectEntityId ? { onSelectEntityId } : {})}
+          />
+        }
+        onClose={onClose}
+      />
+      {actionModalState && (
+        <TaskActionModal
+          task={actionModalState.task}
+          actionDescriptor={actionModalState.action}
+          open={Boolean(actionModalState)}
+          participants={participants}
+          onCancel={() => setActionModalState(null)}
+          onSubmit={(payload) =>
+            handleExecuteModalAction(actionModalState.task.id, payload)
+          }
         />
-      }
-      onClose={onClose}
-    />
+      )}
+    </>
   );
 }

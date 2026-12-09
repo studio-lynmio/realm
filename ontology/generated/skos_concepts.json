@@ -1,0 +1,752 @@
+{
+  "asset_function": [
+    {
+      "ancestor_ids": [
+        "creative_dev_asset"
+      ],
+      "broader_id": null,
+      "concept_id": "creative_dev_asset",
+      "default_lens_key": "creative_development",
+      "omc_iri": "omc:CreativeWork",
+      "scheme": "asset_function"
+    },
+    {
+      "ancestor_ids": [
+        "infra_asset"
+      ],
+      "broader_id": null,
+      "concept_id": "infra_asset",
+      "default_lens_key": null,
+      "omc_iri": "omc:Infrastructure",
+      "scheme": "asset_function"
+    },
+    {
+      "ancestor_ids": [
+        "post_deliverable_asset"
+      ],
+      "broader_id": null,
+      "concept_id": "post_deliverable_asset",
+      "default_lens_key": "post_production",
+      "omc_iri": "omc:Deliverable",
+      "scheme": "asset_function"
+    },
+    {
+      "ancestor_ids": [
+        "production_asset"
+      ],
+      "broader_id": null,
+      "concept_id": "production_asset",
+      "default_lens_key": "asset_creation",
+      "omc_iri": "omc:Asset",
+      "scheme": "asset_function"
+    },
+    {
+      "ancestor_ids": [
+        "rd_tool_asset"
+      ],
+      "broader_id": null,
+      "concept_id": "rd_tool_asset",
+      "default_lens_key": "rnd",
+      "omc_iri": "omc:Software",
+      "scheme": "asset_function"
+    },
+    {
+      "ancestor_ids": [
+        "shot_output_asset"
+      ],
+      "broader_id": null,
+      "concept_id": "shot_output_asset",
+      "default_lens_key": "shot_creation",
+      "omc_iri": "omc:Asset",
+      "scheme": "asset_function"
+    },
+    {
+      "ancestor_ids": [
+        "animatic",
+        "creative_dev_asset"
+      ],
+      "broader_id": "creative_dev_asset",
+      "concept_id": "animatic",
+      "default_lens_key": "creative_development",
+      "omc_iri": "omc:AnimatedStoryboard",
+      "scheme": "asset_function"
+    },
+    {
+      "ancestor_ids": [
+        "animation_clip",
+        "shot_output_asset"
+      ],
+      "broader_id": "shot_output_asset",
+      "concept_id": "animation_clip",
+      "default_lens_key": "shot_creation",
+      "omc_iri": "omc:AnimationShot",
+      "scheme": "asset_function"
+    },
+    {
+      "ancestor_ids": [
+        "audio_stem",
+        "post_deliverable_asset"
+      ],
+      "broader_id": "post_deliverable_asset",
+      "concept_id": "audio_stem",
+      "default_lens_key": "post_production",
+      "omc_iri": "omc:AudioComposition",
+      "scheme": "asset_function"
+    },
+    {
+      "ancestor_ids": [
+        "camera_rig",
+        "shot_output_asset"
+      ],
+      "broader_id": "shot_output_asset",
+      "concept_id": "camera_rig",
+      "default_lens_key": "shot_creation",
+      "omc_iri": "omc:Camera",
+      "scheme": "asset_function"
+    },
+    {
+      "ancestor_ids": [
+        "character",
+        "production_asset"
+      ],
+      "broader_id": "production_asset",
+      "concept_id": "character",
+      "default_lens_key": "asset_creation",
+      "omc_iri": "omc:Depiction",
+      "scheme": "asset_function"
+    },
+    {
+      "ancestor_ids": [
+        "cluster_manifest",
+        "infra_asset"
+      ],
+      "broader_id": "infra_asset",
+      "concept_id": "cluster_manifest",
+      "default_lens_key": null,
+      "omc_iri": "lynmio:ClusterManifest",
+      "scheme": "asset_function"
+    },
+    {
+      "ancestor_ids": [
+        "concept_art",
+        "creative_dev_asset"
+      ],
+      "broader_id": "creative_dev_asset",
+      "concept_id": "concept_art",
+      "default_lens_key": "creative_development",
+      "omc_iri": "omc:ConceptArt",
+      "scheme": "asset_function"
+    },
+    {
+      "ancestor_ids": [
+        "distribution_package",
+        "post_deliverable_asset"
+      ],
+      "broader_id": "post_deliverable_asset",
+      "concept_id": "distribution_package",
+      "default_lens_key": "post_production",
+      "omc_iri": "omc:DistributionPackage",
+      "scheme": "asset_function"
+    },
+    {
+      "ancestor_ids": [
+        "editorial_cut",
+        "post_deliverable_asset"
+      ],
+      "broader_id": "post_deliverable_asset",
+      "concept_id": "editorial_cut",
+      "default_lens_key": "post_production",
+      "omc_iri": "omc:EditorialSequence",
+      "scheme": "asset_function"
+    },
+    {
+      "ancestor_ids": [
+        "environment",
+        "production_asset"
+      ],
+      "broader_id": "production_asset",
+      "concept_id": "environment",
+      "default_lens_key": "asset_creation",
+      "omc_iri": "omc:ProductionLocation",
+      "scheme": "asset_function"
+    },
+    {
+      "ancestor_ids": [
+        "fx_cache",
+        "shot_output_asset"
+      ],
+      "broader_id": "shot_output_asset",
+      "concept_id": "fx_cache",
+      "default_lens_key": "shot_creation",
+      "omc_iri": "omc:SimulationCache",
+      "scheme": "asset_function"
+    },
+    {
+      "ancestor_ids": [
+        "groom",
+        "production_asset"
+      ],
+      "broader_id": "production_asset",
+      "concept_id": "groom",
+      "default_lens_key": "asset_creation",
+      "omc_iri": "omc:CGAssembly",
+      "scheme": "asset_function"
+    },
+    {
+      "ancestor_ids": [
+        "infra_runbook_asset",
+        "infra_asset"
+      ],
+      "broader_id": "infra_asset",
+      "concept_id": "infra_runbook_asset",
+      "default_lens_key": null,
+      "omc_iri": "lynmio:InfraAsset",
+      "scheme": "asset_function"
+    },
+    {
+      "ancestor_ids": [
+        "lookdev",
+        "production_asset"
+      ],
+      "broader_id": "production_asset",
+      "concept_id": "lookdev",
+      "default_lens_key": "asset_creation",
+      "omc_iri": "omc:Material",
+      "scheme": "asset_function"
+    },
+    {
+      "ancestor_ids": [
+        "narrative_element",
+        "creative_dev_asset"
+      ],
+      "broader_id": "creative_dev_asset",
+      "concept_id": "narrative_element",
+      "default_lens_key": "creative_development",
+      "omc_iri": "omc:NarrativeContextComponent",
+      "scheme": "asset_function"
+    },
+    {
+      "ancestor_ids": [
+        "pipeline_config",
+        "rd_tool_asset"
+      ],
+      "broader_id": "rd_tool_asset",
+      "concept_id": "pipeline_config",
+      "default_lens_key": "rnd",
+      "omc_iri": "omc:ConfigurationFile",
+      "scheme": "asset_function"
+    },
+    {
+      "ancestor_ids": [
+        "pipeline_tool",
+        "rd_tool_asset"
+      ],
+      "broader_id": "rd_tool_asset",
+      "concept_id": "pipeline_tool",
+      "default_lens_key": "rnd",
+      "omc_iri": "omc:Software",
+      "scheme": "asset_function"
+    },
+    {
+      "ancestor_ids": [
+        "printmaster",
+        "post_deliverable_asset"
+      ],
+      "broader_id": "post_deliverable_asset",
+      "concept_id": "printmaster",
+      "default_lens_key": "post_production",
+      "omc_iri": "omc:Printmaster",
+      "scheme": "asset_function"
+    },
+    {
+      "ancestor_ids": [
+        "procedural_asset",
+        "rd_tool_asset"
+      ],
+      "broader_id": "rd_tool_asset",
+      "concept_id": "procedural_asset",
+      "default_lens_key": "rnd",
+      "omc_iri": "omc:ProceduralAsset",
+      "scheme": "asset_function"
+    },
+    {
+      "ancestor_ids": [
+        "prop",
+        "production_asset"
+      ],
+      "broader_id": "production_asset",
+      "concept_id": "prop",
+      "default_lens_key": "asset_creation",
+      "omc_iri": "omc:ProductionProp",
+      "scheme": "asset_function"
+    },
+    {
+      "ancestor_ids": [
+        "reference_pack",
+        "creative_dev_asset"
+      ],
+      "broader_id": "creative_dev_asset",
+      "concept_id": "reference_pack",
+      "default_lens_key": "creative_development",
+      "omc_iri": "omc:CreativeReferenceMaterial",
+      "scheme": "asset_function"
+    },
+    {
+      "ancestor_ids": [
+        "render_output",
+        "shot_output_asset"
+      ],
+      "broader_id": "shot_output_asset",
+      "concept_id": "render_output",
+      "default_lens_key": "shot_creation",
+      "omc_iri": "omc:ImageSequence",
+      "scheme": "asset_function"
+    },
+    {
+      "ancestor_ids": [
+        "rig",
+        "production_asset"
+      ],
+      "broader_id": "production_asset",
+      "concept_id": "rig",
+      "default_lens_key": "asset_creation",
+      "omc_iri": "omc:CG_Rig",
+      "scheme": "asset_function"
+    },
+    {
+      "ancestor_ids": [
+        "script",
+        "creative_dev_asset"
+      ],
+      "broader_id": "creative_dev_asset",
+      "concept_id": "script",
+      "default_lens_key": "creative_development",
+      "omc_iri": "omc:Script",
+      "scheme": "asset_function"
+    },
+    {
+      "ancestor_ids": [
+        "shader_library",
+        "rd_tool_asset"
+      ],
+      "broader_id": "rd_tool_asset",
+      "concept_id": "shader_library",
+      "default_lens_key": "rnd",
+      "omc_iri": "omc:MaterialLibrary",
+      "scheme": "asset_function"
+    },
+    {
+      "ancestor_ids": [
+        "storyboard",
+        "creative_dev_asset"
+      ],
+      "broader_id": "creative_dev_asset",
+      "concept_id": "storyboard",
+      "default_lens_key": "creative_development",
+      "omc_iri": "omc:Storyboard",
+      "scheme": "asset_function"
+    },
+    {
+      "ancestor_ids": [
+        "texture",
+        "production_asset"
+      ],
+      "broader_id": "production_asset",
+      "concept_id": "texture",
+      "default_lens_key": "asset_creation",
+      "omc_iri": "omc:Map",
+      "scheme": "asset_function"
+    },
+    {
+      "ancestor_ids": [
+        "web_asset",
+        "infra_asset"
+      ],
+      "broader_id": "infra_asset",
+      "concept_id": "web_asset",
+      "default_lens_key": null,
+      "omc_iri": "lynmio:WebAsset",
+      "scheme": "asset_function"
+    }
+  ],
+  "task_function": [
+    {
+      "ancestor_ids": [
+        "asset_creation_task"
+      ],
+      "broader_id": null,
+      "concept_id": "asset_creation_task",
+      "default_lens_key": "asset_creation",
+      "omc_iri": "omc:Task",
+      "scheme": "task_function"
+    },
+    {
+      "ancestor_ids": [
+        "creative_dev_task"
+      ],
+      "broader_id": null,
+      "concept_id": "creative_dev_task",
+      "default_lens_key": "creative_development",
+      "omc_iri": "omc:CreativeWork",
+      "scheme": "task_function"
+    },
+    {
+      "ancestor_ids": [
+        "cross_cutting_task"
+      ],
+      "broader_id": null,
+      "concept_id": "cross_cutting_task",
+      "default_lens_key": null,
+      "omc_iri": "omc:Task",
+      "scheme": "task_function"
+    },
+    {
+      "ancestor_ids": [
+        "infra_ops_task"
+      ],
+      "broader_id": null,
+      "concept_id": "infra_ops_task",
+      "default_lens_key": null,
+      "omc_iri": "omc:Infrastructure",
+      "scheme": "task_function"
+    },
+    {
+      "ancestor_ids": [
+        "post_production_task"
+      ],
+      "broader_id": null,
+      "concept_id": "post_production_task",
+      "default_lens_key": "post_production",
+      "omc_iri": "omc:Task",
+      "scheme": "task_function"
+    },
+    {
+      "ancestor_ids": [
+        "rd_engineering_task"
+      ],
+      "broader_id": null,
+      "concept_id": "rd_engineering_task",
+      "default_lens_key": "rnd",
+      "omc_iri": "omc:Task",
+      "scheme": "task_function"
+    },
+    {
+      "ancestor_ids": [
+        "shot_creation_task"
+      ],
+      "broader_id": null,
+      "concept_id": "shot_creation_task",
+      "default_lens_key": "shot_creation",
+      "omc_iri": "omc:Task",
+      "scheme": "task_function"
+    },
+    {
+      "ancestor_ids": [
+        "animation",
+        "shot_creation_task"
+      ],
+      "broader_id": "shot_creation_task",
+      "concept_id": "animation",
+      "default_lens_key": "shot_creation",
+      "omc_iri": "omc:Animate",
+      "scheme": "task_function"
+    },
+    {
+      "ancestor_ids": [
+        "audio_post",
+        "post_production_task"
+      ],
+      "broader_id": "post_production_task",
+      "concept_id": "audio_post",
+      "default_lens_key": "post_production",
+      "omc_iri": "omc:MixAudio",
+      "scheme": "task_function"
+    },
+    {
+      "ancestor_ids": [
+        "backup_security",
+        "infra_ops_task"
+      ],
+      "broader_id": "infra_ops_task",
+      "concept_id": "backup_security",
+      "default_lens_key": null,
+      "omc_iri": "lynmio:AuditInfrastructure",
+      "scheme": "task_function"
+    },
+    {
+      "ancestor_ids": [
+        "ci_automation",
+        "rd_engineering_task"
+      ],
+      "broader_id": "rd_engineering_task",
+      "concept_id": "ci_automation",
+      "default_lens_key": "rnd",
+      "omc_iri": "lynmio:BuildAutomation",
+      "scheme": "task_function"
+    },
+    {
+      "ancestor_ids": [
+        "compositing",
+        "cross_cutting_task"
+      ],
+      "broader_id": "cross_cutting_task",
+      "concept_id": "compositing",
+      "default_lens_key": null,
+      "omc_iri": "omc:Composite",
+      "scheme": "task_function"
+    },
+    {
+      "ancestor_ids": [
+        "concept_design",
+        "creative_dev_task"
+      ],
+      "broader_id": "creative_dev_task",
+      "concept_id": "concept_design",
+      "default_lens_key": "creative_development",
+      "omc_iri": "omc:DevelopCreativeStyle",
+      "scheme": "task_function"
+    },
+    {
+      "ancestor_ids": [
+        "conform_finish",
+        "post_production_task"
+      ],
+      "broader_id": "post_production_task",
+      "concept_id": "conform_finish",
+      "default_lens_key": "post_production",
+      "omc_iri": "omc:ConformFinish",
+      "scheme": "task_function"
+    },
+    {
+      "ancestor_ids": [
+        "dailies_packaging",
+        "post_production_task"
+      ],
+      "broader_id": "post_production_task",
+      "concept_id": "dailies_packaging",
+      "default_lens_key": "post_production",
+      "omc_iri": "omc:CreateEditorialDalies",
+      "scheme": "task_function"
+    },
+    {
+      "ancestor_ids": [
+        "distribution",
+        "post_production_task"
+      ],
+      "broader_id": "post_production_task",
+      "concept_id": "distribution",
+      "default_lens_key": "post_production",
+      "omc_iri": "omc:Distribute",
+      "scheme": "task_function"
+    },
+    {
+      "ancestor_ids": [
+        "editorial",
+        "post_production_task"
+      ],
+      "broader_id": "post_production_task",
+      "concept_id": "editorial",
+      "default_lens_key": "post_production",
+      "omc_iri": "omc:Edit",
+      "scheme": "task_function"
+    },
+    {
+      "ancestor_ids": [
+        "fx",
+        "shot_creation_task"
+      ],
+      "broader_id": "shot_creation_task",
+      "concept_id": "fx",
+      "default_lens_key": "shot_creation",
+      "omc_iri": "omc:CreateVisualEffects",
+      "scheme": "task_function"
+    },
+    {
+      "ancestor_ids": [
+        "layout",
+        "shot_creation_task"
+      ],
+      "broader_id": "shot_creation_task",
+      "concept_id": "layout",
+      "default_lens_key": "shot_creation",
+      "omc_iri": "omc:Layout",
+      "scheme": "task_function"
+    },
+    {
+      "ancestor_ids": [
+        "lighting",
+        "shot_creation_task"
+      ],
+      "broader_id": "shot_creation_task",
+      "concept_id": "lighting",
+      "default_lens_key": "shot_creation",
+      "omc_iri": "omc:Light",
+      "scheme": "task_function"
+    },
+    {
+      "ancestor_ids": [
+        "lookdev",
+        "asset_creation_task"
+      ],
+      "broader_id": "asset_creation_task",
+      "concept_id": "lookdev",
+      "default_lens_key": "asset_creation",
+      "omc_iri": "omc:DevelopLook",
+      "scheme": "task_function"
+    },
+    {
+      "ancestor_ids": [
+        "mocap_cleanup",
+        "shot_creation_task"
+      ],
+      "broader_id": "shot_creation_task",
+      "concept_id": "mocap_cleanup",
+      "default_lens_key": "shot_creation",
+      "omc_iri": "omc:ProcessCapture",
+      "scheme": "task_function"
+    },
+    {
+      "ancestor_ids": [
+        "modeling",
+        "asset_creation_task"
+      ],
+      "broader_id": "asset_creation_task",
+      "concept_id": "modeling",
+      "default_lens_key": "asset_creation",
+      "omc_iri": "omc:CreateCGModel",
+      "scheme": "task_function"
+    },
+    {
+      "ancestor_ids": [
+        "pipeline_td",
+        "rd_engineering_task"
+      ],
+      "broader_id": "rd_engineering_task",
+      "concept_id": "pipeline_td",
+      "default_lens_key": "rnd",
+      "omc_iri": "lynmio:PipelineEngineering",
+      "scheme": "task_function"
+    },
+    {
+      "ancestor_ids": [
+        "previs",
+        "creative_dev_task"
+      ],
+      "broader_id": "creative_dev_task",
+      "concept_id": "previs",
+      "default_lens_key": "creative_development",
+      "omc_iri": "omc:Previsualize",
+      "scheme": "task_function"
+    },
+    {
+      "ancestor_ids": [
+        "rendering",
+        "shot_creation_task"
+      ],
+      "broader_id": "shot_creation_task",
+      "concept_id": "rendering",
+      "default_lens_key": "shot_creation",
+      "omc_iri": "omc:Render",
+      "scheme": "task_function"
+    },
+    {
+      "ancestor_ids": [
+        "review",
+        "cross_cutting_task"
+      ],
+      "broader_id": "cross_cutting_task",
+      "concept_id": "review",
+      "default_lens_key": null,
+      "omc_iri": "omc:Review",
+      "scheme": "task_function"
+    },
+    {
+      "ancestor_ids": [
+        "rigging",
+        "asset_creation_task"
+      ],
+      "broader_id": "asset_creation_task",
+      "concept_id": "rigging",
+      "default_lens_key": "asset_creation",
+      "omc_iri": "omc:Rig",
+      "scheme": "task_function"
+    },
+    {
+      "ancestor_ids": [
+        "server_ops",
+        "infra_ops_task"
+      ],
+      "broader_id": "infra_ops_task",
+      "concept_id": "server_ops",
+      "default_lens_key": null,
+      "omc_iri": "lynmio:OperateComputeCluster",
+      "scheme": "task_function"
+    },
+    {
+      "ancestor_ids": [
+        "shader_rd",
+        "rd_engineering_task"
+      ],
+      "broader_id": "rd_engineering_task",
+      "concept_id": "shader_rd",
+      "default_lens_key": "rnd",
+      "omc_iri": "lynmio:ShaderResearch",
+      "scheme": "task_function"
+    },
+    {
+      "ancestor_ids": [
+        "storyboarding",
+        "creative_dev_task"
+      ],
+      "broader_id": "creative_dev_task",
+      "concept_id": "storyboarding",
+      "default_lens_key": "creative_development",
+      "omc_iri": "omc:Previsualize",
+      "scheme": "task_function"
+    },
+    {
+      "ancestor_ids": [
+        "titles_graphics",
+        "post_production_task"
+      ],
+      "broader_id": "post_production_task",
+      "concept_id": "titles_graphics",
+      "default_lens_key": "post_production",
+      "omc_iri": "omc:CreateTitles",
+      "scheme": "task_function"
+    },
+    {
+      "ancestor_ids": [
+        "tool_dev",
+        "rd_engineering_task"
+      ],
+      "broader_id": "rd_engineering_task",
+      "concept_id": "tool_dev",
+      "default_lens_key": "rnd",
+      "omc_iri": "lynmio:DevelopPipelineTool",
+      "scheme": "task_function"
+    },
+    {
+      "ancestor_ids": [
+        "web_maintenance",
+        "infra_ops_task"
+      ],
+      "broader_id": "infra_ops_task",
+      "concept_id": "web_maintenance",
+      "default_lens_key": null,
+      "omc_iri": "lynmio:MaintainWebProperty",
+      "scheme": "task_function"
+    },
+    {
+      "ancestor_ids": [
+        "writing",
+        "creative_dev_task"
+      ],
+      "broader_id": "creative_dev_task",
+      "concept_id": "writing",
+      "default_lens_key": "creative_development",
+      "omc_iri": "omc:WriteScript",
+      "scheme": "task_function"
+    }
+  ]
+}

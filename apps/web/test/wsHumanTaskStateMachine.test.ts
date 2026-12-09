@@ -1,0 +1,492 @@
+import { describe, expect, it } from "vitest";
+import {
+  canTransitionStatus,
+  getAvailableTaskOperations,
+  isTerminalTaskStatus,
+} from "../src/domain/stateMachine";
+import type { Relationship, Task } from "../src/domain/types";
+
+function createMockTask(overrides: Partial<Task> = {}): Task {
+  return {
+    id: "task-1",
+    entityKind: "task",
+    code: "TSK-001",
+    name: "Test Task",
+    description: "",
+    status: "ready",
+    taskType: "animation",
+    priority: "medium",
+    assigneeId: null,
+    contextId: null,
+    startAt: null,
+    deferUntil: null,
+    plannedAt: null,
+    dueAt: null,
+    completedAt: null,
+    estimatedHours: null,
+    actualHours: null,
+    frameRange: null,
+    sortOrder: 1000,
+    taskKind: "task",
+    customAttrs: {},
+    isSkipable: false,
+    suspendUntil: null,
+    outputData: null,
+    faultName: null,
+    faultData: null,
+    createdBy: "usr-creator",
+    createdAt: "2026-12-07T00:00:00Z",
+    updatedAt: "2026-12-07T00:00:00Z",
+    deletedAt: null,
+    ...overrides,
+  };
+}
+
+describe("WS-HumanTask 1.1 State Machine & Capabilities", () => {
+  describe("canTransitionStatus", () => {
+    it("locks direct status transitions for task entities", () => {
+      const task = createMockTask({ status: "ready" });
+      const result = canTransitionStatus(
+        {
+          role: "studio_admin",
+          sub: "usr-admin",
+          actorId: "act-admin",
+          entity: task,
+        },
+        "in_progress",
+      );
+
+      expect(result.allowed).toBe(false);
+      expect(result.reason).toContain("WS-HumanTask");
+    });
+
+    it("still allows valid status transitions for asset entities", () => {
+      const asset: import("../src/domain/types").Asset = {
+        id: "ast-1",
+        entityKind: "asset",
+        code: "AST-001",
+        name: "Hero Model",
+        description: "",
+        status: "draft",
+        assetType: "character",
+        versionLabel: "v001",
+        dccSoftware: null,
+        usdPath: null,
+        r2ObjectKey: null,
+        mimeType: null,
+        byteSize: null,
+        checksumSha256: null,
+        contextId: null,
+        customAttrs: {},
+        createdBy: "usr-artist",
+        createdAt: "2026-12-07T00:00:00Z",
+        updatedAt: "2026-12-07T00:00:00Z",
+        deletedAt: null,
+      };
+
+      const result = canTransitionStatus(
+        {
+          role: "studio_artist",
+          sub: "usr-artist",
+          actorId: "act-artist",
+          entity: asset,
+        },
+        "in_progress",
+      );
+
+      expect(result.allowed).toBe(true);
+    });
+  });
+
+  describe("isTerminalTaskStatus", () => {
+    it("correctly identifies all 5 terminal states", () => {
+      expect(isTerminalTaskStatus("completed")).toBe(true);
+      expect(isTerminalTaskStatus("failed")).toBe(true);
+      expect(isTerminalTaskStatus("error")).toBe(true);
+      expect(isTerminalTaskStatus("exited")).toBe(true);
+      expect(isTerminalTaskStatus("obsolete")).toBe(true);
+    });
+
+    it("returns false for non-terminal states", () => {
+      expect(isTerminalTaskStatus("created")).toBe(false);
+      expect(isTerminalTaskStatus("ready")).toBe(false);
+      expect(isTerminalTaskStatus("reserved")).toBe(false);
+      expect(isTerminalTaskStatus("in_progress")).toBe(false);
+      expect(isTerminalTaskStatus("suspended_ready")).toBe(false);
+      expect(isTerminalTaskStatus("suspended_reserved")).toBe(false);
+      expect(isTerminalTaskStatus("suspended_in_progress")).toBe(false);
+    });
+  });
+
+  describe("getAvailableTaskOperations", () => {
+    it("returns empty array for studio_anon role", () => {
+      const task = createMockTask({ status: "ready" });
+      const ops = getAvailableTaskOperations({
+        role: "studio_anon",
+        sub: null,
+        actorId: null,
+        task,
+        relationships: [],
+      });
+      expect(ops).toEqual([]);
+    });
+
+    it("returns empty array for terminal task states", () => {
+      for (const terminal of [
+        "completed",
+        "failed",
+        "error",
+        "exited",
+        "obsolete",
+      ] as const) {
+        const task = createMockTask({ status: terminal });
+        const ops = getAvailableTaskOperations({
+          role: "studio_admin",
+          sub: "usr-admin",
+          actorId: "act-admin",
+          task,
+          relationships: [],
+        });
+        expect(ops).toEqual([]);
+      }
+    });
+
+    describe("Created state", () => {
+      it("allows admin to activate and nominate, but not regular artist", () => {
+        const task = createMockTask({ status: "created" });
+
+        const artistOps = getAvailableTaskOperations({
+          role: "studio_artist",
+          sub: "usr-artist",
+          actorId: "act-artist",
+          task,
+          relationships: [],
+        });
+        expect(artistOps).toEqual([]);
+
+        const adminOps = getAvailableTaskOperations({
+          role: "studio_director",
+          sub: "usr-dir",
+          actorId: "act-dir",
+          task,
+          relationships: [],
+        });
+        const opNames = adminOps.map((o) => o.operation);
+        expect(opNames).toContain("activate");
+        expect(opNames).toContain("nominate");
+      });
+
+      it("exposes skip only if isSkipable is true and caller is initiator or admin", () => {
+        const taskNonSkipable = createMockTask({
+          status: "created",
+          isSkipable: false,
+          createdBy: "usr-artist",
+        });
+        const ops1 = getAvailableTaskOperations({
+          role: "studio_artist",
+          sub: "usr-artist",
+          actorId: "act-artist",
+          task: taskNonSkipable,
+          relationships: [],
+        });
+        expect(ops1.some((o) => o.operation === "skip")).toBe(false);
+
+        const taskSkipable = createMockTask({
+          status: "created",
+          isSkipable: true,
+          createdBy: "usr-artist",
+        });
+        const ops2 = getAvailableTaskOperations({
+          role: "studio_artist",
+          sub: "usr-artist",
+          actorId: "act-artist",
+          task: taskSkipable,
+          relationships: [],
+        });
+        expect(ops2.some((o) => o.operation === "skip")).toBe(true);
+      });
+    });
+
+    describe("Ready state & potential/excluded owners", () => {
+      it("falls back to open pool when no POTENTIAL_OWNER edge exists", () => {
+        const task = createMockTask({ status: "ready" });
+        const ops = getAvailableTaskOperations({
+          role: "studio_artist",
+          sub: "usr-artist",
+          actorId: "act-artist",
+          task,
+          relationships: [],
+        });
+        const opNames = ops.map((o) => o.operation);
+        expect(opNames).toContain("claim");
+        expect(opNames).toContain("start");
+      });
+
+      it("restricts claim and start to explicit POTENTIAL_OWNER when edge exists", () => {
+        const task = createMockTask({ id: "task-10", status: "ready" });
+        const rel: Relationship = {
+          id: "rel-1",
+          sourceId: "task-10",
+          targetId: "act-eligible",
+          relationshipType: "POTENTIAL_OWNER",
+          metadata: {},
+          createdBy: "usr-creator",
+          createdAt: "2026-12-07T00:00:00Z",
+        };
+
+        const eligibleOps = getAvailableTaskOperations({
+          role: "studio_artist",
+          sub: "usr-eligible",
+          actorId: "act-eligible",
+          task,
+          relationships: [rel],
+        });
+        expect(eligibleOps.some((o) => o.operation === "claim")).toBe(true);
+        expect(eligibleOps.some((o) => o.operation === "start")).toBe(true);
+
+        const otherOps = getAvailableTaskOperations({
+          role: "studio_artist",
+          sub: "usr-other",
+          actorId: "act-other",
+          task,
+          relationships: [rel],
+        });
+        expect(otherOps.some((o) => o.operation === "claim")).toBe(false);
+        expect(otherOps.some((o) => o.operation === "start")).toBe(false);
+      });
+
+      it("suppresses claim and start if actor has an EXCLUDED_OWNER edge even in open pool", () => {
+        const task = createMockTask({ id: "task-20", status: "ready" });
+        const rel: Relationship = {
+          id: "rel-2",
+          sourceId: "task-20",
+          targetId: "act-maker",
+          relationshipType: "EXCLUDED_OWNER",
+          metadata: {},
+          createdBy: "usr-creator",
+          createdAt: "2026-12-07T00:00:00Z",
+        };
+
+        const excludedOps = getAvailableTaskOperations({
+          role: "studio_artist",
+          sub: "usr-maker",
+          actorId: "act-maker",
+          task,
+          relationships: [rel],
+        });
+        expect(excludedOps.some((o) => o.operation === "claim")).toBe(false);
+        expect(excludedOps.some((o) => o.operation === "start")).toBe(false);
+      });
+    });
+
+    describe("Reserved state", () => {
+      it("allows actual owner to start, release, suspend, delegate, forward", () => {
+        const task = createMockTask({
+          status: "reserved",
+          assigneeId: "act-owner",
+        });
+
+        const ownerOps = getAvailableTaskOperations({
+          role: "studio_artist",
+          sub: "usr-owner",
+          actorId: "act-owner",
+          task,
+          relationships: [],
+        });
+        const opNames = ownerOps.map((o) => o.operation);
+        expect(opNames).toContain("start");
+        expect(opNames).toContain("release");
+        expect(opNames).toContain("suspend");
+        expect(opNames).toContain("delegate");
+        expect(opNames).toContain("forward");
+
+        const bystanderOps = getAvailableTaskOperations({
+          role: "studio_artist",
+          sub: "usr-other",
+          actorId: "act-other",
+          task,
+          relationships: [],
+        });
+        expect(bystanderOps).toEqual([]);
+
+        // studio_director sees admin/owner actions even on another artist's reserved task
+        const directorOps = getAvailableTaskOperations({
+          role: "studio_director",
+          sub: "usr-director",
+          actorId: "act-director",
+          task,
+          relationships: [],
+        });
+        const directorOpNames = directorOps.map((o) => o.operation);
+        expect(directorOpNames).toContain("start");
+        expect(directorOpNames).toContain("release");
+        expect(directorOpNames).toContain("suspend");
+        expect(directorOpNames).toContain("delegate");
+        expect(directorOpNames).toContain("forward");
+        expect(directorOpNames).toContain("protocol_exit");
+        expect(directorOpNames).toContain("protocol_error");
+      });
+    });
+
+    describe("In Progress state & review loop branching", () => {
+      it("allows studio_director to manage another artist's in_progress execution task", () => {
+        const task = createMockTask({
+          status: "in_progress",
+          assigneeId: "act-worker",
+          taskType: "animation",
+        });
+
+        const bystanderOps = getAvailableTaskOperations({
+          role: "studio_artist",
+          sub: "usr-other",
+          actorId: "act-other",
+          task,
+          relationships: [],
+        });
+        expect(bystanderOps).toEqual([]);
+
+        const directorOps = getAvailableTaskOperations({
+          role: "studio_director",
+          sub: "usr-director",
+          actorId: "act-director",
+          task,
+          relationships: [],
+        });
+        const directorOpNames = directorOps.map((o) => o.operation);
+        expect(directorOpNames).toContain("complete");
+        expect(directorOpNames).toContain("complete_and_request_review");
+        expect(directorOpNames).toContain("stop");
+        expect(directorOpNames).toContain("release");
+        expect(directorOpNames).toContain("suspend");
+        expect(directorOpNames).toContain("fail");
+        expect(directorOpNames).toContain("delegate");
+        expect(directorOpNames).toContain("forward");
+        expect(directorOpNames).toContain("protocol_exit");
+        expect(directorOpNames).toContain("protocol_error");
+      });
+
+      it("standard execution task exposes complete and complete_and_request_review", () => {
+        const task = createMockTask({
+          status: "in_progress",
+          assigneeId: "act-worker",
+          taskType: "animation",
+        });
+
+        const ops = getAvailableTaskOperations({
+          role: "studio_artist",
+          sub: "usr-worker",
+          actorId: "act-worker",
+          task,
+          relationships: [],
+        });
+        const opNames = ops.map((o) => o.operation);
+        expect(opNames).toContain("complete");
+        expect(opNames).toContain("complete_and_request_review");
+        expect(opNames).toContain("stop");
+        expect(opNames).toContain("fail");
+        expect(opNames).not.toContain("complete_review");
+      });
+
+      it("review task (taskType === 'review') exposes approve and reject_and_rework, NEVER standard complete", () => {
+        const reviewTask = createMockTask({
+          status: "in_progress",
+          assigneeId: "act-reviewer",
+          taskType: "review",
+        });
+
+        const ops = getAvailableTaskOperations({
+          role: "studio_artist",
+          sub: "usr-reviewer",
+          actorId: "act-reviewer",
+          task: reviewTask,
+          relationships: [],
+        });
+
+        const opKeys = ops.map((o) => o.key);
+        expect(opKeys).toContain("complete_review_approve");
+        expect(opKeys).toContain("complete_review_reject");
+        // Must NOT contain standard complete or complete_and_request_review
+        expect(opKeys).not.toContain("complete");
+        expect(opKeys).not.toContain("complete_and_request_review");
+
+        const approveOp = ops.find((o) => o.key === "complete_review_approve");
+        expect(approveOp?.requiresInput).toBe(false);
+
+        const rejectOp = ops.find((o) => o.key === "complete_review_reject");
+        expect(rejectOp?.requiresInput).toBe(true);
+      });
+
+      it("allows studio_director to approve or reject another artist's review task", () => {
+        const reviewTask = createMockTask({
+          status: "in_progress",
+          assigneeId: "act-reviewer",
+          taskType: "review",
+        });
+
+        const directorOps = getAvailableTaskOperations({
+          role: "studio_director",
+          sub: "usr-director",
+          actorId: "act-director",
+          task: reviewTask,
+          relationships: [],
+        });
+
+        const opKeys = directorOps.map((o) => o.key);
+        expect(opKeys).toContain("complete_review_approve");
+        expect(opKeys).toContain("complete_review_reject");
+        expect(opKeys).not.toContain("complete");
+        expect(opKeys).not.toContain("complete_and_request_review");
+
+        const approveOp = directorOps.find(
+          (o) => o.key === "complete_review_approve",
+        );
+        expect(approveOp?.color).toBe("blue");
+
+        const rejectOp = directorOps.find(
+          (o) => o.key === "complete_review_reject",
+        );
+        expect(rejectOp?.color).toBe("red");
+      });
+    });
+
+    describe("Suspended states", () => {
+      it("allows resume from suspended_ready, suspended_reserved, and suspended_in_progress", () => {
+        const taskSuspReady = createMockTask({ status: "suspended_ready" });
+        const opsReady = getAvailableTaskOperations({
+          role: "studio_artist",
+          sub: "usr-artist",
+          actorId: "act-artist",
+          task: taskSuspReady,
+          relationships: [],
+        });
+        expect(opsReady.map((o) => o.operation)).toEqual(["resume"]);
+
+        const taskSuspRes = createMockTask({
+          status: "suspended_reserved",
+          assigneeId: "act-owner",
+        });
+        const opsRes = getAvailableTaskOperations({
+          role: "studio_artist",
+          sub: "usr-owner",
+          actorId: "act-owner",
+          task: taskSuspRes,
+          relationships: [],
+        });
+        expect(opsRes.map((o) => o.operation)).toEqual(["resume"]);
+
+        const taskSuspInProg = createMockTask({
+          status: "suspended_in_progress",
+          assigneeId: "act-owner",
+        });
+        const opsInProg = getAvailableTaskOperations({
+          role: "studio_artist",
+          sub: "usr-owner",
+          actorId: "act-owner",
+          task: taskSuspInProg,
+          relationships: [],
+        });
+        expect(opsInProg.map((o) => o.operation)).toEqual(["resume"]);
+      });
+    });
+  });
+});

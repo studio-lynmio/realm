@@ -59,7 +59,7 @@ const mockColumns: readonly GridColumnDef[] = [
     editable: true,
     editorType: "richselect",
     options: [
-      { id: "inbox", label: "Inbox" },
+      { id: "ready", label: "Ready" },
       { id: "in_progress", label: "In Progress" },
       { id: "completed", label: "Completed" },
     ],
@@ -83,7 +83,7 @@ const mockRows: readonly TestRow[] = [
     id: "row-1",
     code: "TSK-001",
     name: "Model high poly mesh",
-    status: "inbox",
+    status: "ready",
     priority: "high",
   },
   {

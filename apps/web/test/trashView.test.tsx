@@ -35,7 +35,7 @@ const mockTrashItems: TrashEntityItem[] = [
     entityKind: "task",
     code: "TSK-001",
     name: "Model high poly mech",
-    status: "inbox",
+    status: "ready",
     createdBy: "artist-1",
     deletedAt: "2026-03-01T12:00:00Z",
     deletedBy: "director-1",

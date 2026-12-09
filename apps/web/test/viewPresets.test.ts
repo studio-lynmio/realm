@@ -48,7 +48,7 @@ describe("domain/viewPresets", () => {
     });
 
     expect(BUILT_IN_VIEW_PRESETS.organize.options).toEqual({
-      groupBy: "none",
+      groupBy: "context",
       visibility: "remaining",
       showArchived: false,
       showClosed: false,
@@ -63,7 +63,7 @@ describe("domain/viewPresets", () => {
     });
 
     expect(BUILT_IN_VIEW_PRESETS.reflect.options).toEqual({
-      groupBy: "none",
+      groupBy: "context",
       visibility: "completed",
       showArchived: false,
       showClosed: true,

@@ -34,7 +34,22 @@ export type AssetType =
   | "fx_cache"
   | "render_output"
   | "audio_stem"
-  | "distribution_package";
+  | "distribution_package"
+  | "script"
+  | "concept_art"
+  | "storyboard"
+  | "animatic"
+  | "reference_pack"
+  | "narrative_element"
+  | "editorial_cut"
+  | "printmaster"
+  | "pipeline_tool"
+  | "procedural_asset"
+  | "shader_library"
+  | "pipeline_config"
+  | "web_asset"
+  | "cluster_manifest"
+  | "infra_runbook_asset";
 
 export const ASSET_TYPES: readonly AssetType[] = [
   "character",
@@ -50,6 +65,21 @@ export const ASSET_TYPES: readonly AssetType[] = [
   "render_output",
   "audio_stem",
   "distribution_package",
+  "script",
+  "concept_art",
+  "storyboard",
+  "animatic",
+  "reference_pack",
+  "narrative_element",
+  "editorial_cut",
+  "printmaster",
+  "pipeline_tool",
+  "procedural_asset",
+  "shader_library",
+  "pipeline_config",
+  "web_asset",
+  "cluster_manifest",
+  "infra_runbook_asset",
 ] as const;
 
 export type DccSoftware =
@@ -87,7 +117,23 @@ export type TaskType =
   | "rendering"
   | "compositing"
   | "review"
-  | "distribution";
+  | "distribution"
+  | "writing"
+  | "concept_design"
+  | "storyboarding"
+  | "previs"
+  | "editorial"
+  | "conform_finish"
+  | "titles_graphics"
+  | "audio_post"
+  | "dailies_packaging"
+  | "tool_dev"
+  | "pipeline_td"
+  | "shader_rd"
+  | "ci_automation"
+  | "web_maintenance"
+  | "server_ops"
+  | "backup_security";
 
 export const TASK_TYPES: readonly TaskType[] = [
   "modeling",
@@ -102,6 +148,22 @@ export const TASK_TYPES: readonly TaskType[] = [
   "compositing",
   "review",
   "distribution",
+  "writing",
+  "concept_design",
+  "storyboarding",
+  "previs",
+  "editorial",
+  "conform_finish",
+  "titles_graphics",
+  "audio_post",
+  "dailies_packaging",
+  "tool_dev",
+  "pipeline_td",
+  "shader_rd",
+  "ci_automation",
+  "web_maintenance",
+  "server_ops",
+  "backup_security",
 ] as const;
 
 export type TaskPriority = "urgent" | "high" | "medium" | "low" | "none";
@@ -119,7 +181,14 @@ export type ContextType =
   | "episode"
   | "sequence"
   | "shot"
-  | "virtual_stage";
+  | "virtual_stage"
+  | "narrative_arc"
+  | "narrative_scene"
+  | "editorial_sequence"
+  | "reel"
+  | "web_property"
+  | "compute_cluster"
+  | "studio_ops_system";
 
 export const CONTEXT_TYPES: readonly ContextType[] = [
   "project",
@@ -127,6 +196,13 @@ export const CONTEXT_TYPES: readonly ContextType[] = [
   "sequence",
   "shot",
   "virtual_stage",
+  "narrative_arc",
+  "narrative_scene",
+  "editorial_sequence",
+  "reel",
+  "web_property",
+  "compute_cluster",
+  "studio_ops_system",
 ] as const;
 
 export type ParticipantType =
@@ -174,7 +250,9 @@ export type RelationshipType =
   | "IN_CONTEXT"
   | "DELIVERED_TO"
   | "DOCUMENTS"
-  | "REFERENCES";
+  | "REFERENCES"
+  | "POTENTIAL_OWNER"
+  | "EXCLUDED_OWNER";
 
 export const RELATIONSHIP_TYPES: readonly RelationshipType[] = [
   "DEPENDS_ON",
@@ -188,6 +266,8 @@ export const RELATIONSHIP_TYPES: readonly RelationshipType[] = [
   "DELIVERED_TO",
   "DOCUMENTS",
   "REFERENCES",
+  "POTENTIAL_OWNER",
+  "EXCLUDED_OWNER",
 ] as const;
 
 export type ProvActivityType =
@@ -218,14 +298,18 @@ export const TASK_KINDS: readonly TaskKind[] = [
 ] as const;
 
 export type TaskStatus =
-  | "inbox"
-  | "planned"
-  | "next"
+  | "created"
+  | "ready"
+  | "reserved"
   | "in_progress"
-  | "paused"
-  | "in_review"
+  | "suspended_ready"
+  | "suspended_reserved"
+  | "suspended_in_progress"
   | "completed"
-  | "cancelled";
+  | "failed"
+  | "error"
+  | "exited"
+  | "obsolete";
 
 export type ContextStatus =
   | "planned"
@@ -283,6 +367,7 @@ export interface BaseEntity {
   name: string;
   description: string;
   status: string;
+  lensKeys?: readonly string[] | undefined;
   customAttrs: CustomAttrsValue;
   createdBy: string;
   createdAt: string;
@@ -291,6 +376,27 @@ export interface BaseEntity {
   archivedAt?: string | null;
   externalLinks?: EntityExternalLink[];
   notes?: string;
+}
+
+export type LensGroupKind = "core" | "extensible";
+
+export type CoreLensKey =
+  | "creative_development"
+  | "asset_creation"
+  | "shot_creation"
+  | "post_production"
+  | "rnd";
+
+export type LensKey = CoreLensKey | string;
+
+export interface LensDefinition {
+  lensKey: LensKey;
+  displayName: string;
+  groupKind: LensGroupKind;
+  anchorOmcClass: string;
+  contextTypes: readonly string[];
+  sortOrder: number;
+  isEnabled: boolean;
 }
 
 export interface Asset extends BaseEntity {
@@ -324,7 +430,67 @@ export interface Task extends BaseEntity {
   frameRange: string | null;
   sortOrder: number;
   taskKind: TaskKind;
+  isSkipable: boolean;
+  suspendUntil: string | null;
+  outputData: Record<string, unknown> | null;
+  faultName: string | null;
+  faultData: Record<string, unknown> | null;
 }
+
+export type TaskOperationName =
+  | "activate"
+  | "nominate"
+  | "claim"
+  | "start"
+  | "stop"
+  | "release"
+  | "suspend"
+  | "resume"
+  | "complete"
+  | "fail"
+  | "skip"
+  | "delegate"
+  | "forward"
+  | "protocol_exit"
+  | "protocol_error"
+  | "complete_and_request_review"
+  | "complete_review";
+
+export type TaskOperationPayload =
+  | { operation: "activate" }
+  | { operation: "nominate"; targetParticipantId: string }
+  | { operation: "claim" }
+  | { operation: "start" }
+  | { operation: "stop" }
+  | { operation: "release" }
+  | { operation: "suspend"; until?: string | null }
+  | { operation: "resume" }
+  | { operation: "complete"; outputData?: Record<string, unknown> | null }
+  | {
+      operation: "fail";
+      faultName: string;
+      faultData?: Record<string, unknown> | null;
+    }
+  | { operation: "skip"; reason?: string }
+  | { operation: "delegate"; targetParticipantId: string }
+  | { operation: "forward"; targetParticipantIds: string[] }
+  | { operation: "protocol_exit"; reason?: string }
+  | {
+      operation: "protocol_error";
+      faultName: string;
+      faultData?: Record<string, unknown> | null;
+    }
+  | {
+      operation: "complete_and_request_review";
+      outputData?: Record<string, unknown> | null;
+      reviewerId?: string | null;
+      excludeMaker?: boolean;
+    }
+  | {
+      operation: "complete_review";
+      decision: "approved" | "rejected";
+      comment?: string;
+    };
 
 export interface Context extends BaseEntity {
   entityKind: "context";

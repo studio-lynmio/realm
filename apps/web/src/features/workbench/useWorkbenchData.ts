@@ -24,6 +24,7 @@ import {
 import {
   type Context,
   getEntitySubtype,
+  type Participant,
   type ProvActivity,
   type RealmEntity,
   type Relationship,
@@ -31,9 +32,10 @@ import {
   type Task,
   type TaskSortBy,
 } from "../../domain/types";
-import type {
-  PerspectiveSpec,
-  WorkDomainId,
+import {
+  LEGACY_DOMAIN_MAP,
+  type PerspectiveSpec,
+  type WorkDomainId,
 } from "../../domain/workbenchLenses";
 import type { SidebarTreeNode } from "../../ui/AppSidebar";
 import type {
@@ -240,26 +242,19 @@ export function useWorkbenchData(params: {
     enabled:
       activeKind === "task" ||
       activeKind === "context" ||
-      activeDomain === "opm" ||
-      activeDomain === "shots",
+      activeDomain !== "ontology",
   });
 
   const { data: taskEntitiesForCountsRaw = [] } = useQuery<RealmEntity[]>({
     queryKey: ["entities", "task", auth.role, auth.sub],
     queryFn: () => client.listEntities("task", auth),
-    enabled:
-      activeKind === "context" ||
-      activeDomain === "opm" ||
-      activeDomain === "shots",
+    enabled: activeKind === "context" || activeDomain !== "ontology",
   });
 
   const { data: contextEntitiesRaw = [] } = useQuery<RealmEntity[]>({
     queryKey: ["entities", "context", auth.role, auth.sub],
     queryFn: () => client.listEntities("context", auth),
-    enabled:
-      activeDomain === "opm" ||
-      activeDomain === "shots" ||
-      selectedContextId !== null,
+    enabled: activeDomain !== "ontology" || selectedContextId !== null,
   });
 
   const { data: statusTransitions = [] } = useQuery<ProvActivity[]>({
@@ -267,6 +262,19 @@ export function useWorkbenchData(params: {
     queryFn: () => client.listStatusTransitions(auth),
     enabled: activeKind === "task" && viewMode === "calendar",
   });
+
+  const { data: participantEntitiesRaw = [] } = useQuery<RealmEntity[]>({
+    queryKey: ["entities", "participant", auth.role, auth.sub],
+    queryFn: () => client.listEntities("participant", auth),
+  });
+
+  const participants = useMemo<Participant[]>(
+    () =>
+      participantEntitiesRaw.filter(
+        (e): e is Participant => e.entityKind === "participant" && !e.deletedAt,
+      ),
+    [participantEntitiesRaw],
+  );
 
   const contextEntities = useMemo<Context[]>(
     () =>
@@ -326,6 +334,7 @@ export function useWorkbenchData(params: {
       activePerspective?.status === "ready"
         ? activePerspective.target
         : undefined;
+    const normalizedDomain = LEGACY_DOMAIN_MAP[activeDomain] ?? activeDomain;
     const base = entities.filter((entity) => {
       if (entity.deletedAt) {
         return false;
@@ -339,6 +348,16 @@ export function useWorkbenchData(params: {
         getStatusCategory(entity.entityKind, entity.status) === "closed"
       ) {
         return false;
+      }
+      if (
+        normalizedDomain !== "opm" &&
+        normalizedDomain !== "ontology" &&
+        entity.lensKeys !== undefined &&
+        entity.lensKeys !== null
+      ) {
+        if (!entity.lensKeys.includes(normalizedDomain)) {
+          return false;
+        }
       }
       if (target?.taskTypes && entity.entityKind === "task") {
         if (!target.taskTypes.includes(entity.taskType)) {
@@ -402,6 +421,7 @@ export function useWorkbenchData(params: {
     visibility,
     showClosed,
     showArchived,
+    activeDomain,
   ]);
 
   const entityById = useMemo(() => {
@@ -761,11 +781,18 @@ export function useWorkbenchData(params: {
   }, [activeKind, visibleEntities, relationships]);
 
   const sidebarContextTree = useMemo<SidebarTreeNode[]>(() => {
-    if (activeDomain !== "opm" && activeDomain !== "shots") {
+    const normalizedDomain = LEGACY_DOMAIN_MAP[activeDomain] ?? activeDomain;
+    const relevantContexts =
+      normalizedDomain === "opm" || normalizedDomain === "ontology"
+        ? contextEntities
+        : contextEntities.filter(
+            (c) => !c.lensKeys || c.lensKeys.includes(normalizedDomain),
+          );
+    if (relevantContexts.length === 0 && normalizedDomain === "ontology") {
       return [];
     }
     return buildSidebarContextTree(
-      contextEntities,
+      relevantContexts,
       relationships,
       showArchived,
       remainingCountsByContextId,
@@ -802,6 +829,7 @@ export function useWorkbenchData(params: {
     taskCountsByContextId,
     sidebarTaskTree,
     sidebarContextTree,
+    participants,
     gridRows,
     kanbanColumns,
     kanbanCards,

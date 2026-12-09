@@ -9,9 +9,11 @@ import {
 } from "../../domain/externalLinks";
 import {
   getAllowedNextStatuses,
+  getAvailableTaskOperations,
   getStatusCategory,
   STATUS_CATEGORY_LABELS,
   STATUS_OPTIONS_BY_KIND,
+  type TaskOperationDescriptor,
 } from "../../domain/stateMachine";
 import {
   getTaskAvailability,
@@ -23,11 +25,13 @@ import {
   type Context,
   type EntityExternalLink,
   type EntityKind,
+  type Participant,
   type RealmEntity,
   type Relationship,
   TASK_PRIORITIES,
   TASK_TYPES,
   type Task,
+  type TaskOperationPayload,
   type TaskPriority,
 } from "../../domain/types";
 import { type CalendarScheduleItem, CalendarView } from "../../ui/CalendarView";
@@ -53,6 +57,7 @@ import type { SubtasksDisplayMode } from "../../ui/ViewTopBar";
 import type { CoreKind } from "../CreateEntityModal";
 import { DocsView } from "../docs/DocsView";
 import { useUndoOptional } from "../undo/UndoContext";
+import { TaskActionModal } from "./TaskActionModal";
 import type { ViewMode } from "./useWorkbenchUrlState";
 
 export interface WorkbenchContentProps {
@@ -133,6 +138,11 @@ export interface WorkbenchContentProps {
     contextLabel?: string,
   ) => void;
   onConvertTaskToContext?: (task: Task, contextType: string) => void;
+  onExecuteTaskOperation?: (
+    taskId: string,
+    payload: TaskOperationPayload,
+  ) => Promise<Task | undefined> | void;
+  participants?: readonly Participant[];
   externalLinkRules: readonly ExternalLinkRule[];
   onSaveExternalLinkRules: (nextRules: ExternalLinkRule[]) => void;
   onOpenTrash?: () => void;
@@ -263,6 +273,8 @@ export function WorkbenchContent({
   onMoveContext,
   onSaveContextExternalLinks,
   onOpenTrash,
+  onExecuteTaskOperation,
+  participants,
 }: WorkbenchContentProps) {
   const { modal } = AntdApp.useApp();
   const undo = useUndoOptional();
@@ -274,6 +286,65 @@ export function WorkbenchContent({
   const handleRedo = useCallback(() => {
     void undo?.redoLatest();
   }, [undo]);
+
+  const [actionModalState, setActionModalState] = useState<{
+    task: Task;
+    action: TaskOperationDescriptor;
+  } | null>(null);
+
+  const handleTaskAction = useCallback(
+    async (task: Task, actionKey: string) => {
+      const ops = getAvailableTaskOperations({
+        task,
+        role: auth.role,
+        sub: auth.sub,
+        actorId: auth.actorId,
+        relationships,
+      });
+      const desc = ops.find((o) => o.key === actionKey);
+      if (!desc || desc.disabled) return;
+
+      if (desc.requiresInput) {
+        setActionModalState({ task, action: desc });
+        return;
+      }
+
+      let payload: TaskOperationPayload | null = null;
+      switch (desc.operation) {
+        case "activate":
+          payload = { operation: "activate" };
+          break;
+        case "claim":
+          payload = { operation: "claim" };
+          break;
+        case "start":
+          payload = { operation: "start" };
+          break;
+        case "stop":
+          payload = { operation: "stop" };
+          break;
+        case "release":
+          payload = { operation: "release" };
+          break;
+        case "resume":
+          payload = { operation: "resume" };
+          break;
+        case "complete":
+          payload = { operation: "complete" };
+          break;
+        case "complete_review":
+          payload = { operation: "complete_review", decision: "approved" };
+          break;
+        default:
+          break;
+      }
+
+      if (payload && onExecuteTaskOperation) {
+        await onExecuteTaskOperation(task.id, payload);
+      }
+    },
+    [auth, relationships, onExecuteTaskOperation],
+  );
 
   const extraMenuItems = useMemo(() => {
     if (activeKind === "task" && viewMode === "outliner") {
@@ -337,7 +408,7 @@ export function WorkbenchContent({
         id: "status",
         header: "Status",
         width: 130,
-        editable: true,
+        editable: activeKind !== "task",
         editorType: "richselect",
         options: statusOptions,
       },
@@ -394,27 +465,50 @@ export function WorkbenchContent({
     const target = gridMenuState.target;
     if (!target) return [];
 
-    const allowedStatuses = getAllowedNextStatuses({
-      role: auth.role,
-      sub: auth.sub,
-      actorId: auth.actorId,
-      entity: target,
-    });
+    let statusChildren: Array<{
+      key: string;
+      label: string;
+      onClick: () => void;
+    }> = [];
 
-    const statusChildren = allowedStatuses.map((st) => ({
-      key: `status-${st}`,
-      label: st.replace(/_/g, " "),
-      onClick: () => {
-        if (onTransitionEntityStatus) {
-          onTransitionEntityStatus(target, st);
-        } else if (target.entityKind === "task") {
-          onTransitionStatus(target as Task, st);
-        } else if (target.entityKind === "context") {
-          onTransitionContextStatus(target as Context, st);
-        }
-        setGridMenuState((prev) => ({ ...prev, open: false }));
-      },
-    }));
+    if (target.entityKind === "task") {
+      const taskOps = getAvailableTaskOperations({
+        task: target as Task,
+        role: auth.role,
+        sub: auth.sub,
+        actorId: auth.actorId,
+        relationships,
+      }).filter((op) => !op.disabled);
+
+      statusChildren = taskOps.map((op) => ({
+        key: `action-${op.key}`,
+        label: op.label,
+        onClick: () => {
+          setGridMenuState((prev) => ({ ...prev, open: false }));
+          void handleTaskAction(target as Task, op.key);
+        },
+      }));
+    } else {
+      const allowedStatuses = getAllowedNextStatuses({
+        role: auth.role,
+        sub: auth.sub,
+        actorId: auth.actorId,
+        entity: target,
+      });
+
+      statusChildren = allowedStatuses.map((st) => ({
+        key: `status-${st}`,
+        label: st.replace(/_/g, " "),
+        onClick: () => {
+          if (onTransitionEntityStatus) {
+            onTransitionEntityStatus(target, st);
+          } else if (target.entityKind === "context") {
+            onTransitionContextStatus(target as Context, st);
+          }
+          setGridMenuState((prev) => ({ ...prev, open: false }));
+        },
+      }));
+    }
 
     const priorityChildren =
       target.entityKind === "task"
@@ -468,7 +562,7 @@ export function WorkbenchContent({
     if (statusChildren.length > 0) {
       items.push({
         key: "status-submenu",
-        label: "Status",
+        label: target.entityKind === "task" ? "Actions" : "Status",
         children: statusChildren,
       });
     }
@@ -523,13 +617,14 @@ export function WorkbenchContent({
     onCopyLink,
     onCopyCode,
     onOpenInNewTab,
-    onTransitionStatus,
     onTransitionEntityStatus,
     onTransitionContextStatus,
     onChangePriority,
     onToggleArchive,
     onDeleteTask,
     modal.confirm,
+    relationships,
+    handleTaskAction,
   ]);
 
   return (
@@ -576,6 +671,16 @@ export function WorkbenchContent({
               onCollapseSubtasks={onCollapseSubtasks}
               onUpdateDescription={onUpdateDescription}
               rootTaskId={focusedTaskId}
+              getTaskActions={(task) =>
+                getAvailableTaskOperations({
+                  task,
+                  role: auth.role,
+                  sub: auth.sub,
+                  actorId: auth.actorId,
+                  relationships,
+                })
+              }
+              onTaskAction={handleTaskAction}
               getAllowedNextStatuses={(task) =>
                 getAllowedNextStatuses({
                   role: auth.role,
@@ -756,6 +861,19 @@ export function WorkbenchContent({
           />
         )}
       </CanvasContextMenu>
+      <TaskActionModal
+        open={actionModalState !== null}
+        task={actionModalState?.task ?? null}
+        actionDescriptor={actionModalState?.action ?? null}
+        participants={participants}
+        onCancel={() => setActionModalState(null)}
+        onSubmit={async (payload) => {
+          if (actionModalState && onExecuteTaskOperation) {
+            await onExecuteTaskOperation(actionModalState.task.id, payload);
+            setActionModalState(null);
+          }
+        }}
+      />
     </Spin>
   );
 }

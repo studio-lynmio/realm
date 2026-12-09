@@ -18,6 +18,7 @@ import {
 } from "../domain/taskTree";
 import {
   type ContextType,
+  type LensDefinition,
   type RoleTier,
   type SortDirection,
   TASK_TYPES,
@@ -30,6 +31,7 @@ import {
   readViewOptionsClipboard,
 } from "../domain/viewSettings";
 import {
+  buildWorkDomainFromLens,
   findPerspective,
   getWorkDomain,
   WORK_DOMAINS,
@@ -344,8 +346,26 @@ function WorkbenchPageInner({
   });
   const trashItems = trashQuery.data ?? [];
 
-  const activeDomainSpec = getWorkDomain(activeDomain);
-  const activePerspective = findPerspective(activeDomain, activePerspectiveId);
+  const { data: lensDefinitions = [] } = useQuery<LensDefinition[]>({
+    queryKey: ["lens-definitions", auth.role],
+    queryFn: () =>
+      client.listLensDefinitions
+        ? client.listLensDefinitions(auth)
+        : Promise.resolve([]),
+  });
+
+  const extensibleLenses = useMemo(() => {
+    return (lensDefinitions as LensDefinition[])
+      .filter((l) => l.groupKind === "extensible" && l.isEnabled)
+      .map(buildWorkDomainFromLens);
+  }, [lensDefinitions]);
+
+  const activeDomainSpec = getWorkDomain(activeDomain, extensibleLenses);
+  const activePerspective = findPerspective(
+    activeDomain,
+    activePerspectiveId,
+    extensibleLenses,
+  );
   const isPlaceholderPerspective = activePerspective?.status === "placeholder";
 
   const {
@@ -370,6 +390,7 @@ function WorkbenchPageInner({
     contextTreeNodes,
     taskCountsByContextId,
     sidebarContextTree,
+    participants,
     gridRows,
     kanbanColumns,
     kanbanCards,
@@ -427,6 +448,7 @@ function WorkbenchPageInner({
     handleMoveContext,
     handleToggleArchive,
     handleDeleteEntity,
+    handleExecuteTaskOperation,
   } = useWorkbenchMutations({
     client,
     auth,
@@ -766,7 +788,8 @@ function WorkbenchPageInner({
           ];
 
   const sidebarTreeSection: SidebarTreeSection | undefined =
-    activeDomain === "opm" || activeDomain === "shots"
+    sidebarContextTree.length > 0 ||
+    (activeDomain !== "ontology" && activeKind === "context")
       ? {
           title: "Contexts",
           emptyText: "No contexts yet",
@@ -926,11 +949,12 @@ function WorkbenchPageInner({
         label: "All Tasks",
         onSelect: () => {
           handleSetTrashOpen(false);
-          const targetDomain = activeDomain === "shots" ? "shots" : "opm";
-          selectPerspective(
-            targetDomain === "shots" ? "shots_all_tasks" : "opm_all_tasks",
-            targetDomain,
+          const taskPersp = activeDomainSpec.perspectives.find(
+            (p) => p.target?.kind === "task",
           );
+          if (taskPersp) {
+            selectPerspective(taskPersp.id, activeDomain);
+          }
         },
       },
       {
@@ -938,11 +962,12 @@ function WorkbenchPageInner({
         label: "No Context",
         onSelect: () => {
           handleSetTrashOpen(false);
-          const targetDomain = activeDomain === "shots" ? "shots" : "opm";
-          selectPerspective(
-            targetDomain === "shots" ? "shots_no_context" : "opm_no_context",
-            targetDomain,
+          const noCtxPersp = activeDomainSpec.perspectives.find(
+            (p) => p.target?.unassignedOnly,
           );
+          if (noCtxPersp) {
+            selectPerspective(noCtxPersp.id, activeDomain);
+          }
         },
       },
       {
@@ -1005,6 +1030,7 @@ function WorkbenchPageInner({
     ],
     [
       activeDomain,
+      activeDomainSpec.perspectives,
       handleOpenContextsOutliner,
       handleSetTrashOpen,
       selectPerspective,
@@ -1040,9 +1066,8 @@ function WorkbenchPageInner({
   );
 
   const effectivePerspectiveId =
-    ((activeDomain === "opm" || activeDomain === "shots") &&
-      selectedContextId) ||
-    (activeDomain === "opm" && activeKind === "context")
+    selectedContextId ||
+    (activeKind === "context" && sidebarContextTree.length > 0)
       ? ""
       : activePerspectiveId;
 
@@ -1064,6 +1089,7 @@ function WorkbenchPageInner({
     >
       <AppSidebar
         domains={WORK_DOMAINS}
+        extensibleLenses={extensibleLenses}
         activeDomain={activeDomain}
         activePerspectiveId={effectivePerspectiveId}
         userLabel={userLabel}
@@ -1405,6 +1431,8 @@ function WorkbenchPageInner({
                     contextType as ContextType,
                   )
                 }
+                onExecuteTaskOperation={handleExecuteTaskOperation}
+                participants={participants}
                 onAssignTaskContext={(task, contextId, contextLabel) => {
                   updateEntityMutation.mutate({ entity: task, contextId });
                   if (contextLabel) {

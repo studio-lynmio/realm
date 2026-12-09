@@ -14,7 +14,7 @@ import type { Context, Relationship, Task } from "../src/domain/types";
 function makeTask(
   id: string,
   code: string,
-  status: Task["status"] = "inbox",
+  status: Task["status"] = "ready",
   sortOrder = 1000,
   priority: Task["priority"] = "medium",
 ): Task {
@@ -40,6 +40,11 @@ function makeTask(
     sortOrder,
     taskKind: "task",
     customAttrs: {},
+    isSkipable: false,
+    suspendUntil: null,
+    outputData: null,
+    faultName: null,
+    faultData: null,
     createdBy: "test",
     createdAt: "2026-12-07T00:00:00Z",
     updatedAt: "2026-12-07T00:00:00Z",
@@ -122,11 +127,11 @@ describe("taskTree pure helpers", () => {
   });
 
   it("groups task tree nodes by status, priority, or none and guards against cycles", () => {
-    const extraRoot = makeTask("t5", "TSK-TODO", "inbox", 2000, "low");
+    const extraRoot = makeTask("t5", "TSK-TODO", "ready", 2000, "low");
     const forest = buildTaskTree([...tasks, extraRoot], rels);
 
     const byStatus = groupTaskTreeNodes(forest, "status");
-    expect(byStatus.map((g) => g.key)).toEqual(["inbox", "in_progress"]);
+    expect(byStatus.map((g) => g.key)).toEqual(["ready", "in_progress"]);
     expect(byStatus[0]?.nodes[0]?.task.id).toBe("t5");
     expect(byStatus[1]?.nodes[0]?.task.id).toBe("t1");
 
@@ -346,9 +351,9 @@ describe("taskTree pure helpers", () => {
     });
 
     it("sorts task tree by priority desc and asc (Engage mode)", () => {
-      const taskUrgent = makeTask("p1", "TSK-P1", "inbox", 1000, "urgent");
-      const taskLow = makeTask("p2", "TSK-P2", "inbox", 100, "low");
-      const taskHigh = makeTask("p3", "TSK-P3", "inbox", 500, "high");
+      const taskUrgent = makeTask("p1", "TSK-P1", "ready", 1000, "urgent");
+      const taskLow = makeTask("p2", "TSK-P2", "ready", 100, "low");
+      const taskHigh = makeTask("p3", "TSK-P3", "ready", 500, "high");
 
       const treeDesc = buildTaskTree(
         [taskLow, taskUrgent, taskHigh],

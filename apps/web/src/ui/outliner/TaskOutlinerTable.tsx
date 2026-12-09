@@ -50,6 +50,8 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
   compact = false,
   rootTaskId = null,
   getAllowedNextStatuses,
+  getTaskActions,
+  onTaskAction,
   getStatusStage,
   getTaskAvailability,
   getTaskDependencies,
@@ -657,6 +659,8 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
                       onToggleSelectTask={onToggleSelectTask}
                       onRenameTask={onRenameTask}
                       onCreateSubtask={onCreateSubtask}
+                      getTaskActions={getTaskActions}
+                      onTaskAction={onTaskAction}
                       onTransitionStatus={onTransitionStatus}
                       onChangePriority={onChangePriority}
                       onUpdateSchedule={onUpdateSchedule}
@@ -681,7 +685,7 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
                         {addingGroupKey === group.key ? (
                           <InlineTaskComposer
                             defaultStatus={
-                              groupByMode === "status" ? group.key : "inbox"
+                              groupByMode === "status" ? group.key : "ready"
                             }
                             defaultPriority={
                               groupByMode === "priority" ? group.key : "none"

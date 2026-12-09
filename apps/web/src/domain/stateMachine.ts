@@ -5,7 +5,10 @@ import type {
   EntityKind,
   ParticipantStatus,
   RealmEntity,
+  Relationship,
   RoleTier,
+  Task,
+  TaskOperationName,
   TaskStatus,
 } from "./types";
 
@@ -30,14 +33,18 @@ const STATUS_CATEGORY_MAP: Record<
   Record<string, StatusCategory>
 > = {
   task: {
-    inbox: "not_started",
-    planned: "not_started",
-    next: "not_started",
+    created: "not_started",
+    ready: "not_started",
+    reserved: "active",
     in_progress: "active",
-    paused: "active",
-    in_review: "active",
+    suspended_ready: "active",
+    suspended_reserved: "active",
+    suspended_in_progress: "active",
     completed: "done",
-    cancelled: "closed",
+    failed: "closed",
+    error: "closed",
+    exited: "closed",
+    obsolete: "closed",
   },
   asset: {
     draft: "not_started",
@@ -90,14 +97,18 @@ export const STATUS_OPTIONS_BY_KIND: Record<EntityKind, readonly string[]> = {
     "archived",
   ],
   task: [
-    "inbox",
-    "planned",
-    "next",
+    "created",
+    "ready",
+    "reserved",
     "in_progress",
-    "paused",
-    "in_review",
+    "suspended_ready",
+    "suspended_reserved",
+    "suspended_in_progress",
     "completed",
-    "cancelled",
+    "failed",
+    "error",
+    "exited",
+    "obsolete",
   ],
   context: ["planned", "active", "locked", "completed", "archived"],
   participant: ["active", "inactive", "archived"],
@@ -196,22 +207,9 @@ export function canTransitionStatus(
   }
 
   if (kind === "task") {
-    const validTargets = getTaskTargets(fromStatus as TaskStatus);
-    if (!validTargets.includes(toStatus as TaskStatus)) {
-      return {
-        allowed: false,
-        reason: `Task 不允许从 ${fromStatus} 转换到 ${toStatus}`,
-      };
-    }
-    if (
-      hasRoleAtLeast(ctx.role, "studio_director") ||
-      isArtistOwnerOrAssignee(ctx)
-    ) {
-      return { allowed: true };
-    }
     return {
       allowed: false,
-      reason: "studio_artist 仅可更新本人负责或创建的任务",
+      reason: "Task 状态仅可通过 WS-HumanTask 合法操作变更",
     };
   }
 
@@ -288,19 +286,434 @@ function getAssetTargets(from: AssetStatus): AssetStatus[] {
   }
 }
 
-const TASK_STATUSES: readonly TaskStatus[] = [
-  "inbox",
-  "planned",
-  "next",
-  "in_progress",
-  "paused",
-  "in_review",
-  "completed",
-  "cancelled",
-];
+export function isTerminalTaskStatus(status: TaskStatus): boolean {
+  return (
+    status === "completed" ||
+    status === "failed" ||
+    status === "error" ||
+    status === "exited" ||
+    status === "obsolete"
+  );
+}
 
-function getTaskTargets(from: TaskStatus): TaskStatus[] {
-  return TASK_STATUSES.filter((s) => s !== from);
+export interface TaskOperationContext {
+  role: RoleTier;
+  sub: string | null;
+  actorId: string | null;
+  task: Task;
+  relationships: readonly Relationship[];
+}
+
+export interface TaskOperationDescriptor {
+  key: string;
+  operation: TaskOperationName;
+  label: string;
+  group: "lifecycle" | "coordination" | "exception" | "review";
+  color:
+    | "magenta"
+    | "orange"
+    | "yellow"
+    | "brown"
+    | "cyan"
+    | "green"
+    | "blue"
+    | "red"
+    | "default";
+  iconName:
+    | "Play"
+    | "Check"
+    | "Pause"
+    | "UserCheck"
+    | "ArrowBendUpRight"
+    | "X"
+    | "Warning"
+    | "ArrowUUpLeft";
+  requiresInput: boolean;
+  disabled?: boolean;
+  disabledReason?: string;
+}
+
+export function getAvailableTaskOperations(
+  ctx: TaskOperationContext,
+): TaskOperationDescriptor[] {
+  if (!hasRoleAtLeast(ctx.role, "studio_artist")) {
+    return [];
+  }
+
+  const { task, role, actorId, relationships } = ctx;
+  const status = task.status;
+
+  if (isTerminalTaskStatus(status)) {
+    return [];
+  }
+
+  const isAdmin = hasRoleAtLeast(role, "studio_director");
+  const isActualOwner = actorId !== null && task.assigneeId === actorId;
+  const isInitiator =
+    (ctx.sub !== null && task.createdBy === ctx.sub) ||
+    (actorId !== null && task.createdBy === actorId);
+
+  const isExcludedOwner =
+    actorId !== null &&
+    relationships.some(
+      (r) =>
+        r.relationshipType === "EXCLUDED_OWNER" &&
+        ((r.sourceId === task.id && r.targetId === actorId) ||
+          (r.targetId === task.id && r.sourceId === actorId)),
+    );
+
+  const potentialOwnerEdges = relationships.filter(
+    (r) =>
+      r.relationshipType === "POTENTIAL_OWNER" &&
+      (r.sourceId === task.id || r.targetId === task.id),
+  );
+
+  let isPotentialOwner = false;
+  if (!isExcludedOwner) {
+    if (potentialOwnerEdges.length === 0) {
+      isPotentialOwner = true;
+    } else if (actorId !== null) {
+      isPotentialOwner = potentialOwnerEdges.some(
+        (r) => r.sourceId === actorId || r.targetId === actorId,
+      );
+    }
+  }
+
+  const ops: TaskOperationDescriptor[] = [];
+  const addOp = (
+    op: Omit<TaskOperationDescriptor, "key"> & { key?: string },
+  ) => {
+    ops.push({
+      ...op,
+      key: op.key ?? op.operation,
+    });
+  };
+
+  switch (status) {
+    case "created": {
+      if (isAdmin) {
+        addOp({
+          operation: "activate",
+          label: "Activate",
+          group: "coordination",
+          color: "magenta",
+          iconName: "Play",
+          requiresInput: false,
+        });
+        addOp({
+          operation: "nominate",
+          label: "Nominate",
+          group: "coordination",
+          color: "orange",
+          iconName: "UserCheck",
+          requiresInput: true,
+        });
+      }
+      if (task.isSkipable && (isInitiator || isAdmin)) {
+        addOp({
+          operation: "skip",
+          label: "Skip",
+          group: "exception",
+          color: "default",
+          iconName: "ArrowBendUpRight",
+          requiresInput: true,
+        });
+      }
+      break;
+    }
+
+    case "ready": {
+      if (isPotentialOwner) {
+        addOp({
+          operation: "claim",
+          label: "Claim",
+          group: "lifecycle",
+          color: "orange",
+          iconName: "UserCheck",
+          requiresInput: false,
+        });
+        addOp({
+          operation: "start",
+          label: "Start",
+          group: "lifecycle",
+          color: "yellow",
+          iconName: "Play",
+          requiresInput: false,
+        });
+      }
+      if (isPotentialOwner || isAdmin) {
+        addOp({
+          operation: "suspend",
+          label: "Suspend",
+          group: "lifecycle",
+          color: "brown",
+          iconName: "Pause",
+          requiresInput: true,
+        });
+        addOp({
+          operation: "delegate",
+          label: "Delegate",
+          group: "coordination",
+          color: "orange",
+          iconName: "ArrowBendUpRight",
+          requiresInput: true,
+        });
+        addOp({
+          operation: "forward",
+          label: "Forward",
+          group: "coordination",
+          color: "magenta",
+          iconName: "ArrowBendUpRight",
+          requiresInput: true,
+        });
+      }
+      if (task.isSkipable && (isInitiator || isAdmin)) {
+        addOp({
+          operation: "skip",
+          label: "Skip",
+          group: "exception",
+          color: "default",
+          iconName: "ArrowBendUpRight",
+          requiresInput: true,
+        });
+      }
+      break;
+    }
+
+    case "reserved": {
+      if (isActualOwner || isAdmin) {
+        addOp({
+          operation: "start",
+          label: "Start",
+          group: "lifecycle",
+          color: "yellow",
+          iconName: "Play",
+          requiresInput: false,
+        });
+      }
+      if (isActualOwner || isAdmin) {
+        addOp({
+          operation: "release",
+          label: "Release",
+          group: "lifecycle",
+          color: "magenta",
+          iconName: "UserCheck",
+          requiresInput: false,
+        });
+        addOp({
+          operation: "suspend",
+          label: "Suspend",
+          group: "lifecycle",
+          color: "brown",
+          iconName: "Pause",
+          requiresInput: true,
+        });
+        addOp({
+          operation: "delegate",
+          label: "Delegate",
+          group: "coordination",
+          color: "orange",
+          iconName: "ArrowBendUpRight",
+          requiresInput: true,
+        });
+        addOp({
+          operation: "forward",
+          label: "Forward",
+          group: "coordination",
+          color: "magenta",
+          iconName: "ArrowBendUpRight",
+          requiresInput: true,
+        });
+      }
+      if (task.isSkipable && (isInitiator || isActualOwner || isAdmin)) {
+        addOp({
+          operation: "skip",
+          label: "Skip",
+          group: "exception",
+          color: "default",
+          iconName: "ArrowBendUpRight",
+          requiresInput: true,
+        });
+      }
+      break;
+    }
+
+    case "in_progress": {
+      if (task.taskType === "review") {
+        if (isActualOwner || isAdmin) {
+          addOp({
+            key: "complete_review_approve",
+            operation: "complete_review",
+            label: "Approve",
+            group: "review",
+            color: "blue",
+            iconName: "Check",
+            requiresInput: false,
+          });
+          addOp({
+            key: "complete_review_reject",
+            operation: "complete_review",
+            label: "Reject & Rework",
+            group: "review",
+            color: "red",
+            iconName: "ArrowUUpLeft",
+            requiresInput: true,
+          });
+        }
+      } else {
+        if (isActualOwner || isAdmin) {
+          addOp({
+            operation: "complete",
+            label: "Complete",
+            group: "lifecycle",
+            color: "green",
+            iconName: "Check",
+            requiresInput: false,
+          });
+          addOp({
+            operation: "complete_and_request_review",
+            label: "Complete & Request Review",
+            group: "review",
+            color: "cyan",
+            iconName: "Check",
+            requiresInput: true,
+          });
+        }
+      }
+
+      if (isActualOwner || isAdmin) {
+        addOp({
+          operation: "stop",
+          label: "Stop",
+          group: "lifecycle",
+          color: "orange",
+          iconName: "Pause",
+          requiresInput: false,
+        });
+        addOp({
+          operation: "release",
+          label: "Release",
+          group: "lifecycle",
+          color: "magenta",
+          iconName: "UserCheck",
+          requiresInput: false,
+        });
+        addOp({
+          operation: "suspend",
+          label: "Suspend",
+          group: "lifecycle",
+          color: "brown",
+          iconName: "Pause",
+          requiresInput: true,
+        });
+      }
+
+      if (isActualOwner || isAdmin) {
+        addOp({
+          operation: "fail",
+          label: "Fail",
+          group: "exception",
+          color: "red",
+          iconName: "Warning",
+          requiresInput: true,
+        });
+      }
+
+      if (isActualOwner || isAdmin) {
+        addOp({
+          operation: "delegate",
+          label: "Delegate",
+          group: "coordination",
+          color: "orange",
+          iconName: "ArrowBendUpRight",
+          requiresInput: true,
+        });
+        addOp({
+          operation: "forward",
+          label: "Forward",
+          group: "coordination",
+          color: "magenta",
+          iconName: "ArrowBendUpRight",
+          requiresInput: true,
+        });
+      }
+
+      if (task.isSkipable && (isInitiator || isActualOwner || isAdmin)) {
+        addOp({
+          operation: "skip",
+          label: "Skip",
+          group: "exception",
+          color: "default",
+          iconName: "ArrowBendUpRight",
+          requiresInput: true,
+        });
+      }
+      break;
+    }
+
+    case "suspended_ready": {
+      if (isPotentialOwner || isAdmin) {
+        addOp({
+          operation: "resume",
+          label: "Resume",
+          group: "lifecycle",
+          color: "yellow",
+          iconName: "Play",
+          requiresInput: false,
+        });
+      }
+      break;
+    }
+
+    case "suspended_reserved": {
+      if (isActualOwner || isAdmin) {
+        addOp({
+          operation: "resume",
+          label: "Resume",
+          group: "lifecycle",
+          color: "yellow",
+          iconName: "Play",
+          requiresInput: false,
+        });
+      }
+      break;
+    }
+
+    case "suspended_in_progress": {
+      if (isActualOwner || isAdmin) {
+        addOp({
+          operation: "resume",
+          label: "Resume",
+          group: "lifecycle",
+          color: "yellow",
+          iconName: "Play",
+          requiresInput: false,
+        });
+      }
+      break;
+    }
+  }
+
+  if (isAdmin) {
+    addOp({
+      operation: "protocol_exit",
+      label: "Exit",
+      group: "coordination",
+      color: "red",
+      iconName: "X",
+      requiresInput: true,
+    });
+    addOp({
+      operation: "protocol_error",
+      label: "Protocol Error",
+      group: "coordination",
+      color: "red",
+      iconName: "Warning",
+      requiresInput: true,
+    });
+  }
+
+  return ops;
 }
 
 export function getAllowedNextStatuses(ctx: TransitionContext): string[] {

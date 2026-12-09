@@ -87,7 +87,7 @@ describe("StatusGlyph algorithmic boolean-composed engine", () => {
       ring: "solid",
       op: "add",
       inner: { kind: "pie", progress: 0.35 },
-      color: "#3b82f6",
+      color: "#eab308",
     });
     expect(STATUS_GLYPH_REGISTRY.paused).toEqual({
       ring: "solid",
@@ -99,7 +99,7 @@ describe("StatusGlyph algorithmic boolean-composed engine", () => {
       ring: "solid",
       op: "add",
       inner: { kind: "icon", name: "telescope" },
-      color: "#ffef75",
+      color: "#06b6d4",
     });
     expect(STATUS_GLYPH_REGISTRY.blocked).toEqual({
       ring: "solid",

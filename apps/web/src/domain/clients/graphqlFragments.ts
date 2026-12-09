@@ -22,6 +22,7 @@ export const ENTITY_BASE_FIELDS = `
 
 export const ASSET_FIELDS = `
   ${ENTITY_BASE_FIELDS}
+  lensKeys
   assetType
   versionLabel
   dccSoftware
@@ -37,6 +38,7 @@ export const ASSET_FIELDS = `
 
 export const TASK_FIELDS = `
   ${ENTITY_BASE_FIELDS}
+  lensKeys
   taskType
   priority
   assigneeId
@@ -51,12 +53,18 @@ export const TASK_FIELDS = `
   frameRange
   sortOrder
   taskKind
+  isSkipable
+  suspendUntil
+  outputData
+  faultName
+  faultData
   externalLinks
   notes
 `;
 
 export const CONTEXT_FIELDS = `
   ${ENTITY_BASE_FIELDS}
+  lensKeys
   contextType
   parentContextId
   frameStart
@@ -77,6 +85,7 @@ export const PARTICIPANT_FIELDS = `
 
 export const CHANNEL_FIELDS = `
   ${ENTITY_BASE_FIELDS}
+  lensKeys
   channelType
   platform
   channelUrl
@@ -86,6 +95,7 @@ export const CHANNEL_FIELDS = `
 
 export const DOCUMENT_FIELDS = `
   ${ENTITY_BASE_FIELDS}
+  lensKeys
   docType
   parentDocId
   contextId
