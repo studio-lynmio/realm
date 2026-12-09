@@ -1,4 +1,4 @@
-import { Dropdown, type MenuProps, Spin } from "antd";
+import { App as AntdApp, Dropdown, type MenuProps, Spin } from "antd";
 import { useCallback, useMemo, useState } from "react";
 import type { WorkCalendarConfig } from "../../domain/calendarProjection";
 import type { AuthSessionContext } from "../../domain/client";
@@ -117,6 +117,9 @@ export interface WorkbenchContentProps {
     draft?: InlineTaskDraft,
   ) => Promise<void>;
   onTransitionStatus: (task: Task, toStatus: string) => void;
+  onTransitionEntityStatus?:
+    | ((entity: RealmEntity, toStatus: string) => void)
+    | undefined;
   onChangePriority: (task: Task, priority: string) => void;
   onUpdateSchedule: (task: Task, patch: SchedulePatch) => void;
   onMoveTask: (
@@ -228,6 +231,7 @@ export function WorkbenchContent({
   onCreateSubtask,
   onCreateTaskInGroup,
   onTransitionStatus,
+  onTransitionEntityStatus,
   onChangePriority,
   onUpdateSchedule,
   onMoveTask,
@@ -260,6 +264,7 @@ export function WorkbenchContent({
   onSaveContextExternalLinks,
   onOpenTrash,
 }: WorkbenchContentProps) {
+  const { modal } = AntdApp.useApp();
   const undo = useUndoOptional();
   const canUndo = (undo?.undoStack.length ?? 0) > 0;
   const canRedo = (undo?.redoStack.length ?? 0) > 0;
@@ -400,7 +405,9 @@ export function WorkbenchContent({
       key: `status-${st}`,
       label: st.replace(/_/g, " "),
       onClick: () => {
-        if (target.entityKind === "task") {
+        if (onTransitionEntityStatus) {
+          onTransitionEntityStatus(target, st);
+        } else if (target.entityKind === "task") {
           onTransitionStatus(target as Task, st);
         } else if (target.entityKind === "context") {
           onTransitionContextStatus(target as Context, st);
@@ -489,8 +496,21 @@ export function WorkbenchContent({
         danger: true,
         label: "Delete",
         onClick: () => {
-          onDeleteTask(target);
           setGridMenuState((prev) => ({ ...prev, open: false }));
+          if (target.entityKind === "context") {
+            modal.confirm({
+              title: `Delete context "${target.name}"?`,
+              content:
+                "Deleting this context will move it and all its nested sub-contexts, tasks, and assets to the Trash. You can restore them from Trash.",
+              okText: "Delete",
+              okButtonProps: { danger: true },
+              onOk: () => {
+                onDeleteTask(target);
+              },
+            });
+          } else {
+            onDeleteTask(target);
+          }
         },
       },
     );
@@ -504,10 +524,12 @@ export function WorkbenchContent({
     onCopyCode,
     onOpenInNewTab,
     onTransitionStatus,
+    onTransitionEntityStatus,
     onTransitionContextStatus,
     onChangePriority,
     onToggleArchive,
     onDeleteTask,
+    modal.confirm,
   ]);
 
   return (
@@ -685,7 +707,7 @@ export function WorkbenchContent({
                 });
               }}
               onCellUpdate={onCellUpdate}
-              undoRevision={undo?.undoStack.length}
+              undoRevision={undo?.revision ?? 0}
             />
             {gridMenuState.open && (
               <Dropdown
@@ -696,7 +718,7 @@ export function WorkbenchContent({
                   }
                 }}
                 menu={{ items: rowMenuItems }}
-                destroyPopupOnHide
+                destroyOnHidden
               >
                 <div
                   style={{

@@ -1,5 +1,5 @@
 import { HocuspocusProvider } from "@hocuspocus/provider";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { App as AntdApp, Spin } from "antd";
 import type React from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -58,6 +58,7 @@ export const DocsView: React.FC<DocsViewProps> = ({
   collabWsUrl,
 }) => {
   const { message } = AntdApp.useApp();
+  const queryClient = useQueryClient();
   const {
     data: allDocuments = [],
     isLoading,
@@ -504,6 +505,7 @@ export const DocsView: React.FC<DocsViewProps> = ({
     try {
       await client.deleteEntity(docId, auth);
       await refetch();
+      void queryClient.invalidateQueries({ queryKey: ["trash"] });
       if (activeDoc?.id === docId) {
         const remaining = documents.filter((d) => d.id !== docId);
         onSelectDocId(remaining[0]?.id ?? null);
@@ -516,11 +518,13 @@ export const DocsView: React.FC<DocsViewProps> = ({
             undo: async () => {
               await client.restoreEntity(docId, false, auth);
               await refetch();
+              void queryClient.invalidateQueries({ queryKey: ["trash"] });
               onSelectDocId(docId);
             },
             redo: async () => {
               await client.deleteEntity(docId, auth);
               await refetch();
+              void queryClient.invalidateQueries({ queryKey: ["trash"] });
             },
           },
           {

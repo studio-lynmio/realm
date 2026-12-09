@@ -205,16 +205,45 @@ export function GridView<TRow extends Record<string, unknown>>({
     activeEditor?.blur();
   }, [undoRevision]);
 
+  const editableColumnIds = useMemo(() => {
+    const set = new Set<string>();
+    for (const col of columns) {
+      if (col.editable || col.editorType) {
+        set.add(col.id);
+      }
+    }
+    return set;
+  }, [columns]);
+
   const handleDoubleClick = useCallback(
     (e: React.MouseEvent<HTMLDivElement>) => {
       const target = e.target as HTMLElement | null;
       if (
-        target?.closest(".wx-cell-editor, .wx-editor, input, textarea, select")
+        target?.closest(
+          ".wx-cell-editor, .wx-editor, input, textarea, select, .wx-checkbox, [data-action]",
+        )
       ) {
         return;
       }
+      const cellEl = target?.closest<HTMLElement>(".wx-cell, [data-col-id]");
+      if (cellEl) {
+        const colId = cellEl.getAttribute("data-col-id");
+        if (colId && editableColumnIds.has(colId)) {
+          return;
+        }
+      }
       const rowEl = target?.closest<HTMLElement>(".wx-row, [data-id]");
       if (!rowEl) return;
+      if (cellEl) {
+        const cells = Array.from(rowEl.querySelectorAll(".wx-cell"));
+        const cellIndex = cells.indexOf(cellEl);
+        if (cellIndex >= 0 && cellIndex < columns.length) {
+          const col = columns[cellIndex];
+          if (col && (col.editable || col.editorType)) {
+            return;
+          }
+        }
+      }
       const rowId = rowEl.getAttribute("data-id");
       if (!rowId) return;
       const matched = rowByIdRef.current.get(rowId);
@@ -222,7 +251,7 @@ export function GridView<TRow extends Record<string, unknown>>({
         onOpenRowDetailRef.current(matched);
       }
     },
-    [],
+    [columns, editableColumnIds],
   );
 
   const handleKeyDown = useCallback(

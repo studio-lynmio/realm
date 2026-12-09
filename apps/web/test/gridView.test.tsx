@@ -1,6 +1,39 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { App as AntdApp } from "antd";
 import { describe, expect, it, vi } from "vitest";
+import { UndoProvider, useUndo } from "../src/features/undo/UndoContext";
 import { type GridColumnDef, GridView } from "../src/ui/GridView";
+
+interface RevisionTestControls {
+  pushCmd: () => void;
+  undo: () => Promise<void>;
+  redo: () => Promise<void>;
+}
+
+function UndoRevisionTestConsumer({
+  onMount,
+  onRevisionChange,
+}: {
+  onMount: (ctrl: RevisionTestControls) => void;
+  onRevisionChange: (rev: number) => void;
+}) {
+  const { revision, pushUndo, undoLatest, redoLatest } = useUndo();
+  onRevisionChange(revision);
+  onMount({
+    pushCmd: () => {
+      pushUndo({
+        category: "update",
+        label: "Test action",
+        undo: async () => {},
+        redo: async () => {},
+      });
+    },
+    undo: undoLatest,
+    redo: redoLatest,
+  });
+  return <div data-testid="revision">{revision}</div>;
+}
 
 interface TestRow extends Record<string, unknown> {
   id: string;
@@ -204,5 +237,123 @@ describe("GridView (SVAR Grid Deep Overhaul)", () => {
 
     expect(onRowContextMenu).not.toHaveBeenCalled();
     expect(parentContextMenu).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not trigger onOpenRowDetail when double-clicking editable columns (name, status, priority)", () => {
+    const onOpenRowDetail = vi.fn();
+
+    render(
+      <GridView
+        rows={mockRows}
+        columns={mockColumns}
+        onOpenRowDetail={onOpenRowDetail}
+      />,
+    );
+
+    const container = screen.getByTestId("grid-container");
+    const rowEl = document.createElement("div");
+    rowEl.setAttribute("data-id", "row-1");
+    rowEl.className = "wx-row";
+
+    const nameCell = document.createElement("div");
+    nameCell.className = "wx-cell";
+    nameCell.setAttribute("data-col-id", "name");
+    rowEl.appendChild(nameCell);
+
+    const statusCell = document.createElement("div");
+    statusCell.className = "wx-cell";
+    statusCell.setAttribute("data-col-id", "status");
+    rowEl.appendChild(statusCell);
+
+    container.appendChild(rowEl);
+
+    // Double clicking editable "name" cell
+    fireEvent.doubleClick(nameCell);
+    expect(onOpenRowDetail).not.toHaveBeenCalled();
+
+    // Double clicking editable "status" cell
+    fireEvent.doubleClick(statusCell);
+    expect(onOpenRowDetail).not.toHaveBeenCalled();
+  });
+
+  it("triggers onOpenRowDetail when double-clicking read-only column (code)", () => {
+    const onOpenRowDetail = vi.fn();
+
+    render(
+      <GridView
+        rows={mockRows}
+        columns={mockColumns}
+        onOpenRowDetail={onOpenRowDetail}
+      />,
+    );
+
+    const container = screen.getByTestId("grid-container");
+    const rowEl = document.createElement("div");
+    rowEl.setAttribute("data-id", "row-1");
+    rowEl.className = "wx-row";
+
+    const codeCell = document.createElement("div");
+    codeCell.className = "wx-cell";
+    codeCell.setAttribute("data-col-id", "code");
+    rowEl.appendChild(codeCell);
+
+    container.appendChild(rowEl);
+
+    fireEvent.doubleClick(codeCell);
+    expect(onOpenRowDetail).toHaveBeenCalledTimes(1);
+    expect(onOpenRowDetail).toHaveBeenCalledWith(mockRows[0]);
+  });
+
+  it("UndoContext provides monotonically increasing revision on undo and redo", async () => {
+    let capturedRevision = 0;
+    let controls: RevisionTestControls | undefined;
+
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <AntdApp>
+          <UndoProvider>
+            <UndoRevisionTestConsumer
+              onMount={(ctrl) => {
+                controls = ctrl;
+              }}
+              onRevisionChange={(rev) => {
+                capturedRevision = rev;
+              }}
+            />
+          </UndoProvider>
+        </AntdApp>
+      </QueryClientProvider>,
+    );
+
+    expect(capturedRevision).toBe(0);
+
+    // Push an undo command
+    act(() => {
+      controls?.pushCmd();
+    });
+    // Pushing an undo doesn't trigger undoLatest yet, revision remains 0
+    expect(capturedRevision).toBe(0);
+
+    // Call undoLatest -> revision should increment to 1
+    await act(async () => {
+      await controls?.undo();
+    });
+    expect(capturedRevision).toBe(1);
+
+    // Call redoLatest -> revision should increment to 2
+    await act(async () => {
+      await controls?.redo();
+    });
+    expect(capturedRevision).toBe(2);
+
+    // Undo again -> revision should increment to 3
+    await act(async () => {
+      await controls?.undo();
+    });
+    expect(capturedRevision).toBe(3);
   });
 });

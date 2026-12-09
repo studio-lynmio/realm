@@ -31,6 +31,7 @@ export interface PushUndoOptions {
 export interface UndoContextValue {
   undoStack: readonly UndoableCommand[];
   redoStack: readonly UndoableCommand[];
+  revision: number;
   latestUndo: UndoableCommand | null;
   latestRedo: UndoableCommand | null;
   isApplying: boolean;
@@ -59,6 +60,8 @@ export function UndoProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<readonly ActionToastItem[]>([]);
   const toastsRef = useRef(toasts);
   toastsRef.current = toasts;
+
+  const [revision, setRevision] = useState(0);
 
   const undoLatestRef = useRef<() => Promise<void>>(async () => {});
   const redoLatestRef = useRef<() => Promise<void>>(async () => {});
@@ -106,6 +109,7 @@ export function UndoProvider({ children }: { children: ReactNode }) {
     try {
       await command.undo();
       setStackState((s) => commitUndo(s, command));
+      setRevision((r) => r + 1);
       await invalidateEntities();
       showActionToast({
         title: `已撤销：${command.label}`,
@@ -149,6 +153,7 @@ export function UndoProvider({ children }: { children: ReactNode }) {
     try {
       await command.redo();
       setStackState((s) => commitRedo(s, command));
+      setRevision((r) => r + 1);
       await invalidateEntities();
       showActionToast({
         title: `已重做：${command.label}`,
@@ -206,6 +211,7 @@ export function UndoProvider({ children }: { children: ReactNode }) {
       try {
         await command.undo();
         setStackState((s) => commitUndo(s, command));
+        setRevision((r) => r + 1);
         await invalidateEntities();
         showActionToast({
           title: `已撤销：${command.label}`,
@@ -301,6 +307,7 @@ export function UndoProvider({ children }: { children: ReactNode }) {
     () => ({
       undoStack: stackState.undoStack,
       redoStack: stackState.redoStack,
+      revision,
       latestUndo,
       latestRedo,
       isApplying,
@@ -325,6 +332,7 @@ export function UndoProvider({ children }: { children: ReactNode }) {
       undoLatest,
       redoLatest,
       undoCommandById,
+      revision,
     ],
   );
 

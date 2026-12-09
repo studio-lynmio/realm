@@ -254,6 +254,7 @@ export function WorkbenchBulkBar({
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["entities"] }),
         queryClient.invalidateQueries({ queryKey: ["relationships"] }),
+        queryClient.invalidateQueries({ queryKey: ["trash"] }),
       ]);
       if (undo && !undo.isApplying) {
         undo.pushUndo(

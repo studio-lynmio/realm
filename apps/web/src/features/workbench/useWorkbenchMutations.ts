@@ -358,6 +358,7 @@ export function useWorkbenchMutations(params: {
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: ["entities"] });
       void queryClient.invalidateQueries({ queryKey: ["relationships"] });
+      void queryClient.invalidateQueries({ queryKey: ["trash"] });
     },
   });
 
@@ -424,6 +425,7 @@ export function useWorkbenchMutations(params: {
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: ["entities"] });
       void queryClient.invalidateQueries({ queryKey: ["relationships"] });
+      void queryClient.invalidateQueries({ queryKey: ["trash"] });
     },
   });
 
@@ -532,6 +534,7 @@ export function useWorkbenchMutations(params: {
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: ["entities"] });
       void queryClient.invalidateQueries({ queryKey: ["relationships"] });
+      void queryClient.invalidateQueries({ queryKey: ["trash"] });
     },
   });
 
@@ -587,6 +590,7 @@ export function useWorkbenchMutations(params: {
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: ["entities"] });
       void queryClient.invalidateQueries({ queryKey: ["relationships"] });
+      void queryClient.invalidateQueries({ queryKey: ["trash"] });
     },
   });
 
@@ -658,6 +662,7 @@ export function useWorkbenchMutations(params: {
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: ["entities"] });
       void queryClient.invalidateQueries({ queryKey: ["relationships"] });
+      void queryClient.invalidateQueries({ queryKey: ["trash"] });
     },
   });
 
@@ -783,6 +788,7 @@ export function useWorkbenchMutations(params: {
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: ["entities"] });
       void queryClient.invalidateQueries({ queryKey: ["relationships"] });
+      void queryClient.invalidateQueries({ queryKey: ["trash"] });
     },
   });
 

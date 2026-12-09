@@ -1,4 +1,4 @@
-import { Check } from "@phosphor-icons/react";
+import { Check, Trash } from "@phosphor-icons/react";
 import { Dropdown, type MenuProps, Tooltip } from "antd";
 import { useState } from "react";
 import { DOMAIN_ICONS, IconAdd, IconSidebar, KIND_ICONS } from "./icons";
@@ -85,6 +85,9 @@ export interface AppSidebarProps {
   onChangeRole?: ((role: string) => void) | undefined;
   userLabel?: string | undefined;
   onSignOut?: (() => void) | undefined;
+  trashCount?: number | undefined;
+  trashActive?: boolean | undefined;
+  onOpenTrash?: (() => void) | undefined;
 }
 
 export function AppSidebar({
@@ -99,6 +102,9 @@ export function AppSidebar({
   onChangeRole,
   userLabel,
   onSignOut,
+  trashCount,
+  trashActive,
+  onOpenTrash,
 }: AppSidebarProps) {
   const [collapsed, setCollapsed] = useState<boolean>(() =>
     readStoredSidebarCollapsed(),
@@ -343,6 +349,45 @@ export function AppSidebar({
             flexShrink: 0,
           }}
         >
+          {onOpenTrash && (
+            <Tooltip
+              title={(trashCount ?? 0) > 0 ? `Trash (${trashCount})` : "Trash"}
+              placement="right"
+            >
+              <button
+                type="button"
+                aria-label="Open Trash"
+                className={`realm-rail-btn ${trashActive ? "realm-rail-btn--active" : ""}`}
+                onClick={onOpenTrash}
+                style={{ position: "relative" }}
+              >
+                <Trash size={18} weight="bold" />
+                {(trashCount ?? 0) > 0 && (
+                  <span
+                    style={{
+                      position: "absolute",
+                      top: 4,
+                      right: 4,
+                      backgroundColor: "#ff4d4f",
+                      color: "#fff",
+                      fontSize: 10,
+                      fontWeight: 700,
+                      lineHeight: "14px",
+                      minWidth: 14,
+                      height: 14,
+                      borderRadius: 7,
+                      padding: "0 3px",
+                      textAlign: "center",
+                      pointerEvents: "none",
+                    }}
+                  >
+                    {(trashCount ?? 0) > 99 ? "99+" : trashCount}
+                  </span>
+                )}
+              </button>
+            </Tooltip>
+          )}
+
           {bottomDomains.map(renderDomainButton)}
 
           {onChangeRole ? (
