@@ -113,8 +113,6 @@ ALTER TABLE omc_core.relationships
   );
 
 -- 8. Recreate api.v1_tasks view with new columns exposed
-DROP VIEW IF EXISTS api.v1_tasks CASCADE;
-
 CREATE OR REPLACE VIEW api.v1_tasks
 WITH (security_invoker = true) AS
 SELECT
