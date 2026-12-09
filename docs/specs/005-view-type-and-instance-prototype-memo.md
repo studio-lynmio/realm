@@ -30,13 +30,13 @@
 
 ### 2.1 四大内置认知模式 + `Custom`
 
-| 模式           | 默认配置                                                                                                                                   | 顶栏左侧布局                                                     |
-| :------------- | :----------------------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------- |
-| **`Engage`**   | `Group: Status` · `Sort: Priority` · `Filter: Available`（依赖 `deferUntil` / `DEPENDS_ON` 自动滤掉不可用项，不人工屏蔽 `planned`）        | `[ Engage ▾ ]`                                                   |
-| **`Triage`**   | `Group: Status` · `Filter: Remaining`                                                                                                      | `[ Triage ▾ ]`                                                   |
-| **`Organize`** | `Group: Context` · `Filter: Remaining` · **默认开启 `monochromeBullets: true`**（左侧状态 bullet 统一灰度，避免色彩干扰结构拆解） | `[ Organize ▾ ]`                                                 |
+| 模式           | 默认配置                                                                                                                                         | 顶栏左侧布局                                                     |
+| :------------- | :----------------------------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------- |
+| **`Engage`**   | `Group: Status` · `Sort: Priority` · `Filter: Available`（依赖 `deferUntil` / `DEPENDS_ON` 自动滤掉不可用项，不人工屏蔽 `planned`）              | `[ Engage ▾ ]`                                                   |
+| **`Triage`**   | `Group: Status` · `Filter: Remaining`                                                                                                            | `[ Triage ▾ ]`                                                   |
+| **`Organize`** | `Group: Context` · `Filter: Remaining` · **默认开启 `monochromeBullets: true`**（左侧状态 bullet 统一灰度，避免色彩干扰结构拆解）                | `[ Organize ▾ ]`                                                 |
 | **`Reflect`**  | `Group: Context` · `Filter: Completed` + **默认开启 `showClosed: true`**（含 Cancelled） · `Sort: completedAt DESC`（默认最新在最上） · 紧凑展示 | `[ Reflect ▾ ]` `[ ↓ Newest / ↑ Oldest ]`                        |
-| **`Custom`**   | 当前 Context 独立保存的 `omc_core.view_configs`                                                                                            | `[ Custom ▾ ]` `[ 📌 ]` `[ Group ]` `[ Filter ]` `[ ⋯ ]` `[ ⚙ ]` |
+| **`Custom`**   | 当前 Context 独立保存的 `omc_core.view_configs`                                                                                                  | `[ Custom ▾ ]` `[ 📌 ]` `[ Group ]` `[ Filter ]` `[ ⋯ ]` `[ ⚙ ]` |
 
 - **`📌` Pin（Drafts 同款钉子）**：
   - 存入当前 Context 的 `omc_core.view_configs`（`pinCustom: boolean`，默认 `false`）。
