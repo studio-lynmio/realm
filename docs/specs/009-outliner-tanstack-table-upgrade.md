@@ -62,7 +62,10 @@ CSS `overflow-x: auto` clips any descendant positioned at `left: -38px`. Therefo
    - Under `table-layout: fixed`, every non-`name` side column `<td>` (`owner`, `status`, `priority`, `dates`, `estimate`, `source`) MUST enforce `overflow: hidden` so cell text NEVER bleeds visually into or underneath the adjacent column.
    - Every side-cell trigger (`.realm-cell-trigger`, `TaskOwnerActionDropdown`, priority/date/source labels) MUST enforce `max-width: 100%; min-width: 0; overflow: hidden`, with `overflow: hidden; text-overflow: ellipsis; white-space: nowrap` on the inner text `<span>` (plus a full-text `title` or hover tooltip when truncated).
    - Only the `name` `<td>` in Mode A (`insetGutter === false`) retains `overflow: visible` for its `left: -38px` gutter; its inner title container still truncates cleanly with `min-width: 0; overflow: hidden; text-overflow: ellipsis`.
-4. Both Mode A (`WorkbenchPage`) and Mode B (`EntityDetailView` / Modal) MUST be visually verified after any change to `<colgroup>`, `<thead>`, or `outlinerColumns.tsx`.
+4. **Generous `name` Column Floor in Narrow Containers (Modal / Drawer Subtasks)**:
+   - The `name` column MUST enforce a generous minimum width (`minWidth: 360px` in Workbench, `minWidth: 320px` in compact Modal/Drawer Subtasks) instead of shrinking to squeeze all `default` columns into a narrow modal.
+   - When `name` + `default` side columns exceed the modal/container width, side columns scroll horizontally cleanly under the pinned `name` column while keeping `EntitySubtasksSection`'s `alignGlyphToCss="var(--detail-content-indent)"` alignment intact.
+5. Both Mode A (`WorkbenchPage` and `EntitySubtasksSection` with `alignGlyphToCss`) and Mode B (embedded tables without `alignGlyphToCss`) MUST be visually verified after any change to `<colgroup>`, `<thead>`, or `outlinerColumns.tsx`.
 
 ---
 
@@ -79,7 +82,7 @@ Replace manual `columns.filter(...)` and hardcoded `<col>` / `<th>` markup with 
    - Users can drag non-pinned column headers (`owner`, `status`, `priority`, `dates`, `estimate`, `source`) horizontally to reorder columns.
    - Reordering updates `columnOrder` live and feeds into the `Columns` preset dirty/update flow defined in Spec 008 §6.4 (`Update "<Preset Name>"` / `+ New column preset…` persists both visibility and order).
 3. **`columnSizing` (`ColumnSizingState`) + Drag-to-Resize**:
-   - Enable `columnResizeMode: "onChange"` on non-pinned side columns (`owner`, `status`, `priority`, `dates`, `estimate`, `source`); `name` remains fluid (`width: auto` / `minWidth: 260px`) so it absorbs remaining horizontal space.
+   - Enable `columnResizeMode: "onChange"` on non-pinned side columns (`owner`, `status`, `priority`, `dates`, `estimate`, `source`); `name` remains fluid with a generous floor (`width: auto`, `minWidth: 360px` workbench / `320px` compact modal) so task titles never get crushed when all `default` columns are shown.
    - Dragging a header's right resize handle updates `columnSizing` smoothly across the sticky header and all group tables simultaneously.
    - Double-clicking a resize handle resets that column back to its auto-computed width (`computeOutlinerColumnWidths` — also fix the existing omission in `TaskOutlinerTable.tsx` so `getTaskOwnerLabel` is passed into `computeOutlinerColumnWidths`).
    - Persist manual column widths per `viewType` in `localStorage` (`realm.outlinerColumnSizing`).
