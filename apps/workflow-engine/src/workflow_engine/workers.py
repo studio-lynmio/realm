@@ -81,8 +81,7 @@ def tick_timers_once(conn: Any, limit: int = 20) -> int:
               FOR UPDATE SKIP LOCKED
             )
             UPDATE omc_core.workflow_timers t
-            SET leased_until = now() + interval '60 seconds',
-                status = 'fired'
+            SET leased_until = now() + interval '60 seconds'
             FROM due
             WHERE t.id = due.id
             RETURNING t.id, t.instance_id, t.spiff_task_id

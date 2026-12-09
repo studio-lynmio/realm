@@ -22,7 +22,10 @@ from SpiffWorkflow.bpmn.workflow import BpmnWorkflow
 from SpiffWorkflow.task import TaskState
 
 from workflow_engine.parser import AsyncServiceTask, LynmioBpmnParser
-from workflow_engine.sandbox import validate_bpmn_expressions
+from workflow_engine.sandbox import (
+    RestrictedPythonScriptEngine,
+    validate_bpmn_expressions,
+)
 from workflow_engine.serializer import (
     configure_serializer,
     extract_execution_summary,
@@ -110,7 +113,7 @@ def start_instance(
             )
 
         spec = parse_spec_from_xml(def_row["bpmn_xml"])
-        wf = BpmnWorkflow(spec)
+        wf = BpmnWorkflow(spec, script_engine=RestrictedPythonScriptEngine())
 
         init_vars = dict(initial_data or {})
         if init_vars:
@@ -188,25 +191,41 @@ def advance_instance(conn: Any, instance_id: uuid.UUID | str) -> dict[str, Any] 
         if isinstance(raw_state, dict):
             raw_state = json.dumps(raw_state)
         wf = serializer.deserialize_json(raw_state)
+        wf.script_engine = RestrictedPythonScriptEngine()
+        for sp in getattr(wf, "subprocesses", {}).values():
+            sp.script_engine = wf.script_engine
 
-        # 1. Check for fired timers in workflow_timers for this instance
+        # 1. Check for due timers in workflow_timers for this instance
         cur.execute(
             """
             SELECT id, spiff_task_id, bpmn_element_id
             FROM omc_core.workflow_timers
-            WHERE instance_id = %s AND status = 'fired'
+            WHERE instance_id = %s AND status = 'pending' AND fire_at <= now()
             FOR UPDATE
             """,
             (inst_uuid,),
         )
-        fired_timers = cur.fetchall()
-        for ft in fired_timers:
-            target_spiff_id = str(ft["spiff_task_id"])
+        due_timers = cur.fetchall()
+        due_timer_ids: list[int] = []
+        for dt in due_timers:
+            due_timer_ids.append(dt["id"])
+            target_spiff_id = str(dt["spiff_task_id"])
             for t in wf.get_tasks(state=TaskState.WAITING):
                 if str(t.id) == target_spiff_id:
                     # Expire timer so refresh_waiting_tasks triggers it
                     past_iso = (datetime.now(UTC) - timedelta(seconds=1)).isoformat()
-                    t._set_internal_data(event_value=past_iso)
+                    t._set_internal_data(event_fired=True, event_value=past_iso)
+
+        if due_timer_ids:
+            cur.execute(
+                """
+                UPDATE omc_core.workflow_timers
+                SET status = 'fired',
+                    leased_until = NULL
+                WHERE id = ANY(%s)
+                """,
+                (due_timer_ids,),
+            )
 
         # 2. Fetch pending or leased outbox events for this instance
         cur.execute(

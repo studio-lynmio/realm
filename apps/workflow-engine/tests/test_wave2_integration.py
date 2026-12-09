@@ -341,9 +341,44 @@ def test_timer_cleanup_sla_wakeup_non_interrupting(avatar_autofit_def_id):
             )
         conn.commit()
 
-        # Step 4: Tick timers -> timer fires and advances instance
-        ticked = tick_timers_once(conn)
-        assert ticked == 1
+        # Step 4a: Phase A Lease Invariant (Crash-safe: remains 'pending' with leased_until)
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                WITH due AS (
+                  SELECT id, instance_id
+                  FROM omc_core.workflow_timers
+                  WHERE status = 'pending'
+                    AND fire_at <= now()
+                    AND (leased_until IS NULL OR leased_until < now())
+                  ORDER BY fire_at ASC
+                  LIMIT 1
+                  FOR UPDATE SKIP LOCKED
+                )
+                UPDATE omc_core.workflow_timers t
+                SET leased_until = now() + interval '60 seconds'
+                FROM due
+                WHERE t.id = due.id
+                RETURNING t.id, t.status, t.leased_until
+                """
+            )
+            leased_timer = cur.fetchone()
+            assert leased_timer is not None
+            assert leased_timer["status"] == "pending", "Timer must stay 'pending' during Phase A lease"
+            assert leased_timer["leased_until"] is not None
+        conn.commit()
+
+        # Step 4b: Phase B advance_instance commits -> transitions to 'fired' and clears leased_until
+        advance_instance(conn, inst_id)
+
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT status, leased_until FROM omc_core.workflow_timers WHERE id = %s",
+                (timer_row["id"],),
+            )
+            fired_timer = cur.fetchone()
+            assert fired_timer["status"] == "fired"
+            assert fired_timer["leased_until"] is None
 
         # Step 5: Verify both User_CleanUpAndSimplify and Service_NotifyCleanUpSLA are active
         with conn.cursor() as cur:
@@ -772,3 +807,156 @@ def test_fastapi_instances_crud_lifecycle(avatar_autofit_def_id):
     res_cancel = client.post(f"/internal/instances/{inst_id}/cancel")
     assert res_cancel.status_code == 200
     assert res_cancel.json()["status"] == "cancelled"
+
+
+# ============================================================================
+# 6. Audit Regression: RestrictedPythonScriptEngine & Crash-Safe Timer Leasing
+# ============================================================================
+
+
+def test_advance_instance_enforces_restricted_python_script_engine(avatar_autofit_def_id):
+    """Verify that advance_instance attaches RestrictedPythonScriptEngine at runtime
+
+    so conditions and script tasks strictly execute within the RestrictedPython sandbox.
+    """
+    from unittest.mock import patch
+    from workflow_engine.sandbox import RestrictedPythonScriptEngine
+
+    with get_connection(TEST_DB_URL) as conn:
+        inst = start_instance(
+            conn=conn,
+            definition_id=avatar_autofit_def_id,
+            initial_data={"geometry_loop_count": 0, "max_geometry_loops": 2},
+        )
+        inst_id = str(inst["id"])
+
+        process_async_jobs_once(conn)
+        process_outbox_once(conn)
+
+        # Complete User_CheckGeometryIssues to trigger gateway condition evaluation in advance_instance
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT realm_task_id, spiff_task_id FROM omc_core.workflow_task_bindings
+                WHERE instance_id = %s AND bpmn_element_id = 'User_CheckGeometryIssues' AND binding_status = 'active'
+                """,
+                (inst_id,),
+            )
+            b_row = cur.fetchone()
+            task_id = b_row["realm_task_id"]
+            spiff_id = b_row["spiff_task_id"]
+
+            cur.execute(
+                """
+                INSERT INTO omc_core.workflow_events_outbox (
+                  instance_id, event_type, realm_task_id, spiff_task_id, payload
+                )
+                VALUES (%s, 'human_task_completed', %s, %s, %s::jsonb)
+                """,
+                (
+                    inst_id,
+                    task_id,
+                    spiff_id,
+                    json.dumps({
+                        "output_data": {
+                            "has_geometry_issues": False,
+                        }
+                    }),
+                ),
+            )
+        conn.commit()
+
+        # Spy on RestrictedPythonScriptEngine.evaluate to prove it is called during advance_instance
+        with patch.object(
+            RestrictedPythonScriptEngine,
+            "evaluate",
+            wraps=RestrictedPythonScriptEngine().evaluate,
+        ) as mock_eval:
+            process_outbox_once(conn)
+            assert mock_eval.call_count > 0, (
+                "Runtime expression evaluation in advance_instance must execute via RestrictedPythonScriptEngine"
+            )
+
+
+def test_timer_crash_safe_leasing_and_firing_atomic_phase_b(avatar_autofit_def_id):
+    """Verify that tick_timers_once leases timers in Phase A without marking them 'fired',
+
+    and that 'fired' status is committed atomically in Phase B by advance_instance.
+    """
+    with get_connection(TEST_DB_URL) as conn:
+        inst = start_instance(
+            conn=conn,
+            definition_id=avatar_autofit_def_id,
+            initial_data={"geometry_loop_count": 0, "max_geometry_loops": 2},
+        )
+        inst_id = str(inst["id"])
+
+        # AutoInspect mesh -> creates async job
+        process_async_jobs_once(conn)
+        process_outbox_once(conn)
+
+        # Complete User_CheckGeometryIssues with clean_in_blender
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT realm_task_id, spiff_task_id FROM omc_core.workflow_task_bindings
+                WHERE instance_id = %s AND bpmn_element_id = 'User_CheckGeometryIssues' AND binding_status = 'active'
+                """,
+                (inst_id,),
+            )
+            b_row = cur.fetchone()
+            task_id = b_row["realm_task_id"]
+            spiff_id = b_row["spiff_task_id"]
+
+            cur.execute(
+                """
+                INSERT INTO omc_core.workflow_events_outbox (
+                  instance_id, event_type, realm_task_id, spiff_task_id, payload
+                )
+                VALUES (%s, 'human_task_completed', %s, %s, %s::jsonb)
+                """,
+                (
+                    inst_id,
+                    task_id,
+                    spiff_id,
+                    json.dumps({
+                        "output_data": {
+                            "geometry_clean_action": "clean_in_blender",
+                            "has_geometry_issues": True,
+                        }
+                    }),
+                ),
+            )
+        conn.commit()
+        process_outbox_once(conn)
+
+        # Fast-forward timer to past
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                UPDATE omc_core.workflow_timers
+                SET fire_at = now() - interval '10 seconds'
+                WHERE instance_id = %s AND bpmn_element_id = 'Timer_CleanUpSLA'
+                RETURNING id, status
+                """,
+                (inst_id,),
+            )
+            timer_row = cur.fetchone()
+            assert timer_row is not None
+            assert timer_row["status"] == "pending"
+            timer_id = timer_row["id"]
+        conn.commit()
+
+        # Run tick_timers_once: leases in Phase A, then advances in Phase B
+        ticked = tick_timers_once(conn)
+        assert ticked == 1
+
+        # In DB, timer is now 'fired' with leased_until NULL
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT status, leased_until FROM omc_core.workflow_timers WHERE id = %s",
+                (timer_id,),
+            )
+            final_row = cur.fetchone()
+            assert final_row["status"] == "fired"
+            assert final_row["leased_until"] is None
