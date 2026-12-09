@@ -75,8 +75,10 @@ export function EntityDetailView(props: EntityDetailViewProps) {
   } = props;
 
   const { modal, message } = AntdApp.useApp();
-  const [name, setName] = useState("");
-  const [description, setDescription] = useState("");
+  const [name, setName] = useState(() => entity?.name ?? "");
+  const [description, setDescription] = useState(
+    () => entity?.description ?? "",
+  );
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [externalLinkRules, setExternalLinkRules] = useState<
@@ -371,6 +373,7 @@ export function EntityDetailView(props: EntityDetailViewProps) {
           <Input.TextArea
             aria-label="Entity description"
             variant="borderless"
+            rows={1}
             autoSize={{ minRows: 1, maxRows: 8 }}
             value={description}
             placeholder="Add description..."
@@ -381,6 +384,7 @@ export function EntityDetailView(props: EntityDetailViewProps) {
               fontSize: "var(--fs-body)",
               color: "var(--text-body)",
               padding: "2px 0",
+              transition: "none",
             }}
           />
         </div>
