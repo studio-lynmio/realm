@@ -182,8 +182,8 @@ export function OutlinerRow<TTask extends OutlinerTaskItem>({
                 className={
                   isNameCell
                     ? !isEditing
-                      ? "realm-name-cell"
-                      : undefined
+                      ? "realm-name-cell realm-sticky-name-cell"
+                      : "realm-sticky-name-cell"
                     : "realm-outliner-cell"
                 }
                 onClick={
@@ -220,7 +220,6 @@ export function OutlinerRow<TTask extends OutlinerTaskItem>({
                         position: "sticky" as const,
                         left: insetGutter ? 0 : OUTLINER_GUTTER_WIDTH,
                         zIndex: 2,
-                        backgroundColor: compact ? "#111111" : "#0c0c0c",
                       }
                     : {}),
                   verticalAlign: "top",

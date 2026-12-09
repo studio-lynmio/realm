@@ -521,6 +521,29 @@ tr.realm-outliner-row:has(+ tr.realm-outliner-note-row:hover) {
   background-color: var(--bg-hover);
 }
 
+tr.realm-outliner-row > td.realm-sticky-name-cell {
+  background-color: #0c0c0c;
+  transition: background-color 0.12s ease;
+}
+
+tr.realm-outliner-row--compact > td.realm-sticky-name-cell {
+  background-color: #111111;
+}
+
+tr.realm-outliner-row:hover > td.realm-sticky-name-cell,
+tr.realm-outliner-row:has(+ tr.realm-outliner-note-row:hover)
+  > td.realm-sticky-name-cell {
+  background-image: linear-gradient(var(--bg-hover), var(--bg-hover));
+}
+
+tr.realm-outliner-row--drop-inside > td.realm-sticky-name-cell,
+tr.realm-outliner-row--drop-inside:hover > td.realm-sticky-name-cell {
+  background-image: linear-gradient(
+    var(--accent-yellow-subtle),
+    var(--accent-yellow-subtle)
+  );
+}
+
 .realm-source-cell {
   width: 100%;
   height: 100%;
