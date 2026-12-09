@@ -8,7 +8,7 @@ import {
   Typography,
 } from "antd";
 import dayjs, { type Dayjs } from "dayjs";
-import { useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { TaskOperationDescriptor } from "../../domain/stateMachine";
 import type {
   Participant,
@@ -39,6 +39,18 @@ interface FormValues {
   reworkComment?: string;
 }
 
+const SUSPEND_PRESETS = [
+  { label: "+1h", getValue: () => dayjs().add(1, "hour") },
+  { label: "+4h", getValue: () => dayjs().add(4, "hour") },
+  {
+    label: "Tomorrow 9:00",
+    getValue: () =>
+      dayjs().add(1, "day").hour(9).minute(0).second(0).millisecond(0),
+  },
+  { label: "+3d", getValue: () => dayjs().add(3, "day") },
+  { label: "+1w", getValue: () => dayjs().add(1, "week") },
+];
+
 function parseJsonOrNull(raw?: string): Record<string, unknown> | null {
   if (!raw?.trim()) return null;
   try {
@@ -59,12 +71,22 @@ export function TaskActionModal({
   onSubmit,
 }: TaskActionModalProps) {
   const [form] = Form.useForm<FormValues>();
+  const [calendarOpen, setCalendarOpen] = useState(false);
+
+  const faultDataInputRef = useRef<any>(null);
+  const reworkCommentInputRef = useRef<any>(null);
+  const reasonInputRef = useRef<any>(null);
+  const participantSelectRef = useRef<any>(null);
 
   useEffect(() => {
     if (open) {
       form.resetFields();
       if (actionDescriptor?.key === "complete_and_request_review") {
         form.setFieldsValue({ excludeMaker: false });
+      } else if (actionDescriptor?.key === "fail") {
+        form.setFieldsValue({ faultName: "TASK_FAILED" });
+      } else if (actionDescriptor?.key === "protocol_error") {
+        form.setFieldsValue({ faultName: "PROTOCOL_ERROR" });
       }
     }
   }, [open, actionDescriptor, form]);
@@ -100,6 +122,7 @@ export function TaskActionModal({
           };
           break;
         case "suspend":
+        case "suspend_until":
           payload = {
             operation: "suspend",
             until: values.suspendUntil
@@ -177,6 +200,8 @@ export function TaskActionModal({
         return `Forward Task — ${task.code}`;
       case "suspend":
         return `Suspend Task — ${task.code}`;
+      case "suspend_until":
+        return `Suspend Until — ${task.code}`;
       case "fail":
         return `Fail Task — ${task.code}`;
       case "protocol_error":
@@ -198,7 +223,9 @@ export function TaskActionModal({
     <Modal
       open={open}
       title={getModalTitle()}
-      okText={actionDescriptor.label}
+      okText={
+        actionKey === "suspend_until" ? "Suspend" : actionDescriptor.label
+      }
       okButtonProps={{
         danger: actionDescriptor.group === "exception",
         type:
@@ -210,9 +237,44 @@ export function TaskActionModal({
       confirmLoading={confirmLoading}
       onCancel={onCancel}
       onOk={() => void handleOk()}
+      afterOpenChange={(visible) => {
+        if (!visible) {
+          setCalendarOpen(false);
+          return;
+        }
+        if (actionKey === "suspend" || actionKey === "suspend_until") {
+          setCalendarOpen(true);
+        } else {
+          setTimeout(() => {
+            if (actionKey === "fail" || actionKey === "protocol_error") {
+              faultDataInputRef.current?.focus();
+            } else if (actionKey === "complete_review_reject") {
+              reworkCommentInputRef.current?.focus();
+            } else if (actionKey === "skip" || actionKey === "protocol_exit") {
+              reasonInputRef.current?.focus();
+            } else if (
+              actionKey === "nominate" ||
+              actionKey === "delegate" ||
+              actionKey === "forward"
+            ) {
+              participantSelectRef.current?.focus();
+            }
+          }, 50);
+        }
+      }}
       destroyOnClose
     >
-      <Form form={form} layout="vertical" style={{ marginTop: 16 }}>
+      <Form
+        form={form}
+        layout="vertical"
+        style={{ marginTop: 16 }}
+        onKeyDown={(e) => {
+          if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+            e.preventDefault();
+            void handleOk();
+          }
+        }}
+      >
         {(actionKey === "nominate" || actionKey === "delegate") && (
           <Form.Item
             name="targetParticipantId"
@@ -220,6 +282,7 @@ export function TaskActionModal({
             rules={[{ required: true, message: "Please select a participant" }]}
           >
             <Select
+              ref={participantSelectRef}
               showSearch
               placeholder="Select participant"
               optionFilterProp="label"
@@ -240,6 +303,7 @@ export function TaskActionModal({
             ]}
           >
             <Select
+              ref={participantSelectRef}
               mode="multiple"
               showSearch
               placeholder="Select participants"
@@ -249,16 +313,62 @@ export function TaskActionModal({
           </Form.Item>
         )}
 
-        {actionKey === "suspend" && (
-          <Form.Item name="suspendUntil" label="Suspend Until (Optional)">
-            <DatePicker
-              showTime
-              style={{ width: "100%" }}
-              placeholder="Select resume time (optional)"
-              disabledDate={(current) =>
-                current?.isBefore(dayjs().startOf("day")) ?? false
-              }
-            />
+        {(actionKey === "suspend" || actionKey === "suspend_until") && (
+          <Form.Item
+            name="suspendUntil"
+            label={
+              actionKey === "suspend_until"
+                ? "Suspend Until"
+                : "Suspend Until (Optional)"
+            }
+            rules={
+              actionKey === "suspend_until"
+                ? [{ required: true, message: "Please pick a resume time" }]
+                : []
+            }
+          >
+            <div>
+              <div
+                style={{
+                  display: "flex",
+                  gap: 6,
+                  marginBottom: 8,
+                  flexWrap: "wrap",
+                }}
+              >
+                {SUSPEND_PRESETS.map((p) => (
+                  <button
+                    key={p.label}
+                    type="button"
+                    onClick={() => {
+                      form.setFieldValue("suspendUntil", p.getValue());
+                      setCalendarOpen(false);
+                    }}
+                    style={{
+                      padding: "2px 8px",
+                      fontSize: 12,
+                      borderRadius: 4,
+                      border: "1px solid rgba(255, 255, 255, 0.15)",
+                      backgroundColor: "rgba(255, 255, 255, 0.06)",
+                      color: "var(--text-2, #d4d4d8)",
+                      cursor: "pointer",
+                    }}
+                  >
+                    {p.label}
+                  </button>
+                ))}
+              </div>
+              <DatePicker
+                showTime
+                style={{ width: "100%" }}
+                open={calendarOpen}
+                onOpenChange={setCalendarOpen}
+                placeholder="Select resume time"
+                disabledDate={(current) =>
+                  current?.isBefore(dayjs().startOf("day")) ?? false
+                }
+              />
+            </div>
           </Form.Item>
         )}
 
@@ -273,6 +383,7 @@ export function TaskActionModal({
             </Form.Item>
             <Form.Item name="faultDataStr" label="Fault Details (JSON / text)">
               <Input.TextArea
+                ref={faultDataInputRef}
                 rows={3}
                 placeholder='Optional details or JSON payload, e.g. {"exitCode": 1}'
               />
@@ -291,6 +402,7 @@ export function TaskActionModal({
             }
           >
             <Input.TextArea
+              ref={reasonInputRef}
               rows={3}
               placeholder="Reason for skipping or exiting this task..."
             />
@@ -346,6 +458,7 @@ export function TaskActionModal({
             ]}
           >
             <Input.TextArea
+              ref={reworkCommentInputRef}
               rows={4}
               placeholder="Specify the issues found and requirements for the rework task..."
             />

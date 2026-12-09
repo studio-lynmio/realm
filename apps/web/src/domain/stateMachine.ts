@@ -359,6 +359,7 @@ export interface TaskOperationDescriptor {
     | "Stop"
     | "UserMinus"
     | "Pause"
+    | "Clock"
     | "PlayCircle"
     | "CheckCircle"
     | "PaperPlaneTilt"
@@ -450,6 +451,14 @@ export const TASK_OPERATION_SPEC_META: Record<string, TaskOperationSpecMeta> = {
   },
   suspend: {
     iconName: "Pause",
+    color: "brown",
+    actionScope: "status",
+    defaultTargetStatusLabel: "Suspended",
+    specSection: "WS-HumanTask 1.1 · §7.1.1",
+    specDescription: "Suspend the task.",
+  },
+  suspend_until: {
+    iconName: "Clock",
     color: "brown",
     actionScope: "status",
     defaultTargetStatusLabel: "Suspended",
@@ -737,6 +746,21 @@ export function getAvailableTaskOperations(
           group: "lifecycle",
           color: "brown",
           iconName: "Pause",
+          targetStatus: "suspended_ready",
+          targetStatusLabel: "Suspended",
+          specDescription: "Suspend the task.",
+          requiresInput: false,
+        });
+        addOp({
+          key: "suspend_until",
+          operation: "suspend",
+          label: "Until",
+          group: "lifecycle",
+          actionScope: "status",
+          color: "brown",
+          iconName: "Clock",
+          targetStatus: "suspended_ready",
+          targetStatusLabel: "Suspended",
           requiresInput: true,
         });
         addOp({
@@ -795,6 +819,21 @@ export function getAvailableTaskOperations(
           group: "lifecycle",
           color: "brown",
           iconName: "Pause",
+          targetStatus: "suspended_reserved",
+          targetStatusLabel: "Suspended",
+          specDescription: "Suspend the task.",
+          requiresInput: false,
+        });
+        addOp({
+          key: "suspend_until",
+          operation: "suspend",
+          label: "Until",
+          group: "lifecycle",
+          actionScope: "status",
+          color: "brown",
+          iconName: "Clock",
+          targetStatus: "suspended_reserved",
+          targetStatusLabel: "Suspended",
           requiresInput: true,
         });
         addOp({
@@ -893,6 +932,21 @@ export function getAvailableTaskOperations(
           group: "lifecycle",
           color: "brown",
           iconName: "Pause",
+          targetStatus: "suspended_in_progress",
+          targetStatusLabel: "Suspended",
+          specDescription: "Suspend the task.",
+          requiresInput: false,
+        });
+        addOp({
+          key: "suspend_until",
+          operation: "suspend",
+          label: "Until",
+          group: "lifecycle",
+          actionScope: "status",
+          color: "brown",
+          iconName: "Clock",
+          targetStatus: "suspended_in_progress",
+          targetStatusLabel: "Suspended",
           requiresInput: true,
         });
       }

@@ -156,4 +156,72 @@ describe("TaskStatusActionPopover AntD Dropdown Unification", () => {
 
     expect(onSelect).toHaveBeenCalledWith("start");
   });
+
+  it("renders paired Complete/Review and Suspend/Until as split pills", () => {
+    const onSelect = vi.fn();
+    const actionsWithPairs: TaskActionDescriptor[] = [
+      {
+        key: "complete",
+        operation: "complete",
+        label: "Complete",
+        group: "lifecycle",
+        color: "green",
+        iconName: "CheckCircle",
+        requiresInput: false,
+      },
+      {
+        key: "complete_and_request_review",
+        operation: "complete_and_request_review",
+        label: "Complete & Request Review",
+        group: "review",
+        color: "cyan",
+        iconName: "PaperPlaneTilt",
+        requiresInput: true,
+      },
+      {
+        key: "suspend",
+        operation: "suspend",
+        label: "Suspend",
+        group: "lifecycle",
+        color: "brown",
+        iconName: "Pause",
+        requiresInput: false,
+      },
+      {
+        key: "suspend_until",
+        operation: "suspend",
+        label: "Until",
+        group: "lifecycle",
+        color: "brown",
+        iconName: "Clock",
+        requiresInput: true,
+      },
+    ];
+
+    render(
+      <TaskStatusActionPopover
+        status="in_progress"
+        actions={actionsWithPairs}
+        onActionSelect={onSelect}
+      />,
+    );
+
+    const button = screen.getByRole("button", { name: "Task status actions" });
+    fireEvent.click(button);
+
+    // Primary & secondary halves
+    expect(screen.getByText("Complete")).toBeDefined();
+    expect(screen.getByText("Review")).toBeDefined();
+    expect(screen.getByText("Suspend")).toBeDefined();
+    expect(screen.getByText("Until")).toBeDefined();
+
+    // Clicking Review secondary button triggers complete_and_request_review
+    fireEvent.click(screen.getByText("Review"));
+    expect(onSelect).toHaveBeenCalledWith("complete_and_request_review");
+
+    // Clicking Until secondary button triggers suspend_until
+    fireEvent.click(button);
+    fireEvent.click(screen.getByText("Until"));
+    expect(onSelect).toHaveBeenCalledWith("suspend_until");
+  });
 });

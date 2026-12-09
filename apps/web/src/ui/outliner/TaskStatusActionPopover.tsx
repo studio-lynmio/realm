@@ -2,6 +2,7 @@ import {
   ArrowCounterClockwise,
   Check,
   CheckCircle,
+  Clock,
   CopySimple,
   HandGrabbing,
   Lightning,
@@ -62,6 +63,8 @@ export function renderActionIcon(iconName?: string, colorHex?: string) {
       return <UserMinus size={size} weight="bold" style={style} />;
     case "Pause":
       return <Pause size={size} weight="bold" style={style} />;
+    case "Clock":
+      return <Clock size={size} weight="bold" style={style} />;
     case "PlayCircle":
       return <PlayCircle size={size} weight="bold" style={style} />;
     case "CheckCircle":
@@ -89,6 +92,197 @@ export function renderActionIcon(iconName?: string, colorHex?: string) {
   }
 }
 
+const TOOLTIP_STYLES = {
+  root: { maxWidth: 300, paddingInline: 10 },
+  container: {
+    backgroundColor: "#181818",
+    border: "1px solid rgba(255, 255, 255, 0.12)",
+    borderRadius: 6,
+    padding: "8px 10px",
+    boxShadow: "0 12px 32px rgba(0, 0, 0, 0.55)",
+  },
+};
+
+function renderActionTooltipContent(act: TaskActionDescriptor) {
+  const targetLabel = act.targetStatusLabel ?? act.targetStatus;
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+      {(act.targetStatus || targetLabel) && (
+        <div
+          style={{
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 6,
+            marginBottom: 2,
+          }}
+        >
+          <span style={{ fontSize: 11, color: "var(--text-4)" }}>→</span>
+          {act.targetStatus ? (
+            <StatusTag status={act.targetStatus} />
+          ) : (
+            <span
+              style={{
+                fontSize: 11,
+                color: "var(--text-3)",
+                fontWeight: 500,
+              }}
+            >
+              {targetLabel}
+            </span>
+          )}
+        </div>
+      )}
+      {act.specDescription && (
+        <div
+          style={{
+            fontSize: "var(--fs-meta)",
+            lineHeight: 1.45,
+            color: "var(--text-2)",
+            fontWeight: 400,
+          }}
+        >
+          {act.specDescription}
+        </div>
+      )}
+      {act.disabled && act.disabledReason && (
+        <div
+          style={{
+            fontSize: 11,
+            color: "#f87171",
+            marginTop: 2,
+          }}
+        >
+          {act.disabledReason}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function buildSplitPillMenuItem(
+  primary: TaskActionDescriptor,
+  secondary: TaskActionDescriptor,
+  secondaryLabelOverride: string,
+  secondaryBg: string,
+  secondaryFg: string,
+  loading: boolean,
+  onSelect: (key: string) => void,
+) {
+  const primaryPillStyle =
+    (primary.color ? ACTION_PILL_STYLES[primary.color] : undefined) ??
+    DEFAULT_ACTION_PILL_STYLE;
+
+  const isPrimaryDisabled = Boolean(primary.disabled || loading);
+  const isSecondaryDisabled = Boolean(secondary.disabled || loading);
+
+  return {
+    key: primary.key,
+    disabled: isPrimaryDisabled && isSecondaryDisabled,
+    label: (
+      <span
+        style={{
+          display: "inline-flex",
+          alignItems: "center",
+          borderRadius: 4,
+          overflow: "hidden",
+        }}
+      >
+        <Tooltip
+          placement="right"
+          arrow={false}
+          mouseEnterDelay={0.18}
+          align={{ offset: [10, 0] }}
+          styles={TOOLTIP_STYLES}
+          title={renderActionTooltipContent(primary)}
+        >
+          <button
+            type="button"
+            disabled={isPrimaryDisabled}
+            onClick={(e) => {
+              e.stopPropagation();
+              onSelect(primary.key);
+            }}
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 6,
+              padding: "2px 8px",
+              border: "none",
+              borderRadius: "4px 0 0 4px",
+              backgroundColor: primaryPillStyle.bg,
+              color: primaryPillStyle.fg,
+              fontSize: "var(--fs-pill)",
+              fontWeight: 500,
+              lineHeight: "20px",
+              whiteSpace: "nowrap",
+              cursor: isPrimaryDisabled ? "not-allowed" : "pointer",
+              opacity: isPrimaryDisabled ? 0.5 : 1,
+              transition: "filter 0.15s ease",
+            }}
+            onMouseEnter={(e) => {
+              if (!isPrimaryDisabled) {
+                e.currentTarget.style.filter = "brightness(1.12)";
+              }
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.filter = "none";
+            }}
+          >
+            {renderActionIcon(primary.iconName, primaryPillStyle.fg)}
+            <span>{primary.label}</span>
+          </button>
+        </Tooltip>
+        <Tooltip
+          placement="right"
+          arrow={false}
+          mouseEnterDelay={0.18}
+          align={{ offset: [10, 0] }}
+          styles={TOOLTIP_STYLES}
+          title={renderActionTooltipContent(secondary)}
+        >
+          <button
+            type="button"
+            disabled={isSecondaryDisabled}
+            onClick={(e) => {
+              e.stopPropagation();
+              onSelect(secondary.key);
+            }}
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 6,
+              padding: "2px 8px",
+              border: "none",
+              borderLeft: "1px solid rgba(0, 0, 0, 0.28)",
+              borderRadius: "0 4px 4px 0",
+              backgroundColor: secondaryBg,
+              color: secondaryFg,
+              fontSize: "var(--fs-pill)",
+              fontWeight: 500,
+              lineHeight: "20px",
+              whiteSpace: "nowrap",
+              cursor: isSecondaryDisabled ? "not-allowed" : "pointer",
+              opacity: isSecondaryDisabled ? 0.5 : 1,
+              transition: "filter 0.15s ease",
+            }}
+            onMouseEnter={(e) => {
+              if (!isSecondaryDisabled) {
+                e.currentTarget.style.filter = "brightness(1.12)";
+              }
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.filter = "none";
+            }}
+          >
+            {renderActionIcon(secondary.iconName, secondaryFg)}
+            <span>{secondaryLabelOverride || secondary.label}</span>
+          </button>
+        </Tooltip>
+      </span>
+    ),
+  };
+}
+
 export function buildTaskActionMenuItem(
   act: TaskActionDescriptor,
   loading: boolean,
@@ -96,7 +290,6 @@ export function buildTaskActionMenuItem(
   const pillStyle =
     (act.color ? ACTION_PILL_STYLES[act.color] : undefined) ??
     DEFAULT_ACTION_PILL_STYLE;
-  const targetLabel = act.targetStatusLabel ?? act.targetStatus;
 
   return {
     key: act.key,
@@ -107,68 +300,8 @@ export function buildTaskActionMenuItem(
         arrow={false}
         mouseEnterDelay={0.18}
         align={{ offset: [10, 0] }}
-        styles={{
-          root: { maxWidth: 300, paddingInline: 10 },
-          container: {
-            backgroundColor: "#181818",
-            border: "1px solid rgba(255, 255, 255, 0.12)",
-            borderRadius: 6,
-            padding: "8px 10px",
-            boxShadow: "0 12px 32px rgba(0, 0, 0, 0.55)",
-          },
-        }}
-        title={
-          <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-            {(act.targetStatus || targetLabel) && (
-              <div
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: 6,
-                  marginBottom: 2,
-                }}
-              >
-                <span style={{ fontSize: 11, color: "var(--text-4)" }}>→</span>
-                {act.targetStatus ? (
-                  <StatusTag status={act.targetStatus} />
-                ) : (
-                  <span
-                    style={{
-                      fontSize: 11,
-                      color: "var(--text-3)",
-                      fontWeight: 500,
-                    }}
-                  >
-                    {targetLabel}
-                  </span>
-                )}
-              </div>
-            )}
-            {act.specDescription && (
-              <div
-                style={{
-                  fontSize: "var(--fs-meta)",
-                  lineHeight: 1.45,
-                  color: "var(--text-2)",
-                  fontWeight: 400,
-                }}
-              >
-                {act.specDescription}
-              </div>
-            )}
-            {act.disabled && act.disabledReason && (
-              <div
-                style={{
-                  fontSize: 11,
-                  color: "#f87171",
-                  marginTop: 2,
-                }}
-              >
-                {act.disabledReason}
-              </div>
-            )}
-          </div>
-        }
+        styles={TOOLTIP_STYLES}
+        title={renderActionTooltipContent(act)}
       >
         <span style={{ display: "flex", alignItems: "center", width: "100%" }}>
           <span
@@ -374,6 +507,83 @@ const EXCEPTION_OPS = new Set([
   "protocol_error",
 ]);
 
+function buildSectionMenuItems(
+  sec: readonly TaskActionDescriptor[],
+  loading: boolean,
+  onSelect: (key: string) => void,
+): NonNullable<MenuProps["items"]> {
+  const items: NonNullable<MenuProps["items"]> = [];
+  const consumedKeys = new Set<string>();
+
+  const completeAct = sec.find(
+    (a) => a.key === "complete" || a.operation === "complete",
+  );
+  const reviewAct = sec.find(
+    (a) =>
+      a.key === "complete_and_request_review" ||
+      a.operation === "complete_and_request_review",
+  );
+  const hasCompletePair = Boolean(completeAct && reviewAct);
+
+  const suspendAct = sec.find((a) => a.key === "suspend");
+  const untilAct = sec.find((a) => a.key === "suspend_until");
+  const hasSuspendPair = Boolean(suspendAct && untilAct);
+
+  for (const act of sec) {
+    if (consumedKeys.has(act.key)) {
+      continue;
+    }
+
+    if (
+      hasCompletePair &&
+      completeAct &&
+      reviewAct &&
+      (act.key === completeAct.key || act.operation === "complete")
+    ) {
+      items.push(
+        buildSplitPillMenuItem(
+          completeAct,
+          reviewAct,
+          "Review",
+          "#0891b2",
+          "#ffffff",
+          loading,
+          onSelect,
+        ),
+      );
+      consumedKeys.add(completeAct.key);
+      consumedKeys.add(reviewAct.key);
+      continue;
+    }
+
+    if (
+      hasSuspendPair &&
+      suspendAct &&
+      untilAct &&
+      act.key === suspendAct.key
+    ) {
+      items.push(
+        buildSplitPillMenuItem(
+          suspendAct,
+          untilAct,
+          "Until",
+          "#92400e",
+          "#fef3c7",
+          loading,
+          onSelect,
+        ),
+      );
+      consumedKeys.add(suspendAct.key);
+      consumedKeys.add(untilAct.key);
+      continue;
+    }
+
+    items.push(buildTaskActionMenuItem(act, loading));
+  }
+
+  return items;
+}
+
 export function TaskStatusActionPopover({
   status,
   isTerminal = false,
@@ -386,6 +596,12 @@ export function TaskStatusActionPopover({
   faultName,
   faultData,
 }: TaskStatusActionPopoverProps) {
+  const [open, setOpen] = useState(false);
+
+  const handleSelectAction = (key: string) => {
+    setOpen(false);
+    onActionSelect(key);
+  };
   if (status === "failed" || status === "error") {
     return (
       <Popover
@@ -464,18 +680,20 @@ export function TaskStatusActionPopover({
     if (idx > 0) {
       menuItems.push({ type: "divider" });
     }
-    menuItems.push(...sec.map((a) => buildTaskActionMenuItem(a, loading)));
+    menuItems.push(...buildSectionMenuItems(sec, loading, handleSelectAction));
   });
 
   const handleMenuClick: MenuProps["onClick"] = ({ key, domEvent }) => {
     domEvent.stopPropagation();
-    onActionSelect(key);
+    handleSelectAction(key);
   };
 
   return (
     <Dropdown
       trigger={["click"]}
       placement="bottomLeft"
+      open={open}
+      onOpenChange={setOpen}
       disabled={loading || disabled}
       menu={{
         items: menuItems,

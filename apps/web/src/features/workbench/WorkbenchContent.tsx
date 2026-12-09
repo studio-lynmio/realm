@@ -336,6 +336,9 @@ export function WorkbenchContent({
         case "release":
           payload = { operation: "release" };
           break;
+        case "suspend":
+          payload = { operation: "suspend", until: null };
+          break;
         case "resume":
           payload = { operation: "resume" };
           break;

@@ -171,10 +171,19 @@ describe("WS-HumanTask 1.1 State Machine & Capabilities", () => {
       expect(completeOp?.actionScope).toBe("status");
       expect(completeOp?.targetStatus).toBe("completed");
 
-      const suspendOp = ops.find((o) => o.operation === "suspend");
+      const suspendOp = ops.find((o) => o.key === "suspend");
       expect(suspendOp).toBeDefined();
       expect(suspendOp?.actionScope).toBe("status");
       expect(suspendOp?.targetStatus).toBe("suspended_in_progress");
+      expect(suspendOp?.requiresInput).toBe(false);
+
+      const suspendUntilOp = ops.find((o) => o.key === "suspend_until");
+      expect(suspendUntilOp).toBeDefined();
+      expect(suspendUntilOp?.operation).toBe("suspend");
+      expect(suspendUntilOp?.actionScope).toBe("status");
+      expect(suspendUntilOp?.targetStatus).toBe("suspended_in_progress");
+      expect(suspendUntilOp?.requiresInput).toBe(true);
+      expect(suspendUntilOp?.iconName).toBe("Clock");
 
       const releaseOp = ops.find((o) => o.operation === "release");
       expect(releaseOp).toBeDefined();
@@ -551,6 +560,11 @@ describe("WS-HumanTask 1.1 State Machine & Capabilities", () => {
         expect(opMap.get("release")?.color).toBe("magenta");
         expect(opMap.get("suspend")?.iconName).toBe("Pause");
         expect(opMap.get("suspend")?.color).toBe("brown");
+        expect(opMap.get("suspend")?.requiresInput).toBe(false);
+        expect(opMap.get("suspend_until")?.iconName).toBe("Clock");
+        expect(opMap.get("suspend_until")?.color).toBe("brown");
+        expect(opMap.get("suspend_until")?.operation).toBe("suspend");
+        expect(opMap.get("suspend_until")?.requiresInput).toBe(true);
         expect(opMap.get("fail")?.iconName).toBe("WarningCircle");
         expect(opMap.get("fail")?.color).toBe("red");
         expect(opMap.get("delegate")?.iconName).toBe("UserSwitch");
