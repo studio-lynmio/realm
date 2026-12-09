@@ -183,6 +183,9 @@ BEGIN
     SET completed_at = now()
     WHERE entity_id = v_descendant_id;
 
+    -- Cancel workflow task binding if subtask was bound (zero outbox emission)
+    PERFORM omc_core.emit_workflow_task_event(v_descendant_id, 'cancelled', NULL, NULL);
+
     INSERT INTO omc_core.prov_activities (
       activity_type, entity_id, actor_id, actor_sub, used_entity_ids, payload
     )
@@ -288,6 +291,65 @@ BEGIN
   END LOOP;
 END;
 $$;
+
+-- ----------------------------------------------------------------------------
+-- 0.3 Internal Helper for BPMN Workflow Task Outbox Emission
+-- ----------------------------------------------------------------------------
+
+CREATE OR REPLACE FUNCTION omc_core.emit_workflow_task_event(
+  p_realm_task_id uuid,
+  p_binding_status text,
+  p_event_type text DEFAULT NULL,
+  p_payload jsonb DEFAULT NULL
+)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = omc_core, public, pg_temp
+AS $$
+DECLARE
+  v_b omc_core.workflow_task_bindings%ROWTYPE;
+BEGIN
+  -- Lock and fetch active binding if one exists for this realm task
+  SELECT * INTO v_b
+  FROM omc_core.workflow_task_bindings
+  WHERE realm_task_id = p_realm_task_id
+    AND binding_status = 'active'
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RETURN;
+  END IF;
+
+  -- Update binding status
+  UPDATE omc_core.workflow_task_bindings
+  SET binding_status = p_binding_status
+  WHERE id = v_b.id;
+
+  -- Only emit outbox event and notify if an event type is provided
+  -- (e.g. Protocol exit cancels binding with p_event_type IS NULL to prevent feedback loops)
+  IF p_event_type IS NOT NULL THEN
+    INSERT INTO omc_core.workflow_events_outbox (
+      instance_id,
+      event_type,
+      realm_task_id,
+      spiff_task_id,
+      payload
+    )
+    VALUES (
+      v_b.instance_id,
+      p_event_type,
+      p_realm_task_id,
+      v_b.spiff_task_id,
+      COALESCE(p_payload, '{}'::jsonb)
+    );
+
+    PERFORM pg_notify('workflow_events', v_b.instance_id::text);
+  END IF;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION omc_core.emit_workflow_task_event(uuid, text, text, jsonb) FROM PUBLIC;
 
 
 -- ----------------------------------------------------------------------------
@@ -1122,6 +1184,14 @@ BEGIN
   -- Recursively cascade exit to all non-final PART_OF descendants (§4.10.4)
   PERFORM omc_core.ht_cascade_exit_subtasks(p_task_id, v_actor_id, v_actor_sub, 'complete');
 
+  -- Emit workflow outbox event if task is bound to an active BPMN workflow instance
+  PERFORM omc_core.emit_workflow_task_event(
+    p_task_id,
+    'completed',
+    'human_task_completed',
+    jsonb_build_object('output_data', COALESCE(p_output_data, '{}'::jsonb))
+  );
+
   INSERT INTO omc_core.prov_activities (
     activity_type, entity_id, actor_id, actor_sub, used_entity_ids, payload
   )
@@ -1235,6 +1305,14 @@ BEGIN
 
   -- Recursively cascade exit to all non-final PART_OF descendants (§4.10.4)
   PERFORM omc_core.ht_cascade_exit_subtasks(p_task_id, v_actor_id, v_actor_sub, 'fail', p_fault_name);
+
+  -- Emit workflow outbox event if task is bound to an active BPMN workflow instance
+  PERFORM omc_core.emit_workflow_task_event(
+    p_task_id,
+    'failed',
+    'human_task_failed',
+    jsonb_build_object('fault_name', p_fault_name, 'fault_data', COALESCE(p_fault_data, '{}'::jsonb))
+  );
 
   INSERT INTO omc_core.prov_activities (
     activity_type, entity_id, actor_id, actor_sub, used_entity_ids, payload
@@ -1355,6 +1433,14 @@ BEGIN
 
   -- Recursively cascade exit to all non-final PART_OF descendants (§4.10.4)
   PERFORM omc_core.ht_cascade_exit_subtasks(p_task_id, v_actor_id, v_actor_sub, 'skip', p_reason);
+
+  -- Emit workflow outbox event if task is bound to an active BPMN workflow instance
+  PERFORM omc_core.emit_workflow_task_event(
+    p_task_id,
+    'skipped',
+    'human_task_skipped',
+    jsonb_build_object('skip_reason', COALESCE(p_reason, ''))
+  );
 
   INSERT INTO omc_core.prov_activities (
     activity_type, entity_id, actor_id, actor_sub, used_entity_ids, payload
@@ -1725,6 +1811,14 @@ BEGIN
   -- 2. Recursively cascade to all non-final descendant tasks linked via PART_OF (§4.10.4)
   PERFORM omc_core.ht_cascade_exit_subtasks(p_task_id, v_actor_id, v_actor_sub, 'protocol_exit', p_reason);
 
+  -- Cancel workflow task binding with ZERO outbox emission to prevent loop
+  PERFORM omc_core.emit_workflow_task_event(
+    p_task_id,
+    'cancelled',
+    NULL,
+    NULL
+  );
+
   INSERT INTO omc_core.prov_activities (
     activity_type, entity_id, actor_id, actor_sub, used_entity_ids, payload
   )
@@ -1836,6 +1930,14 @@ BEGIN
 
   -- Recursively cascade exit to all non-final PART_OF descendants (§4.10.4)
   PERFORM omc_core.ht_cascade_exit_subtasks(p_task_id, v_actor_id, v_actor_sub, 'protocol_error', p_fault_name);
+
+  -- Cancel workflow task binding with ZERO outbox emission to prevent loop
+  PERFORM omc_core.emit_workflow_task_event(
+    p_task_id,
+    'cancelled',
+    NULL,
+    NULL
+  );
 
   INSERT INTO omc_core.prov_activities (
     activity_type, entity_id, actor_id, actor_sub, used_entity_ids, payload
