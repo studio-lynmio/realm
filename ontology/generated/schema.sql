@@ -1,13 +1,13 @@
 CREATE TYPE "EntityKind" AS ENUM ('asset', 'task', 'context', 'participant', 'distribution_channel', 'document');
-CREATE TYPE "ContextType" AS ENUM ('project', 'episode', 'sequence', 'shot', 'virtual_stage');
+CREATE TYPE "ContextType" AS ENUM ('project', 'episode', 'sequence', 'shot', 'virtual_stage', 'narrative_arc', 'narrative_scene', 'editorial_sequence', 'reel', 'web_property', 'compute_cluster', 'studio_ops_system');
 CREATE TYPE "ContextStatus" AS ENUM ('planned', 'active', 'locked', 'completed', 'archived');
 CREATE TYPE "ParticipantType" AS ENUM ('artist', 'director', 'td', 'admin', 'pipeline_tool');
 CREATE TYPE "RoleTier" AS ENUM ('studio_anon', 'studio_artist', 'studio_director', 'studio_admin');
 CREATE TYPE "ParticipantStatus" AS ENUM ('active', 'inactive', 'archived');
-CREATE TYPE "AssetType" AS ENUM ('character', 'prop', 'environment', 'rig', 'lookdev', 'texture', 'groom', 'animation_clip', 'camera_rig', 'fx_cache', 'render_output', 'audio_stem', 'distribution_package');
+CREATE TYPE "AssetType" AS ENUM ('script', 'concept_art', 'storyboard', 'animatic', 'reference_pack', 'narrative_element', 'character', 'prop', 'environment', 'rig', 'lookdev', 'texture', 'groom', 'animation_clip', 'camera_rig', 'fx_cache', 'render_output', 'editorial_cut', 'audio_stem', 'printmaster', 'distribution_package', 'pipeline_tool', 'procedural_asset', 'shader_library', 'pipeline_config', 'web_asset', 'cluster_manifest', 'infra_runbook_asset');
 CREATE TYPE "DccSoftware" AS ENUM ('blender', 'maya', 'houdini', 'unreal', 'substance', 'nuke', 'zbrush', 'marvelous', 'other');
 CREATE TYPE "AssetStatus" AS ENUM ('draft', 'in_progress', 'in_review', 'approved', 'published', 'archived');
-CREATE TYPE "TaskType" AS ENUM ('modeling', 'rigging', 'lookdev', 'layout', 'animation', 'mocap_cleanup', 'lighting', 'fx', 'rendering', 'compositing', 'review', 'distribution');
+CREATE TYPE "TaskType" AS ENUM ('writing', 'concept_design', 'storyboarding', 'previs', 'modeling', 'rigging', 'lookdev', 'layout', 'animation', 'mocap_cleanup', 'lighting', 'fx', 'rendering', 'editorial', 'conform_finish', 'titles_graphics', 'audio_post', 'dailies_packaging', 'distribution', 'tool_dev', 'pipeline_td', 'shader_rd', 'ci_automation', 'web_maintenance', 'server_ops', 'backup_security', 'compositing', 'review');
 CREATE TYPE "TaskPriority" AS ENUM ('low', 'medium', 'high', 'urgent');
 CREATE TYPE "TaskStatus" AS ENUM ('created', 'ready', 'reserved', 'in_progress', 'suspended_ready', 'suspended_reserved', 'suspended_in_progress', 'completed', 'failed', 'error', 'exited', 'obsolete');
 CREATE TYPE "ChannelType" AS ENUM ('app_store', 'web_portal', 'streaming_platform', 'social_video', 'internal_review', 'package_registry', 'other');
@@ -32,8 +32,8 @@ CREATE TABLE "Entity" (
 	PRIMARY KEY (id),
 	UNIQUE (code)
 );
-CREATE INDEX "Entity_code_idx" ON "Entity" (code);
 CREATE INDEX "ix_Entity_id" ON "Entity" (id);
+CREATE INDEX "Entity_code_idx" ON "Entity" (code);
 COMMENT ON TABLE "Entity" IS 'Base class for all core OMC production entities stored via class-table inheritance.';
 COMMENT ON COLUMN "Entity".id IS 'Primary UUID identifier of the record.';
 COMMENT ON COLUMN "Entity".entity_kind IS 'Concrete entity discriminator matching the subclass table.';
@@ -107,8 +107,8 @@ CREATE TABLE "Participant" (
 	PRIMARY KEY (id),
 	UNIQUE (oidc_sub)
 );
-CREATE INDEX "Participant_oidc_sub_idx" ON "Participant" (oidc_sub);
 CREATE INDEX "ix_Participant_id" ON "Participant" (id);
+CREATE INDEX "Participant_oidc_sub_idx" ON "Participant" (oidc_sub);
 COMMENT ON TABLE "Participant" IS 'Studio person or automated pipeline software agent participating in production.';
 COMMENT ON COLUMN "Participant".participant_type IS 'Classification of the studio participant.';
 COMMENT ON COLUMN "Participant".oidc_sub IS 'Unique OIDC subject identifier from Authentik.';
@@ -353,8 +353,8 @@ CREATE TABLE "Relationship" (
 	FOREIGN KEY(source_id) REFERENCES "Entity" (id),
 	FOREIGN KEY(target_id) REFERENCES "Entity" (id)
 );
-CREATE INDEX "Relationship_source_id_target_id_relationship_type_idx" ON "Relationship" (source_id, target_id, relationship_type);
 CREATE INDEX "ix_Relationship_id" ON "Relationship" (id);
+CREATE INDEX "Relationship_source_id_target_id_relationship_type_idx" ON "Relationship" (source_id, target_id, relationship_type);
 COMMENT ON TABLE "Relationship" IS 'Directed typed edge connecting two entities in the studio ontology graph.';
 COMMENT ON COLUMN "Relationship".id IS 'Primary UUID identifier of the record.';
 COMMENT ON COLUMN "Relationship".source_id IS 'Source entity UUID in a directed relationship.';
@@ -395,8 +395,8 @@ CREATE TABLE "ProvActivity_used_entity_ids" (
 	FOREIGN KEY("ProvActivity_id") REFERENCES "ProvActivity" (id),
 	FOREIGN KEY(used_entity_ids_id) REFERENCES "Entity" (id)
 );
-CREATE INDEX "ix_ProvActivity_used_entity_ids_used_entity_ids_id" ON "ProvActivity_used_entity_ids" (used_entity_ids_id);
 CREATE INDEX "ix_ProvActivity_used_entity_ids_ProvActivity_id" ON "ProvActivity_used_entity_ids" ("ProvActivity_id");
+CREATE INDEX "ix_ProvActivity_used_entity_ids_used_entity_ids_id" ON "ProvActivity_used_entity_ids" (used_entity_ids_id);
 COMMENT ON TABLE "ProvActivity_used_entity_ids" IS 'None';
 COMMENT ON COLUMN "ProvActivity_used_entity_ids"."ProvActivity_id" IS 'Autocreated FK slot';
 COMMENT ON COLUMN "ProvActivity_used_entity_ids".used_entity_ids_id IS 'Entities consumed as inputs by the provenance activity.';

@@ -137,6 +137,19 @@
             "title": "Asset",
             "type": "object"
         },
+        "AssetFunctionCategory": {
+            "description": "High-level SKOS broader functional categories for assets.",
+            "enum": [
+                "creative_dev_asset",
+                "production_asset",
+                "shot_output_asset",
+                "post_deliverable_asset",
+                "rd_tool_asset",
+                "infra_asset"
+            ],
+            "title": "AssetFunctionCategory",
+            "type": "string"
+        },
         "AssetStatus": {
             "description": "Lifecycle states for digital assets.",
             "enum": [
@@ -153,6 +166,12 @@
         "AssetType": {
             "description": "3D animation and virtual production digital asset subtypes.",
             "enum": [
+                "script",
+                "concept_art",
+                "storyboard",
+                "animatic",
+                "reference_pack",
+                "narrative_element",
                 "character",
                 "prop",
                 "environment",
@@ -164,8 +183,17 @@
                 "camera_rig",
                 "fx_cache",
                 "render_output",
+                "editorial_cut",
                 "audio_stem",
-                "distribution_package"
+                "printmaster",
+                "distribution_package",
+                "pipeline_tool",
+                "procedural_asset",
+                "shader_library",
+                "pipeline_config",
+                "web_asset",
+                "cluster_manifest",
+                "infra_runbook_asset"
             ],
             "title": "AssetType",
             "type": "string"
@@ -309,7 +337,14 @@
                 "episode",
                 "sequence",
                 "shot",
-                "virtual_stage"
+                "virtual_stage",
+                "narrative_arc",
+                "narrative_scene",
+                "editorial_sequence",
+                "reel",
+                "web_property",
+                "compute_cluster",
+                "studio_ops_system"
             ],
             "title": "ContextType",
             "type": "string"
@@ -1197,6 +1232,20 @@
             "title": "Task",
             "type": "object"
         },
+        "TaskFunctionCategory": {
+            "description": "High-level SKOS broader functional categories for tasks.",
+            "enum": [
+                "creative_dev_task",
+                "asset_creation_task",
+                "shot_creation_task",
+                "post_production_task",
+                "rd_engineering_task",
+                "infra_ops_task",
+                "cross_cutting_task"
+            ],
+            "title": "TaskFunctionCategory",
+            "type": "string"
+        },
         "TaskPriority": {
             "description": "Scheduling priority levels for production tasks.",
             "enum": [
@@ -1230,6 +1279,10 @@
         "TaskType": {
             "description": "3D animation and virtual production pipeline task categories.",
             "enum": [
+                "writing",
+                "concept_design",
+                "storyboarding",
+                "previs",
                 "modeling",
                 "rigging",
                 "lookdev",
@@ -1239,9 +1292,21 @@
                 "lighting",
                 "fx",
                 "rendering",
+                "editorial",
+                "conform_finish",
+                "titles_graphics",
+                "audio_post",
+                "dailies_packaging",
+                "distribution",
+                "tool_dev",
+                "pipeline_td",
+                "shader_rd",
+                "ci_automation",
+                "web_maintenance",
+                "server_ops",
+                "backup_security",
                 "compositing",
-                "review",
-                "distribution"
+                "review"
             ],
             "title": "TaskType",
             "type": "string"

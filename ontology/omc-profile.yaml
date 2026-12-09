@@ -77,32 +77,242 @@ enums:
     exact_mappings:
       - omc:AssetStructuralClass
     permissible_values:
+      # Creative Development
+      script:
+        description: Screenplay, script revision, or narrative script document.
+        exact_mappings:
+          - omc:Script
+        annotations:
+          skos_broader: creative_dev_asset
+          omc_class: omc:Script
+      concept_art:
+        description: 2D or 3D concept design art, color script, or character exploration.
+        exact_mappings:
+          - omc:ConceptArt
+        annotations:
+          skos_broader: creative_dev_asset
+          omc_class: omc:ConceptArt
+      storyboard:
+        description: Sequential storyboard panels, beat boards, or scene breakdowns.
+        exact_mappings:
+          - omc:Storyboard
+        annotations:
+          skos_broader: creative_dev_asset
+          omc_class: omc:Storyboard
+      animatic:
+        description: Timed animatic with scratch audio and rough pacing cuts.
+        exact_mappings:
+          - omc:AnimatedStoryboard
+        annotations:
+          skos_broader: creative_dev_asset
+          omc_class: omc:AnimatedStoryboard
+      reference_pack:
+        description: Curated creative reference package, moodboard, or style guide.
+        exact_mappings:
+          - omc:CreativeReferenceMaterial
+        annotations:
+          skos_broader: creative_dev_asset
+          omc_class: omc:CreativeReferenceMaterial
+      narrative_element:
+        description: Narrative context component such as story character, location, or lore element.
+        exact_mappings:
+          - omc:NarrativeContextComponent
+        annotations:
+          skos_broader: creative_dev_asset
+          omc_class: omc:NarrativeContextComponent
+      # Production Asset
       character:
         description: Articulated or sculptable 3D character asset.
+        exact_mappings:
+          - omc:Depiction
+        annotations:
+          skos_broader: production_asset
+          omc_class: omc:Depiction
       prop:
         description: 3D scene prop asset.
+        exact_mappings:
+          - omc:ProductionProp
+        annotations:
+          skos_broader: production_asset
+          omc_class: omc:ProductionProp
       environment:
         description: 3D virtual environment or stage set asset.
+        exact_mappings:
+          - omc:ProductionLocation
+        annotations:
+          skos_broader: production_asset
+          omc_class: omc:ProductionLocation
       rig:
         description: Skeletal, facial, or deformation rig asset.
+        exact_mappings:
+          - omc:CG_Rig
+        annotations:
+          skos_broader: production_asset
+          omc_class: omc:CG_Rig
       lookdev:
         description: Look-development shader, material, and lighting preset asset.
+        exact_mappings:
+          - omc:Material
+        annotations:
+          skos_broader: production_asset
+          omc_class: omc:Material
       texture:
         description: PBR or UDIM texture map set.
+        exact_mappings:
+          - omc:Map
+        annotations:
+          skos_broader: production_asset
+          omc_class: omc:Map
       groom:
         description: Hair, fur, or feather groom cache or description.
+        exact_mappings:
+          - omc:CGAssembly
+        annotations:
+          skos_broader: production_asset
+          omc_class: omc:CGAssembly
+      # Shot Output Asset
       animation_clip:
         description: Keyframe or motion-capture animation clip.
+        exact_mappings:
+          - omc:AnimationShot
+        annotations:
+          skos_broader: shot_output_asset
+          omc_class: omc:AnimationShot
       camera_rig:
         description: Virtual 3D camera rig and lens frustum preset.
+        exact_mappings:
+          - omc:Camera
+        annotations:
+          skos_broader: shot_output_asset
+          omc_class: omc:Camera
       fx_cache:
         description: Simulation cache such as VDB, Alembic, or USD FX layers.
+        exact_mappings:
+          - omc:SimulationCache
+        annotations:
+          skos_broader: shot_output_asset
+          omc_class: omc:SimulationCache
       render_output:
         description: Rendered image sequence, EXR AOVs, or editorial preview movie.
+        exact_mappings:
+          - omc:ImageSequence
+        annotations:
+          skos_broader: shot_output_asset
+          omc_class: omc:ImageSequence
+      # Post Deliverable Asset
+      editorial_cut:
+        description: Work-in-progress or locked editorial sequence cut.
+        exact_mappings:
+          - omc:EditorialSequence
+        annotations:
+          skos_broader: post_deliverable_asset
+          omc_class: omc:EditorialSequence
       audio_stem:
         description: Digital audio stem or spatial mix track.
+        exact_mappings:
+          - omc:AudioComposition
+        annotations:
+          skos_broader: post_deliverable_asset
+          omc_class: omc:AudioComposition
+      printmaster:
+        description: Final printmaster audio and video deliverable.
+        exact_mappings:
+          - omc:Printmaster
+        annotations:
+          skos_broader: post_deliverable_asset
+          omc_class: omc:Printmaster
       distribution_package:
         description: Packaged build or release bundle prepared for distribution.
+        exact_mappings:
+          - omc:DistributionPackage
+        annotations:
+          skos_broader: post_deliverable_asset
+          omc_class: omc:DistributionPackage
+      # R&D Tool Asset
+      pipeline_tool:
+        description: Production pipeline CLI tool, DCC addon, or automation daemon.
+        exact_mappings:
+          - omc:Software
+        annotations:
+          skos_broader: rd_tool_asset
+          omc_class: omc:Software
+      procedural_asset:
+        description: Procedural generator asset such as SideFX Houdini HDA or Blender Geometry Nodes.
+        exact_mappings:
+          - omc:ProceduralAsset
+        annotations:
+          skos_broader: rd_tool_asset
+          omc_class: omc:ProceduralAsset
+      shader_library:
+        description: Studio shader definition library, MaterialX collection, or OSL package.
+        exact_mappings:
+          - omc:MaterialLibrary
+        annotations:
+          skos_broader: rd_tool_asset
+          omc_class: omc:MaterialLibrary
+      pipeline_config:
+        description: Pipeline configuration file, OCIO color config, or build recipe.
+        exact_mappings:
+          - omc:ConfigurationFile
+        annotations:
+          skos_broader: rd_tool_asset
+          omc_class: omc:ConfigurationFile
+      # Infrastructure Asset
+      web_asset:
+        description: Web application bundle, frontend build artifact, or static web asset.
+        exact_mappings:
+          - lynmio:WebAsset
+        annotations:
+          skos_broader: infra_asset
+          omc_class: lynmio:WebAsset
+      cluster_manifest:
+        description: Compute cluster configuration manifest, Helm chart, or container recipe.
+        exact_mappings:
+          - lynmio:ClusterManifest
+        annotations:
+          skos_broader: infra_asset
+          omc_class: lynmio:ClusterManifest
+      infra_runbook_asset:
+        description: Infrastructure automation runbook, playbook, or security audit definition.
+        exact_mappings:
+          - lynmio:InfraAsset
+        annotations:
+          skos_broader: infra_asset
+          omc_class: lynmio:InfraAsset
+
+  AssetFunctionCategory:
+    description: High-level SKOS broader functional categories for assets.
+    permissible_values:
+      creative_dev_asset:
+        description: Creative development assets.
+        annotations:
+          default_lens_key: creative_development
+          omc_iri: omc:CreativeWork
+      production_asset:
+        description: Production 3D assets.
+        annotations:
+          default_lens_key: asset_creation
+          omc_iri: omc:Asset
+      shot_output_asset:
+        description: Shot output and simulation assets.
+        annotations:
+          default_lens_key: shot_creation
+          omc_iri: omc:Asset
+      post_deliverable_asset:
+        description: Post-production deliverable assets.
+        annotations:
+          default_lens_key: post_production
+          omc_iri: omc:Deliverable
+      rd_tool_asset:
+        description: R&D tools, shaders, and pipeline assets.
+        annotations:
+          default_lens_key: rnd
+          omc_iri: omc:Software
+      infra_asset:
+        description: Studio infrastructure and web assets.
+        annotations:
+          default_lens_key: ""
+          omc_iri: omc:Infrastructure
 
   DccSoftware:
     description: Digital Content Creation (DCC) software tools used in 3D production.
@@ -129,30 +339,248 @@ enums:
   TaskType:
     description: 3D animation and virtual production pipeline task categories.
     permissible_values:
+      # Creative Development
+      writing:
+        description: Story, screenplay, dialogue, or treatment authoring.
+        exact_mappings:
+          - omc:WriteScript
+        annotations:
+          skos_broader: creative_dev_task
+          omc_class: omc:WriteScript
+      concept_design:
+        description: Visual style, character, environment, or prop concept design.
+        exact_mappings:
+          - omc:DevelopCreativeStyle
+        annotations:
+          skos_broader: creative_dev_task
+          omc_class: omc:DevelopCreativeStyle
+      storyboarding:
+        description: Storyboard thumbnailing, panel drawing, and animatic preparation.
+        exact_mappings:
+          - omc:Previsualize
+        annotations:
+          skos_broader: creative_dev_task
+          omc_class: omc:Previsualize
+      previs:
+        description: 3D rough layout previsualization and camera staging.
+        exact_mappings:
+          - omc:Previsualize
+        annotations:
+          skos_broader: creative_dev_task
+          omc_class: omc:Previsualize
+      # Asset Creation
       modeling:
         description: 3D geometry modeling and topology work.
+        exact_mappings:
+          - omc:CreateCGModel
+        annotations:
+          skos_broader: asset_creation_task
+          omc_class: omc:CreateCGModel
       rigging:
         description: Skeletal, muscle, and facial rigging work.
+        exact_mappings:
+          - omc:Rig
+        annotations:
+          skos_broader: asset_creation_task
+          omc_class: omc:Rig
       lookdev:
         description: Shading, surfacing, and material look development.
+        exact_mappings:
+          - omc:DevelopLook
+        annotations:
+          skos_broader: asset_creation_task
+          omc_class: omc:DevelopLook
+      # Shot Creation
       layout:
         description: Scene assembly, staging, and virtual camera blocking.
+        exact_mappings:
+          - omc:Layout
+        annotations:
+          skos_broader: shot_creation_task
+          omc_class: omc:Layout
       animation:
         description: Character, prop, and virtual camera animation.
+        exact_mappings:
+          - omc:Animate
+        annotations:
+          skos_broader: shot_creation_task
+          omc_class: omc:Animate
       mocap_cleanup:
         description: Motion-capture retargeting and keyframe cleanup.
+        exact_mappings:
+          - omc:ProcessCapture
+        annotations:
+          skos_broader: shot_creation_task
+          omc_class: omc:ProcessCapture
       lighting:
         description: Virtual scene lighting and atmosphere setup.
+        exact_mappings:
+          - omc:Light
+        annotations:
+          skos_broader: shot_creation_task
+          omc_class: omc:Light
       fx:
         description: Procedural simulation and visual effects authoring.
+        exact_mappings:
+          - omc:CreateVisualEffects
+        annotations:
+          skos_broader: shot_creation_task
+          omc_class: omc:CreateVisualEffects
       rendering:
         description: Farm or real-time render pass execution.
-      compositing:
-        description: Multi-pass AOV compositing and color finishing.
-      review:
-        description: Creative or technical review checkpoint.
+        exact_mappings:
+          - omc:Render
+        annotations:
+          skos_broader: shot_creation_task
+          omc_class: omc:Render
+      # Post Production
+      editorial:
+        description: Picture cutting, shot trimming, and editorial assembly.
+        exact_mappings:
+          - omc:Edit
+        annotations:
+          skos_broader: post_production_task
+          omc_class: omc:Edit
+      conform_finish:
+        description: High-resolution conform, color grading, and finishing mastering.
+        exact_mappings:
+          - omc:ConformFinish
+        annotations:
+          skos_broader: post_production_task
+          omc_class: omc:ConformFinish
+      titles_graphics:
+        description: Motion graphics, main title design, and end credit authoring.
+        exact_mappings:
+          - omc:CreateTitles
+        annotations:
+          skos_broader: post_production_task
+          omc_class: omc:CreateTitles
+      audio_post:
+        description: Sound design, foley, ADR, and final multi-track audio re-recording mix.
+        exact_mappings:
+          - omc:MixAudio
+        annotations:
+          skos_broader: post_production_task
+          omc_class: omc:MixAudio
+      dailies_packaging:
+        description: Editorial dailies ingestion, transcoding, and review packaging.
+        exact_mappings:
+          - omc:CreateEditorialDalies
+        annotations:
+          skos_broader: post_production_task
+          omc_class: omc:CreateEditorialDalies
       distribution:
         description: Packaging and release delivery to a distribution channel.
+        exact_mappings:
+          - omc:Distribute
+        annotations:
+          skos_broader: post_production_task
+          omc_class: omc:Distribute
+      # R&D Engineering
+      tool_dev:
+        description: Internal pipeline tool, DCC plugin, or utility application development.
+        exact_mappings:
+          - lynmio:DevelopPipelineTool
+        annotations:
+          skos_broader: rd_engineering_task
+          omc_class: lynmio:DevelopPipelineTool
+      pipeline_td:
+        description: Technical director pipeline automation, asset tracking, and workflow engineering.
+        exact_mappings:
+          - lynmio:PipelineEngineering
+        annotations:
+          skos_broader: rd_engineering_task
+          omc_class: lynmio:PipelineEngineering
+      shader_rd:
+        description: Render engine R&D, custom BxDF shader development, and lookdev math research.
+        exact_mappings:
+          - lynmio:ShaderResearch
+        annotations:
+          skos_broader: rd_engineering_task
+          omc_class: lynmio:ShaderResearch
+      ci_automation:
+        description: Continuous integration, test automation, and release pipeline authoring.
+        exact_mappings:
+          - lynmio:BuildAutomation
+        annotations:
+          skos_broader: rd_engineering_task
+          omc_class: lynmio:BuildAutomation
+      # Infrastructure Ops
+      web_maintenance:
+        description: Web application maintenance, deployment, and public portal administration.
+        exact_mappings:
+          - lynmio:MaintainWebProperty
+        annotations:
+          skos_broader: infra_ops_task
+          omc_class: lynmio:MaintainWebProperty
+      server_ops:
+        description: Compute cluster, server, storage, and render farm infrastructure operations.
+        exact_mappings:
+          - lynmio:OperateComputeCluster
+        annotations:
+          skos_broader: infra_ops_task
+          omc_class: lynmio:OperateComputeCluster
+      backup_security:
+        description: Studio backup, disaster recovery, and infrastructure security auditing.
+        exact_mappings:
+          - lynmio:AuditInfrastructure
+        annotations:
+          skos_broader: infra_ops_task
+          omc_class: lynmio:AuditInfrastructure
+      # Cross Cutting
+      compositing:
+        description: Multi-pass AOV compositing and color finishing.
+        exact_mappings:
+          - omc:Composite
+        annotations:
+          skos_broader: cross_cutting_task
+          omc_class: omc:Composite
+      review:
+        description: Creative or technical review checkpoint.
+        exact_mappings:
+          - omc:Review
+        annotations:
+          skos_broader: cross_cutting_task
+          omc_class: omc:Review
+
+  TaskFunctionCategory:
+    description: High-level SKOS broader functional categories for tasks.
+    permissible_values:
+      creative_dev_task:
+        description: Creative development tasks.
+        annotations:
+          default_lens_key: creative_development
+          omc_iri: omc:CreativeWork
+      asset_creation_task:
+        description: Asset creation tasks.
+        annotations:
+          default_lens_key: asset_creation
+          omc_iri: omc:Task
+      shot_creation_task:
+        description: Shot creation tasks.
+        annotations:
+          default_lens_key: shot_creation
+          omc_iri: omc:Task
+      post_production_task:
+        description: Post-production tasks.
+        annotations:
+          default_lens_key: post_production
+          omc_iri: omc:Task
+      rd_engineering_task:
+        description: R&D engineering tasks.
+        annotations:
+          default_lens_key: rnd
+          omc_iri: omc:Task
+      infra_ops_task:
+        description: Infrastructure operations tasks.
+        annotations:
+          default_lens_key: ""
+          omc_iri: omc:Infrastructure
+      cross_cutting_task:
+        description: Cross-cutting context-dependent tasks.
+        annotations:
+          default_lens_key: ""
+          omc_iri: omc:Task
 
   TaskPriority:
     description: Scheduling priority levels for production tasks.
@@ -181,6 +609,42 @@ enums:
         description: Individual editorial shot with frame range and FPS.
       virtual_stage:
         description: Real-time virtual production LED volume or stage configuration.
+      # Media Creation Contexts
+      narrative_arc:
+        description: Narrative story arc grouping scenes across an episodic or feature story.
+        exact_mappings:
+          - omc:NarrativeContext
+      narrative_scene:
+        description: Individual narrative script scene within a narrative arc.
+        exact_mappings:
+          - omc:NarrativeSceneContext
+      editorial_sequence:
+        description: Editorial assembly sequence grouping shots or reels.
+        exact_mappings:
+          - omc:EditorialSequenceContext
+      reel:
+        description: Standard editorial reel deliverable unit.
+        exact_mappings:
+          - omc:Reel
+      # Infrastructure Contexts
+      web_property:
+        description: Studio web application, public portal, or API endpoint property.
+        exact_mappings:
+          - lynmio:WebProperty
+        broad_mappings:
+          - omc:Infrastructure
+      compute_cluster:
+        description: Studio compute infrastructure, Kubernetes cluster, or render farm.
+        exact_mappings:
+          - lynmio:ComputeCluster
+        broad_mappings:
+          - omc:Infrastructure
+      studio_ops_system:
+        description: Studio operational, identity, or internal IT infrastructure system.
+        exact_mappings:
+          - lynmio:StudioOpsSystem
+        broad_mappings:
+          - omc:Infrastructure
 
   ParticipantType:
     description: Categories of human and automated production participants.
