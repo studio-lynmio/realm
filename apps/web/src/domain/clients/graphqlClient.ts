@@ -13,9 +13,12 @@ import type {
   RealmEntity,
   Relationship,
   RelationshipType,
+  RestoreEntityResult,
   SavedView,
   SavedViewConfig,
+  SoftDeleteBatchResult,
   Task,
+  TrashEntityItem,
   ViewConfigRecord,
 } from "../types";
 import type {
@@ -1069,5 +1072,186 @@ export class GraphqlRealmClient implements RealmDataClient {
       auth,
     );
     return data.promoteEntityNotesToDocument.result;
+  }
+
+  async softDeleteEntities(
+    entityIds: string[],
+    auth: AuthSessionContext,
+  ): Promise<SoftDeleteBatchResult> {
+    const data = await this.execute<{
+      softDeleteEntities: {
+        result: {
+          batch_id: string;
+          requested_count: number;
+          total_deleted_count: number;
+          deleted_entity_ids: string[];
+        };
+      };
+    }>(
+      `mutation SoftDeleteEntities($input: SoftDeleteEntitiesInput!) {
+        softDeleteEntities(input: $input) {
+          result
+        }
+      }`,
+      {
+        input: {
+          pEntityIds: entityIds,
+        },
+      },
+      auth,
+    );
+    const res = data.softDeleteEntities.result;
+    return {
+      batchId: res.batch_id,
+      requestedCount: res.requested_count,
+      totalDeletedCount: res.total_deleted_count,
+      deletedEntityIds: res.deleted_entity_ids ?? [],
+    };
+  }
+
+  async restoreEntity(
+    entityId: string,
+    restoreAncestors: boolean | undefined,
+    auth: AuthSessionContext,
+  ): Promise<RestoreEntityResult> {
+    const data = await this.execute<{
+      restoreEntity: {
+        result: {
+          restored_count: number;
+          restored_entity_ids: string[];
+          detached_from_deleted_parent?: boolean;
+        };
+      };
+    }>(
+      `mutation RestoreEntity($input: RestoreEntityInput!) {
+        restoreEntity(input: $input) {
+          result
+        }
+      }`,
+      {
+        input: {
+          pEntityId: entityId,
+          pRestoreAncestors: restoreAncestors ?? false,
+        },
+      },
+      auth,
+    );
+    const res = data.restoreEntity.result;
+    return {
+      restoredCount: res.restored_count,
+      restoredEntityIds: res.restored_entity_ids ?? [],
+      detachedFromDeletedParent: res.detached_from_deleted_parent,
+    };
+  }
+
+  async restoreEntities(
+    entityIds: string[],
+    restoreAncestors: boolean | undefined,
+    auth: AuthSessionContext,
+  ): Promise<RestoreEntityResult> {
+    const data = await this.execute<{
+      restoreEntities: {
+        result: {
+          restored_count: number;
+          restored_entity_ids: string[];
+          detached_from_deleted_parent?: boolean;
+        };
+      };
+    }>(
+      `mutation RestoreEntities($input: RestoreEntitiesInput!) {
+        restoreEntities(input: $input) {
+          result
+        }
+      }`,
+      {
+        input: {
+          pEntityIds: entityIds,
+          pRestoreAncestors: restoreAncestors ?? false,
+        },
+      },
+      auth,
+    );
+    const res = data.restoreEntities.result;
+    return {
+      restoredCount: res.restored_count,
+      restoredEntityIds: res.restored_entity_ids ?? [],
+      detachedFromDeletedParent: res.detached_from_deleted_parent,
+    };
+  }
+
+  async listTrashEntities(
+    entityKind: string | null | undefined,
+    limit: number | undefined,
+    offset: number | undefined,
+    auth: AuthSessionContext,
+  ): Promise<TrashEntityItem[]> {
+    const data = await this.execute<{
+      listTrashEntitiesList: Array<{
+        id: string;
+        entityKind: string;
+        code: string;
+        name: string;
+        status: string;
+        createdBy: string;
+        deletedAt: string;
+        deletedBy: string;
+        cascadeChildCount: number;
+      }>;
+    }>(
+      `query ListTrashEntities($pEntityKind: String, $pLimit: Int, $pOffset: Int) {
+        listTrashEntitiesList(pEntityKind: $pEntityKind, pLimit: $pLimit, pOffset: $pOffset) {
+          id
+          entityKind
+          code
+          name
+          status
+          createdBy
+          deletedAt
+          deletedBy
+          cascadeChildCount
+        }
+      }`,
+      {
+        pEntityKind: entityKind ?? null,
+        pLimit: limit ?? null,
+        pOffset: offset ?? null,
+      },
+      auth,
+    );
+    return (data.listTrashEntitiesList ?? []).map((item) => ({
+      id: item.id,
+      entityKind: item.entityKind as EntityKind,
+      code: item.code,
+      name: item.name,
+      status: item.status,
+      createdBy: item.createdBy,
+      deletedAt: item.deletedAt,
+      deletedBy: item.deletedBy,
+      cascadeChildCount: item.cascadeChildCount,
+    }));
+  }
+
+  async purgeEntity(
+    entityId: string,
+    auth: AuthSessionContext,
+  ): Promise<boolean> {
+    const data = await this.execute<{
+      purgeEntity: {
+        result: boolean;
+      };
+    }>(
+      `mutation PurgeEntity($input: PurgeEntityInput!) {
+        purgeEntity(input: $input) {
+          result
+        }
+      }`,
+      {
+        input: {
+          pEntityId: entityId,
+        },
+      },
+      auth,
+    );
+    return Boolean(data.purgeEntity?.result);
   }
 }

@@ -517,6 +517,36 @@ export interface ViewConfigRecord {
   updatedAt: string;
 }
 
+export interface TrashEntityItem {
+  id: string;
+  entityKind: EntityKind;
+  code: string;
+  name: string;
+  status: string;
+  createdBy: string;
+  deletedAt: string;
+  deletedBy: string;
+  cascadeChildCount: number;
+}
+
+export interface SoftDeleteBatchResult {
+  batchId: string;
+  requestedCount: number;
+  totalDeletedCount: number;
+  deletedEntityIds: string[];
+}
+
+export interface RestoreEntityResult {
+  restoredCount: number;
+  restoredEntityIds: string[];
+  detachedFromDeletedParent?: boolean | undefined;
+}
+
+export interface PurgeEntityResult {
+  purgedCount: number;
+  purgedEntityId: string;
+}
+
 export function getEntitySubtype(entity: RealmEntity): string {
   switch (entity.entityKind) {
     case "asset":

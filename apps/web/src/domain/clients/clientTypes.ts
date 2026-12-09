@@ -14,17 +14,21 @@ import type {
   PresignUploadRequest,
   PresignUploadResponse,
   ProvActivity,
+  PurgeEntityResult,
   RealmEntity,
   Relationship,
   RelationshipType,
+  RestoreEntityResult,
   RoleTier,
   SavedView,
   SavedViewConfig,
   SavedViewState,
+  SoftDeleteBatchResult,
   Task,
   TaskKind,
   TaskPriority,
   TaskType,
+  TrashEntityItem,
   ViewConfigRecord,
 } from "../types";
 
@@ -288,4 +292,25 @@ export interface RealmDataClient {
     entityId: string,
     auth: AuthSessionContext,
   ): Promise<DocumentEntity>;
+  softDeleteEntities(
+    entityIds: string[],
+    auth: AuthSessionContext,
+  ): Promise<SoftDeleteBatchResult>;
+  restoreEntity(
+    entityId: string,
+    restoreAncestors: boolean | undefined,
+    auth: AuthSessionContext,
+  ): Promise<RestoreEntityResult>;
+  restoreEntities(
+    entityIds: string[],
+    restoreAncestors: boolean | undefined,
+    auth: AuthSessionContext,
+  ): Promise<RestoreEntityResult>;
+  listTrashEntities(
+    entityKind: string | null | undefined,
+    limit: number | undefined,
+    offset: number | undefined,
+    auth: AuthSessionContext,
+  ): Promise<TrashEntityItem[]>;
+  purgeEntity(entityId: string, auth: AuthSessionContext): Promise<boolean>;
 }

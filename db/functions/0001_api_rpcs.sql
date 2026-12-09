@@ -905,246 +905,6 @@ END;
 $$;
 
 -- ---------------------------------------------------------------------------
--- 10d. api.soft_delete_entity
--- ---------------------------------------------------------------------------
-CREATE OR REPLACE FUNCTION api.soft_delete_entity(
-  p_entity_id uuid
-)
-RETURNS boolean
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = api, omc_core, public, pg_temp
-AS $$
-DECLARE
-  v_role text := omc_core.current_caller_role();
-  v_sub text := omc_core.current_caller_sub();
-  v_actor_sub text := COALESCE(v_sub, v_role);
-  v_actor_id uuid;
-  v_kind text;
-  v_created_by text;
-  v_allowed boolean := false;
-  v_deleted_ids uuid[];
-  v_deleted_count int := 0;
-BEGIN
-  IF NOT pg_has_role(v_role, 'studio_artist', 'MEMBER') THEN
-    RAISE EXCEPTION 'Permission denied: studio_anon cannot delete entities'
-      USING ERRCODE = '42501';
-  END IF;
-
-  SELECT e.entity_kind, e.created_by
-    INTO v_kind, v_created_by
-  FROM omc_core.entities e
-  WHERE e.id = p_entity_id AND e.deleted_at IS NULL;
-
-  IF NOT FOUND THEN
-    RAISE EXCEPTION 'Entity % not found', p_entity_id USING ERRCODE = 'P0002';
-  END IF;
-
-  SELECT p.entity_id INTO v_actor_id
-  FROM omc_core.participants p
-  WHERE p.oidc_sub = v_sub
-  LIMIT 1;
-
-  IF v_kind = 'participant' THEN
-    v_allowed := pg_has_role(v_role, 'studio_admin', 'MEMBER');
-  ELSIF v_kind IN ('context', 'distribution_channel') THEN
-    v_allowed := pg_has_role(v_role, 'studio_director', 'MEMBER');
-  ELSE
-    IF pg_has_role(v_role, 'studio_director', 'MEMBER') THEN
-      v_allowed := true;
-    ELSIF v_sub IS NOT NULL AND (
-      v_created_by = v_sub
-      OR EXISTS (
-        SELECT 1 FROM omc_core.tasks t
-        WHERE t.entity_id = p_entity_id AND v_actor_id IS NOT NULL AND t.assignee_id = v_actor_id
-      )
-      OR EXISTS (
-        SELECT 1
-        FROM omc_core.relationships r
-        JOIN omc_core.participants p ON p.entity_id = r.target_id
-        WHERE r.source_id = p_entity_id
-          AND r.relationship_type = 'ASSIGNED_TO'
-          AND p.oidc_sub = v_sub
-      )
-    ) THEN
-      v_allowed := true;
-    END IF;
-  END IF;
-
-  IF NOT v_allowed THEN
-    RAISE EXCEPTION 'Permission denied: caller cannot delete % %', v_kind, p_entity_id
-      USING ERRCODE = '42501';
-  END IF;
-
-  WITH RECURSIVE descendants AS (
-    SELECT p_entity_id AS id
-    UNION
-    SELECT r.source_id AS id
-    FROM omc_core.relationships r
-    JOIN descendants d ON r.target_id = d.id
-    WHERE r.relationship_type = 'PART_OF'
-  ),
-  updated AS (
-    UPDATE omc_core.entities e
-    SET deleted_at = now()
-    FROM descendants d
-    WHERE e.id = d.id
-      AND e.deleted_at IS NULL
-    RETURNING e.id
-  )
-  SELECT array_agg(id), count(*)::int
-    INTO v_deleted_ids, v_deleted_count
-  FROM updated;
-
-  INSERT INTO omc_core.prov_activities (
-    activity_type, entity_id, actor_id, actor_sub, used_entity_ids, payload
-  )
-  VALUES (
-    'archive',
-    p_entity_id,
-    v_actor_id,
-    v_actor_sub,
-    COALESCE(v_deleted_ids, ARRAY[p_entity_id]),
-    jsonb_build_object(
-      'action', 'soft_delete',
-      'entity_kind', v_kind,
-      'deleted_count', v_deleted_count
-    )
-  );
-
-  RETURN true;
-END;
-$$;
-
--- ---------------------------------------------------------------------------
--- 10e. api.set_entity_external_links
--- ---------------------------------------------------------------------------
-CREATE OR REPLACE FUNCTION api.set_entity_external_links(
-  p_entity_id uuid,
-  p_links jsonb
-)
-RETURNS api.v1_entities
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = api, omc_core, public, pg_temp
-AS $$
-DECLARE
-  v_role text := omc_core.current_caller_role();
-  v_sub text := omc_core.current_caller_sub();
-  v_actor_sub text := COALESCE(v_sub, v_role);
-  v_actor_id uuid;
-  v_kind text;
-  v_created_by text;
-  v_old_links jsonb;
-  v_allowed boolean := false;
-  v_links jsonb := COALESCE(p_links, '[]'::jsonb);
-  v_added_urls jsonb := '[]'::jsonb;
-  v_removed_urls jsonb := '[]'::jsonb;
-  v_row api.v1_entities;
-BEGIN
-  IF NOT pg_has_role(v_role, 'studio_artist', 'MEMBER') THEN
-    RAISE EXCEPTION 'Permission denied: studio_anon cannot update external links'
-      USING ERRCODE = '42501';
-  END IF;
-
-  IF jsonb_typeof(v_links) <> 'array' THEN
-    RAISE EXCEPTION 'p_links must be a JSON array'
-      USING ERRCODE = '22023';
-  END IF;
-
-  SELECT e.entity_kind, e.created_by, COALESCE(e.external_links, '[]'::jsonb)
-    INTO v_kind, v_created_by, v_old_links
-  FROM omc_core.entities e
-  WHERE e.id = p_entity_id AND e.deleted_at IS NULL;
-
-  IF NOT FOUND THEN
-    RAISE EXCEPTION 'Entity % not found', p_entity_id USING ERRCODE = 'P0002';
-  END IF;
-
-  SELECT p.entity_id INTO v_actor_id
-  FROM omc_core.participants p
-  WHERE p.oidc_sub = v_sub
-  LIMIT 1;
-
-  IF v_kind = 'participant' THEN
-    v_allowed := pg_has_role(v_role, 'studio_admin', 'MEMBER');
-  ELSIF v_kind IN ('context', 'distribution_channel') THEN
-    v_allowed := pg_has_role(v_role, 'studio_director', 'MEMBER');
-  ELSE
-    IF pg_has_role(v_role, 'studio_director', 'MEMBER') THEN
-      v_allowed := true;
-    ELSIF v_sub IS NOT NULL AND (
-      v_created_by = v_sub
-      OR EXISTS (
-        SELECT 1 FROM omc_core.tasks t
-        WHERE t.entity_id = p_entity_id AND v_actor_id IS NOT NULL AND t.assignee_id = v_actor_id
-      )
-      OR EXISTS (
-        SELECT 1
-        FROM omc_core.relationships r
-        JOIN omc_core.participants p ON p.entity_id = r.target_id
-        WHERE r.source_id = p_entity_id
-          AND r.relationship_type = 'ASSIGNED_TO'
-          AND p.oidc_sub = v_sub
-      )
-    ) THEN
-      v_allowed := true;
-    END IF;
-  END IF;
-
-  IF NOT v_allowed THEN
-    RAISE EXCEPTION 'Permission denied: caller cannot update external links for % %', v_kind, p_entity_id
-      USING ERRCODE = '42501';
-  END IF;
-
-  UPDATE omc_core.entities
-  SET external_links = v_links
-  WHERE id = p_entity_id;
-
-  SELECT COALESCE(jsonb_agg(new_item->>'url'), '[]'::jsonb)
-    INTO v_added_urls
-  FROM jsonb_array_elements(v_links) AS new_item
-  WHERE NOT EXISTS (
-    SELECT 1
-    FROM jsonb_array_elements(v_old_links) AS old_item
-    WHERE old_item->>'url' = new_item->>'url'
-  );
-
-  SELECT COALESCE(jsonb_agg(old_item->>'url'), '[]'::jsonb)
-    INTO v_removed_urls
-  FROM jsonb_array_elements(v_old_links) AS old_item
-  WHERE NOT EXISTS (
-    SELECT 1
-    FROM jsonb_array_elements(v_links) AS new_item
-    WHERE new_item->>'url' = old_item->>'url'
-  );
-
-  IF jsonb_array_length(v_added_urls) > 0 OR jsonb_array_length(v_removed_urls) > 0 THEN
-    INSERT INTO omc_core.prov_activities (
-      activity_type, entity_id, actor_id, actor_sub, used_entity_ids, payload
-    )
-    VALUES (
-      'update',
-      p_entity_id,
-      v_actor_id,
-      v_actor_sub,
-      ARRAY[p_entity_id],
-      jsonb_build_object(
-        'entity_kind', v_kind,
-        'action', 'external_links',
-        'external_links_count', jsonb_array_length(v_links),
-        'added_urls', v_added_urls,
-        'removed_urls', v_removed_urls
-      )
-    );
-  END IF;
-
-  SELECT * INTO v_row FROM api.v1_entities WHERE id = p_entity_id;
-  RETURN v_row;
-END;
-$$;
-
--- ---------------------------------------------------------------------------
 -- 8. api.link_entities
 -- ---------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION api.link_entities(
@@ -1284,134 +1044,6 @@ BEGIN
   );
 
   RETURN true;
-END;
-$$;
-
--- ---------------------------------------------------------------------------
--- 10e. api.set_entity_external_links
--- ---------------------------------------------------------------------------
-CREATE OR REPLACE FUNCTION api.set_entity_external_links(
-  p_entity_id uuid,
-  p_links jsonb
-)
-RETURNS api.v1_entities
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = api, omc_core, public, pg_temp
-AS $$
-DECLARE
-  v_role text := omc_core.current_caller_role();
-  v_sub text := omc_core.current_caller_sub();
-  v_actor_sub text := COALESCE(v_sub, v_role);
-  v_actor_id uuid;
-  v_kind text;
-  v_created_by text;
-  v_old_links jsonb;
-  v_allowed boolean := false;
-  v_links jsonb := COALESCE(p_links, '[]'::jsonb);
-  v_added_urls jsonb := '[]'::jsonb;
-  v_removed_urls jsonb := '[]'::jsonb;
-  v_row api.v1_entities;
-BEGIN
-  IF NOT pg_has_role(v_role, 'studio_artist', 'MEMBER') THEN
-    RAISE EXCEPTION 'Permission denied: studio_anon cannot update external links'
-      USING ERRCODE = '42501';
-  END IF;
-
-  IF jsonb_typeof(v_links) <> 'array' THEN
-    RAISE EXCEPTION 'p_links must be a JSON array'
-      USING ERRCODE = '22023';
-  END IF;
-
-  SELECT e.entity_kind, e.created_by, COALESCE(e.external_links, '[]'::jsonb)
-    INTO v_kind, v_created_by, v_old_links
-  FROM omc_core.entities e
-  WHERE e.id = p_entity_id AND e.deleted_at IS NULL;
-
-  IF NOT FOUND THEN
-    RAISE EXCEPTION 'Entity % not found', p_entity_id USING ERRCODE = 'P0002';
-  END IF;
-
-  SELECT p.entity_id INTO v_actor_id
-  FROM omc_core.participants p
-  WHERE p.oidc_sub = v_sub
-  LIMIT 1;
-
-  IF v_kind = 'participant' THEN
-    v_allowed := pg_has_role(v_role, 'studio_admin', 'MEMBER');
-  ELSIF v_kind IN ('context', 'distribution_channel') THEN
-    v_allowed := pg_has_role(v_role, 'studio_director', 'MEMBER');
-  ELSE
-    IF pg_has_role(v_role, 'studio_director', 'MEMBER') THEN
-      v_allowed := true;
-    ELSIF v_sub IS NOT NULL AND (
-      v_created_by = v_sub
-      OR EXISTS (
-        SELECT 1 FROM omc_core.tasks t
-        WHERE t.entity_id = p_entity_id AND v_actor_id IS NOT NULL AND t.assignee_id = v_actor_id
-      )
-      OR EXISTS (
-        SELECT 1
-        FROM omc_core.relationships r
-        JOIN omc_core.participants p ON p.entity_id = r.target_id
-        WHERE r.source_id = p_entity_id
-          AND r.relationship_type = 'ASSIGNED_TO'
-          AND p.oidc_sub = v_sub
-      )
-    ) THEN
-      v_allowed := true;
-    END IF;
-  END IF;
-
-  IF NOT v_allowed THEN
-    RAISE EXCEPTION 'Permission denied: caller cannot update external links for % %', v_kind, p_entity_id
-      USING ERRCODE = '42501';
-  END IF;
-
-  UPDATE omc_core.entities
-  SET external_links = v_links
-  WHERE id = p_entity_id;
-
-  SELECT COALESCE(jsonb_agg(new_item->>'url'), '[]'::jsonb)
-    INTO v_added_urls
-  FROM jsonb_array_elements(v_links) AS new_item
-  WHERE NOT EXISTS (
-    SELECT 1
-    FROM jsonb_array_elements(v_old_links) AS old_item
-    WHERE old_item->>'url' = new_item->>'url'
-  );
-
-  SELECT COALESCE(jsonb_agg(old_item->>'url'), '[]'::jsonb)
-    INTO v_removed_urls
-  FROM jsonb_array_elements(v_old_links) AS old_item
-  WHERE NOT EXISTS (
-    SELECT 1
-    FROM jsonb_array_elements(v_links) AS new_item
-    WHERE new_item->>'url' = old_item->>'url'
-  );
-
-  IF jsonb_array_length(v_added_urls) > 0 OR jsonb_array_length(v_removed_urls) > 0 THEN
-    INSERT INTO omc_core.prov_activities (
-      activity_type, entity_id, actor_id, actor_sub, used_entity_ids, payload
-    )
-    VALUES (
-      'update',
-      p_entity_id,
-      v_actor_id,
-      v_actor_sub,
-      ARRAY[p_entity_id],
-      jsonb_build_object(
-        'entity_kind', v_kind,
-        'action', 'external_links',
-        'external_links_count', jsonb_array_length(v_links),
-        'added_urls', v_added_urls,
-        'removed_urls', v_removed_urls
-      )
-    );
-  END IF;
-
-  SELECT * INTO v_row FROM api.v1_entities WHERE id = p_entity_id;
-  RETURN v_row;
 END;
 $$;
 
@@ -1749,6 +1381,7 @@ DECLARE
   v_kind text;
   v_created_by text;
   v_allowed boolean := false;
+  v_now timestamptz := now();
   v_deleted_ids uuid[];
   v_deleted_count int := 0;
 BEGIN
@@ -1805,14 +1438,25 @@ BEGIN
   WITH RECURSIVE descendants AS (
     SELECT p_entity_id AS id
     UNION
-    SELECT r.source_id AS id
-    FROM omc_core.relationships r
-    JOIN descendants d ON r.target_id = d.id
-    WHERE r.relationship_type = 'PART_OF'
+    SELECT edges.child_id AS id
+    FROM (
+      SELECT r.source_id AS child_id, r.target_id AS parent_id
+      FROM omc_core.relationships r
+      WHERE r.relationship_type = 'PART_OF'
+      UNION ALL
+      SELECT doc.entity_id AS child_id, doc.parent_doc_id AS parent_id
+      FROM omc_core.documents doc
+      WHERE doc.parent_doc_id IS NOT NULL
+      UNION ALL
+      SELECT ctx.entity_id AS child_id, ctx.parent_context_id AS parent_id
+      FROM omc_core.contexts ctx
+      WHERE ctx.parent_context_id IS NOT NULL
+    ) edges
+    JOIN descendants d ON edges.parent_id = d.id
   ),
   updated AS (
     UPDATE omc_core.entities e
-    SET deleted_at = now()
+    SET deleted_at = v_now
     FROM descendants d
     WHERE e.id = d.id
       AND e.deleted_at IS NULL
@@ -1834,6 +1478,7 @@ BEGIN
     jsonb_build_object(
       'action', 'soft_delete',
       'entity_kind', v_kind,
+      'root_id', p_entity_id,
       'deleted_count', v_deleted_count
     )
   );

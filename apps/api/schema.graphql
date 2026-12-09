@@ -676,6 +676,46 @@ type LinkEntitiesPayload {
   ): V1RelationshipEdge
 }
 
+"""A connection to a list of `ListTrashEntitiesRecord` values."""
+type ListTrashEntitiesConnection {
+  """
+  A list of edges which contains the `ListTrashEntitiesRecord` and cursor to aid in pagination.
+  """
+  edges: [ListTrashEntitiesEdge]!
+
+  """A list of `ListTrashEntitiesRecord` objects."""
+  nodes: [ListTrashEntitiesRecord]!
+
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+
+  """
+  The count of *all* `ListTrashEntitiesRecord` you could get from the connection.
+  """
+  totalCount: Int!
+}
+
+"""A `ListTrashEntitiesRecord` edge in the connection."""
+type ListTrashEntitiesEdge {
+  """A cursor for use in pagination."""
+  cursor: Cursor
+
+  """The `ListTrashEntitiesRecord` at the end of the edge."""
+  node: ListTrashEntitiesRecord
+}
+
+type ListTrashEntitiesRecord {
+  cascadeChildCount: Int
+  code: String
+  createdBy: String
+  deletedAt: Datetime
+  deletedBy: String
+  entityKind: String
+  id: UUID
+  name: String
+  status: String
+}
+
 """All input for the `moveContext` mutation."""
 input MoveContextInput {
   """
@@ -953,6 +993,24 @@ type Mutation {
     """
     input: PromoteEntityNotesToDocumentInput!
   ): PromoteEntityNotesToDocumentPayload
+  purgeEntity(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: PurgeEntityInput!
+  ): PurgeEntityPayload
+  restoreEntities(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: RestoreEntitiesInput!
+  ): RestoreEntitiesPayload
+  restoreEntity(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: RestoreEntityInput!
+  ): RestoreEntityPayload
   setEntityArchived(
     """
     The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
@@ -971,6 +1029,12 @@ type Mutation {
     """
     input: SetEntityNotesInput!
   ): SetEntityNotesPayload
+  softDeleteEntities(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: SoftDeleteEntitiesInput!
+  ): SoftDeleteEntitiesPayload
   softDeleteEntity(
     """
     The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
@@ -1169,6 +1233,31 @@ type PromoteEntityNotesToDocumentPayload {
   ): V1DocumentEdge
 }
 
+"""All input for the `purgeEntity` mutation."""
+input PurgeEntityInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  pEntityId: UUID
+}
+
+"""The output of our `purgeEntity` mutation."""
+type PurgeEntityPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+  result: JSON
+}
+
 """The root query type which gives access points into the data universe."""
 type Query implements Node {
   """
@@ -1205,6 +1294,36 @@ type Query implements Node {
   The root query type must be a `Node` to work well with Relay 1 mutations. This just resolves to `query`.
   """
   id: ID!
+
+  """
+  Reads and enables pagination through a set of `ListTrashEntitiesRecord`.
+  """
+  listTrashEntities(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+    pEntityKind: String
+    pLimit: Int
+    pOffset: Int
+  ): ListTrashEntitiesConnection
+  listTrashEntitiesList(
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Skip the first `n` values."""
+    offset: Int
+    pEntityKind: String
+    pLimit: Int
+    pOffset: Int
+  ): [ListTrashEntitiesRecord]
 
   """Fetches an object given its globally unique `ID`."""
   node(
@@ -1838,6 +1957,58 @@ type Query implements Node {
   ): [V1ViewConfig!]
 }
 
+"""All input for the `restoreEntities` mutation."""
+input RestoreEntitiesInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  pEntityIds: [UUID]
+  pRestoreAncestors: Boolean
+}
+
+"""The output of our `restoreEntities` mutation."""
+type RestoreEntitiesPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+  result: JSON
+}
+
+"""All input for the `restoreEntity` mutation."""
+input RestoreEntityInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  pEntityId: UUID
+  pRestoreAncestors: Boolean
+}
+
+"""The output of our `restoreEntity` mutation."""
+type RestoreEntityPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+  result: JSON
+}
+
 """All input for the `setEntityArchived` mutation."""
 input SetEntityArchivedInput {
   """
@@ -1932,6 +2103,31 @@ type SetEntityNotesPayload {
     """The method to use when ordering `V1Entity`."""
     orderBy: [V1EntityOrderBy!]! = [PRIMARY_KEY_ASC]
   ): V1EntityEdge
+}
+
+"""All input for the `softDeleteEntities` mutation."""
+input SoftDeleteEntitiesInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  pEntityIds: [UUID]
+}
+
+"""The output of our `softDeleteEntities` mutation."""
+type SoftDeleteEntitiesPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+  result: JSON
 }
 
 """All input for the `softDeleteEntity` mutation."""

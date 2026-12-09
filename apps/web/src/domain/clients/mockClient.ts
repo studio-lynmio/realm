@@ -22,9 +22,12 @@ import {
   type RealmEntity,
   type Relationship,
   type RelationshipType,
+  type RestoreEntityResult,
   type SavedView,
   type SavedViewConfig,
+  type SoftDeleteBatchResult,
   type Task,
+  type TrashEntityItem,
   type ViewConfigRecord,
 } from "../types";
 import type {
@@ -861,6 +864,85 @@ export class MockRealmClient implements RealmDataClient {
     return structuredClone(updated);
   }
 
+  private collectDescendants(rootIds: string[]): string[] {
+    const descendants = new Set<string>(rootIds);
+    const queue = [...rootIds];
+    while (queue.length > 0) {
+      const current = queue.shift();
+      if (!current) continue;
+
+      for (const rel of this.relationships) {
+        if (rel.relationshipType === "PART_OF" && rel.targetId === current) {
+          if (!descendants.has(rel.sourceId)) {
+            descendants.add(rel.sourceId);
+            queue.push(rel.sourceId);
+          }
+        }
+      }
+
+      for (const ent of this.entities.values()) {
+        if (
+          ent.entityKind === "document" &&
+          (ent as DocumentEntity).parentDocId === current
+        ) {
+          if (!descendants.has(ent.id)) {
+            descendants.add(ent.id);
+            queue.push(ent.id);
+          }
+        } else if (
+          ent.entityKind === "context" &&
+          (ent as Context).parentContextId === current
+        ) {
+          if (!descendants.has(ent.id)) {
+            descendants.add(ent.id);
+            queue.push(ent.id);
+          }
+        }
+      }
+    }
+    return Array.from(descendants);
+  }
+
+  private getParentEntityId(entityId: string): string | null {
+    const item = this.entities.get(entityId);
+    if (!item) return null;
+    if (
+      item.entityKind === "document" &&
+      (item as DocumentEntity).parentDocId
+    ) {
+      return (item as DocumentEntity).parentDocId ?? null;
+    }
+    if (item.entityKind === "context" && (item as Context).parentContextId) {
+      return (item as Context).parentContextId ?? null;
+    }
+    const partOfRel = this.relationships.find(
+      (r) => r.relationshipType === "PART_OF" && r.sourceId === entityId,
+    );
+    if (partOfRel) {
+      return partOfRel.targetId;
+    }
+    return null;
+  }
+
+  private severParentLink(entityId: string): void {
+    const item = this.entities.get(entityId);
+    if (!item) return;
+    if (item.entityKind === "document") {
+      this.entities.set(entityId, {
+        ...item,
+        parentDocId: null,
+      } as DocumentEntity);
+    } else if (item.entityKind === "context") {
+      this.entities.set(entityId, {
+        ...item,
+        parentContextId: null,
+      } as Context);
+    }
+    this.relationships = this.relationships.filter(
+      (r) => !(r.relationshipType === "PART_OF" && r.sourceId === entityId),
+    );
+  }
+
   async deleteEntity(
     entityId: string,
     auth: AuthSessionContext,
@@ -882,23 +964,7 @@ export class MockRealmClient implements RealmDataClient {
       );
     }
 
-    const toDelete = new Set<string>([entityId]);
-    const queue = [entityId];
-    while (queue.length > 0) {
-      const current = queue.shift();
-      if (!current) {
-        continue;
-      }
-      for (const rel of this.relationships) {
-        if (rel.relationshipType === "PART_OF" && rel.targetId === current) {
-          if (!toDelete.has(rel.sourceId)) {
-            toDelete.add(rel.sourceId);
-            queue.push(rel.sourceId);
-          }
-        }
-      }
-    }
-
+    const toDelete = this.collectDescendants([entityId]);
     const now = new Date().toISOString();
     for (const id of toDelete) {
       const item = this.entities.get(id);
@@ -911,11 +977,320 @@ export class MockRealmClient implements RealmDataClient {
       }
     }
 
-    this.recordProv("archive", entityId, auth, {
-      action: "soft_delete",
-      entity_kind: existing.entityKind,
-      deleted_count: toDelete.size,
-    });
+    this.recordProv(
+      "archive",
+      entityId,
+      auth,
+      {
+        action: "soft_delete",
+        entity_kind: existing.entityKind,
+        deleted_count: toDelete.length,
+      },
+      toDelete,
+    );
+    return true;
+  }
+
+  async softDeleteEntities(
+    entityIds: string[],
+    auth: AuthSessionContext,
+  ): Promise<SoftDeleteBatchResult> {
+    if (auth.role === "studio_anon") {
+      throw new Error("Permission denied: studio_anon cannot delete entities");
+    }
+    if (entityIds.length === 0) {
+      throw new Error("p_entity_ids cannot be empty");
+    }
+
+    // 1. Validation phase (fail fast before any mutations)
+    for (const id of entityIds) {
+      const existing = this.entities.get(id);
+      if (!existing || existing.deletedAt) {
+        throw new Error(`Entity not found: ${id}`);
+      }
+      if (
+        !canEditEntity({
+          role: auth.role,
+          sub: auth.sub,
+          actorId: auth.actorId,
+          entity: existing,
+        })
+      ) {
+        throw new Error(
+          `Permission denied: caller cannot delete ${existing.entityKind} ${id}`,
+        );
+      }
+    }
+
+    const batchId = makeUuid();
+    const toDelete = this.collectDescendants(entityIds);
+    const now = new Date().toISOString();
+    let deletedCount = 0;
+    const deletedIds: string[] = [];
+
+    for (const id of toDelete) {
+      const item = this.entities.get(id);
+      if (item && !item.deletedAt) {
+        this.entities.set(id, {
+          ...item,
+          deletedAt: now,
+          updatedAt: now,
+        } as RealmEntity);
+        deletedCount++;
+        deletedIds.push(id);
+      }
+    }
+
+    for (const rootId of entityIds) {
+      const item = this.entities.get(rootId);
+      this.recordProv(
+        "archive",
+        rootId,
+        auth,
+        {
+          action: "soft_delete",
+          batch_id: batchId,
+          entity_kind: item?.entityKind,
+          deleted_count: deletedCount,
+        },
+        deletedIds,
+      );
+    }
+
+    return {
+      batchId,
+      requestedCount: entityIds.length,
+      totalDeletedCount: deletedCount,
+      deletedEntityIds: deletedIds,
+    };
+  }
+
+  async restoreEntity(
+    entityId: string,
+    restoreAncestors: boolean | undefined,
+    auth: AuthSessionContext,
+  ): Promise<RestoreEntityResult> {
+    return this.restoreEntities([entityId], restoreAncestors, auth);
+  }
+
+  async restoreEntities(
+    entityIds: string[],
+    restoreAncestors = false,
+    auth: AuthSessionContext,
+  ): Promise<RestoreEntityResult> {
+    if (auth.role === "studio_anon") {
+      throw new Error("Permission denied: studio_anon cannot restore entities");
+    }
+    if (entityIds.length === 0) {
+      throw new Error("p_entity_ids cannot be empty");
+    }
+
+    const allToRestore = new Set<string>();
+    let anyDetached = false;
+
+    for (const rootId of entityIds) {
+      const target = this.entities.get(rootId);
+      if (!target || !target.deletedAt) {
+        throw new Error(`Entity ${rootId} not found in trash`);
+      }
+      if (
+        !canEditEntity({
+          role: auth.role,
+          sub: auth.sub,
+          actorId: auth.actorId,
+          entity: target,
+        })
+      ) {
+        throw new Error(
+          `Permission denied: caller cannot restore ${target.entityKind} ${rootId}`,
+        );
+      }
+
+      if (restoreAncestors) {
+        let current: string | null = rootId;
+        while (current) {
+          const parentId = this.getParentEntityId(current);
+          if (parentId) {
+            const parent = this.entities.get(parentId);
+            if (parent && parent.deletedAt) {
+              allToRestore.add(parent.id);
+            }
+            current = parentId;
+          } else {
+            current = null;
+          }
+        }
+      } else {
+        const parentId = this.getParentEntityId(rootId);
+        if (parentId) {
+          const parent = this.entities.get(parentId);
+          if (parent && parent.deletedAt) {
+            this.severParentLink(rootId);
+            anyDetached = true;
+          }
+        }
+      }
+
+      allToRestore.add(rootId);
+
+      const targetDeletedAt = new Date(target.deletedAt).getTime();
+      const descendants = this.collectDescendants([rootId]);
+      for (const descId of descendants) {
+        const item = this.entities.get(descId);
+        if (item && item.deletedAt) {
+          const itemDeletedAt = new Date(item.deletedAt).getTime();
+          if (itemDeletedAt >= targetDeletedAt) {
+            allToRestore.add(descId);
+          }
+        }
+      }
+    }
+
+    const now = new Date().toISOString();
+    const restoredIds = Array.from(allToRestore);
+
+    for (const id of restoredIds) {
+      const item = this.entities.get(id);
+      if (item && item.deletedAt) {
+        this.entities.set(id, {
+          ...item,
+          deletedAt: null,
+          updatedAt: now,
+        } as RealmEntity);
+      }
+    }
+
+    for (const rootId of entityIds) {
+      this.recordProv(
+        "archive",
+        rootId,
+        auth,
+        {
+          action: "restore",
+          restored_count: restoredIds.length,
+          restore_ancestors: restoreAncestors,
+        },
+        restoredIds,
+        restoredIds,
+      );
+    }
+
+    return {
+      restoredCount: restoredIds.length,
+      restoredEntityIds: restoredIds,
+      detachedFromDeletedParent: anyDetached,
+    };
+  }
+
+  async listTrashEntities(
+    entityKind: string | null | undefined,
+    limit = 50,
+    offset = 0,
+    auth: AuthSessionContext,
+  ): Promise<TrashEntityItem[]> {
+    if (auth.role === "studio_anon") {
+      throw new Error("Permission denied: studio_anon cannot list trash");
+    }
+
+    const trashItems: TrashEntityItem[] = [];
+
+    for (const ent of this.entities.values()) {
+      if (!ent.deletedAt) continue;
+      if (entityKind && ent.entityKind !== entityKind) continue;
+
+      if (
+        auth.role !== "studio_admin" &&
+        auth.role !== "studio_director" &&
+        !canEditEntity({
+          role: auth.role,
+          sub: auth.sub,
+          actorId: auth.actorId,
+          entity: ent,
+        })
+      ) {
+        continue;
+      }
+
+      const parentId = this.getParentEntityId(ent.id);
+      if (parentId) {
+        const parent = this.entities.get(parentId);
+        if (parent && parent.deletedAt) {
+          continue;
+        }
+      }
+
+      const descendants = this.collectDescendants([ent.id]);
+      const cascadeCount = descendants.filter(
+        (id) => id !== ent.id && Boolean(this.entities.get(id)?.deletedAt),
+      ).length;
+
+      const prov = this.provActivities.find(
+        (p) =>
+          p.entityId === ent.id &&
+          (p.payload as Record<string, unknown>)?.action === "soft_delete",
+      );
+      const deletedBy = prov?.actorSub ?? ent.createdBy;
+
+      trashItems.push({
+        id: ent.id,
+        entityKind: ent.entityKind,
+        code: ent.code,
+        name: ent.name,
+        status: ent.status,
+        createdBy: ent.createdBy,
+        deletedAt: ent.deletedAt,
+        deletedBy,
+        cascadeChildCount: cascadeCount,
+      });
+    }
+
+    trashItems.sort(
+      (a, b) =>
+        new Date(b.deletedAt).getTime() - new Date(a.deletedAt).getTime(),
+    );
+
+    return trashItems.slice(offset, offset + limit);
+  }
+
+  async purgeEntity(
+    entityId: string,
+    auth: AuthSessionContext,
+  ): Promise<boolean> {
+    if (auth.role !== "studio_admin") {
+      throw new Error(
+        "Permission denied: studio_admin required to purge entities",
+      );
+    }
+
+    const target = this.entities.get(entityId);
+    if (!target) {
+      throw new Error(`Entity not found: ${entityId}`);
+    }
+    if (!target.deletedAt) {
+      throw new Error("Cannot purge entity that is not soft deleted first");
+    }
+
+    const toPurge = this.collectDescendants([entityId]);
+    for (const id of toPurge) {
+      this.entities.delete(id);
+    }
+
+    this.relationships = this.relationships.filter(
+      (r) => !toPurge.includes(r.sourceId) && !toPurge.includes(r.targetId),
+    );
+
+    this.recordProv(
+      "archive",
+      entityId,
+      auth,
+      {
+        action: "purge",
+        entity_kind: target.entityKind,
+        purged_count: toPurge.length,
+      },
+      toPurge,
+    );
+
     return true;
   }
 
@@ -1496,6 +1871,8 @@ export class MockRealmClient implements RealmDataClient {
     entityId: string,
     auth: AuthSessionContext,
     payload: Record<string, unknown>,
+    usedEntityIds?: string[],
+    generatedEntityIds?: string[],
   ): void {
     const now = new Date().toISOString();
     this.provActivities.unshift({
@@ -1504,8 +1881,8 @@ export class MockRealmClient implements RealmDataClient {
       entityId,
       actorId: auth.actorId,
       actorSub: auth.sub ?? `dev:${auth.role}`,
-      usedEntityIds: [entityId],
-      generatedEntityIds: [entityId],
+      usedEntityIds: usedEntityIds ?? [entityId],
+      generatedEntityIds: generatedEntityIds ?? [entityId],
       payload,
       startedAt: now,
       endedAt: now,

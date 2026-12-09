@@ -69,6 +69,28 @@ describe("GraphqlRealmClient <-> PostGraphile schema.graphql contract", () => {
               setEntityArchived: { result: {} },
               setEntityExternalLinks: { result: {} },
               softDeleteEntity: { result: true },
+              softDeleteEntities: {
+                result: {
+                  batch_id: "00000000-0000-4000-8000-000000000001",
+                  requested_count: 1,
+                  total_deleted_count: 1,
+                  deleted_entity_ids: ["00000000-0000-4000-8000-000000000001"],
+                },
+              },
+              restoreEntity: {
+                result: {
+                  restored_count: 1,
+                  restored_entity_ids: ["00000000-0000-4000-8000-000000000001"],
+                },
+              },
+              restoreEntities: {
+                result: {
+                  restored_count: 1,
+                  restored_entity_ids: ["00000000-0000-4000-8000-000000000001"],
+                },
+              },
+              listTrashEntitiesList: [],
+              purgeEntity: { result: true },
               transitionEntityStatus: { result: {} },
               linkEntities: { result: {} },
               unlinkEntities: { result: true },
@@ -152,6 +174,11 @@ describe("GraphqlRealmClient <-> PostGraphile schema.graphql contract", () => {
       TEST_AUTH,
     );
     await client.deleteEntity(dummyId, TEST_AUTH);
+    await client.softDeleteEntities([dummyId], TEST_AUTH);
+    await client.restoreEntity(dummyId, false, TEST_AUTH);
+    await client.restoreEntities([dummyId], true, TEST_AUTH);
+    await client.listTrashEntities(null, 50, 0, TEST_AUTH);
+    await client.purgeEntity(dummyId, TEST_AUTH);
     await client.transitionEntityStatus(
       dummyId,
       "in_progress",
