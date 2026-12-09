@@ -320,18 +320,182 @@ export interface TaskOperationDescriptor {
     | "red"
     | "default";
   iconName:
+    | "Lightning"
+    | "UserPlus"
+    | "HandGrabbing"
     | "Play"
-    | "Check"
+    | "Stop"
+    | "UserMinus"
     | "Pause"
-    | "UserCheck"
-    | "ArrowBendUpRight"
-    | "X"
-    | "Warning"
-    | "ArrowUUpLeft";
+    | "PlayCircle"
+    | "CheckCircle"
+    | "PaperPlaneTilt"
+    | "SealCheck"
+    | "ArrowCounterClockwise"
+    | "UserSwitch"
+    | "ShareFat"
+    | "WarningCircle"
+    | "SkipForward"
+    | "Prohibit"
+    | "WarningOctagon";
+  targetStatusLabel?: string | undefined;
+  specSection: string;
+  specDescription: string;
   requiresInput: boolean;
   disabled?: boolean;
   disabledReason?: string;
 }
+
+export interface TaskOperationSpecMeta {
+  iconName: TaskOperationDescriptor["iconName"];
+  color: TaskOperationDescriptor["color"];
+  defaultTargetStatusLabel?: string;
+  specSection: string;
+  specDescription: string;
+}
+
+export const TASK_OPERATION_SPEC_META: Record<string, TaskOperationSpecMeta> = {
+  activate: {
+    iconName: "Lightning",
+    color: "magenta",
+    defaultTargetStatusLabel: "Ready",
+    specSection: "WS-HumanTask 1.1 · §7.1.1",
+    specDescription: "Activate the task, i.e. set the task to status Ready.",
+  },
+  nominate: {
+    iconName: "UserPlus",
+    color: "orange",
+    defaultTargetStatusLabel: "Reserved / Ready",
+    specSection: "WS-HumanTask 1.1 · §7.1.1",
+    specDescription:
+      "Nominate an organization entity to process the task. If it is nominated to one person then the new state of the task is Reserved. If it is nominated to several people then the new state of the task is Ready.",
+  },
+  claim: {
+    iconName: "HandGrabbing",
+    color: "orange",
+    defaultTargetStatusLabel: "Reserved",
+    specSection: "WS-HumanTask 1.1 · §7.1.1",
+    specDescription:
+      "Claim responsibility for a task, i.e. set the task to status Reserved.",
+  },
+  start: {
+    iconName: "Play",
+    color: "yellow",
+    defaultTargetStatusLabel: "In Progress",
+    specSection: "WS-HumanTask 1.1 · §7.1.1",
+    specDescription:
+      "Start the execution of the task, i.e. set the task to status InProgress.",
+  },
+  stop: {
+    iconName: "Stop",
+    color: "orange",
+    defaultTargetStatusLabel: "Reserved",
+    specSection: "WS-HumanTask 1.1 · §7.1.1",
+    specDescription:
+      "Cancel/stop the processing of the task. The task returns to the Reserved state.",
+  },
+  release: {
+    iconName: "UserMinus",
+    color: "magenta",
+    defaultTargetStatusLabel: "Ready",
+    specSection: "WS-HumanTask 1.1 · §7.1.1",
+    specDescription:
+      "Release the task, i.e. set the task back to status Ready.",
+  },
+  suspend: {
+    iconName: "Pause",
+    color: "brown",
+    defaultTargetStatusLabel: "Suspended",
+    specSection: "WS-HumanTask 1.1 · §7.1.1",
+    specDescription:
+      "Suspend the task for a given period of time or until a fixed point in time.",
+  },
+  resume: {
+    iconName: "PlayCircle",
+    color: "yellow",
+    defaultTargetStatusLabel: "In Progress",
+    specSection: "WS-HumanTask 1.1 · §7.1.1",
+    specDescription: "Resume a suspended task.",
+  },
+  complete: {
+    iconName: "CheckCircle",
+    color: "green",
+    defaultTargetStatusLabel: "Completed",
+    specSection: "WS-HumanTask 1.1 · §7.1.1",
+    specDescription: "Execution of the task finished successfully.",
+  },
+  complete_and_request_review: {
+    iconName: "PaperPlaneTilt",
+    color: "cyan",
+    defaultTargetStatusLabel: "Completed + Review",
+    specSection: "Realm Review Loop · §7.1.1 complete",
+    specDescription:
+      "Completes this task (WS-HumanTask complete) and spawns a linked Review task for sign-off.",
+  },
+  complete_review_approve: {
+    iconName: "SealCheck",
+    color: "blue",
+    defaultTargetStatusLabel: "Completed",
+    specSection: "Realm Review Loop · §7.1.1 complete",
+    specDescription:
+      "Approves the work and finishes this Review task in status Completed.",
+  },
+  complete_review_reject: {
+    iconName: "ArrowCounterClockwise",
+    color: "red",
+    defaultTargetStatusLabel: "Completed + Rework",
+    specSection: "Realm Review Loop · §7.1.1 complete",
+    specDescription:
+      "Records rejection feedback on this Review task and spawns a linked Rework task.",
+  },
+  delegate: {
+    iconName: "UserSwitch",
+    color: "orange",
+    defaultTargetStatusLabel: "Reserved",
+    specSection: "WS-HumanTask 1.1 · §4.10.2 / §7.1.1",
+    specDescription:
+      "Task's potential owners, actual owner or business administrator can delegate a task to another user, making that user the actual owner of the task, and also adding her to the list of potential owners in case she is not, yet. A task can be delegated when it is in an active state (Ready, Reserved, InProgress), and transitions the task into the Reserved state.",
+  },
+  forward: {
+    iconName: "ShareFat",
+    color: "magenta",
+    defaultTargetStatusLabel: "Ready",
+    specSection: "WS-HumanTask 1.1 · §7.1.1",
+    specDescription:
+      "Forward the task to another organization entity. The WS-HumanTask Client MUST specify the receiving organizational entity.",
+  },
+  fail: {
+    iconName: "WarningCircle",
+    color: "red",
+    defaultTargetStatusLabel: "Failed",
+    specSection: "WS-HumanTask 1.1 · §7.1.1",
+    specDescription: "Execution of the task fails and a fault is returned.",
+  },
+  skip: {
+    iconName: "SkipForward",
+    color: "default",
+    defaultTargetStatusLabel: "Obsolete",
+    specSection: "WS-HumanTask 1.1 · §7.1.1",
+    specDescription:
+      "Skip the task. If the task is not skipable then the fault hta:illegalOperationFault MUST be returned.",
+  },
+  protocol_exit: {
+    iconName: "Prohibit",
+    color: "red",
+    defaultTargetStatusLabel: "Exited",
+    specSection: "WS-HumanTask 1.1 · §8",
+    specDescription:
+      "If the WS-HumanTask Parent needs to end prematurely before the invoked human task has been completed, it MUST send an exit coordination protocol message to the WS-HumanTask Processor causing the WS-HumanTask Processor to end its processing.",
+  },
+  protocol_error: {
+    iconName: "WarningOctagon",
+    color: "red",
+    defaultTargetStatusLabel: "Error",
+    specSection: "WS-HumanTask 1.1 · §8",
+    specDescription:
+      "If the task experiences a non-recoverable error protocol message fault MUST be sent and the task moved to state Error.",
+  },
+};
 
 export function getAvailableTaskOperations(
   ctx: TaskOperationContext,
@@ -381,11 +545,42 @@ export function getAvailableTaskOperations(
 
   const ops: TaskOperationDescriptor[] = [];
   const addOp = (
-    op: Omit<TaskOperationDescriptor, "key"> & { key?: string },
+    op: Omit<
+      TaskOperationDescriptor,
+      "key" | "specSection" | "specDescription" | "iconName" | "color"
+    > & {
+      key?: string;
+      color?: TaskOperationDescriptor["color"];
+      iconName?: TaskOperationDescriptor["iconName"];
+      targetStatusLabel?: string;
+      specSection?: string;
+      specDescription?: string;
+    },
   ) => {
+    const key = op.key ?? op.operation;
+    const meta = TASK_OPERATION_SPEC_META[key];
+    let targetStatusLabel =
+      op.targetStatusLabel ?? meta?.defaultTargetStatusLabel;
+    if (op.operation === "resume") {
+      if (status === "suspended_ready") {
+        targetStatusLabel = "Ready";
+      } else if (status === "suspended_reserved") {
+        targetStatusLabel = "Reserved";
+      } else if (status === "suspended_in_progress") {
+        targetStatusLabel = "In Progress";
+      }
+    }
+
+    const targetStatus = targetStatusLabel;
+
     ops.push({
       ...op,
-      key: op.key ?? op.operation,
+      key,
+      color: op.color ?? meta?.color ?? "default",
+      iconName: op.iconName ?? meta?.iconName ?? "Play",
+      ...(targetStatus ? { targetStatusLabel: targetStatus } : {}),
+      specSection: op.specSection ?? meta?.specSection ?? "WS-HumanTask 1.1",
+      specDescription: op.specDescription ?? meta?.specDescription ?? "",
     });
   };
 
@@ -397,7 +592,7 @@ export function getAvailableTaskOperations(
           label: "Activate",
           group: "coordination",
           color: "magenta",
-          iconName: "Play",
+          iconName: "Lightning",
           requiresInput: false,
         });
         addOp({
@@ -405,7 +600,7 @@ export function getAvailableTaskOperations(
           label: "Nominate",
           group: "coordination",
           color: "orange",
-          iconName: "UserCheck",
+          iconName: "UserPlus",
           requiresInput: true,
         });
       }
@@ -415,7 +610,7 @@ export function getAvailableTaskOperations(
           label: "Skip",
           group: "exception",
           color: "default",
-          iconName: "ArrowBendUpRight",
+          iconName: "SkipForward",
           requiresInput: true,
         });
       }
@@ -429,7 +624,7 @@ export function getAvailableTaskOperations(
           label: "Claim",
           group: "lifecycle",
           color: "orange",
-          iconName: "UserCheck",
+          iconName: "HandGrabbing",
           requiresInput: false,
         });
         addOp({
@@ -455,7 +650,7 @@ export function getAvailableTaskOperations(
           label: "Delegate",
           group: "coordination",
           color: "orange",
-          iconName: "ArrowBendUpRight",
+          iconName: "UserSwitch",
           requiresInput: true,
         });
         addOp({
@@ -463,7 +658,7 @@ export function getAvailableTaskOperations(
           label: "Forward",
           group: "coordination",
           color: "magenta",
-          iconName: "ArrowBendUpRight",
+          iconName: "ShareFat",
           requiresInput: true,
         });
       }
@@ -473,7 +668,7 @@ export function getAvailableTaskOperations(
           label: "Skip",
           group: "exception",
           color: "default",
-          iconName: "ArrowBendUpRight",
+          iconName: "SkipForward",
           requiresInput: true,
         });
       }
@@ -497,7 +692,7 @@ export function getAvailableTaskOperations(
           label: "Release",
           group: "lifecycle",
           color: "magenta",
-          iconName: "UserCheck",
+          iconName: "UserMinus",
           requiresInput: false,
         });
         addOp({
@@ -513,7 +708,7 @@ export function getAvailableTaskOperations(
           label: "Delegate",
           group: "coordination",
           color: "orange",
-          iconName: "ArrowBendUpRight",
+          iconName: "UserSwitch",
           requiresInput: true,
         });
         addOp({
@@ -521,7 +716,7 @@ export function getAvailableTaskOperations(
           label: "Forward",
           group: "coordination",
           color: "magenta",
-          iconName: "ArrowBendUpRight",
+          iconName: "ShareFat",
           requiresInput: true,
         });
       }
@@ -531,7 +726,7 @@ export function getAvailableTaskOperations(
           label: "Skip",
           group: "exception",
           color: "default",
-          iconName: "ArrowBendUpRight",
+          iconName: "SkipForward",
           requiresInput: true,
         });
       }
@@ -547,7 +742,7 @@ export function getAvailableTaskOperations(
             label: "Approve",
             group: "review",
             color: "blue",
-            iconName: "Check",
+            iconName: "SealCheck",
             requiresInput: false,
           });
           addOp({
@@ -556,7 +751,7 @@ export function getAvailableTaskOperations(
             label: "Reject & Rework",
             group: "review",
             color: "red",
-            iconName: "ArrowUUpLeft",
+            iconName: "ArrowCounterClockwise",
             requiresInput: true,
           });
         }
@@ -567,7 +762,7 @@ export function getAvailableTaskOperations(
             label: "Complete",
             group: "lifecycle",
             color: "green",
-            iconName: "Check",
+            iconName: "CheckCircle",
             requiresInput: false,
           });
           addOp({
@@ -575,7 +770,7 @@ export function getAvailableTaskOperations(
             label: "Complete & Request Review",
             group: "review",
             color: "cyan",
-            iconName: "Check",
+            iconName: "PaperPlaneTilt",
             requiresInput: true,
           });
         }
@@ -587,7 +782,7 @@ export function getAvailableTaskOperations(
           label: "Stop",
           group: "lifecycle",
           color: "orange",
-          iconName: "Pause",
+          iconName: "Stop",
           requiresInput: false,
         });
         addOp({
@@ -595,7 +790,7 @@ export function getAvailableTaskOperations(
           label: "Release",
           group: "lifecycle",
           color: "magenta",
-          iconName: "UserCheck",
+          iconName: "UserMinus",
           requiresInput: false,
         });
         addOp({
@@ -614,7 +809,7 @@ export function getAvailableTaskOperations(
           label: "Fail",
           group: "exception",
           color: "red",
-          iconName: "Warning",
+          iconName: "WarningCircle",
           requiresInput: true,
         });
       }
@@ -625,7 +820,7 @@ export function getAvailableTaskOperations(
           label: "Delegate",
           group: "coordination",
           color: "orange",
-          iconName: "ArrowBendUpRight",
+          iconName: "UserSwitch",
           requiresInput: true,
         });
         addOp({
@@ -633,7 +828,7 @@ export function getAvailableTaskOperations(
           label: "Forward",
           group: "coordination",
           color: "magenta",
-          iconName: "ArrowBendUpRight",
+          iconName: "ShareFat",
           requiresInput: true,
         });
       }
@@ -644,7 +839,7 @@ export function getAvailableTaskOperations(
           label: "Skip",
           group: "exception",
           color: "default",
-          iconName: "ArrowBendUpRight",
+          iconName: "SkipForward",
           requiresInput: true,
         });
       }
@@ -658,7 +853,7 @@ export function getAvailableTaskOperations(
           label: "Resume",
           group: "lifecycle",
           color: "yellow",
-          iconName: "Play",
+          iconName: "PlayCircle",
           requiresInput: false,
         });
       }
@@ -672,7 +867,7 @@ export function getAvailableTaskOperations(
           label: "Resume",
           group: "lifecycle",
           color: "yellow",
-          iconName: "Play",
+          iconName: "PlayCircle",
           requiresInput: false,
         });
       }
@@ -686,7 +881,7 @@ export function getAvailableTaskOperations(
           label: "Resume",
           group: "lifecycle",
           color: "yellow",
-          iconName: "Play",
+          iconName: "PlayCircle",
           requiresInput: false,
         });
       }
@@ -700,7 +895,7 @@ export function getAvailableTaskOperations(
       label: "Exit",
       group: "coordination",
       color: "red",
-      iconName: "X",
+      iconName: "Prohibit",
       requiresInput: true,
     });
     addOp({
@@ -708,7 +903,7 @@ export function getAvailableTaskOperations(
       label: "Protocol Error",
       group: "coordination",
       color: "red",
-      iconName: "Warning",
+      iconName: "WarningOctagon",
       requiresInput: true,
     });
   }

@@ -441,11 +441,157 @@ describe("WS-HumanTask 1.1 State Machine & Capabilities", () => {
           (o) => o.key === "complete_review_approve",
         );
         expect(approveOp?.color).toBe("blue");
+        expect(approveOp?.iconName).toBe("SealCheck");
 
         const rejectOp = directorOps.find(
           (o) => o.key === "complete_review_reject",
         );
         expect(rejectOp?.color).toBe("red");
+        expect(rejectOp?.iconName).toBe("ArrowCounterClockwise");
+      });
+    });
+
+    describe("WS-HumanTask 1.1 Spec Metadata & Phosphor Icons", () => {
+      it("populates non-empty specSection, specDescription, iconName, and targetStatusLabel across all non-terminal states", () => {
+        const nonTerminalStatuses = [
+          "created",
+          "ready",
+          "reserved",
+          "in_progress",
+          "suspended_ready",
+          "suspended_reserved",
+          "suspended_in_progress",
+        ] as const;
+
+        for (const status of nonTerminalStatuses) {
+          const task = createMockTask({
+            status,
+            assigneeId: "act-admin",
+            isSkipable: true,
+          });
+          const ops = getAvailableTaskOperations({
+            role: "studio_director",
+            sub: "usr-admin",
+            actorId: "act-admin",
+            task,
+            relationships: [],
+          });
+
+          expect(ops.length).toBeGreaterThan(0);
+          for (const op of ops) {
+            expect(op.specSection).toBeTruthy();
+            expect(op.specDescription).toBeTruthy();
+            expect(op.iconName).toBeTruthy();
+            expect(op.targetStatusLabel).toBeTruthy();
+          }
+        }
+      });
+
+      it("assigns canonical deduplicated Phosphor icons and studio colors to all operations", () => {
+        // Test in_progress regular task
+        const taskInProgress = createMockTask({
+          status: "in_progress",
+          assigneeId: "act-admin",
+          isSkipable: true,
+        });
+        const ops = getAvailableTaskOperations({
+          role: "studio_director",
+          sub: "usr-admin",
+          actorId: "act-admin",
+          task: taskInProgress,
+          relationships: [],
+        });
+
+        const opMap = new Map(ops.map((o) => [o.key, o]));
+        expect(opMap.get("complete")?.iconName).toBe("CheckCircle");
+        expect(opMap.get("complete")?.color).toBe("green");
+        expect(opMap.get("complete_and_request_review")?.iconName).toBe(
+          "PaperPlaneTilt",
+        );
+        expect(opMap.get("complete_and_request_review")?.color).toBe("cyan");
+        expect(opMap.get("stop")?.iconName).toBe("Stop");
+        expect(opMap.get("stop")?.color).toBe("orange");
+        expect(opMap.get("release")?.iconName).toBe("UserMinus");
+        expect(opMap.get("release")?.color).toBe("magenta");
+        expect(opMap.get("suspend")?.iconName).toBe("Pause");
+        expect(opMap.get("suspend")?.color).toBe("brown");
+        expect(opMap.get("fail")?.iconName).toBe("WarningCircle");
+        expect(opMap.get("fail")?.color).toBe("red");
+        expect(opMap.get("delegate")?.iconName).toBe("UserSwitch");
+        expect(opMap.get("delegate")?.color).toBe("orange");
+        expect(opMap.get("forward")?.iconName).toBe("ShareFat");
+        expect(opMap.get("forward")?.color).toBe("magenta");
+        expect(opMap.get("skip")?.iconName).toBe("SkipForward");
+        expect(opMap.get("skip")?.color).toBe("default");
+        expect(opMap.get("protocol_exit")?.iconName).toBe("Prohibit");
+        expect(opMap.get("protocol_exit")?.color).toBe("red");
+        expect(opMap.get("protocol_error")?.iconName).toBe("WarningOctagon");
+        expect(opMap.get("protocol_error")?.color).toBe("red");
+
+        // Test created state
+        const taskCreated = createMockTask({ status: "created" });
+        const createdOps = getAvailableTaskOperations({
+          role: "studio_director",
+          sub: "usr-admin",
+          actorId: "act-admin",
+          task: taskCreated,
+          relationships: [],
+        });
+        const createdMap = new Map(createdOps.map((o) => [o.key, o]));
+        expect(createdMap.get("activate")?.iconName).toBe("Lightning");
+        expect(createdMap.get("activate")?.color).toBe("magenta");
+        expect(createdMap.get("nominate")?.iconName).toBe("UserPlus");
+        expect(createdMap.get("nominate")?.color).toBe("orange");
+
+        // Test ready state
+        const taskReady = createMockTask({ status: "ready" });
+        const readyOps = getAvailableTaskOperations({
+          role: "studio_artist",
+          sub: "usr-artist",
+          actorId: "act-artist",
+          task: taskReady,
+          relationships: [],
+        });
+        const readyMap = new Map(readyOps.map((o) => [o.key, o]));
+        expect(readyMap.get("claim")?.iconName).toBe("HandGrabbing");
+        expect(readyMap.get("claim")?.color).toBe("orange");
+        expect(readyMap.get("start")?.iconName).toBe("Play");
+        expect(readyMap.get("start")?.color).toBe("yellow");
+
+        // Test resume dynamic targets across suspended states
+        const suspReadyOps = getAvailableTaskOperations({
+          role: "studio_artist",
+          sub: "usr-artist",
+          actorId: "act-artist",
+          task: createMockTask({ status: "suspended_ready" }),
+          relationships: [],
+        });
+        expect(suspReadyOps[0]?.iconName).toBe("PlayCircle");
+        expect(suspReadyOps[0]?.targetStatusLabel).toBe("Ready");
+
+        const suspResOps = getAvailableTaskOperations({
+          role: "studio_artist",
+          sub: "usr-owner",
+          actorId: "act-owner",
+          task: createMockTask({
+            status: "suspended_reserved",
+            assigneeId: "act-owner",
+          }),
+          relationships: [],
+        });
+        expect(suspResOps[0]?.targetStatusLabel).toBe("Reserved");
+
+        const suspInProgOps = getAvailableTaskOperations({
+          role: "studio_artist",
+          sub: "usr-owner",
+          actorId: "act-owner",
+          task: createMockTask({
+            status: "suspended_in_progress",
+            assigneeId: "act-owner",
+          }),
+          relationships: [],
+        });
+        expect(suspInProgOps[0]?.targetStatusLabel).toBe("In Progress");
       });
     });
 
