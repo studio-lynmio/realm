@@ -226,11 +226,12 @@ DROP FUNCTION IF EXISTS api.create_task(
 DROP FUNCTION IF EXISTS api.create_task(text, text, text, text, uuid, uuid, timestamptz, timestamptz, numeric, text, jsonb, uuid);
 DROP FUNCTION IF EXISTS api.create_task(text, text, text, text, uuid, uuid, timestamptz, timestamptz, numeric, text, jsonb, uuid, timestamptz, timestamptz, text);
 DROP FUNCTION IF EXISTS api.create_task(text, text, text, text, uuid, uuid, timestamptz, timestamptz, numeric, text, jsonb, uuid, timestamptz, timestamptz, text, boolean);
+DROP FUNCTION IF EXISTS api.create_task(text, text, text, text, uuid, uuid, timestamptz, timestamptz, numeric, text, jsonb, uuid, timestamptz, timestamptz, text, boolean, text);
 
 CREATE OR REPLACE FUNCTION api.create_task(
   p_code text,
   p_name text,
-  p_task_type text,
+  p_task_functional_class text,
   p_priority text DEFAULT 'none',
   p_assignee_id uuid DEFAULT NULL,
   p_context_id uuid DEFAULT NULL,
@@ -242,8 +243,9 @@ CREATE OR REPLACE FUNCTION api.create_task(
   p_parent_task_id uuid DEFAULT NULL,
   p_defer_until timestamptz DEFAULT NULL,
   p_planned_at timestamptz DEFAULT NULL,
-  p_task_kind text DEFAULT 'task',
-  p_is_skipable boolean DEFAULT false
+  p_task_structural_class text DEFAULT 'abstract_task',
+  p_is_skipable boolean DEFAULT false,
+  p_service_connector_type text DEFAULT NULL
 )
 RETURNS api.v1_tasks
 LANGUAGE plpgsql
@@ -278,7 +280,7 @@ BEGIN
     END IF;
   END IF;
 
-  PERFORM omc_core.assert_valid_custom_attrs('task', p_task_type, v_attrs);
+  PERFORM omc_core.assert_valid_custom_attrs('task', p_task_functional_class, v_attrs);
 
   SELECT p.entity_id INTO v_actor_id
   FROM omc_core.participants p
@@ -302,15 +304,15 @@ BEGIN
   RETURNING id INTO v_id;
 
   INSERT INTO omc_core.tasks (
-    entity_id, entity_kind, task_type, priority, assignee_id, context_id,
-    start_at, due_at, estimated_hours, frame_range, defer_until, planned_at, task_kind,
-    is_skipable
+    entity_id, entity_kind, task_functional_class, priority, assignee_id, context_id,
+    start_at, due_at, estimated_hours, frame_range, defer_until, planned_at, task_structural_class,
+    is_skipable, service_connector_type
   )
   VALUES (
-    v_id, 'task', p_task_type, COALESCE(p_priority, 'none'),
+    v_id, 'task', p_task_functional_class, COALESCE(p_priority, 'none'),
     p_assignee_id, p_context_id, p_start_at, p_due_at, p_estimated_hours, p_frame_range,
-    p_defer_until, p_planned_at, COALESCE(p_task_kind, 'task'),
-    COALESCE(p_is_skipable, false)
+    p_defer_until, p_planned_at, COALESCE(p_task_structural_class, 'abstract_task'),
+    COALESCE(p_is_skipable, false), p_service_connector_type
   );
 
   INSERT INTO omc_core.prov_activities (
@@ -322,7 +324,14 @@ BEGIN
     v_actor_id,
     v_actor_sub,
     ARRAY[v_id],
-    jsonb_build_object('entity_kind', 'task', 'task_type', p_task_type, 'code', p_code, 'initial_status', v_initial_status)
+    jsonb_build_object(
+      'entity_kind', 'task',
+      'task_functional_class', p_task_functional_class,
+      'task_structural_class', COALESCE(p_task_structural_class, 'abstract_task'),
+      'service_connector_type', p_service_connector_type,
+      'code', p_code,
+      'initial_status', v_initial_status
+    )
   );
 
   IF p_parent_task_id IS NOT NULL THEN
@@ -370,6 +379,9 @@ DROP FUNCTION IF EXISTS api.update_task(
 DROP FUNCTION IF EXISTS api.update_task(
   uuid, text, text, text, uuid, timestamptz, timestamptz, numeric, numeric, text, jsonb, timestamptz, timestamptz, text, text, boolean, boolean, boolean, boolean, uuid, boolean, boolean
 );
+DROP FUNCTION IF EXISTS api.update_task(
+  uuid, text, text, text, uuid, timestamptz, timestamptz, numeric, numeric, text, jsonb, timestamptz, timestamptz, text, text, boolean, boolean, boolean, boolean, uuid, boolean, boolean, text, boolean
+);
 
 CREATE OR REPLACE FUNCTION api.update_task(
   p_id uuid,
@@ -385,15 +397,17 @@ CREATE OR REPLACE FUNCTION api.update_task(
   p_custom_attrs jsonb DEFAULT NULL,
   p_defer_until timestamptz DEFAULT NULL,
   p_planned_at timestamptz DEFAULT NULL,
-  p_task_kind text DEFAULT NULL,
-  p_task_type text DEFAULT NULL,
+  p_task_structural_class text DEFAULT NULL,
+  p_task_functional_class text DEFAULT NULL,
   p_clear_defer_until boolean DEFAULT false,
   p_clear_planned_at boolean DEFAULT false,
   p_clear_due_at boolean DEFAULT false,
   p_clear_estimated_hours boolean DEFAULT false,
   p_context_id uuid DEFAULT NULL,
   p_clear_context_id boolean DEFAULT false,
-  p_is_skipable boolean DEFAULT NULL
+  p_is_skipable boolean DEFAULT NULL,
+  p_service_connector_type text DEFAULT NULL,
+  p_clear_service_connector_type boolean DEFAULT false
 )
 RETURNS api.v1_tasks
 LANGUAGE plpgsql
@@ -467,10 +481,10 @@ BEGIN
       USING ERRCODE = '42501';
   END IF;
 
-  IF p_custom_attrs IS NOT NULL OR p_task_type IS NOT NULL THEN
+  IF p_custom_attrs IS NOT NULL OR p_task_functional_class IS NOT NULL THEN
     PERFORM omc_core.assert_valid_custom_attrs(
       'task',
-      COALESCE(p_task_type, v_old_t.task_type),
+      COALESCE(p_task_functional_class, v_old_t.task_functional_class),
       v_next_attrs
     );
   END IF;
@@ -494,8 +508,13 @@ BEGIN
     frame_range = COALESCE(p_frame_range, frame_range),
     defer_until = CASE WHEN p_clear_defer_until THEN NULL ELSE COALESCE(p_defer_until, defer_until) END,
     planned_at = CASE WHEN p_clear_planned_at THEN NULL ELSE COALESCE(p_planned_at, planned_at) END,
-    task_kind = COALESCE(p_task_kind, task_kind),
-    task_type = COALESCE(p_task_type, task_type),
+    task_structural_class = COALESCE(p_task_structural_class, task_structural_class),
+    task_functional_class = COALESCE(p_task_functional_class, task_functional_class),
+    service_connector_type = CASE
+      WHEN COALESCE(p_task_structural_class, task_structural_class) <> 'service_task' THEN NULL
+      WHEN p_clear_service_connector_type THEN NULL
+      ELSE COALESCE(p_service_connector_type, service_connector_type)
+    END,
     is_skipable = COALESCE(p_is_skipable, is_skipable)
   WHERE entity_id = p_id
   RETURNING * INTO v_new_t;
@@ -509,11 +528,14 @@ BEGIN
   IF v_new_t.priority IS DISTINCT FROM v_old_t.priority THEN
     v_changes := v_changes || jsonb_build_object('priority', jsonb_build_object('from', v_old_t.priority, 'to', v_new_t.priority));
   END IF;
-  IF v_new_t.task_type IS DISTINCT FROM v_old_t.task_type THEN
-    v_changes := v_changes || jsonb_build_object('task_type', jsonb_build_object('from', v_old_t.task_type, 'to', v_new_t.task_type));
+  IF v_new_t.task_functional_class IS DISTINCT FROM v_old_t.task_functional_class THEN
+    v_changes := v_changes || jsonb_build_object('task_functional_class', jsonb_build_object('from', v_old_t.task_functional_class, 'to', v_new_t.task_functional_class));
   END IF;
-  IF v_new_t.task_kind IS DISTINCT FROM v_old_t.task_kind THEN
-    v_changes := v_changes || jsonb_build_object('task_kind', jsonb_build_object('from', v_old_t.task_kind, 'to', v_new_t.task_kind));
+  IF v_new_t.task_structural_class IS DISTINCT FROM v_old_t.task_structural_class THEN
+    v_changes := v_changes || jsonb_build_object('task_structural_class', jsonb_build_object('from', v_old_t.task_structural_class, 'to', v_new_t.task_structural_class));
+  END IF;
+  IF v_new_t.service_connector_type IS DISTINCT FROM v_old_t.service_connector_type THEN
+    v_changes := v_changes || jsonb_build_object('service_connector_type', jsonb_build_object('from', v_old_t.service_connector_type, 'to', v_new_t.service_connector_type));
   END IF;
   IF v_new_t.defer_until IS DISTINCT FROM v_old_t.defer_until THEN
     v_changes := v_changes || jsonb_build_object('defer_until', jsonb_build_object('from', v_old_t.defer_until, 'to', v_new_t.defer_until));
@@ -1647,8 +1669,8 @@ $$;
 -- ---------------------------------------------------------------------------
 REVOKE ALL ON FUNCTION api.create_asset(text, text, text, text, text, text, uuid, jsonb) FROM PUBLIC;
 REVOKE ALL ON FUNCTION api.update_asset(uuid, text, text, text, text, uuid, jsonb, boolean) FROM PUBLIC;
-REVOKE ALL ON FUNCTION api.create_task(text, text, text, text, uuid, uuid, timestamptz, timestamptz, numeric, text, jsonb, uuid, timestamptz, timestamptz, text, boolean) FROM PUBLIC;
-REVOKE ALL ON FUNCTION api.update_task(uuid, text, text, text, uuid, timestamptz, timestamptz, numeric, numeric, text, jsonb, timestamptz, timestamptz, text, text, boolean, boolean, boolean, boolean, uuid, boolean, boolean) FROM PUBLIC;
+REVOKE ALL ON FUNCTION api.create_task(text, text, text, text, uuid, uuid, timestamptz, timestamptz, numeric, text, jsonb, uuid, timestamptz, timestamptz, text, boolean, text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION api.update_task(uuid, text, text, text, uuid, timestamptz, timestamptz, numeric, numeric, text, jsonb, timestamptz, timestamptz, text, text, boolean, boolean, boolean, boolean, uuid, boolean, boolean, text, boolean) FROM PUBLIC;
 REVOKE ALL ON FUNCTION api.create_context(text, text, text, uuid, int, int, numeric, jsonb) FROM PUBLIC;
 REVOKE ALL ON FUNCTION api.update_context(uuid, text, text, uuid, int, int, numeric, jsonb) FROM PUBLIC;
 REVOKE ALL ON FUNCTION api.transition_entity_status(uuid, text, text) FROM PUBLIC;
@@ -1664,9 +1686,9 @@ GRANT EXECUTE ON FUNCTION api.create_asset(text, text, text, text, text, text, u
   TO studio_artist, studio_director, studio_admin;
 GRANT EXECUTE ON FUNCTION api.update_asset(uuid, text, text, text, text, uuid, jsonb, boolean)
   TO studio_artist, studio_director, studio_admin;
-GRANT EXECUTE ON FUNCTION api.create_task(text, text, text, text, uuid, uuid, timestamptz, timestamptz, numeric, text, jsonb, uuid, timestamptz, timestamptz, text, boolean)
+GRANT EXECUTE ON FUNCTION api.create_task(text, text, text, text, uuid, uuid, timestamptz, timestamptz, numeric, text, jsonb, uuid, timestamptz, timestamptz, text, boolean, text)
   TO studio_artist, studio_director, studio_admin;
-GRANT EXECUTE ON FUNCTION api.update_task(uuid, text, text, text, uuid, timestamptz, timestamptz, numeric, numeric, text, jsonb, timestamptz, timestamptz, text, text, boolean, boolean, boolean, boolean, uuid, boolean, boolean)
+GRANT EXECUTE ON FUNCTION api.update_task(uuid, text, text, text, uuid, timestamptz, timestamptz, numeric, numeric, text, jsonb, timestamptz, timestamptz, text, text, boolean, boolean, boolean, boolean, uuid, boolean, boolean, text, boolean)
   TO studio_artist, studio_director, studio_admin;
 GRANT EXECUTE ON FUNCTION api.create_context(text, text, text, uuid, int, int, numeric, jsonb)
   TO studio_director, studio_admin;
