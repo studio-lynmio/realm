@@ -11,6 +11,7 @@ default_prefix: lynmio
 default_range: string
 
 prefixes:
+  bpmn: http://www.omg.org/spec/BPMN/20100524/MODEL#
   linkml: https://w3id.org/linkml/
   lynmio: https://lynmio.com/ontology/
   omc: https://movielabs.com/omc/rdf/
@@ -79,6 +80,7 @@ enums:
     permissible_values:
       # Creative Development
       script:
+        title: Script
         description: Screenplay, script revision, or narrative script document.
         exact_mappings:
           - omc:Script
@@ -86,6 +88,7 @@ enums:
           skos_broader: creative_dev_asset
           omc_class: omc:Script
       concept_art:
+        title: Concept Art
         description: 2D or 3D concept design art, color script, or character exploration.
         exact_mappings:
           - omc:ConceptArt
@@ -93,6 +96,7 @@ enums:
           skos_broader: creative_dev_asset
           omc_class: omc:ConceptArt
       storyboard:
+        title: Storyboard
         description: Sequential storyboard panels, beat boards, or scene breakdowns.
         exact_mappings:
           - omc:Storyboard
@@ -100,6 +104,7 @@ enums:
           skos_broader: creative_dev_asset
           omc_class: omc:Storyboard
       animatic:
+        title: Animatic
         description: Timed animatic with scratch audio and rough pacing cuts.
         exact_mappings:
           - omc:AnimatedStoryboard
@@ -107,6 +112,7 @@ enums:
           skos_broader: creative_dev_asset
           omc_class: omc:AnimatedStoryboard
       reference_pack:
+        title: Reference Pack
         description: Curated creative reference package, moodboard, or style guide.
         exact_mappings:
           - omc:CreativeReferenceMaterial
@@ -114,6 +120,7 @@ enums:
           skos_broader: creative_dev_asset
           omc_class: omc:CreativeReferenceMaterial
       narrative_element:
+        title: Narrative Element
         description: Narrative context component such as story character, location, or lore element.
         exact_mappings:
           - omc:NarrativeContextComponent
@@ -122,6 +129,7 @@ enums:
           omc_class: omc:NarrativeContextComponent
       # Production Asset
       character:
+        title: Character
         description: Articulated or sculptable 3D character asset.
         exact_mappings:
           - omc:Depiction
@@ -129,6 +137,7 @@ enums:
           skos_broader: production_asset
           omc_class: omc:Depiction
       prop:
+        title: Prop
         description: 3D scene prop asset.
         exact_mappings:
           - omc:ProductionProp
@@ -136,6 +145,7 @@ enums:
           skos_broader: production_asset
           omc_class: omc:ProductionProp
       environment:
+        title: Environment
         description: 3D virtual environment or stage set asset.
         exact_mappings:
           - omc:ProductionLocation
@@ -143,6 +153,7 @@ enums:
           skos_broader: production_asset
           omc_class: omc:ProductionLocation
       rig:
+        title: Rig
         description: Skeletal, facial, or deformation rig asset.
         exact_mappings:
           - omc:CG_Rig
@@ -150,6 +161,7 @@ enums:
           skos_broader: production_asset
           omc_class: omc:CG_Rig
       lookdev:
+        title: Lookdev Material
         description: Look-development shader, material, and lighting preset asset.
         exact_mappings:
           - omc:Material
@@ -157,6 +169,7 @@ enums:
           skos_broader: production_asset
           omc_class: omc:Material
       texture:
+        title: Texture Map
         description: PBR or UDIM texture map set.
         exact_mappings:
           - omc:Map
@@ -164,6 +177,7 @@ enums:
           skos_broader: production_asset
           omc_class: omc:Map
       groom:
+        title: Groom
         description: Hair, fur, or feather groom cache or description.
         exact_mappings:
           - omc:CGAssembly
@@ -172,6 +186,7 @@ enums:
           omc_class: omc:CGAssembly
       # Shot Output Asset
       animation_clip:
+        title: Animation Clip
         description: Keyframe or motion-capture animation clip.
         exact_mappings:
           - omc:AnimationShot
@@ -179,6 +194,7 @@ enums:
           skos_broader: shot_output_asset
           omc_class: omc:AnimationShot
       camera_rig:
+        title: Camera Rig
         description: Virtual 3D camera rig and lens frustum preset.
         exact_mappings:
           - omc:Camera
@@ -186,6 +202,7 @@ enums:
           skos_broader: shot_output_asset
           omc_class: omc:Camera
       fx_cache:
+        title: FX Cache
         description: Simulation cache such as VDB, Alembic, or USD FX layers.
         exact_mappings:
           - omc:SimulationCache
@@ -193,6 +210,7 @@ enums:
           skos_broader: shot_output_asset
           omc_class: omc:SimulationCache
       render_output:
+        title: Render Output
         description: Rendered image sequence, EXR AOVs, or editorial preview movie.
         exact_mappings:
           - omc:ImageSequence
@@ -201,6 +219,7 @@ enums:
           omc_class: omc:ImageSequence
       # Post Deliverable Asset
       editorial_cut:
+        title: Editorial Cut
         description: Work-in-progress or locked editorial sequence cut.
         exact_mappings:
           - omc:EditorialSequence
@@ -208,6 +227,7 @@ enums:
           skos_broader: post_deliverable_asset
           omc_class: omc:EditorialSequence
       audio_stem:
+        title: Audio Stem
         description: Digital audio stem or spatial mix track.
         exact_mappings:
           - omc:AudioComposition
@@ -215,6 +235,7 @@ enums:
           skos_broader: post_deliverable_asset
           omc_class: omc:AudioComposition
       printmaster:
+        title: Printmaster
         description: Final printmaster audio and video deliverable.
         exact_mappings:
           - omc:Printmaster
@@ -222,6 +243,7 @@ enums:
           skos_broader: post_deliverable_asset
           omc_class: omc:Printmaster
       distribution_package:
+        title: Distribution Package
         description: Packaged build or release bundle prepared for distribution.
         exact_mappings:
           - omc:DistributionPackage
@@ -230,6 +252,7 @@ enums:
           omc_class: omc:DistributionPackage
       # R&D Tool Asset
       pipeline_tool:
+        title: Pipeline Tool
         description: Production pipeline CLI tool, DCC addon, or automation daemon.
         exact_mappings:
           - omc:Software
@@ -237,6 +260,7 @@ enums:
           skos_broader: rd_tool_asset
           omc_class: omc:Software
       procedural_asset:
+        title: Procedural Asset
         description: Procedural generator asset such as SideFX Houdini HDA or Blender Geometry Nodes.
         exact_mappings:
           - omc:ProceduralAsset
@@ -244,6 +268,7 @@ enums:
           skos_broader: rd_tool_asset
           omc_class: omc:ProceduralAsset
       shader_library:
+        title: Shader Library
         description: Studio shader definition library, MaterialX collection, or OSL package.
         exact_mappings:
           - omc:MaterialLibrary
@@ -251,6 +276,7 @@ enums:
           skos_broader: rd_tool_asset
           omc_class: omc:MaterialLibrary
       pipeline_config:
+        title: Pipeline Config
         description: Pipeline configuration file, OCIO color config, or build recipe.
         exact_mappings:
           - omc:ConfigurationFile
@@ -259,6 +285,7 @@ enums:
           omc_class: omc:ConfigurationFile
       # Infrastructure Asset
       web_asset:
+        title: Web Asset
         description: Web application bundle, frontend build artifact, or static web asset.
         exact_mappings:
           - lynmio:WebAsset
@@ -266,6 +293,7 @@ enums:
           skos_broader: infra_asset
           omc_class: lynmio:WebAsset
       cluster_manifest:
+        title: Cluster Manifest
         description: Compute cluster configuration manifest, Helm chart, or container recipe.
         exact_mappings:
           - lynmio:ClusterManifest
@@ -273,6 +301,7 @@ enums:
           skos_broader: infra_asset
           omc_class: lynmio:ClusterManifest
       infra_runbook_asset:
+        title: Infra Runbook
         description: Infrastructure automation runbook, playbook, or security audit definition.
         exact_mappings:
           - lynmio:InfraAsset
@@ -284,31 +313,37 @@ enums:
     description: High-level SKOS broader functional categories for assets.
     permissible_values:
       creative_dev_asset:
+        title: Creative Development
         description: Creative development assets.
         annotations:
           default_lens_key: creative_development
           omc_iri: omc:CreativeWork
       production_asset:
+        title: Production 3D Assets
         description: Production 3D assets.
         annotations:
           default_lens_key: asset_creation
           omc_iri: omc:Asset
       shot_output_asset:
+        title: Shot Output Assets
         description: Shot output and simulation assets.
         annotations:
           default_lens_key: shot_creation
           omc_iri: omc:Asset
       post_deliverable_asset:
+        title: Post-Production Deliverables
         description: Post-production deliverable assets.
         annotations:
           default_lens_key: post_production
           omc_iri: omc:Deliverable
       rd_tool_asset:
+        title: R&D Tools & Pipeline
         description: R&D tools, shaders, and pipeline assets.
         annotations:
           default_lens_key: rnd
           omc_iri: omc:Software
       infra_asset:
+        title: Infrastructure & Ops
         description: Studio infrastructure and web assets.
         annotations:
           default_lens_key: ""
@@ -336,11 +371,14 @@ enums:
       other:
         description: Other specialized pipeline or DCC tool.
 
-  TaskType:
+  TaskFunctionalClass:
     description: 3D animation and virtual production pipeline task categories.
+    exact_mappings:
+      - omc:TaskFunctionalClass
     permissible_values:
       # Creative Development
       writing:
+        title: Writing
         description: Story, screenplay, dialogue, or treatment authoring.
         exact_mappings:
           - omc:WriteScript
@@ -348,6 +386,7 @@ enums:
           skos_broader: creative_dev_task
           omc_class: omc:WriteScript
       concept_design:
+        title: Concept Design
         description: Visual style, character, environment, or prop concept design.
         exact_mappings:
           - omc:DevelopCreativeStyle
@@ -355,6 +394,7 @@ enums:
           skos_broader: creative_dev_task
           omc_class: omc:DevelopCreativeStyle
       storyboarding:
+        title: Storyboarding
         description: Storyboard thumbnailing, panel drawing, and animatic preparation.
         exact_mappings:
           - omc:Previsualize
@@ -362,6 +402,7 @@ enums:
           skos_broader: creative_dev_task
           omc_class: omc:Previsualize
       previs:
+        title: Previs
         description: 3D rough layout previsualization and camera staging.
         exact_mappings:
           - omc:Previsualize
@@ -370,6 +411,7 @@ enums:
           omc_class: omc:Previsualize
       # Asset Creation
       modeling:
+        title: Modeling
         description: 3D geometry modeling and topology work.
         exact_mappings:
           - omc:CreateCGModel
@@ -377,6 +419,7 @@ enums:
           skos_broader: asset_creation_task
           omc_class: omc:CreateCGModel
       rigging:
+        title: Rigging
         description: Skeletal, muscle, and facial rigging work.
         exact_mappings:
           - omc:Rig
@@ -384,6 +427,7 @@ enums:
           skos_broader: asset_creation_task
           omc_class: omc:Rig
       lookdev:
+        title: Lookdev
         description: Shading, surfacing, and material look development.
         exact_mappings:
           - omc:DevelopLook
@@ -392,6 +436,7 @@ enums:
           omc_class: omc:DevelopLook
       # Shot Creation
       layout:
+        title: Layout
         description: Scene assembly, staging, and virtual camera blocking.
         exact_mappings:
           - omc:Layout
@@ -399,6 +444,7 @@ enums:
           skos_broader: shot_creation_task
           omc_class: omc:Layout
       animation:
+        title: Animation
         description: Character, prop, and virtual camera animation.
         exact_mappings:
           - omc:Animate
@@ -406,6 +452,7 @@ enums:
           skos_broader: shot_creation_task
           omc_class: omc:Animate
       mocap_cleanup:
+        title: Mocap Cleanup
         description: Motion-capture retargeting and keyframe cleanup.
         exact_mappings:
           - omc:ProcessCapture
@@ -413,6 +460,7 @@ enums:
           skos_broader: shot_creation_task
           omc_class: omc:ProcessCapture
       lighting:
+        title: Lighting
         description: Virtual scene lighting and atmosphere setup.
         exact_mappings:
           - omc:Light
@@ -420,6 +468,7 @@ enums:
           skos_broader: shot_creation_task
           omc_class: omc:Light
       fx:
+        title: FX
         description: Procedural simulation and visual effects authoring.
         exact_mappings:
           - omc:CreateVisualEffects
@@ -427,6 +476,7 @@ enums:
           skos_broader: shot_creation_task
           omc_class: omc:CreateVisualEffects
       rendering:
+        title: Rendering
         description: Farm or real-time render pass execution.
         exact_mappings:
           - omc:Render
@@ -435,6 +485,7 @@ enums:
           omc_class: omc:Render
       # Post Production
       editorial:
+        title: Editorial
         description: Picture cutting, shot trimming, and editorial assembly.
         exact_mappings:
           - omc:Edit
@@ -442,6 +493,7 @@ enums:
           skos_broader: post_production_task
           omc_class: omc:Edit
       conform_finish:
+        title: Conform & Finish
         description: High-resolution conform, color grading, and finishing mastering.
         exact_mappings:
           - omc:ConformFinish
@@ -449,6 +501,7 @@ enums:
           skos_broader: post_production_task
           omc_class: omc:ConformFinish
       titles_graphics:
+        title: Titles & Graphics
         description: Motion graphics, main title design, and end credit authoring.
         exact_mappings:
           - omc:CreateTitles
@@ -456,6 +509,7 @@ enums:
           skos_broader: post_production_task
           omc_class: omc:CreateTitles
       audio_post:
+        title: Audio Post
         description: Sound design, foley, ADR, and final multi-track audio re-recording mix.
         exact_mappings:
           - omc:MixAudio
@@ -463,6 +517,7 @@ enums:
           skos_broader: post_production_task
           omc_class: omc:MixAudio
       dailies_packaging:
+        title: Dailies Packaging
         description: Editorial dailies ingestion, transcoding, and review packaging.
         exact_mappings:
           - omc:CreateEditorialDalies
@@ -470,6 +525,7 @@ enums:
           skos_broader: post_production_task
           omc_class: omc:CreateEditorialDalies
       distribution:
+        title: Distribution
         description: Packaging and release delivery to a distribution channel.
         exact_mappings:
           - omc:Distribute
@@ -478,6 +534,7 @@ enums:
           omc_class: omc:Distribute
       # R&D Engineering
       tool_dev:
+        title: Tool Dev
         description: Internal pipeline tool, DCC plugin, or utility application development.
         exact_mappings:
           - lynmio:DevelopPipelineTool
@@ -485,6 +542,7 @@ enums:
           skos_broader: rd_engineering_task
           omc_class: lynmio:DevelopPipelineTool
       pipeline_td:
+        title: Pipeline TD
         description: Technical director pipeline automation, asset tracking, and workflow engineering.
         exact_mappings:
           - lynmio:PipelineEngineering
@@ -492,6 +550,7 @@ enums:
           skos_broader: rd_engineering_task
           omc_class: lynmio:PipelineEngineering
       shader_rd:
+        title: Shader R&D
         description: Render engine R&D, custom BxDF shader development, and lookdev math research.
         exact_mappings:
           - lynmio:ShaderResearch
@@ -499,6 +558,7 @@ enums:
           skos_broader: rd_engineering_task
           omc_class: lynmio:ShaderResearch
       ci_automation:
+        title: CI Automation
         description: Continuous integration, test automation, and release pipeline authoring.
         exact_mappings:
           - lynmio:BuildAutomation
@@ -507,6 +567,7 @@ enums:
           omc_class: lynmio:BuildAutomation
       # Infrastructure Ops
       web_maintenance:
+        title: Web Maintenance
         description: Web application maintenance, deployment, and public portal administration.
         exact_mappings:
           - lynmio:MaintainWebProperty
@@ -514,6 +575,7 @@ enums:
           skos_broader: infra_ops_task
           omc_class: lynmio:MaintainWebProperty
       server_ops:
+        title: Server Ops
         description: Compute cluster, server, storage, and render farm infrastructure operations.
         exact_mappings:
           - lynmio:OperateComputeCluster
@@ -521,6 +583,7 @@ enums:
           skos_broader: infra_ops_task
           omc_class: lynmio:OperateComputeCluster
       backup_security:
+        title: Backup & Security
         description: Studio backup, disaster recovery, and infrastructure security auditing.
         exact_mappings:
           - lynmio:AuditInfrastructure
@@ -529,6 +592,7 @@ enums:
           omc_class: lynmio:AuditInfrastructure
       # Cross Cutting
       compositing:
+        title: Compositing
         description: Multi-pass AOV compositing and color finishing.
         exact_mappings:
           - omc:Composite
@@ -536,6 +600,7 @@ enums:
           skos_broader: cross_cutting_task
           omc_class: omc:Composite
       review:
+        title: Review
         description: Creative or technical review checkpoint.
         exact_mappings:
           - omc:Review
@@ -547,40 +612,155 @@ enums:
     description: High-level SKOS broader functional categories for tasks.
     permissible_values:
       creative_dev_task:
+        title: Creative Development
         description: Creative development tasks.
         annotations:
           default_lens_key: creative_development
           omc_iri: omc:CreativeWork
       asset_creation_task:
+        title: Asset Creation
         description: Asset creation tasks.
         annotations:
           default_lens_key: asset_creation
           omc_iri: omc:Task
       shot_creation_task:
+        title: Shot Creation
         description: Shot creation tasks.
         annotations:
           default_lens_key: shot_creation
           omc_iri: omc:Task
       post_production_task:
+        title: Post-Production
         description: Post-production tasks.
         annotations:
           default_lens_key: post_production
           omc_iri: omc:Task
       rd_engineering_task:
+        title: R&D Engineering
         description: R&D engineering tasks.
         annotations:
           default_lens_key: rnd
           omc_iri: omc:Task
       infra_ops_task:
+        title: Infrastructure & Ops
         description: Infrastructure operations tasks.
         annotations:
           default_lens_key: ""
           omc_iri: omc:Infrastructure
       cross_cutting_task:
+        title: Cross-Cutting
         description: Cross-cutting context-dependent tasks.
         annotations:
           default_lens_key: ""
           omc_iri: omc:Task
+
+  TaskStructuralClass:
+    description: BPMN 2.0 structural execution forms and scheduling milestone types for tasks.
+    enum_uri: bpmn:Task
+    permissible_values:
+      abstract_task:
+        title: Abstract Task
+        description: Unspecified placeholder task during early planning or lightweight tracking.
+        meaning: bpmn:Task
+      user_task:
+        title: User Task
+        description: Engine-managed human task with full WS-HumanTask 1.1 lifecycle.
+        meaning: bpmn:UserTask
+      manual_task:
+        title: Manual Task
+        description: Purely offline/physical human action not managed by the workflow engine.
+        meaning: bpmn:ManualTask
+      service_task:
+        title: Service Task
+        description: Automated software execution specialized by service_connector_type.
+        meaning: bpmn:ServiceTask
+      script_task:
+        title: Script Task
+        description: Built-in script executed directly inside workflow engine RestrictedPython sandbox.
+        meaning: bpmn:ScriptTask
+      business_rule_task:
+        title: Business Rule Task
+        description: Evaluates structured business rules or decision tables.
+        meaning: bpmn:BusinessRuleTask
+      send_task:
+        title: Send Task
+        description: Dispatches an outbound message/notification to an external system or participant.
+        meaning: bpmn:SendTask
+      receive_task:
+        title: Receive Task
+        description: Pauses and waits for an inbound external message before continuing.
+        meaning: bpmn:ReceiveTask
+      milestone:
+        title: Milestone
+        description: Zero-duration production schedule milestone.
+        meaning: lynmio:Milestone
+        close_mappings:
+          - bpmn:IntermediateThrowEvent
+
+  ServiceConnectorType:
+    description: External service connector execution adapters for service tasks.
+    enum_uri: lynmio:ServiceTaskConnector
+    permissible_values:
+      mail:
+        title: Mail Task
+        description: Send transactional or notification emails via SMTP / mail provider.
+        meaning: lynmio:MailConnector
+        annotations:
+          group: integration
+      http:
+        title: HTTP Task
+        description: Execute HTTP/REST API requests.
+        meaning: lynmio:HttpConnector
+        annotations:
+          group: integration
+      shell:
+        title: Shell Task
+        description: Execute OS shell scripts/commands via isolated runner/worker.
+        meaning: lynmio:ShellConnector
+        annotations:
+          group: integration
+      dmn_decision:
+        title: DMN / Decision Task
+        description: Invoke a DMN decision table and bind output variables.
+        meaning: lynmio:DmnDecisionConnector
+        annotations:
+          group: orchestration
+      case:
+        title: Case Task
+        description: Start or link a CMMN Case instance for adaptive production workflows.
+        meaning: lynmio:CaseConnector
+        annotations:
+          group: orchestration
+      send_event:
+        title: Send Event Task
+        description: Emit structured events to an external event bus/channel.
+        meaning: lynmio:SendEventConnector
+        annotations:
+          group: messaging
+      external_worker:
+        title: External Worker Task
+        description: Enqueue work for an external asynchronous worker pool.
+        meaning: lynmio:ExternalWorkerConnector
+        annotations:
+          group: async_compute
+      ai_agent:
+        title: AI Agent Task
+        description: Invoke an LLM + tool-calling agent connector.
+        meaning: lynmio:AiAgentConnector
+        annotations:
+          group: ai_llm
+      rag_vector:
+        title: RAG / Vector DB Task
+        description: Query or upsert embeddings against a vector database connector.
+        meaning: lynmio:RagVectorConnector
+        annotations:
+          group: ai_llm
+      a2a_agent:
+        title: A2A Agent Task
+        description: Delegate/collaborate with an external agent via Agent-to-Agent protocol connector.
+        meaning: lynmio:A2aAgentConnector
+        annotations:
+          group: ai_llm
 
   TaskPriority:
     description: Scheduling priority levels for production tasks.
@@ -1003,10 +1183,18 @@ slots:
     range: Context
     required: false
 
-  task_type:
-    description: Pipeline discipline of the task.
-    range: TaskType
+  task_functional_class:
+    description: Creative or engineering pipeline discipline of the task.
+    range: TaskFunctionalClass
     required: true
+  task_structural_class:
+    description: BPMN 2.0 structural execution form of the task.
+    range: TaskStructuralClass
+    required: true
+  service_connector_type:
+    description: Execution adapter connector for service tasks.
+    range: ServiceConnectorType
+    required: false
   priority:
     description: Scheduling priority of the task.
     range: TaskPriority
@@ -1295,7 +1483,9 @@ classes:
       - omc:Task
       - prov:Activity
     slots:
-      - task_type
+      - task_functional_class
+      - task_structural_class
+      - service_connector_type
       - priority
       - assignee_id
       - context_id

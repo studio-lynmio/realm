@@ -1,4 +1,21 @@
 import type { RuleGroupType } from "./taskFilterEngine";
+import {
+  SERVICE_CONNECTOR_TYPES,
+  type ServiceConnectorType,
+  TASK_FUNCTIONAL_CLASSES,
+  TASK_STRUCTURAL_CLASSES,
+  type TaskFunctionalClass,
+  type TaskStructuralClass,
+} from "./taskTaxonomy";
+
+export {
+  SERVICE_CONNECTOR_TYPES,
+  type ServiceConnectorType,
+  TASK_FUNCTIONAL_CLASSES,
+  TASK_STRUCTURAL_CLASSES,
+  type TaskFunctionalClass,
+  type TaskStructuralClass,
+};
 
 export type RoleTier =
   | "studio_anon"
@@ -107,66 +124,12 @@ export const DCC_SOFTWARES: readonly DccSoftware[] = [
   "other",
 ] as const;
 
-export type TaskType =
-  | "modeling"
-  | "rigging"
-  | "lookdev"
-  | "layout"
-  | "animation"
-  | "mocap_cleanup"
-  | "lighting"
-  | "fx"
-  | "rendering"
-  | "compositing"
-  | "review"
-  | "distribution"
-  | "writing"
-  | "concept_design"
-  | "storyboarding"
-  | "previs"
-  | "editorial"
-  | "conform_finish"
-  | "titles_graphics"
-  | "audio_post"
-  | "dailies_packaging"
-  | "tool_dev"
-  | "pipeline_td"
-  | "shader_rd"
-  | "ci_automation"
-  | "web_maintenance"
-  | "server_ops"
-  | "backup_security";
+/** @deprecated Use TaskFunctionalClass */
+export type TaskType = TaskFunctionalClass;
 
-export const TASK_TYPES: readonly TaskType[] = [
-  "modeling",
-  "rigging",
-  "lookdev",
-  "layout",
-  "animation",
-  "mocap_cleanup",
-  "lighting",
-  "fx",
-  "rendering",
-  "compositing",
-  "review",
-  "distribution",
-  "writing",
-  "concept_design",
-  "storyboarding",
-  "previs",
-  "editorial",
-  "conform_finish",
-  "titles_graphics",
-  "audio_post",
-  "dailies_packaging",
-  "tool_dev",
-  "pipeline_td",
-  "shader_rd",
-  "ci_automation",
-  "web_maintenance",
-  "server_ops",
-  "backup_security",
-] as const;
+/** @deprecated Use TASK_FUNCTIONAL_CLASSES */
+export const TASK_TYPES: readonly TaskFunctionalClass[] =
+  TASK_FUNCTIONAL_CLASSES;
 
 export type TaskPriority = "urgent" | "high" | "medium" | "low" | "none";
 
@@ -291,12 +254,13 @@ export type AssetStatus =
   | "published"
   | "archived";
 
-export type TaskKind = "task" | "milestone" | "service_task";
+/** @deprecated Use TaskStructuralClass */
+export type TaskKind = "task" | TaskStructuralClass;
 
-export const TASK_KINDS: readonly TaskKind[] = [
+/** @deprecated Use TASK_STRUCTURAL_CLASSES */
+export const TASK_KINDS: readonly ("task" | TaskStructuralClass)[] = [
   "task",
-  "milestone",
-  "service_task",
+  ...TASK_STRUCTURAL_CLASSES,
 ] as const;
 
 export type TaskStatus =
@@ -418,7 +382,13 @@ export interface Asset extends BaseEntity {
 export interface Task extends BaseEntity {
   entityKind: "task";
   status: TaskStatus;
-  taskType: TaskType;
+  taskFunctionalClass: TaskFunctionalClass;
+  taskStructuralClass: TaskStructuralClass;
+  serviceConnectorType: ServiceConnectorType | null;
+  /** @deprecated Backward-compatible alias for taskFunctionalClass */
+  taskType: TaskFunctionalClass;
+  /** @deprecated Backward-compatible alias for taskStructuralClass */
+  taskKind: TaskStructuralClass;
   priority: TaskPriority;
   assigneeId: string | null;
   contextId: string | null;
@@ -431,7 +401,6 @@ export interface Task extends BaseEntity {
   actualHours: number | null;
   frameRange: string | null;
   sortOrder: number;
-  taskKind: TaskKind;
   isSkipable: boolean;
   suspendUntil: string | null;
   outputData: Record<string, unknown> | null;

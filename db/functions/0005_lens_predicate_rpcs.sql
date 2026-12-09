@@ -23,8 +23,8 @@ DECLARE
   v_infra_lenses text[] := ARRAY[]::text[];
   v_context_id uuid;
   v_asset_type text;
-  v_task_type text;
-  v_task_kind text;
+  v_task_functional_class text;
+  v_task_structural_class text;
   v_context_type text;
   v_ancestor_ids text[];
   v_upstream_id uuid;
@@ -53,7 +53,7 @@ BEGIN
     SELECT context_id, asset_type INTO v_context_id, v_asset_type
     FROM omc_core.assets WHERE entity_id = p_entity_id;
   ELSIF v_kind = 'task' THEN
-    SELECT context_id, task_type, task_kind INTO v_context_id, v_task_type, v_task_kind
+    SELECT context_id, task_functional_class, task_structural_class INTO v_context_id, v_task_functional_class, v_task_structural_class
     FROM omc_core.tasks WHERE entity_id = p_entity_id;
   ELSIF v_kind = 'document' THEN
     SELECT context_id INTO v_context_id
@@ -143,8 +143,8 @@ BEGIN
         WHERE a.context_id = p_entity_id AND 'rd_tool_asset' = ANY(sc.ancestor_ids)
       ) OR EXISTS (
         SELECT 1 FROM omc_core.tasks t
-        JOIN omc_core.skos_concepts sc ON sc.scheme = 'task_function' AND sc.concept_id = t.task_type
-        WHERE t.context_id = p_entity_id AND ('rd_engineering_task' = ANY(sc.ancestor_ids) OR t.task_kind = 'service_task')
+        JOIN omc_core.skos_concepts sc ON sc.scheme = 'task_function' AND sc.concept_id = t.task_functional_class
+        WHERE t.context_id = p_entity_id AND ('rd_engineering_task' = ANY(sc.ancestor_ids) OR t.task_structural_class = 'service_task')
       ) THEN
         v_lenses := array_append(v_lenses, 'rnd');
       END IF;
@@ -179,7 +179,7 @@ BEGIN
 
   ELSIF v_kind = 'task' THEN
     -- A. Review task inheritance (§4.2.3)
-    IF v_task_type = 'review' THEN
+    IF v_task_functional_class = 'review' THEN
       -- 1) DERIVED_FROM upstream task
       SELECT r.target_id INTO v_upstream_id
       FROM omc_core.relationships r
@@ -208,7 +208,7 @@ BEGIN
       END IF;
 
     -- B. Compositing routing split (§4.2.2 - Nearest decisive ancestor wins)
-    ELSIF v_task_type = 'compositing' THEN
+    ELSIF v_task_functional_class = 'compositing' THEN
       IF v_context_id IS NOT NULL THEN
         WITH RECURSIVE ctx_tree AS (
           SELECT c.entity_id, c.context_type, c.parent_context_id, 1 AS depth
@@ -255,7 +255,7 @@ BEGIN
     ELSE
       SELECT ancestor_ids INTO v_ancestor_ids
       FROM omc_core.skos_concepts
-      WHERE scheme = 'task_function' AND concept_id = v_task_type;
+      WHERE scheme = 'task_function' AND concept_id = v_task_functional_class;
 
       IF 'creative_dev_task' = ANY(v_ancestor_ids) THEN
         v_lenses := array_append(v_lenses, 'creative_development');
@@ -304,7 +304,7 @@ BEGIN
     END IF;
 
     -- E. R&D multi-membership
-    IF v_task_kind = 'service_task' THEN
+    IF v_task_structural_class = 'service_task' THEN
       v_lenses := array_append(v_lenses, 'rnd');
     END IF;
 
@@ -498,7 +498,7 @@ SELECT
   e.created_at,
   e.updated_at,
   e.deleted_at,
-  t.task_type,
+  t.task_functional_class,
   t.priority,
   t.assignee_id,
   t.context_id,
@@ -511,7 +511,8 @@ SELECT
   e.archived_at,
   t.defer_until,
   t.planned_at,
-  t.task_kind,
+  t.task_structural_class,
+  t.service_connector_type,
   e.external_links,
   e.notes,
   t.completed_at,

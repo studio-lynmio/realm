@@ -763,12 +763,13 @@ export function useWorkbenchData(params: {
       if (total > 0 && done === total && statuses.size === 0) {
         return "completed";
       }
-      if (statuses.has("in_review")) return "in_review";
       if (statuses.has("in_progress")) return "in_progress";
-      if (statuses.has("paused")) return "paused";
-      if (statuses.has("next")) return "next";
-      if (statuses.has("planned")) return "planned";
-      return "inbox";
+      if (statuses.has("suspended_in_progress")) return "suspended_in_progress";
+      if (statuses.has("suspended_reserved")) return "suspended_reserved";
+      if (statuses.has("suspended_ready")) return "suspended_ready";
+      if (statuses.has("reserved")) return "reserved";
+      if (statuses.has("ready")) return "ready";
+      return "created";
     };
 
     for (const [cid, entry] of rawCounts.entries()) {

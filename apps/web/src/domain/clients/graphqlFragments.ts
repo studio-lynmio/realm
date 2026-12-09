@@ -39,7 +39,9 @@ export const ASSET_FIELDS = `
 export const TASK_FIELDS = `
   ${ENTITY_BASE_FIELDS}
   lensKeys
-  taskType
+  taskFunctionalClass
+  taskStructuralClass
+  serviceConnectorType
   priority
   assigneeId
   contextId
@@ -52,7 +54,6 @@ export const TASK_FIELDS = `
   actualHours
   frameRange
   sortOrder
-  taskKind
   isSkipable
   suspendUntil
   outputData

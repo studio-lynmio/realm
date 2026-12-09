@@ -53,8 +53,8 @@ export interface ViewPresetBarProps {
   showArchived?: boolean | undefined;
   onToggleShowArchived?: (() => void) | undefined;
   // Display options
-  showNotes?: boolean | undefined;
-  onToggleShowNotes?: (() => void) | undefined;
+  showDescriptions?: boolean | undefined;
+  onToggleShowDescriptions?: (() => void) | undefined;
   showContextBadge?: boolean | undefined;
   onToggleShowContextBadge?: (() => void) | undefined;
   showDependencyBadges?: boolean | undefined;
@@ -116,8 +116,8 @@ export function ViewPresetBar(props: ViewPresetBarProps) {
     onToggleShowClosed,
     showArchived,
     onToggleShowArchived,
-    showNotes,
-    onToggleShowNotes,
+    showDescriptions,
+    onToggleShowDescriptions,
     showContextBadge,
     onToggleShowContextBadge,
     showDependencyBadges,
@@ -146,8 +146,10 @@ export function ViewPresetBar(props: ViewPresetBarProps) {
   } = props;
 
   const currentGroupLabel =
-    groupBy === "stage"
-      ? "State Group"
+    groupBy === "stage" || groupBy === "lifecyclePhase"
+      ? (groupByOptions.find(
+          (o) => o.value === "lifecyclePhase" || o.value === "stage",
+        )?.label ?? "Lifecycle Phase")
       : (groupByOptions.find((o) => o.value === groupBy)?.label ?? groupBy);
   const currentVisibilityLabel =
     visibilityOptions?.find((o) => o.value === visibility)?.label ??
@@ -429,7 +431,9 @@ export function ViewPresetBar(props: ViewPresetBarProps) {
       )}
 
       {showOutlinerControls &&
-        (groupBy === "status" || groupBy === "stage") &&
+        (groupBy === "status" ||
+          groupBy === "lifecyclePhase" ||
+          groupBy === "stage") &&
         onToggleStatusGroupOrder && (
           <button
             type="button"
@@ -481,7 +485,7 @@ export function ViewPresetBar(props: ViewPresetBarProps) {
                 selectedKeys: [groupBy],
                 items: groupByOptions.map((opt) => ({
                   key: opt.value,
-                  label: opt.value === "stage" ? "State Group" : opt.label,
+                  label: opt.label,
                 })),
                 onClick: ({ key }) => onChangeGroupBy(key),
               }}
@@ -596,8 +600,8 @@ export function ViewPresetBar(props: ViewPresetBarProps) {
 
           {/* Display Options Popover */}
           <DisplayOptionsPopover
-            showNotes={showNotes}
-            onToggleShowNotes={onToggleShowNotes}
+            showDescriptions={showDescriptions}
+            onToggleShowDescriptions={onToggleShowDescriptions}
             showContextBadge={showContextBadge}
             onToggleShowContextBadge={onToggleShowContextBadge}
             showDependencyBadges={showDependencyBadges}

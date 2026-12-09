@@ -26,6 +26,7 @@ export const DEFAULT_COMPOSER_FIELD_OPTIONS: ReadonlyArray<{
   { key: "context", label: "Context" },
   { key: "taskType", label: "Task Type" },
   { key: "taskKind", label: "Task Kind" },
+  { key: "taskStructuralClass", label: "Structural Class" },
 ];
 
 export interface OutlinerTaskItem {
@@ -46,6 +47,11 @@ export interface OutlinerTaskItem {
   assigneeId?: string | null | undefined;
   faultName?: string | null | undefined;
   faultData?: Record<string, unknown> | null | undefined;
+  taskStructuralClass?: string | null | undefined;
+  taskKind?: string | null | undefined;
+  taskFunctionalClass?: string | null | undefined;
+  taskType?: string | null | undefined;
+  serviceConnectorType?: string | null | undefined;
 }
 
 export interface OutlinerTreeNode<
@@ -96,7 +102,13 @@ export interface TaskOutlinerTableProps<
 > {
   groups: readonly OutlinerGroup<TTask>[];
   showGroupHeaders?: boolean;
-  groupByMode?: "status" | "stage" | "priority" | "context" | "none";
+  groupByMode?:
+    | "status"
+    | "lifecyclePhase"
+    | "stage"
+    | "priority"
+    | "context"
+    | "none";
   compact?: boolean;
   rootTaskId?: string | null;
   getAllowedNextStatuses?: (task: TTask) => readonly string[];
@@ -105,7 +117,7 @@ export interface TaskOutlinerTableProps<
   getStatusStage?: (status: string) => { key: string; label: string };
   getTaskAvailability?: (
     task: TTask,
-  ) => "available" | "deferred" | "blocked" | "paused" | "closed";
+  ) => "available" | "deferred" | "blocked" | "suspended" | "closed";
   getTaskDependencies?: (task: TTask) => {
     waitingOn: string[];
     blocking: string[];
@@ -169,7 +181,6 @@ export interface TaskOutlinerTableProps<
   globalFilter?: string | undefined;
   onGlobalFilterChange?: ((v: string) => void) | undefined;
   onBatchAction?: ((action: string, taskIds: string[]) => void) | undefined;
-  showNotes?: boolean | undefined;
   showDescriptions?: boolean | undefined;
   showContextBadge?: boolean | undefined;
   showDependencyBadges?: boolean | undefined;

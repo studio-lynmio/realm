@@ -114,13 +114,15 @@ function readInitialUrlState(): {
   }
   const focus = kind === "task" && rawFocus ? rawFocus : null;
   const groupBy: TaskGroupBy =
-    rawGroupBy === "status" ||
-    rawGroupBy === "stage" ||
-    rawGroupBy === "priority" ||
-    rawGroupBy === "context" ||
-    rawGroupBy === "none"
-      ? rawGroupBy
-      : "status";
+    rawGroupBy === "stage"
+      ? "lifecyclePhase"
+      : rawGroupBy === "status" ||
+          rawGroupBy === "lifecyclePhase" ||
+          rawGroupBy === "priority" ||
+          rawGroupBy === "context" ||
+          rawGroupBy === "none"
+        ? rawGroupBy
+        : "status";
   const visibility: TaskVisibilityFilter =
     rawVisibility === "available" || rawVisibility === "all"
       ? rawVisibility
@@ -183,13 +185,17 @@ export function useWorkbenchUrlState() {
       return true;
     }
   });
-  const [showNotes, setShowNotes] = useState<boolean>(() => {
+  const [showDescriptions, setShowDescriptions] = useState<boolean>(() => {
     if (typeof window === "undefined") {
       return true;
     }
     try {
-      const saved = window.localStorage.getItem("realm.showNotes");
-      return saved === null ? true : saved === "true";
+      const saved = window.localStorage.getItem("realm.showDescriptions");
+      if (saved !== null) {
+        return saved === "true";
+      }
+      const legacy = window.localStorage.getItem("realm.showNotes");
+      return legacy === null ? true : legacy === "true";
     } catch {
       return true;
     }
@@ -349,11 +355,11 @@ export function useWorkbenchUrlState() {
     });
   }, []);
 
-  const toggleShowNotes = useCallback(() => {
-    setShowNotes((prev) => {
+  const toggleShowDescriptions = useCallback(() => {
+    setShowDescriptions((prev) => {
       const next = !prev;
       try {
-        window.localStorage.setItem("realm.showNotes", String(next));
+        window.localStorage.setItem("realm.showDescriptions", String(next));
       } catch {
         // ignore storage quota errors
       }
@@ -533,9 +539,9 @@ export function useWorkbenchUrlState() {
     dimUnavailable,
     setDimUnavailable,
     toggleDimUnavailable,
-    showNotes,
-    setShowNotes,
-    toggleShowNotes,
+    showDescriptions,
+    setShowDescriptions,
+    toggleShowDescriptions,
     subtasksDisplayMode,
     setSubtasksDisplayMode,
     composerFields,

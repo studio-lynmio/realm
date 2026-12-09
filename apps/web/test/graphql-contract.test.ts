@@ -161,11 +161,21 @@ describe("GraphqlRealmClient <-> PostGraphile schema.graphql contract", () => {
       {
         code: "TSK-1",
         name: "Task 1",
-        taskType: "modeling",
+        taskFunctionalClass: "modeling",
         parentTaskId: dummyId,
         deferUntil: "2026-12-10T09:00:00.000Z",
         plannedAt: "2026-12-12T09:00:00.000Z",
-        taskKind: "milestone",
+        taskStructuralClass: "milestone",
+      },
+      TEST_AUTH,
+    );
+    await client.createTask(
+      {
+        code: "TSK-SVC-1",
+        name: "Service Task 1",
+        taskFunctionalClass: "tool_dev",
+        taskStructuralClass: "service_task",
+        serviceConnectorType: "http",
       },
       TEST_AUTH,
     );
@@ -182,10 +192,12 @@ describe("GraphqlRealmClient <-> PostGraphile schema.graphql contract", () => {
         id: dummyId,
         entityKind: "task",
         name: "Task 1b",
-        taskType: "animation",
+        taskFunctionalClass: "animation",
         deferUntil: "2026-12-10T09:00:00.000Z",
         plannedAt: "2026-12-12T09:00:00.000Z",
-        taskKind: "service_task",
+        taskStructuralClass: "service_task",
+        serviceConnectorType: "mail",
+        clearServiceConnectorType: false,
         clearDeferUntil: false,
         clearPlannedAt: false,
         clearDueAt: true,
@@ -369,6 +381,9 @@ describe("GraphqlRealmClient <-> PostGraphile schema.graphql contract", () => {
       expect(taskFields.outputData).toBeDefined();
       expect(taskFields.faultName).toBeDefined();
       expect(taskFields.faultData).toBeDefined();
+      expect(taskFields.taskFunctionalClass).toBeDefined();
+      expect(taskFields.taskStructuralClass).toBeDefined();
+      expect(taskFields.serviceConnectorType).toBeDefined();
     }
 
     // Verify all 17 WS-HumanTask mutations

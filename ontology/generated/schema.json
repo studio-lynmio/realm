@@ -1055,6 +1055,23 @@
             "title": "SavedView",
             "type": "object"
         },
+        "ServiceConnectorType": {
+            "description": "External service connector execution adapters for service tasks.",
+            "enum": [
+                "mail",
+                "http",
+                "shell",
+                "dmn_decision",
+                "case",
+                "send_event",
+                "external_worker",
+                "ai_agent",
+                "rag_vector",
+                "a2a_agent"
+            ],
+            "title": "ServiceConnectorType",
+            "type": "string"
+        },
         "Task": {
             "additionalProperties": false,
             "description": "Production workflow task scheduled across artists, contexts, and time ranges.",
@@ -1184,6 +1201,17 @@
                     "$ref": "#/$defs/TaskPriority",
                     "description": "Scheduling priority of the task."
                 },
+                "service_connector_type": {
+                    "anyOf": [
+                        {
+                            "$ref": "#/$defs/ServiceConnectorType"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ],
+                    "description": "Execution adapter connector for service tasks."
+                },
                 "start_at": {
                     "description": "Planned or actual start timestamp for Gantt and Calendar scheduling.",
                     "format": "date-time",
@@ -1204,9 +1232,13 @@
                         "null"
                     ]
                 },
-                "task_type": {
-                    "$ref": "#/$defs/TaskType",
-                    "description": "Pipeline discipline of the task."
+                "task_functional_class": {
+                    "$ref": "#/$defs/TaskFunctionalClass",
+                    "description": "Creative or engineering pipeline discipline of the task."
+                },
+                "task_structural_class": {
+                    "$ref": "#/$defs/TaskStructuralClass",
+                    "description": "BPMN 2.0 structural execution form of the task."
                 },
                 "updated_at": {
                     "description": "Timestamp when the record was last updated.",
@@ -1215,7 +1247,8 @@
                 }
             },
             "required": [
-                "task_type",
+                "task_functional_class",
+                "task_structural_class",
                 "priority",
                 "is_skipable",
                 "id",
@@ -1244,6 +1277,41 @@
                 "cross_cutting_task"
             ],
             "title": "TaskFunctionCategory",
+            "type": "string"
+        },
+        "TaskFunctionalClass": {
+            "description": "3D animation and virtual production pipeline task categories.",
+            "enum": [
+                "writing",
+                "concept_design",
+                "storyboarding",
+                "previs",
+                "modeling",
+                "rigging",
+                "lookdev",
+                "layout",
+                "animation",
+                "mocap_cleanup",
+                "lighting",
+                "fx",
+                "rendering",
+                "editorial",
+                "conform_finish",
+                "titles_graphics",
+                "audio_post",
+                "dailies_packaging",
+                "distribution",
+                "tool_dev",
+                "pipeline_td",
+                "shader_rd",
+                "ci_automation",
+                "web_maintenance",
+                "server_ops",
+                "backup_security",
+                "compositing",
+                "review"
+            ],
+            "title": "TaskFunctionalClass",
             "type": "string"
         },
         "TaskPriority": {
@@ -1276,39 +1344,20 @@
             "title": "TaskStatus",
             "type": "string"
         },
-        "TaskType": {
-            "description": "3D animation and virtual production pipeline task categories.",
+        "TaskStructuralClass": {
+            "description": "BPMN 2.0 structural execution forms and scheduling milestone types for tasks.",
             "enum": [
-                "writing",
-                "concept_design",
-                "storyboarding",
-                "previs",
-                "modeling",
-                "rigging",
-                "lookdev",
-                "layout",
-                "animation",
-                "mocap_cleanup",
-                "lighting",
-                "fx",
-                "rendering",
-                "editorial",
-                "conform_finish",
-                "titles_graphics",
-                "audio_post",
-                "dailies_packaging",
-                "distribution",
-                "tool_dev",
-                "pipeline_td",
-                "shader_rd",
-                "ci_automation",
-                "web_maintenance",
-                "server_ops",
-                "backup_security",
-                "compositing",
-                "review"
+                "abstract_task",
+                "user_task",
+                "manual_task",
+                "service_task",
+                "script_task",
+                "business_rule_task",
+                "send_task",
+                "receive_task",
+                "milestone"
             ],
-            "title": "TaskType",
+            "title": "TaskStructuralClass",
             "type": "string"
         }
     },

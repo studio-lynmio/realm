@@ -36,8 +36,18 @@ export const DEFAULT_TASK_FILTER_FIELDS: readonly Field[] = [
     operators: [{ name: "=", label: "=" }],
   },
   {
-    name: "stateGroup",
-    label: "State Group",
+    name: "dependency",
+    label: "Dependency",
+    operators: [
+      { name: "=", label: "=" },
+      { name: "!=", label: "!=" },
+      { name: "in", label: "in" },
+      { name: "notIn", label: "not in" },
+    ],
+  },
+  {
+    name: "lifecyclePhase",
+    label: "Lifecycle Phase",
     operators: [
       { name: "=", label: "=" },
       { name: "!=", label: "!=" },
@@ -505,10 +515,13 @@ function ValueEditor(props: ValueEditorProps) {
     );
   }
 
-  // 3. Date fields (deferUntil, dueAt, suspendUntil): DatePicker or relative date select (today, overdue, next_7d)
+  // 3. Date fields (deferUntil, dueAt, suspendUntil): DatePicker or relative date select (today, overdue, next_48h, next_7d)
   if (field === "deferUntil" || field === "dueAt" || field === "suspendUntil") {
     const isRelative =
-      value === "today" || value === "overdue" || value === "next_7d";
+      value === "today" ||
+      value === "overdue" ||
+      value === "next_48h" ||
+      value === "next_7d";
     const dateValue = !isRelative && value ? dayjs(value) : null;
 
     return (
@@ -528,6 +541,7 @@ function ValueEditor(props: ValueEditorProps) {
           options={[
             { value: "today", label: "Today" },
             { value: "overdue", label: "Overdue" },
+            { value: "next_48h", label: "Next 48h" },
             { value: "next_7d", label: "Next 7 days" },
             { value: "custom", label: "Specific date..." },
           ]}
@@ -548,8 +562,8 @@ function ValueEditor(props: ValueEditorProps) {
     );
   }
 
-  // 4. State Group field
-  if (field === "stateGroup") {
+  // 4. Lifecycle Phase field (accept legacy stateGroup)
+  if (field === "lifecyclePhase" || field === "stateGroup") {
     const isMulti = operator === "in" || operator === "notIn";
     const rawVal = isMulti
       ? Array.isArray(value)
@@ -574,6 +588,38 @@ function ValueEditor(props: ValueEditorProps) {
         value={rawVal}
         onChange={handleOnChange}
         placeholder="Select state group..."
+        options={options}
+        style={{ minWidth: 130 }}
+        popupMatchSelectWidth={false}
+      />
+    );
+  }
+
+  // Dependency field
+  if (field === "dependency") {
+    const isMulti = operator === "in" || operator === "notIn";
+    const rawVal = isMulti
+      ? Array.isArray(value)
+        ? value
+        : typeof value === "string" && value
+          ? value.split(",")
+          : []
+      : (value ?? null);
+
+    const options = [
+      { value: "blocked", label: "Blocked" },
+      { value: "blocking", label: "Blocking" },
+      { value: "none", label: "None" },
+    ];
+
+    return (
+      <Select
+        size="small"
+        {...(isMulti ? { mode: "multiple" as const } : {})}
+        disabled={isDisabled}
+        value={rawVal}
+        onChange={handleOnChange}
+        placeholder="Select dependency..."
         options={options}
         style={{ minWidth: 130 }}
         popupMatchSelectWidth={false}

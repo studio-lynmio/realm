@@ -15,7 +15,13 @@ import {
   type TaskSortBy,
 } from "./types";
 
-export type TaskGroupBy = "status" | "stage" | "priority" | "context" | "none";
+export type TaskGroupBy =
+  | "status"
+  | "lifecyclePhase"
+  | "stage"
+  | "priority"
+  | "context"
+  | "none";
 
 export interface TaskTreeNode {
   task: Task;
@@ -400,7 +406,7 @@ export function groupTaskTreeNodes(
       .filter((group) => group.nodes.length > 0);
   }
 
-  if (groupBy === "stage") {
+  if (groupBy === "lifecyclePhase" || groupBy === "stage") {
     const buckets = new Map<TaskLifecyclePhase, TaskTreeNode[]>();
     for (const node of nodes) {
       const stage = getTaskLifecyclePhase(node.task.status);

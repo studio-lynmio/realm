@@ -31,7 +31,10 @@ function createTestTask(
   const base: Task = {
     id: partial.id,
     entityKind: "task",
-    taskKind: "task",
+    taskFunctionalClass: "animation",
+    taskStructuralClass: "abstract_task",
+    serviceConnectorType: null,
+    taskKind: "abstract_task",
     code: partial.code,
     name: partial.name,
     description: "",

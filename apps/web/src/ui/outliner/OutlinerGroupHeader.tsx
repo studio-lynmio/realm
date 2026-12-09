@@ -28,7 +28,13 @@ export function OutlinerGroupHeader<TTask extends OutlinerTaskItem>({
   onToggleGroupSelection,
 }: {
   group: OutlinerGroup<TTask>;
-  groupByMode: "status" | "stage" | "priority" | "context" | "none";
+  groupByMode:
+    | "status"
+    | "lifecyclePhase"
+    | "stage"
+    | "priority"
+    | "context"
+    | "none";
   isCollapsed: boolean;
   droppableEnabled: boolean;
   isOver: boolean;

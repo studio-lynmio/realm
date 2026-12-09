@@ -144,9 +144,10 @@ input CreateTaskInput {
   pParentTaskId: UUID
   pPlannedAt: Datetime
   pPriority: String
+  pServiceConnectorType: String
   pStartAt: Datetime
-  pTaskKind: String
-  pTaskType: String
+  pTaskFunctionalClass: String
+  pTaskStructuralClass: String
 }
 
 """The output of our `createTask` mutation."""
@@ -1399,6 +1400,12 @@ type Mutation {
     """
     input: UpdateV1ViewConfigByIdInput!
   ): UpdateV1ViewConfigPayload
+  upsertMyPreferences(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: UpsertMyPreferencesInput!
+  ): UpsertMyPreferencesPayload
   upsertViewConfig(
     """
     The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
@@ -1489,6 +1496,11 @@ type PurgeEntityPayload {
 """The root query type which gives access points into the data universe."""
 type Query implements Node {
   """
+  Returns the active api.v1_participants row corresponding to the current authenticated caller (oidc_sub). Returns NULL for studio_anon or unknown callers.
+  """
+  currentParticipant: V1Participant
+
+  """
   Reads and enables pagination through a set of `GetEntityNeighborhoodRecord`.
   """
   getEntityNeighborhood(
@@ -1517,6 +1529,7 @@ type Query implements Node {
     pRelationshipTypes: [String]
     pRootId: UUID
   ): [GetEntityNeighborhoodRecord]
+  getMyPreferences: JSON
 
   """
   The root query type must be a `Node` to work well with Relay 1 mutations. This just resolves to `query`.
@@ -3197,6 +3210,7 @@ input UpdateTaskInput {
   pClearDueAt: Boolean
   pClearEstimatedHours: Boolean
   pClearPlannedAt: Boolean
+  pClearServiceConnectorType: Boolean
   pContextId: UUID
   pCustomAttrs: JSON
   pDeferUntil: Datetime
@@ -3209,9 +3223,10 @@ input UpdateTaskInput {
   pName: String
   pPlannedAt: Datetime
   pPriority: String
+  pServiceConnectorType: String
   pStartAt: Datetime
-  pTaskKind: String
-  pTaskType: String
+  pTaskFunctionalClass: String
+  pTaskStructuralClass: String
 }
 
 """The output of our `updateTask` mutation."""
@@ -3575,6 +3590,31 @@ type UpdateV1ViewConfigPayload {
     """The method to use when ordering `V1ViewConfig`."""
     orderBy: [V1ViewConfigOrderBy!]! = [PRIMARY_KEY_ASC]
   ): V1ViewConfigEdge
+}
+
+"""All input for the `upsertMyPreferences` mutation."""
+input UpsertMyPreferencesInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  pPrefs: JSON
+}
+
+"""The output of our `upsertMyPreferences` mutation."""
+type UpsertMyPreferencesPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+  preferences: JSON
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
 }
 
 """All input for the `upsertViewConfig` mutation."""
@@ -5578,12 +5618,13 @@ type V1Task implements Node {
   plannedAt: Datetime
   priority: String
   rowId: UUID!
+  serviceConnectorType: String
   sortOrder: Float
   startAt: Datetime
   status: String
   suspendUntil: Datetime
-  taskKind: String
-  taskType: String
+  taskFunctionalClass: String
+  taskStructuralClass: String
   updatedAt: Datetime
 }
 
@@ -5657,6 +5698,9 @@ input V1TaskCondition {
   """Checks for equality with the object’s `rowId` field."""
   rowId: UUID
 
+  """Checks for equality with the object’s `serviceConnectorType` field."""
+  serviceConnectorType: String
+
   """Checks for equality with the object’s `sortOrder` field."""
   sortOrder: Float
 
@@ -5669,11 +5713,11 @@ input V1TaskCondition {
   """Checks for equality with the object’s `suspendUntil` field."""
   suspendUntil: Datetime
 
-  """Checks for equality with the object’s `taskKind` field."""
-  taskKind: String
+  """Checks for equality with the object’s `taskFunctionalClass` field."""
+  taskFunctionalClass: String
 
-  """Checks for equality with the object’s `taskType` field."""
-  taskType: String
+  """Checks for equality with the object’s `taskStructuralClass` field."""
+  taskStructuralClass: String
 
   """Checks for equality with the object’s `updatedAt` field."""
   updatedAt: Datetime
@@ -5754,6 +5798,8 @@ enum V1TaskOrderBy {
   PRIORITY_DESC
   ROW_ID_ASC
   ROW_ID_DESC
+  SERVICE_CONNECTOR_TYPE_ASC
+  SERVICE_CONNECTOR_TYPE_DESC
   SORT_ORDER_ASC
   SORT_ORDER_DESC
   START_AT_ASC
@@ -5762,10 +5808,10 @@ enum V1TaskOrderBy {
   STATUS_DESC
   SUSPEND_UNTIL_ASC
   SUSPEND_UNTIL_DESC
-  TASK_KIND_ASC
-  TASK_KIND_DESC
-  TASK_TYPE_ASC
-  TASK_TYPE_DESC
+  TASK_FUNCTIONAL_CLASS_ASC
+  TASK_FUNCTIONAL_CLASS_DESC
+  TASK_STRUCTURAL_CLASS_ASC
+  TASK_STRUCTURAL_CLASS_DESC
   UPDATED_AT_ASC
   UPDATED_AT_DESC
 }

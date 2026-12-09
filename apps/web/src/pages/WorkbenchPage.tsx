@@ -82,7 +82,7 @@ const ROLE_OPTIONS: readonly SidebarRoleOption[] = [
 
 const GROUP_BY_OPTIONS: Array<{ label: string; value: TaskGroupBy }> = [
   { label: "Status", value: "status" },
-  { label: "State Group", value: "stage" },
+  { label: "Lifecycle Phase", value: "lifecyclePhase" },
   { label: "Priority", value: "priority" },
   { label: "Context", value: "context" },
   { label: "None", value: "none" },
@@ -135,9 +135,9 @@ function WorkbenchPageInner({
     dimUnavailable,
     setDimUnavailable,
     toggleDimUnavailable,
-    showNotes,
-    setShowNotes,
-    toggleShowNotes,
+    showDescriptions,
+    setShowDescriptions,
+    toggleShowDescriptions,
     selectedEntityId,
     setSelectedEntityId,
     selectedDocId,
@@ -562,8 +562,8 @@ function WorkbenchPageInner({
     setShowClosed,
     dimUnavailable,
     setDimUnavailable,
-    showNotes,
-    setShowNotes,
+    showDescriptions,
+    setShowDescriptions,
     showContextBadge,
     setShowContextBadge,
     showDependencyBadges,
@@ -1116,8 +1116,8 @@ function WorkbenchPageInner({
                 }
                 globalFilter={globalFilter}
                 onGlobalFilterChange={setGlobalFilter}
-                showNotes={showNotes}
-                onToggleShowNotes={toggleShowNotes}
+                showDescriptions={showDescriptions}
+                onToggleShowDescriptions={toggleShowDescriptions}
                 showContextBadge={showContextBadge}
                 onToggleShowContextBadge={() =>
                   setShowContextBadge((prev) => !prev)
@@ -1250,8 +1250,7 @@ function WorkbenchPageInner({
                 ownerDisplayMode={ownerDisplayMode}
                 globalFilter={globalFilter}
                 onGlobalFilterChange={setGlobalFilter}
-                showNotes={showNotes}
-                showDescriptions={showNotes}
+                showDescriptions={showDescriptions}
                 showContextBadge={showContextBadge}
                 showDependencyBadges={showDependencyBadges}
                 showSubtaskBadge={showSubtaskBadge}

@@ -1,8 +1,11 @@
 import type { AuthSessionContext, RealmDataClient } from "../../domain/client";
 import type {
   RealmEntity,
+  ServiceConnectorType,
+  TaskFunctionalClass,
   TaskKind,
   TaskPriority,
+  TaskStructuralClass,
   TaskType,
 } from "../../domain/types";
 import type { SchedulePatch } from "../../ui/SchedulePopover";
@@ -85,7 +88,7 @@ export function useEntityDetailMutations(params: {
   };
 
   const handlePriorityChange = async (priority: TaskPriority) => {
-    if (!entity || entity.entityKind !== "task") return;
+    if (entity?.entityKind !== "task") return;
     await runEntityUpdate(() =>
       client.updateEntity(
         { id: entity.id, entityKind: "task", priority },
@@ -95,27 +98,106 @@ export function useEntityDetailMutations(params: {
   };
 
   const handleTaskTypeChange = async (taskType: TaskType) => {
-    if (!entity || entity.entityKind !== "task" || !editable) return;
+    if (entity?.entityKind !== "task" || !editable) return;
     await runEntityUpdate(() =>
       client.updateEntity(
-        { id: entity.id, entityKind: "task", taskType },
+        {
+          id: entity.id,
+          entityKind: "task",
+          taskType,
+          taskFunctionalClass: taskType as TaskFunctionalClass,
+        },
+        auth,
+      ),
+    );
+  };
+
+  const handleTaskFunctionalClassChange = async (
+    taskFunctionalClass: TaskFunctionalClass,
+  ) => {
+    if (entity?.entityKind !== "task" || !editable) return;
+    await runEntityUpdate(() =>
+      client.updateEntity(
+        {
+          id: entity.id,
+          entityKind: "task",
+          taskFunctionalClass,
+          taskType: taskFunctionalClass,
+        },
         auth,
       ),
     );
   };
 
   const handleTaskKindChange = async (taskKind: TaskKind) => {
-    if (!entity || entity.entityKind !== "task" || !editable) return;
+    if (entity?.entityKind !== "task" || !editable) return;
+    const isMovingAwayFromServiceTask =
+      taskKind !== "service_task" &&
+      (entity.taskStructuralClass === "service_task" ||
+        entity.taskKind === "service_task");
+
     await runEntityUpdate(() =>
       client.updateEntity(
-        { id: entity.id, entityKind: "task", taskKind },
+        {
+          id: entity.id,
+          entityKind: "task",
+          taskKind,
+          taskStructuralClass: taskKind as TaskStructuralClass,
+          ...(isMovingAwayFromServiceTask
+            ? { serviceConnectorType: null, clearServiceConnectorType: true }
+            : {}),
+        },
+        auth,
+      ),
+    );
+  };
+
+  const handleTaskStructuralClassChange = async (
+    taskStructuralClass: TaskStructuralClass,
+  ) => {
+    if (entity?.entityKind !== "task" || !editable) return;
+    const isMovingAwayFromServiceTask =
+      taskStructuralClass !== "service_task" &&
+      (entity.taskStructuralClass === "service_task" ||
+        entity.taskKind === "service_task");
+
+    await runEntityUpdate(() =>
+      client.updateEntity(
+        {
+          id: entity.id,
+          entityKind: "task",
+          taskStructuralClass,
+          taskKind: taskStructuralClass,
+          ...(isMovingAwayFromServiceTask
+            ? { serviceConnectorType: null, clearServiceConnectorType: true }
+            : {}),
+        },
+        auth,
+      ),
+    );
+  };
+
+  const handleServiceConnectorTypeChange = async (
+    serviceConnectorType: ServiceConnectorType | null,
+  ) => {
+    if (entity?.entityKind !== "task" || !editable) return;
+    await runEntityUpdate(() =>
+      client.updateEntity(
+        {
+          id: entity.id,
+          entityKind: "task",
+          serviceConnectorType,
+          ...(serviceConnectorType === null
+            ? { clearServiceConnectorType: true }
+            : {}),
+        },
         auth,
       ),
     );
   };
 
   const handleScheduleChange = async (patch: SchedulePatch) => {
-    if (!entity || entity.entityKind !== "task" || !editable) return;
+    if (entity?.entityKind !== "task" || !editable) return;
     await runEntityUpdate(() =>
       client.updateEntity(
         {
@@ -155,6 +237,9 @@ export function useEntityDetailMutations(params: {
     handlePriorityChange,
     handleTaskTypeChange,
     handleTaskKindChange,
+    handleTaskFunctionalClassChange,
+    handleTaskStructuralClassChange,
+    handleServiceConnectorTypeChange,
     handleScheduleChange,
   };
 }

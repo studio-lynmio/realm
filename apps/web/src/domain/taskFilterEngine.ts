@@ -155,6 +155,9 @@ function parseTargetTime(
   if (str === "overdue") {
     return ctxNow.getTime();
   }
+  if (str === "next_48h") {
+    return ctxNow.getTime() + 48 * 3600000;
+  }
   if (str === "next_7d") {
     return ctxNow.getTime() + 7 * 86400000;
   }
@@ -247,6 +250,65 @@ export function evaluateTaskFilterRule(
       return true;
     }
 
+    case "dependency": {
+      const depTags = new Set<"blocked" | "blocking" | "none">();
+      const taskById = new Map<string, Task>();
+      for (const t of ctx.allTasks) {
+        taskById.set(t.id, t);
+      }
+
+      let isBlocked = false;
+      let isBlocking = false;
+
+      for (const rel of ctx.relationships) {
+        if (rel.relationshipType !== "DEPENDS_ON") {
+          continue;
+        }
+        if (rel.sourceId === task.id) {
+          const upstream = taskById.get(rel.targetId);
+          if (
+            upstream &&
+            upstream.status !== "completed" &&
+            upstream.status !== "obsolete"
+          ) {
+            isBlocked = true;
+          }
+        }
+        if (!isTerminalTaskStatus(task.status) && rel.targetId === task.id) {
+          const downstream = taskById.get(rel.sourceId);
+          if (downstream && !isTerminalTaskStatus(downstream.status)) {
+            isBlocking = true;
+          }
+        }
+      }
+
+      if (isBlocked) depTags.add("blocked");
+      if (isBlocking) depTags.add("blocking");
+      if (!isBlocked && !isBlocking) depTags.add("none");
+
+      switch (operator) {
+        case "=":
+          return depTags.has(String(value) as "blocked" | "blocking" | "none");
+        case "!=":
+          return !depTags.has(String(value) as "blocked" | "blocking" | "none");
+        case "in": {
+          const arr = Array.isArray(value) ? value : [value];
+          return arr.some((v) =>
+            depTags.has(String(v) as "blocked" | "blocking" | "none"),
+          );
+        }
+        case "notIn": {
+          const arr = Array.isArray(value) ? value : [value];
+          return !arr.some((v) =>
+            depTags.has(String(v) as "blocked" | "blocking" | "none"),
+          );
+        }
+        default:
+          return true;
+      }
+    }
+
+    case "lifecyclePhase":
     case "stateGroup": {
       const phase = getTaskLifecyclePhase(task.status);
       switch (operator) {
@@ -339,31 +401,61 @@ export function evaluateTaskFilterRule(
       }
     }
 
+    case "taskStructuralClass":
     case "taskKind": {
+      const rawActual = task.taskStructuralClass ?? task.taskKind;
+      const actual =
+        (rawActual as string) === "task" ? "abstract_task" : rawActual;
+      const normalizeVal = (v: unknown) => (v === "task" ? "abstract_task" : v);
+      const normalizedValue = Array.isArray(value)
+        ? value.map(normalizeVal)
+        : normalizeVal(value);
       switch (operator) {
         case "=":
-          return task.taskKind === value;
+          return actual === normalizedValue;
         case "!=":
-          return task.taskKind !== value;
+          return actual !== normalizedValue;
         case "in":
-          return compareValuesIn(task.taskKind, value, false);
+          return compareValuesIn(actual, normalizedValue, false);
         case "notIn":
-          return compareValuesIn(task.taskKind, value, true);
+          return compareValuesIn(actual, normalizedValue, true);
         default:
           return true;
       }
     }
 
+    case "taskFunctionalClass":
     case "taskType": {
+      const actual = task.taskFunctionalClass ?? task.taskType;
       switch (operator) {
         case "=":
-          return task.taskType === value;
+          return actual === value;
         case "!=":
-          return task.taskType !== value;
+          return actual !== value;
         case "in":
-          return compareValuesIn(task.taskType, value, false);
+          return compareValuesIn(actual, value, false);
         case "notIn":
-          return compareValuesIn(task.taskType, value, true);
+          return compareValuesIn(actual, value, true);
+        default:
+          return true;
+      }
+    }
+
+    case "serviceConnectorType": {
+      const actual = task.serviceConnectorType ?? null;
+      switch (operator) {
+        case "=":
+          return actual === value;
+        case "!=":
+          return actual !== value;
+        case "in":
+          return compareValuesIn(actual, value, false);
+        case "notIn":
+          return compareValuesIn(actual, value, true);
+        case "null":
+          return actual === null;
+        case "notNull":
+          return actual !== null;
         default:
           return true;
       }
@@ -549,6 +641,43 @@ function areRuleValuesEqual(a: unknown, b: unknown): boolean {
 /**
  * Deterministic structural equality of two RuleGroupTypes, recursively ignoring rule and group id UUIDs.
  */
+export function normalizeRuleGroup(group: RuleGroupType): RuleGroupType {
+  const nextRules = (group.rules || []).map((r) => {
+    if (isRuleGroup(r)) {
+      return normalizeRuleGroup(r);
+    }
+    let field = r.field;
+    let value = r.value;
+    if (field === "stateGroup") {
+      field = "lifecyclePhase";
+    } else if (field === "taskType") {
+      field = "taskFunctionalClass";
+    } else if (field === "taskKind") {
+      field = "taskStructuralClass";
+    }
+    if (field === "taskStructuralClass") {
+      if (value === "task") {
+        value = "abstract_task";
+      } else if (Array.isArray(value)) {
+        value = value.map((v) => (v === "task" ? "abstract_task" : v));
+      } else if (typeof value === "string" && value.includes(",")) {
+        value = value
+          .split(",")
+          .map((s) => (s.trim() === "task" ? "abstract_task" : s.trim()))
+          .join(",");
+      }
+    }
+    if (field !== r.field || value !== r.value) {
+      return { ...r, field, value };
+    }
+    return r;
+  });
+  return {
+    ...group,
+    rules: nextRules,
+  };
+}
+
 export function areRuleGroupsEqual(
   a: RuleGroupType,
   b: RuleGroupType,
@@ -560,22 +689,25 @@ export function areRuleGroupsEqual(
     return false;
   }
 
-  const combA = (a.combinator || "and").toLowerCase();
-  const combB = (b.combinator || "and").toLowerCase();
+  const normA = normalizeRuleGroup(a);
+  const normB = normalizeRuleGroup(b);
+
+  const combA = (normA.combinator || "and").toLowerCase();
+  const combB = (normB.combinator || "and").toLowerCase();
   if (combA !== combB) {
     return false;
   }
 
-  if (Boolean(a.not) !== Boolean(b.not)) {
+  if (Boolean(normA.not) !== Boolean(normB.not)) {
     return false;
   }
 
-  if (Boolean(a.disabled) !== Boolean(b.disabled)) {
+  if (Boolean(normA.disabled) !== Boolean(normB.disabled)) {
     return false;
   }
 
-  const rulesA = a.rules || [];
-  const rulesB = b.rules || [];
+  const rulesA = normA.rules || [];
+  const rulesB = normB.rules || [];
   if (rulesA.length !== rulesB.length) {
     return false;
   }
@@ -641,7 +773,7 @@ export function legacyVisibilityToRuleGroup(
       combinator: "and",
       rules: [
         showClosed
-          ? { field: "stateGroup", operator: "=", value: "final" }
+          ? { field: "lifecyclePhase", operator: "=", value: "final" }
           : { field: "status", operator: "=", value: "completed" },
       ],
     };

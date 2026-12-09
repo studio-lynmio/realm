@@ -90,11 +90,12 @@ export interface ContextOutlinerNode<
 export type ContextDisciplineSlotStatus =
   | "completed"
   | "in_progress"
-  | "paused"
-  | "in_review"
-  | "next"
-  | "planned"
-  | "inbox";
+  | "suspended_in_progress"
+  | "suspended_reserved"
+  | "suspended_ready"
+  | "reserved"
+  | "ready"
+  | "created";
 
 export interface ContextDisciplineSlot {
   taskType: string;

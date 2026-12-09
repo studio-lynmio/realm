@@ -43,6 +43,8 @@ SELECT lives_ok(
   'artist completes task'
 );
 
+RESET ROLE;
+
 SELECT is(
   (SELECT count(*)::int FROM omc_core.webhook_outbox WHERE event_type = 'task.completed' AND (payload->>'code') = 'TSK-OUTBOX-1'),
   1,
@@ -57,10 +59,14 @@ SELECT is(
 
 -- Test atomic rollback
 SAVEPOINT test_outbox_rollback;
+SET LOCAL ROLE studio_artist;
+SELECT set_config('jwt.claims.sub', 'wb-art1', true);
 SELECT api.create_task('TSK-OUTBOX-RB', 'Outbox Rollback Task', 'modeling');
 SELECT api.task_claim((SELECT id FROM api.v1_tasks WHERE code = 'TSK-OUTBOX-RB'));
 SELECT api.task_start((SELECT id FROM api.v1_tasks WHERE code = 'TSK-OUTBOX-RB'));
 SELECT api.task_fail((SELECT id FROM api.v1_tasks WHERE code = 'TSK-OUTBOX-RB'), 'Intentional failure');
+
+RESET ROLE;
 
 SELECT is(
   (SELECT count(*)::int FROM omc_core.webhook_outbox WHERE event_type = 'task.failed' AND (payload->>'code') = 'TSK-OUTBOX-RB'),
@@ -79,6 +85,9 @@ SELECT is(
 -- ============================================================================
 -- Section 2: User Preferences RLS and API Functions
 -- ============================================================================
+
+SET LOCAL ROLE studio_artist;
+SELECT set_config('jwt.claims.sub', 'wb-art1', true);
 
 -- Artist 1 gets initial preferences (should be empty object)
 SELECT is(

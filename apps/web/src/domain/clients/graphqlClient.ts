@@ -18,9 +18,12 @@ import type {
   RestoreEntityResult,
   SavedView,
   SavedViewConfig,
+  ServiceConnectorType,
   SoftDeleteBatchResult,
   Task,
+  TaskFunctionalClass,
   TaskOperationPayload,
+  TaskStructuralClass,
   TrashEntityItem,
   ViewConfigRecord,
 } from "../types";
@@ -34,6 +37,34 @@ import {
   PARTICIPANT_FIELDS,
   TASK_FIELDS,
 } from "./graphqlFragments";
+
+function normalizeTask(raw: Record<string, unknown>): Task {
+  const taskFunctionalClass: TaskFunctionalClass =
+    (raw.taskFunctionalClass as TaskFunctionalClass | undefined) ??
+    (raw.taskType as TaskFunctionalClass | undefined) ??
+    "modeling";
+  const rawStructural =
+    (raw.taskStructuralClass as string | undefined) ??
+    (raw.taskKind as string | undefined) ??
+    "abstract_task";
+  const taskStructuralClass: TaskStructuralClass =
+    rawStructural === "task"
+      ? "abstract_task"
+      : (rawStructural as TaskStructuralClass);
+  const serviceConnectorType: ServiceConnectorType | null =
+    (raw.serviceConnectorType as ServiceConnectorType | null | undefined) ??
+    null;
+
+  return {
+    ...raw,
+    taskFunctionalClass,
+    taskStructuralClass,
+    serviceConnectorType,
+    taskType: taskFunctionalClass,
+    taskKind: taskStructuralClass,
+  } as unknown as Task;
+}
+
 import type {
   AuthSessionContext,
   CreateAssetInput,
@@ -118,12 +149,12 @@ export class GraphqlRealmClient implements RealmDataClient {
         return data.v1AssetsList;
       }
       case "task": {
-        const data = await this.execute<{ v1TasksList: Task[] }>(
+        const data = await this.execute<{ v1TasksList: any[] }>(
           `query ListTasks { v1TasksList { ${TASK_FIELDS} } }`,
           {},
           auth,
         );
-        return data.v1TasksList;
+        return data.v1TasksList.map(normalizeTask);
       }
       case "context": {
         const data = await this.execute<{ v1ContextsList: Context[] }>(
@@ -223,8 +254,32 @@ export class GraphqlRealmClient implements RealmDataClient {
     input: CreateTaskInput,
     auth: AuthSessionContext,
   ): Promise<Task> {
+    const rawTaskType = input.taskType as string | undefined;
+    const rawTaskKind = input.taskKind as string | undefined;
+    const rawStructural =
+      input.taskStructuralClass ??
+      (rawTaskKind === "task" ? "abstract_task" : input.taskKind) ??
+      (rawTaskType === "task"
+        ? "abstract_task"
+        : rawTaskType === "milestone"
+          ? "milestone"
+          : "abstract_task");
+    const structuralClass: TaskStructuralClass =
+      (rawStructural as string) === "task"
+        ? "abstract_task"
+        : (rawStructural as TaskStructuralClass);
+
+    const rawFunctional =
+      input.taskFunctionalClass ??
+      (rawTaskType === "task" || rawTaskType === "milestone"
+        ? "modeling"
+        : input.taskType) ??
+      "modeling";
+    const functionalClass: TaskFunctionalClass =
+      rawFunctional as TaskFunctionalClass;
+
     const data = await this.execute<{
-      createTask: { result: Task };
+      createTask: { result: any };
     }>(
       `mutation CreateTask($input: CreateTaskInput!) {
         createTask(input: $input) {
@@ -235,7 +290,9 @@ export class GraphqlRealmClient implements RealmDataClient {
         input: {
           pCode: input.code,
           pName: input.name,
-          pTaskType: input.taskType,
+          pTaskFunctionalClass: functionalClass,
+          pTaskStructuralClass: structuralClass,
+          pServiceConnectorType: input.serviceConnectorType ?? null,
           pPriority: input.priority ?? "none",
           pAssigneeId: input.assigneeId ?? null,
           pContextId: input.contextId ?? null,
@@ -247,13 +304,12 @@ export class GraphqlRealmClient implements RealmDataClient {
           pParentTaskId: input.parentTaskId ?? null,
           pDeferUntil: input.deferUntil ?? null,
           pPlannedAt: input.plannedAt ?? null,
-          pTaskKind: input.taskKind ?? "task",
           pIsSkipable: input.isSkipable ?? false,
         },
       },
       auth,
     );
-    return data.createTask.result;
+    return normalizeTask(data.createTask.result);
   }
 
   async createContext(
@@ -341,7 +397,25 @@ export class GraphqlRealmClient implements RealmDataClient {
         return data.updateAsset.result;
       }
       case "task": {
-        const data = await this.execute<{ updateTask: { result: Task } }>(
+        const structuralClass =
+          input.taskStructuralClass !== undefined
+            ? input.taskStructuralClass
+            : input.taskKind !== undefined
+              ? input.taskKind === "task"
+                ? "abstract_task"
+                : input.taskKind
+              : null;
+        const functionalClass =
+          input.taskFunctionalClass !== undefined
+            ? input.taskFunctionalClass
+            : input.taskType !== undefined
+              ? input.taskType
+              : null;
+        const clearServiceConnector =
+          input.clearServiceConnectorType ??
+          (structuralClass !== null && structuralClass !== "service_task");
+
+        const data = await this.execute<{ updateTask: { result: any } }>(
           `mutation UpdateTask($input: UpdateTaskInput!) {
             updateTask(input: $input) { result { ${TASK_FIELDS} } }
           }`,
@@ -361,8 +435,10 @@ export class GraphqlRealmClient implements RealmDataClient {
               pCustomAttrs: input.customAttrs ?? null,
               pDeferUntil: input.deferUntil ?? null,
               pPlannedAt: input.plannedAt ?? null,
-              pTaskKind: input.taskKind ?? null,
-              pTaskType: input.taskType ?? null,
+              pTaskStructuralClass: structuralClass,
+              pTaskFunctionalClass: functionalClass,
+              pServiceConnectorType: input.serviceConnectorType ?? null,
+              pClearServiceConnectorType: clearServiceConnector,
               pClearDeferUntil: input.clearDeferUntil ?? false,
               pClearPlannedAt: input.clearPlannedAt ?? false,
               pClearDueAt: input.clearDueAt ?? false,
@@ -373,7 +449,7 @@ export class GraphqlRealmClient implements RealmDataClient {
           },
           auth,
         );
-        return data.updateTask.result;
+        return normalizeTask(data.updateTask.result);
       }
       case "context": {
         const data = await this.execute<{
@@ -444,232 +520,240 @@ export class GraphqlRealmClient implements RealmDataClient {
     payload: TaskOperationPayload,
     auth: AuthSessionContext,
   ): Promise<Task> {
-    switch (payload.operation) {
-      case "activate": {
-        const data = await this.execute<{ taskActivate: { result: Task } }>(
-          `mutation TaskActivate($input: TaskActivateInput!) {
-            taskActivate(input: $input) { result { ${TASK_FIELDS} } }
-          }`,
-          { input: { pTaskId: taskId } },
-          auth,
-        );
-        return data.taskActivate.result;
-      }
-      case "nominate": {
-        const data = await this.execute<{ taskNominate: { result: Task } }>(
-          `mutation TaskNominate($input: TaskNominateInput!) {
+    const raw = await (async () => {
+      switch (payload.operation) {
+        case "activate": {
+          const data = await this.execute<{ taskActivate: { result: any } }>(
+            `mutation TaskActivate($input: TaskActivateInput!) {
+              taskActivate(input: $input) { result { ${TASK_FIELDS} } }
+            }`,
+            { input: { pTaskId: taskId } },
+            auth,
+          );
+          return data.taskActivate.result;
+        }
+        case "nominate": {
+          const data = await this.execute<{ taskNominate: { result: Task } }>(
+            `mutation TaskNominate($input: TaskNominateInput!) {
             taskNominate(input: $input) { result { ${TASK_FIELDS} } }
           }`,
-          {
-            input: {
-              pTaskId: taskId,
-              pAssigneeId: payload.targetParticipantId,
+            {
+              input: {
+                pTaskId: taskId,
+                pAssigneeId: payload.targetParticipantId,
+              },
             },
-          },
-          auth,
-        );
-        return data.taskNominate.result;
-      }
-      case "claim": {
-        const data = await this.execute<{ taskClaim: { result: Task } }>(
-          `mutation TaskClaim($input: TaskClaimInput!) {
+            auth,
+          );
+          return data.taskNominate.result;
+        }
+        case "claim": {
+          const data = await this.execute<{ taskClaim: { result: Task } }>(
+            `mutation TaskClaim($input: TaskClaimInput!) {
             taskClaim(input: $input) { result { ${TASK_FIELDS} } }
           }`,
-          { input: { pTaskId: taskId } },
-          auth,
-        );
-        return data.taskClaim.result;
-      }
-      case "start": {
-        const data = await this.execute<{ taskStart: { result: Task } }>(
-          `mutation TaskStart($input: TaskStartInput!) {
+            { input: { pTaskId: taskId } },
+            auth,
+          );
+          return data.taskClaim.result;
+        }
+        case "start": {
+          const data = await this.execute<{ taskStart: { result: Task } }>(
+            `mutation TaskStart($input: TaskStartInput!) {
             taskStart(input: $input) { result { ${TASK_FIELDS} } }
           }`,
-          { input: { pTaskId: taskId } },
-          auth,
-        );
-        return data.taskStart.result;
-      }
-      case "stop": {
-        const data = await this.execute<{ taskStop: { result: Task } }>(
-          `mutation TaskStop($input: TaskStopInput!) {
+            { input: { pTaskId: taskId } },
+            auth,
+          );
+          return data.taskStart.result;
+        }
+        case "stop": {
+          const data = await this.execute<{ taskStop: { result: Task } }>(
+            `mutation TaskStop($input: TaskStopInput!) {
             taskStop(input: $input) { result { ${TASK_FIELDS} } }
           }`,
-          { input: { pTaskId: taskId } },
-          auth,
-        );
-        return data.taskStop.result;
-      }
-      case "release": {
-        const data = await this.execute<{ taskRelease: { result: Task } }>(
-          `mutation TaskRelease($input: TaskReleaseInput!) {
+            { input: { pTaskId: taskId } },
+            auth,
+          );
+          return data.taskStop.result;
+        }
+        case "release": {
+          const data = await this.execute<{ taskRelease: { result: Task } }>(
+            `mutation TaskRelease($input: TaskReleaseInput!) {
             taskRelease(input: $input) { result { ${TASK_FIELDS} } }
           }`,
-          { input: { pTaskId: taskId } },
-          auth,
-        );
-        return data.taskRelease.result;
-      }
-      case "suspend": {
-        const data = await this.execute<{ taskSuspend: { result: Task } }>(
-          `mutation TaskSuspend($input: TaskSuspendInput!) {
+            { input: { pTaskId: taskId } },
+            auth,
+          );
+          return data.taskRelease.result;
+        }
+        case "suspend": {
+          const data = await this.execute<{ taskSuspend: { result: Task } }>(
+            `mutation TaskSuspend($input: TaskSuspendInput!) {
             taskSuspend(input: $input) { result { ${TASK_FIELDS} } }
           }`,
-          { input: { pTaskId: taskId, pUntil: payload.until ?? null } },
-          auth,
-        );
-        return data.taskSuspend.result;
-      }
-      case "resume": {
-        const data = await this.execute<{ taskResume: { result: Task } }>(
-          `mutation TaskResume($input: TaskResumeInput!) {
+            { input: { pTaskId: taskId, pUntil: payload.until ?? null } },
+            auth,
+          );
+          return data.taskSuspend.result;
+        }
+        case "resume": {
+          const data = await this.execute<{ taskResume: { result: Task } }>(
+            `mutation TaskResume($input: TaskResumeInput!) {
             taskResume(input: $input) { result { ${TASK_FIELDS} } }
           }`,
-          { input: { pTaskId: taskId } },
-          auth,
-        );
-        return data.taskResume.result;
-      }
-      case "complete": {
-        const data = await this.execute<{ taskComplete: { result: Task } }>(
-          `mutation TaskComplete($input: TaskCompleteInput!) {
+            { input: { pTaskId: taskId } },
+            auth,
+          );
+          return data.taskResume.result;
+        }
+        case "complete": {
+          const data = await this.execute<{ taskComplete: { result: Task } }>(
+            `mutation TaskComplete($input: TaskCompleteInput!) {
             taskComplete(input: $input) { result { ${TASK_FIELDS} } }
           }`,
-          {
-            input: { pTaskId: taskId, pOutputData: payload.outputData ?? null },
-          },
-          auth,
-        );
-        return data.taskComplete.result;
-      }
-      case "fail": {
-        const data = await this.execute<{ taskFail: { result: Task } }>(
-          `mutation TaskFail($input: TaskFailInput!) {
+            {
+              input: {
+                pTaskId: taskId,
+                pOutputData: payload.outputData ?? null,
+              },
+            },
+            auth,
+          );
+          return data.taskComplete.result;
+        }
+        case "fail": {
+          const data = await this.execute<{ taskFail: { result: Task } }>(
+            `mutation TaskFail($input: TaskFailInput!) {
             taskFail(input: $input) { result { ${TASK_FIELDS} } }
           }`,
-          {
-            input: {
-              pTaskId: taskId,
-              pFaultName: payload.faultName,
-              pFaultData: payload.faultData ?? null,
+            {
+              input: {
+                pTaskId: taskId,
+                pFaultName: payload.faultName,
+                pFaultData: payload.faultData ?? null,
+              },
             },
-          },
-          auth,
-        );
-        return data.taskFail.result;
-      }
-      case "skip": {
-        const data = await this.execute<{ taskSkip: { result: Task } }>(
-          `mutation TaskSkip($input: TaskSkipInput!) {
+            auth,
+          );
+          return data.taskFail.result;
+        }
+        case "skip": {
+          const data = await this.execute<{ taskSkip: { result: Task } }>(
+            `mutation TaskSkip($input: TaskSkipInput!) {
             taskSkip(input: $input) { result { ${TASK_FIELDS} } }
           }`,
-          { input: { pTaskId: taskId, pReason: payload.reason ?? null } },
-          auth,
-        );
-        return data.taskSkip.result;
-      }
-      case "delegate": {
-        const data = await this.execute<{ taskDelegate: { result: Task } }>(
-          `mutation TaskDelegate($input: TaskDelegateInput!) {
+            { input: { pTaskId: taskId, pReason: payload.reason ?? null } },
+            auth,
+          );
+          return data.taskSkip.result;
+        }
+        case "delegate": {
+          const data = await this.execute<{ taskDelegate: { result: Task } }>(
+            `mutation TaskDelegate($input: TaskDelegateInput!) {
             taskDelegate(input: $input) { result { ${TASK_FIELDS} } }
           }`,
-          {
-            input: {
-              pTaskId: taskId,
-              pTargetParticipantId: payload.targetParticipantId,
+            {
+              input: {
+                pTaskId: taskId,
+                pTargetParticipantId: payload.targetParticipantId,
+              },
             },
-          },
-          auth,
-        );
-        return data.taskDelegate.result;
-      }
-      case "forward": {
-        const data = await this.execute<{ taskForward: { result: Task } }>(
-          `mutation TaskForward($input: TaskForwardInput!) {
+            auth,
+          );
+          return data.taskDelegate.result;
+        }
+        case "forward": {
+          const data = await this.execute<{ taskForward: { result: Task } }>(
+            `mutation TaskForward($input: TaskForwardInput!) {
             taskForward(input: $input) { result { ${TASK_FIELDS} } }
           }`,
-          {
-            input: {
-              pTaskId: taskId,
-              pTargetParticipantIds: payload.targetParticipantIds,
+            {
+              input: {
+                pTaskId: taskId,
+                pTargetParticipantIds: payload.targetParticipantIds,
+              },
             },
-          },
-          auth,
-        );
-        return data.taskForward.result;
-      }
-      case "protocol_exit": {
-        const data = await this.execute<{ taskProtocolExit: { result: Task } }>(
-          `mutation TaskProtocolExit($input: TaskProtocolExitInput!) {
+            auth,
+          );
+          return data.taskForward.result;
+        }
+        case "protocol_exit": {
+          const data = await this.execute<{
+            taskProtocolExit: { result: Task };
+          }>(
+            `mutation TaskProtocolExit($input: TaskProtocolExitInput!) {
             taskProtocolExit(input: $input) { result { ${TASK_FIELDS} } }
           }`,
-          { input: { pTaskId: taskId, pReason: payload.reason ?? null } },
-          auth,
-        );
-        return data.taskProtocolExit.result;
-      }
-      case "protocol_error": {
-        const data = await this.execute<{
-          taskProtocolError: { result: Task };
-        }>(
-          `mutation TaskProtocolError($input: TaskProtocolErrorInput!) {
+            { input: { pTaskId: taskId, pReason: payload.reason ?? null } },
+            auth,
+          );
+          return data.taskProtocolExit.result;
+        }
+        case "protocol_error": {
+          const data = await this.execute<{
+            taskProtocolError: { result: Task };
+          }>(
+            `mutation TaskProtocolError($input: TaskProtocolErrorInput!) {
             taskProtocolError(input: $input) { result { ${TASK_FIELDS} } }
           }`,
-          {
-            input: {
-              pTaskId: taskId,
-              pFaultName: payload.faultName,
-              pFaultData: payload.faultData ?? null,
+            {
+              input: {
+                pTaskId: taskId,
+                pFaultName: payload.faultName,
+                pFaultData: payload.faultData ?? null,
+              },
             },
-          },
-          auth,
-        );
-        return data.taskProtocolError.result;
-      }
-      case "complete_and_request_review": {
-        const data = await this.execute<{
-          taskCompleteAndRequestReview: { result: Task };
-        }>(
-          `mutation TaskCompleteAndRequestReview(
+            auth,
+          );
+          return data.taskProtocolError.result;
+        }
+        case "complete_and_request_review": {
+          const data = await this.execute<{
+            taskCompleteAndRequestReview: { result: Task };
+          }>(
+            `mutation TaskCompleteAndRequestReview(
             $input: TaskCompleteAndRequestReviewInput!
           ) {
             taskCompleteAndRequestReview(input: $input) {
               result { ${TASK_FIELDS} }
             }
           }`,
-          {
-            input: {
-              pTaskId: taskId,
-              pOutputData: payload.outputData ?? null,
-              pReviewerId: payload.reviewerId ?? null,
-              pExcludeMaker: payload.excludeMaker ?? false,
+            {
+              input: {
+                pTaskId: taskId,
+                pOutputData: payload.outputData ?? null,
+                pReviewerId: payload.reviewerId ?? null,
+                pExcludeMaker: payload.excludeMaker ?? false,
+              },
             },
-          },
-          auth,
-        );
-        return data.taskCompleteAndRequestReview.result;
-      }
-      case "complete_review": {
-        const data = await this.execute<{
-          taskCompleteReview: { result: Task };
-        }>(
-          `mutation TaskCompleteReview($input: TaskCompleteReviewInput!) {
+            auth,
+          );
+          return data.taskCompleteAndRequestReview.result;
+        }
+        case "complete_review": {
+          const data = await this.execute<{
+            taskCompleteReview: { result: Task };
+          }>(
+            `mutation TaskCompleteReview($input: TaskCompleteReviewInput!) {
             taskCompleteReview(input: $input) {
               result { ${TASK_FIELDS} }
             }
           }`,
-          {
-            input: {
-              pReviewTaskId: taskId,
-              pDecision: payload.decision,
-              pComment: payload.comment ?? "",
+            {
+              input: {
+                pReviewTaskId: taskId,
+                pDecision: payload.decision,
+                pComment: payload.comment ?? "",
+              },
             },
-          },
-          auth,
-        );
-        return data.taskCompleteReview.result;
+            auth,
+          );
+          return data.taskCompleteReview.result;
+        }
       }
-    }
+    })();
+    return normalizeTask(raw);
   }
 
   async moveTask(
@@ -678,7 +762,7 @@ export class GraphqlRealmClient implements RealmDataClient {
     sortOrder: number | null,
     auth: AuthSessionContext,
   ): Promise<Task> {
-    const data = await this.execute<{ moveTask: { result: Task } }>(
+    const data = await this.execute<{ moveTask: { result: any } }>(
       `mutation MoveTask($input: MoveTaskInput!) {
         moveTask(input: $input) {
           result { ${TASK_FIELDS} }
@@ -693,7 +777,7 @@ export class GraphqlRealmClient implements RealmDataClient {
       },
       auth,
     );
-    return data.moveTask.result;
+    return normalizeTask(data.moveTask.result);
   }
 
   async moveContext(

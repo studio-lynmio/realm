@@ -13,6 +13,9 @@ function makeTask(id: string, overrides: Partial<Task> = {}): Task {
     name: `Task ${id}`,
     description: "",
     status: "ready",
+    taskFunctionalClass: "animation",
+    taskStructuralClass: "abstract_task",
+    serviceConnectorType: null,
     taskType: "animation",
     priority: "medium",
     assigneeId: null,
@@ -26,7 +29,7 @@ function makeTask(id: string, overrides: Partial<Task> = {}): Task {
     actualHours: null,
     frameRange: null,
     sortOrder: 1000,
-    taskKind: "task",
+    taskKind: "abstract_task",
     isSkipable: false,
     suspendUntil: null,
     outputData: null,
@@ -67,7 +70,9 @@ describe("taskAvailability OmniFocus engine", () => {
       completedAt: "2026-12-07T00:00:00Z",
     });
     const cancelledTask = makeTask("cancelled", { status: "exited" });
-    const pausedTask = makeTask("paused", { status: "suspended_in_progress" });
+    const pausedTask = makeTask("suspended", {
+      status: "suspended_in_progress",
+    });
     const depBlockedTask = makeTask("dep-blocked", { status: "ready" });
     const depUnblockedTask = makeTask("dep-unblocked", { status: "ready" });
     const prereqTodo = makeTask("prereq-todo", { status: "in_progress" });
@@ -104,7 +109,9 @@ describe("taskAvailability OmniFocus engine", () => {
     expect(getTaskAvailability(cancelledTask, allTasks, rels, now)).toBe(
       "closed",
     );
-    expect(getTaskAvailability(pausedTask, allTasks, rels, now)).toBe("paused");
+    expect(getTaskAvailability(pausedTask, allTasks, rels, now)).toBe(
+      "suspended",
+    );
     expect(getTaskAvailability(depBlockedTask, allTasks, rels, now)).toBe(
       "blocked",
     );

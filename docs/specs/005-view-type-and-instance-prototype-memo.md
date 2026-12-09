@@ -8,7 +8,7 @@
 
 取消 AI 初版僵化状态机与冗余手动 `blocked`，对齐真实 GTD + 小团队制作流，并明确拆清 **Done (`completed`)** 与 **Closed (`cancelled`)**：
 
-| Stage         | Status Key    | Label       | 视觉图标       | 语义与 Availability                                                          |
+| Lifecycle Phase | Status Key    | Label       | 视觉图标       | 语义与 Availability                                                          |
 | :------------ | :------------ | :---------- | :------------- | :--------------------------------------------------------------------------- |
 | `not_started` | `inbox`       | Inbox       | 灰虚线环       | 新捕获、未分拣（默认新建落点）                                               |
 | `not_started` | `planned`     | Planned     | 粉虚线环       | 已规划/排期；未设 `deferUntil` 且无未完成依赖时仍属 `available`              |
@@ -35,7 +35,7 @@
 | **`Focus`**    | `Group: Status` · `Sort: Priority` · `Filter: Available`（依赖 `deferUntil` / `DEPENDS_ON` 自动滤掉不可用项，不人工屏蔽 `planned`）              | `[ Focus ▾ ]`                                                    |
 | **`Engage`**   | `Group: Status` · `Filter: Remaining` · 通用标准大纲模式                                                                                         | `[ Engage ▾ ]`                                                   |
 | **`Organize`** | `Group: Context` · `Filter: Remaining` · **默认开启 `monochromeBullets: true`**（左侧状态 bullet 统一灰度，避免色彩干扰结构拆解）                | `[ Organize ▾ ]`                                                 |
-| **`Triage`**   | `Group: Status` · `Filter: Remaining` · **紧凑阻碍排查**（`showDescriptions: false`, `showDependencyBadges: true`）                              | `[ Triage ▾ ]`                                                   |
+| **`Triage`**   | `Group: Status` · `Sort: Priority` · `Filter: Remaining AND (Initial OR Dependency: in [blocked, blocking] OR Due <= next_48h)` · `dimUnavailable: false` · **紧凑阻碍排查**（`showDescriptions: false`, `showDependencyBadges: true`）                              | `[ Triage ▾ ]`                                                   |
 | **`Reflect`**  | `Group: Context` · `Filter: Completed` + **默认开启 `showClosed: true`**（含 Cancelled） · `Sort: completedAt DESC`（默认最新在最上） · 紧凑展示 | `[ Reflect ▾ ]` `[ ↓ Newest / ↑ Oldest ]`                        |
 | **`Custom`**   | 当前 Context 独立保存的 `omc_core.view_configs`                                                                                                  | `[ Custom ▾ ]` `[ 📌 ]` `[ Group ]` `[ Filter ]` `[ ⋯ ]` `[ ⚙ ]` |
 

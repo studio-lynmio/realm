@@ -76,8 +76,7 @@ export interface WorkbenchContentProps {
   ownerDisplayMode?: "avatar_only" | "avatar_name";
   globalFilter?: string;
   onGlobalFilterChange?: (filter: string) => void;
-  showNotes: boolean;
-  showDescriptions?: boolean;
+  showDescriptions: boolean;
   showContextBadge?: boolean;
   showDependencyBadges?: boolean;
   showSubtaskBadge?: boolean;
@@ -212,7 +211,6 @@ export function WorkbenchContent({
   ownerDisplayMode = "avatar_only",
   globalFilter,
   onGlobalFilterChange,
-  showNotes,
   showDescriptions,
   showContextBadge,
   showDependencyBadges,
@@ -692,7 +690,6 @@ export function WorkbenchContent({
               dimFinalized={dimFinalized}
               ownerDisplayMode={ownerDisplayMode}
               globalFilter={globalFilter}
-              showNotes={showNotes}
               showDescriptions={showDescriptions}
               showContextBadge={showContextBadge}
               showDependencyBadges={showDependencyBadges}

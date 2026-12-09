@@ -50,7 +50,11 @@ export const DCC_SOFTWARES = [
 ] as const;
 export type DccSoftware = (typeof DCC_SOFTWARES)[number];
 
-export const TASK_TYPES = [
+export const TASK_FUNCTIONAL_CLASSES = [
+  "writing",
+  "concept_design",
+  "storyboarding",
+  "previs",
   "modeling",
   "rigging",
   "lookdev",
@@ -60,11 +64,38 @@ export const TASK_TYPES = [
   "lighting",
   "fx",
   "rendering",
+  "editorial",
+  "conform_finish",
+  "titles_graphics",
+  "audio_post",
+  "dailies_packaging",
+  "distribution",
+  "tool_dev",
+  "pipeline_td",
+  "shader_rd",
+  "ci_automation",
+  "web_maintenance",
+  "server_ops",
+  "backup_security",
   "compositing",
   "review",
-  "distribution",
 ] as const;
-export type TaskType = (typeof TASK_TYPES)[number];
+export type TaskFunctionalClass = (typeof TASK_FUNCTIONAL_CLASSES)[number];
+export const TASK_TYPES = TASK_FUNCTIONAL_CLASSES;
+export type TaskType = TaskFunctionalClass;
+
+export const TASK_STRUCTURAL_CLASSES = [
+  "abstract_task",
+  "user_task",
+  "manual_task",
+  "service_task",
+  "script_task",
+  "business_rule_task",
+  "send_task",
+  "receive_task",
+  "milestone",
+] as const;
+export type TaskStructuralClass = (typeof TASK_STRUCTURAL_CLASSES)[number];
 
 export const TASK_PRIORITIES = ["low", "medium", "high", "urgent"] as const;
 export type TaskPriority = (typeof TASK_PRIORITIES)[number];
@@ -247,7 +278,11 @@ export interface RawRecordInput {
   context_id?: unknown;
   context_source_id?: unknown;
   // Task fields
+  task_functional_class?: unknown;
+  task_structural_class?: unknown;
   task_type?: unknown;
+  task_kind?: unknown;
+  service_connector_type?: unknown;
   priority?: unknown;
   assignee_id?: unknown;
   assignee_source_id?: unknown;
@@ -338,7 +373,10 @@ export interface NormalizedAssetRecord extends NormalizedEntityBase {
 
 export interface NormalizedTaskRecord extends NormalizedEntityBase {
   entityKind: "task";
-  taskType: TaskType;
+  taskFunctionalClass: TaskFunctionalClass;
+  taskStructuralClass: TaskStructuralClass;
+  taskType: TaskFunctionalClass;
+  serviceConnectorType?: string | null;
   priority: TaskPriority;
   assigneeId: string | null;
   contextId: string | null;
@@ -1043,7 +1081,10 @@ export function normalizeEntityKind(raw: RawRecordInput): EntityKind {
   if (asNonEmptyString(raw.asset_type)) {
     return "asset";
   }
-  if (asNonEmptyString(raw.task_type)) {
+  if (
+    asNonEmptyString(raw.task_functional_class) ||
+    asNonEmptyString(raw.task_type)
+  ) {
     return "task";
   }
   if (asNonEmptyString(raw.context_type)) {
@@ -1110,10 +1151,12 @@ export function normalizeDccSoftware(value: unknown): DccSoftware | null {
   );
 }
 
-export function normalizeTaskType(value: unknown): TaskType {
+export function normalizeTaskFunctionalClass(
+  value: unknown,
+): TaskFunctionalClass {
   return normalizeFromMap(
     value,
-    TASK_TYPES,
+    TASK_FUNCTIONAL_CLASSES,
     {
       model: "modeling",
       rig: "rigging",
@@ -1130,7 +1173,30 @@ export function normalizeTaskType(value: unknown): TaskType {
       publish: "distribution",
       release: "distribution",
     },
-    "TaskType",
+    "TaskFunctionalClass",
+  );
+}
+
+export const normalizeTaskType = normalizeTaskFunctionalClass;
+
+export function normalizeTaskStructuralClass(
+  value: unknown,
+): TaskStructuralClass {
+  if (
+    value === undefined ||
+    value === null ||
+    value === "" ||
+    value === "task"
+  ) {
+    return "abstract_task";
+  }
+  return normalizeFromMap(
+    value,
+    TASK_STRUCTURAL_CLASSES,
+    {
+      task: "abstract_task",
+    },
+    "TaskStructuralClass",
   );
 }
 
@@ -1675,10 +1741,15 @@ export function normalizeRecords(
           };
         }
         case "task": {
-          const taskType = normalizeTaskType(raw.task_type);
+          const rawFunctional = raw.task_functional_class ?? raw.task_type;
+          const taskFunctionalClass =
+            normalizeTaskFunctionalClass(rawFunctional);
+          const rawStructural = raw.task_structural_class ?? raw.task_kind;
+          const taskStructuralClass =
+            normalizeTaskStructuralClass(rawStructural);
           const customAttrs = normalizeCustomAttrsForKind(
             "task",
-            taskType,
+            taskFunctionalClass,
             raw,
           );
           const startAt = normalizeTimestamp(raw.start_at, "start_at");
@@ -1691,7 +1762,12 @@ export function normalizeRecords(
           return {
             ...base,
             entityKind: "task",
-            taskType,
+            taskFunctionalClass,
+            taskStructuralClass,
+            taskType: taskFunctionalClass,
+            serviceConnectorType: asNonEmptyString(raw.service_connector_type)
+              ? normalizeToken(raw.service_connector_type)
+              : null,
             priority: normalizeTaskPriority(raw.priority),
             assigneeId: resolveRef(
               raw.assignee_id,
@@ -2291,12 +2367,14 @@ async function upsertSubtypeRecord(
     case "task":
       await db.query(
         `INSERT INTO omc_core.tasks (
-           entity_id, entity_kind, task_type, priority, assignee_id, context_id,
+           entity_id, entity_kind, task_functional_class, task_structural_class, service_connector_type, priority, assignee_id, context_id,
            start_at, due_at, estimated_hours, actual_hours, frame_range
          )
-         VALUES ($1::uuid, 'task', $2, $3, $4::uuid, $5::uuid, $6::timestamptz, $7::timestamptz, $8::numeric, $9::numeric, $10)
+         VALUES ($1::uuid, 'task', $2, $3, $4, $5, $6::uuid, $7::uuid, $8::timestamptz, $9::timestamptz, $10::numeric, $11::numeric, $12)
          ON CONFLICT (entity_id) DO UPDATE SET
-           task_type = EXCLUDED.task_type,
+           task_functional_class = EXCLUDED.task_functional_class,
+           task_structural_class = EXCLUDED.task_structural_class,
+           service_connector_type = EXCLUDED.service_connector_type,
            priority = EXCLUDED.priority,
            assignee_id = EXCLUDED.assignee_id,
            context_id = EXCLUDED.context_id,
@@ -2307,7 +2385,9 @@ async function upsertSubtypeRecord(
            frame_range = EXCLUDED.frame_range`,
         [
           record.id,
-          record.taskType,
+          record.taskFunctionalClass,
+          record.taskStructuralClass,
+          record.serviceConnectorType ?? null,
           record.priority,
           record.assigneeId,
           record.contextId,

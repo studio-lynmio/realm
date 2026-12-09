@@ -7,7 +7,9 @@ CREATE TYPE "ParticipantStatus" AS ENUM ('active', 'inactive', 'archived');
 CREATE TYPE "AssetType" AS ENUM ('script', 'concept_art', 'storyboard', 'animatic', 'reference_pack', 'narrative_element', 'character', 'prop', 'environment', 'rig', 'lookdev', 'texture', 'groom', 'animation_clip', 'camera_rig', 'fx_cache', 'render_output', 'editorial_cut', 'audio_stem', 'printmaster', 'distribution_package', 'pipeline_tool', 'procedural_asset', 'shader_library', 'pipeline_config', 'web_asset', 'cluster_manifest', 'infra_runbook_asset');
 CREATE TYPE "DccSoftware" AS ENUM ('blender', 'maya', 'houdini', 'unreal', 'substance', 'nuke', 'zbrush', 'marvelous', 'other');
 CREATE TYPE "AssetStatus" AS ENUM ('draft', 'in_progress', 'in_review', 'approved', 'published', 'archived');
-CREATE TYPE "TaskType" AS ENUM ('writing', 'concept_design', 'storyboarding', 'previs', 'modeling', 'rigging', 'lookdev', 'layout', 'animation', 'mocap_cleanup', 'lighting', 'fx', 'rendering', 'editorial', 'conform_finish', 'titles_graphics', 'audio_post', 'dailies_packaging', 'distribution', 'tool_dev', 'pipeline_td', 'shader_rd', 'ci_automation', 'web_maintenance', 'server_ops', 'backup_security', 'compositing', 'review');
+CREATE TYPE "TaskFunctionalClass" AS ENUM ('writing', 'concept_design', 'storyboarding', 'previs', 'modeling', 'rigging', 'lookdev', 'layout', 'animation', 'mocap_cleanup', 'lighting', 'fx', 'rendering', 'editorial', 'conform_finish', 'titles_graphics', 'audio_post', 'dailies_packaging', 'distribution', 'tool_dev', 'pipeline_td', 'shader_rd', 'ci_automation', 'web_maintenance', 'server_ops', 'backup_security', 'compositing', 'review');
+CREATE TYPE "TaskStructuralClass" AS ENUM ('abstract_task', 'user_task', 'manual_task', 'service_task', 'script_task', 'business_rule_task', 'send_task', 'receive_task', 'milestone');
+CREATE TYPE "ServiceConnectorType" AS ENUM ('mail', 'http', 'shell', 'dmn_decision', 'case', 'send_event', 'external_worker', 'ai_agent', 'rag_vector', 'a2a_agent');
 CREATE TYPE "TaskPriority" AS ENUM ('low', 'medium', 'high', 'urgent');
 CREATE TYPE "TaskStatus" AS ENUM ('created', 'ready', 'reserved', 'in_progress', 'suspended_ready', 'suspended_reserved', 'suspended_in_progress', 'completed', 'failed', 'error', 'exited', 'obsolete');
 CREATE TYPE "ChannelType" AS ENUM ('app_store', 'web_portal', 'streaming_platform', 'social_video', 'internal_review', 'package_registry', 'other');
@@ -198,7 +200,9 @@ COMMENT ON COLUMN "Asset".updated_at IS 'Timestamp when the record was last upda
 COMMENT ON COLUMN "Asset".deleted_at IS 'Soft-deletion timestamp when archived or removed.';
 
 CREATE TABLE "Task" (
-	task_type "TaskType" NOT NULL,
+	task_functional_class "TaskFunctionalClass" NOT NULL,
+	task_structural_class "TaskStructuralClass" NOT NULL,
+	service_connector_type "ServiceConnectorType",
 	priority "TaskPriority" NOT NULL,
 	assignee_id TEXT,
 	context_id TEXT,
@@ -230,7 +234,9 @@ CREATE TABLE "Task" (
 );
 CREATE INDEX "ix_Task_id" ON "Task" (id);
 COMMENT ON TABLE "Task" IS 'Production workflow task scheduled across artists, contexts, and time ranges.';
-COMMENT ON COLUMN "Task".task_type IS 'Pipeline discipline of the task.';
+COMMENT ON COLUMN "Task".task_functional_class IS 'Creative or engineering pipeline discipline of the task.';
+COMMENT ON COLUMN "Task".task_structural_class IS 'BPMN 2.0 structural execution form of the task.';
+COMMENT ON COLUMN "Task".service_connector_type IS 'Execution adapter connector for service tasks.';
 COMMENT ON COLUMN "Task".priority IS 'Scheduling priority of the task.';
 COMMENT ON COLUMN "Task".assignee_id IS 'Participant assigned to execute the task.';
 COMMENT ON COLUMN "Task".context_id IS 'Associated production context for the asset or task.';
@@ -353,8 +359,8 @@ CREATE TABLE "Relationship" (
 	FOREIGN KEY(source_id) REFERENCES "Entity" (id),
 	FOREIGN KEY(target_id) REFERENCES "Entity" (id)
 );
-CREATE INDEX "ix_Relationship_id" ON "Relationship" (id);
 CREATE INDEX "Relationship_source_id_target_id_relationship_type_idx" ON "Relationship" (source_id, target_id, relationship_type);
+CREATE INDEX "ix_Relationship_id" ON "Relationship" (id);
 COMMENT ON TABLE "Relationship" IS 'Directed typed edge connecting two entities in the studio ontology graph.';
 COMMENT ON COLUMN "Relationship".id IS 'Primary UUID identifier of the record.';
 COMMENT ON COLUMN "Relationship".source_id IS 'Source entity UUID in a directed relationship.';
@@ -395,8 +401,8 @@ CREATE TABLE "ProvActivity_used_entity_ids" (
 	FOREIGN KEY("ProvActivity_id") REFERENCES "ProvActivity" (id),
 	FOREIGN KEY(used_entity_ids_id) REFERENCES "Entity" (id)
 );
-CREATE INDEX "ix_ProvActivity_used_entity_ids_ProvActivity_id" ON "ProvActivity_used_entity_ids" ("ProvActivity_id");
 CREATE INDEX "ix_ProvActivity_used_entity_ids_used_entity_ids_id" ON "ProvActivity_used_entity_ids" (used_entity_ids_id);
+CREATE INDEX "ix_ProvActivity_used_entity_ids_ProvActivity_id" ON "ProvActivity_used_entity_ids" ("ProvActivity_id");
 COMMENT ON TABLE "ProvActivity_used_entity_ids" IS 'None';
 COMMENT ON COLUMN "ProvActivity_used_entity_ids"."ProvActivity_id" IS 'Autocreated FK slot';
 COMMENT ON COLUMN "ProvActivity_used_entity_ids".used_entity_ids_id IS 'Entities consumed as inputs by the provenance activity.';
@@ -408,8 +414,8 @@ CREATE TABLE "ProvActivity_generated_entity_ids" (
 	FOREIGN KEY("ProvActivity_id") REFERENCES "ProvActivity" (id),
 	FOREIGN KEY(generated_entity_ids_id) REFERENCES "Entity" (id)
 );
-CREATE INDEX "ix_ProvActivity_generated_entity_ids_ProvActivity_id" ON "ProvActivity_generated_entity_ids" ("ProvActivity_id");
 CREATE INDEX "ix_ProvActivity_generated_entity_ids_generated_entity_ids_id" ON "ProvActivity_generated_entity_ids" (generated_entity_ids_id);
+CREATE INDEX "ix_ProvActivity_generated_entity_ids_ProvActivity_id" ON "ProvActivity_generated_entity_ids" ("ProvActivity_id");
 COMMENT ON TABLE "ProvActivity_generated_entity_ids" IS 'None';
 COMMENT ON COLUMN "ProvActivity_generated_entity_ids"."ProvActivity_id" IS 'Autocreated FK slot';
 COMMENT ON COLUMN "ProvActivity_generated_entity_ids".generated_entity_ids_id IS 'Entities generated or mutated by the provenance activity.';

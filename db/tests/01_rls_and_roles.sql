@@ -147,7 +147,7 @@ SELECT lives_ok(
   'assigned studio_artist can update asset after director assigns ASSIGNED_TO'
 );
 
--- 16-23: SDD 001 Stage 1 (OmniFocus dates, p_clear_*, task_kind, paused status)
+-- 16-23: SDD 001 Stage 1 (OmniFocus dates, p_clear_*, task_structural_class, paused status)
 RESET ROLE;
 SET LOCAL ROLE studio_director;
 SELECT set_config('jwt.claims.sub', 'director-1', true);
@@ -170,13 +170,13 @@ SELECT lives_ok(
     '2026-12-12T09:00:00Z'::timestamptz,
     'milestone'
   )$$,
-  'create_task persists defer_until, planned_at, and task_kind'
+  'create_task persists defer_until, planned_at, and task_structural_class'
 );
 
 SELECT is(
-  (SELECT count(*)::int FROM api.v1_tasks WHERE code = 'TSK-OMNI-1' AND task_kind = 'milestone' AND defer_until IS NOT NULL AND planned_at IS NOT NULL),
+  (SELECT count(*)::int FROM api.v1_tasks WHERE code = 'TSK-OMNI-1' AND task_structural_class = 'milestone' AND defer_until IS NOT NULL AND planned_at IS NOT NULL),
   1,
-  'api.v1_tasks exposes defer_until, planned_at, and task_kind'
+  'api.v1_tasks exposes defer_until, planned_at, and task_structural_class'
 );
 
 SELECT lives_ok(
@@ -218,11 +218,11 @@ SELECT throws_ok(
     'animation',
     'medium',
     NULL, NULL, NULL, NULL, NULL, NULL, '{}'::jsonb, NULL,
-    NULL, NULL, 'invalid_kind'
+    NULL, NULL, 'invalid_structural_class'
   )$$,
   '23514',
   NULL,
-  'invalid task_kind violates chk_tasks_task_kind'
+  'invalid task_structural_class violates chk_tasks_task_structural_class'
 );
 
 SELECT lives_ok(

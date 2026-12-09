@@ -2,8 +2,8 @@ import { Dropdown } from "antd";
 import { IconCheck, IconMore } from "../icons";
 
 export interface DisplayOptionsPopoverProps {
-  showNotes?: boolean | undefined;
-  onToggleShowNotes?: (() => void) | undefined;
+  showDescriptions?: boolean | undefined;
+  onToggleShowDescriptions?: (() => void) | undefined;
   showContextBadge?: boolean | undefined;
   onToggleShowContextBadge?: (() => void) | undefined;
   showDependencyBadges?: boolean | undefined;
@@ -23,8 +23,8 @@ export interface DisplayOptionsPopoverProps {
 }
 
 export function DisplayOptionsPopover({
-  showNotes,
-  onToggleShowNotes,
+  showDescriptions,
+  onToggleShowDescriptions,
   showContextBadge,
   onToggleShowContextBadge,
   showDependencyBadges,
@@ -60,7 +60,7 @@ export function DisplayOptionsPopover({
                 }}
               >
                 <span>Show Descriptions</span>
-                {showNotes && <IconCheck size={12} />}
+                {showDescriptions && <IconCheck size={12} />}
               </span>
             ),
           },
@@ -205,7 +205,7 @@ export function DisplayOptionsPopover({
         ],
         onClick: ({ key }) => {
           if (key === "toggle-descriptions") {
-            onToggleShowNotes?.();
+            onToggleShowDescriptions?.();
           } else if (key === "toggle-context-badge") {
             onToggleShowContextBadge?.();
           } else if (key === "toggle-dep-badges") {

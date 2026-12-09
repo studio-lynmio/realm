@@ -293,7 +293,7 @@ export function EntityRelationsSection({
           onClick={() => other && onSelectEntityId?.(other.id)}
         >
           {other?.entityKind === "task" ? (
-            <StatusGlyph status={other?.status ?? "inbox"} size={14} />
+            <StatusGlyph status={other?.status ?? "created"} size={14} />
           ) : (
             renderEntityKindIcon(other?.entityKind)
           )}

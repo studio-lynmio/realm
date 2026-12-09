@@ -16,6 +16,7 @@ import {
   KIND_ICONS,
 } from "../icons";
 import { StatusGlyph } from "../status-glyph";
+import { TaskStructuralMarker } from "../TaskStructuralMarker";
 import { REALM_PALETTE } from "../theme";
 import { DragHandleButton } from "./OutlinerRow";
 import {
@@ -115,12 +116,18 @@ export interface BuildOutlinerNameColumnParams<TTask extends OutlinerTaskItem> {
   getTaskAvailability?:
     | ((
         task: TTask,
-      ) => "available" | "deferred" | "blocked" | "paused" | "closed")
+      ) => "available" | "deferred" | "blocked" | "suspended" | "closed")
     | undefined;
   getTaskDependencies?:
     | ((task: TTask) => { waitingOn: string[]; blocking: string[] })
     | undefined;
-  groupByMode?: "status" | "stage" | "priority" | "context" | "none";
+  groupByMode?:
+    | "status"
+    | "lifecyclePhase"
+    | "stage"
+    | "priority"
+    | "context"
+    | "none";
   getTaskContextLabel?: ((task: TTask) => string | null) | undefined;
   getTaskContextLabels?: ((task: TTask) => readonly string[]) | undefined;
   dimUnavailable: boolean;
@@ -451,6 +458,11 @@ export function buildOutlinerNameColumn<TTask extends OutlinerTaskItem>(
               </Tooltip>
             )}
 
+            <TaskStructuralMarker
+              structuralClass={task.taskStructuralClass ?? task.taskKind}
+              size={13}
+            />
+
             {isEditing ? (
               <Input
                 size="small"
@@ -486,7 +498,7 @@ export function buildOutlinerNameColumn<TTask extends OutlinerTaskItem>(
                 const isUnavailable =
                   availability === "deferred" ||
                   availability === "blocked" ||
-                  availability === "paused";
+                  availability === "suspended";
                 const isClosed = availability === "closed";
                 const isFinalStatus =
                   task.status === "completed" ||
