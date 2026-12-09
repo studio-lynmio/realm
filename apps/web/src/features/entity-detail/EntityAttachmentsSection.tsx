@@ -1,25 +1,18 @@
 import {
   ArrowSquareOut,
-  File,
   FilePlus,
-  FileText,
   LinkSimple,
   List,
   Paperclip,
   SquaresFour,
-  Trash,
 } from "@phosphor-icons/react";
 import {
-  Button,
   Dropdown,
-  Image,
-  Input,
   type MenuProps,
   Modal,
   message,
   Progress,
   Segmented,
-  Select,
   Spin,
   Tooltip,
 } from "antd";
@@ -28,24 +21,24 @@ import type { AuthSessionContext, RealmDataClient } from "../../domain/client";
 import type { DocumentEntity, RealmEntity } from "../../domain/types";
 import { DetailActionRow, DetailSectionHeader } from "../../ui/DetailSection";
 import { IconAdd } from "../../ui/icons";
+import { AttachmentGridView } from "./attachments/AttachmentGridView";
+import { AttachmentListView } from "./attachments/AttachmentListView";
+import { AttachmentModals } from "./attachments/AttachmentModals";
+import {
+  type EntityAttachmentItem,
+  type EntityAttachmentKind,
+  extractEntityAttachments,
+  formatAttachmentSize,
+  resolveEntityTargetContextId,
+} from "./attachments/attachmentTypes";
 import { clearLocalDraft, readLocalDraft } from "./EntityNotesSection";
 
-export type EntityAttachmentKind = "file" | "page" | "ayon" | "p4d";
-
-export interface EntityAttachmentItem {
-  id: string;
-  kind?: EntityAttachmentKind | undefined; // 默认 "file"
-  name: string;
-  // file 类型字段（page 类型可留空或省略）
-  url?: string | undefined;
-  contentType?: string | undefined;
-  byteSize?: number | undefined;
-  // page 类型字段
-  docId?: string | undefined;
-  contextId?: string | null | undefined;
-  docCode?: string | undefined;
-  uploadedAt: string;
-}
+export type { EntityAttachmentItem, EntityAttachmentKind };
+export {
+  extractEntityAttachments,
+  formatAttachmentSize,
+  resolveEntityTargetContextId,
+};
 
 export interface EntityAttachmentsSectionProps {
   entity: RealmEntity;
@@ -95,11 +88,7 @@ export function EntityAttachmentsSection({
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Extract attachments from entity.customAttrs.attachments
-  const attachments: EntityAttachmentItem[] = Array.isArray(
-    entity.customAttrs?.attachments,
-  )
-    ? (entity.customAttrs.attachments as EntityAttachmentItem[])
-    : [];
+  const attachments = extractEntityAttachments(entity);
 
   // Check notes from entity.notes or local draft
   const pendingLocalDraft = readLocalDraft(entity.id);
@@ -259,12 +248,7 @@ export function EntityAttachmentsSection({
     const title = newPageTitle.trim() || `${entity.name} - Page`;
     setIsCreatingPage(true);
     try {
-      const targetContextId =
-        entity.entityKind === "context"
-          ? entity.id
-          : "contextId" in entity
-            ? (entity.contextId ?? null)
-            : null;
+      const targetContextId = resolveEntityTargetContextId(entity);
 
       const newDoc = await client.createDocument(
         {
@@ -488,12 +472,6 @@ export function EntityAttachmentsSection({
     }
   };
 
-  const formatSize = (bytes: number): string => {
-    if (bytes < 1024) return `${bytes} B`;
-    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-  };
-
   const triggerFilePicker = () => {
     if (!editable || isUploading) return;
     fileInputRef.current?.click();
@@ -591,59 +569,6 @@ export function EntityAttachmentsSection({
 
   const dropdownMenu: MenuProps = { items: dropdownMenuItems };
 
-  const renderModals = () => (
-    <>
-      <Modal
-        title="New Page"
-        open={isNewPageModalOpen}
-        onOk={handleConfirmCreateNewPage}
-        onCancel={() => setIsNewPageModalOpen(false)}
-        confirmLoading={isCreatingPage}
-        okText="Create & Open"
-        destroyOnHidden
-      >
-        <div style={{ marginTop: 12 }}>
-          <Input
-            placeholder="Page title"
-            value={newPageTitle}
-            onChange={(e) => setNewPageTitle(e.target.value)}
-            onPressEnter={handleConfirmCreateNewPage}
-            autoFocus
-          />
-        </div>
-      </Modal>
-
-      <Modal
-        title="Link Page"
-        open={isLinkPageModalOpen}
-        onOk={handleConfirmLinkPage}
-        onCancel={() => setIsLinkPageModalOpen(false)}
-        confirmLoading={isLinkingPage}
-        okText="Link Page"
-        okButtonProps={{ disabled: !selectedLinkDocId }}
-        destroyOnHidden
-      >
-        <div style={{ marginTop: 12 }}>
-          <Select
-            showSearch
-            style={{ width: "100%" }}
-            placeholder="Select a Page to link..."
-            loading={isLoadingPages}
-            value={selectedLinkDocId}
-            onChange={(val) => setSelectedLinkDocId(val)}
-            filterOption={(input, option) =>
-              (option?.label ?? "").toLowerCase().includes(input.toLowerCase())
-            }
-            options={availablePages.map((p) => ({
-              value: p.id,
-              label: `${p.name} (${p.code})`,
-            }))}
-          />
-        </div>
-      </Modal>
-    </>
-  );
-
   if (attachments.length === 0) {
     if (!editable) {
       return null;
@@ -721,7 +646,23 @@ export function EntityAttachmentsSection({
             />
           </div>
         </Dropdown>
-        {renderModals()}
+
+        <AttachmentModals
+          isNewPageModalOpen={isNewPageModalOpen}
+          onCloseNewPageModal={() => setIsNewPageModalOpen(false)}
+          newPageTitle={newPageTitle}
+          onChangeNewPageTitle={setNewPageTitle}
+          onConfirmCreateNewPage={handleConfirmCreateNewPage}
+          isCreatingPage={isCreatingPage}
+          isLinkPageModalOpen={isLinkPageModalOpen}
+          onCloseLinkPageModal={() => setIsLinkPageModalOpen(false)}
+          selectedLinkDocId={selectedLinkDocId}
+          onChangeSelectedLinkDocId={setSelectedLinkDocId}
+          onConfirmLinkPage={handleConfirmLinkPage}
+          isLinkingPage={isLinkingPage}
+          isLoadingPages={isLoadingPages}
+          availablePages={availablePages}
+        />
       </div>
     );
   }
@@ -846,451 +787,39 @@ export function EntityAttachmentsSection({
 
       {/* Attachment Content (Grid or List) */}
       {!collapsed && viewMode === "grid" && (
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(auto-fill, minmax(180px, 1fr))",
-            gap: 10,
-            marginTop: 6,
-            paddingLeft: "var(--detail-content-indent)",
-          }}
-        >
-          {attachments.map((att) => {
-            const isPage = att.kind === "page";
-            const isImage =
-              !isPage && (att.contentType?.startsWith("image/") ?? false);
-            const isVideo =
-              !isPage && (att.contentType?.startsWith("video/") ?? false);
-
-            if (isPage) {
-              return (
-                <div
-                  key={att.id}
-                  style={{
-                    border: "1px solid rgba(255, 255, 255, 0.08)",
-                    borderRadius: 6,
-                    overflow: "hidden",
-                    backgroundColor: "rgba(255, 255, 255, 0.02)",
-                    display: "flex",
-                    flexDirection: "column",
-                  }}
-                >
-                  <button
-                    type="button"
-                    onClick={() =>
-                      att.docId &&
-                      onNavigateToDocument?.(att.docId, att.contextId)
-                    }
-                    style={{
-                      all: "unset",
-                      display: "flex",
-                      flexDirection: "column",
-                      cursor: "pointer",
-                      textAlign: "left",
-                    }}
-                    title={`Open page: ${att.name}`}
-                  >
-                    <div
-                      style={{
-                        height: 100,
-                        backgroundColor: "#141416",
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        overflow: "hidden",
-                        position: "relative",
-                        borderBottom: "1px solid rgba(255, 255, 255, 0.04)",
-                      }}
-                    >
-                      <FileText
-                        size={36}
-                        color="var(--accent, #a78bfa)"
-                        weight="duotone"
-                      />
-                    </div>
-                    <div
-                      style={{
-                        padding: "8px 10px 4px 10px",
-                        display: "flex",
-                        flexDirection: "column",
-                        gap: 2,
-                      }}
-                    >
-                      <span
-                        title={att.name}
-                        style={{
-                          fontSize: 12,
-                          fontWeight: 500,
-                          color: "var(--text-1)",
-                          overflow: "hidden",
-                          textOverflow: "ellipsis",
-                          whiteSpace: "nowrap",
-                        }}
-                      >
-                        {att.name}
-                      </span>
-                    </div>
-                  </button>
-
-                  <div
-                    style={{
-                      padding: "0 10px 8px 10px",
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "space-between",
-                      fontSize: 11,
-                    }}
-                  >
-                    <span
-                      style={{
-                        fontSize: 10,
-                        color: "var(--text-4)",
-                        backgroundColor: "rgba(255, 255, 255, 0.06)",
-                        padding: "1px 5px",
-                        borderRadius: 3,
-                      }}
-                    >
-                      {att.docCode || "Page"}
-                    </span>
-                    {editable && (
-                      <Button
-                        type="text"
-                        size="small"
-                        danger
-                        icon={<Trash size={12} />}
-                        onClick={() => handleDeleteAttachment(att.id, "page")}
-                        style={{ padding: "0 4px", height: 20 }}
-                        title="Unlink Page"
-                      />
-                    )}
-                  </div>
-                </div>
-              );
-            }
-
-            return (
-              <div
-                key={att.id}
-                style={{
-                  border: "1px solid rgba(255, 255, 255, 0.08)",
-                  borderRadius: 6,
-                  overflow: "hidden",
-                  backgroundColor: "rgba(255, 255, 255, 0.02)",
-                  display: "flex",
-                  flexDirection: "column",
-                }}
-              >
-                {/* Media Preview Thumbnail */}
-                <div
-                  style={{
-                    height: 100,
-                    backgroundColor: "#111",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    overflow: "hidden",
-                    position: "relative",
-                  }}
-                >
-                  {isImage && att.url ? (
-                    <Image
-                      src={att.url}
-                      alt={att.name}
-                      style={{
-                        width: "100%",
-                        height: 100,
-                        objectFit: "cover",
-                      }}
-                      fallback="https://placehold.co/180x100/18181b/a1a1aa?text=Image"
-                    />
-                  ) : isVideo && att.url ? (
-                    <video
-                      src={att.url}
-                      controls={false}
-                      style={{
-                        width: "100%",
-                        height: 100,
-                        objectFit: "cover",
-                      }}
-                    >
-                      <track kind="captions" />
-                    </video>
-                  ) : (
-                    <File size={32} color="var(--text-4)" />
-                  )}
-                </div>
-
-                {/* Card Meta & Actions */}
-                <div
-                  style={{
-                    padding: "8px 10px",
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: 4,
-                  }}
-                >
-                  <div
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "space-between",
-                      gap: 6,
-                    }}
-                  >
-                    <span
-                      title={att.name}
-                      style={{
-                        fontSize: 12,
-                        fontWeight: 500,
-                        color: "var(--text-1)",
-                        overflow: "hidden",
-                        textOverflow: "ellipsis",
-                        whiteSpace: "nowrap",
-                        flex: 1,
-                      }}
-                    >
-                      {att.name}
-                    </span>
-                    {editable && (
-                      <Button
-                        type="text"
-                        size="small"
-                        danger
-                        icon={<Trash size={12} />}
-                        onClick={() => handleDeleteAttachment(att.id, "file")}
-                        style={{ padding: "0 4px", height: 20 }}
-                        title="Delete attachment"
-                      />
-                    )}
-                  </div>
-
-                  <div
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "space-between",
-                      fontSize: 11,
-                      color: "var(--text-4)",
-                    }}
-                  >
-                    <span>
-                      {att.byteSize !== undefined
-                        ? formatSize(att.byteSize)
-                        : ""}
-                    </span>
-                    {att.url && (
-                      <a
-                        href={att.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        style={{ color: "var(--accent, #a78bfa)" }}
-                      >
-                        Open
-                      </a>
-                    )}
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
+        <AttachmentGridView
+          attachments={attachments}
+          editable={editable}
+          onOpenPage={onNavigateToDocument}
+          onDeleteAttachment={handleDeleteAttachment}
+        />
       )}
 
       {!collapsed && viewMode === "list" && (
-        <div
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            gap: 6,
-            marginTop: 6,
-            paddingLeft: "var(--detail-content-indent)",
-          }}
-        >
-          {attachments.map((att) => {
-            const isPage = att.kind === "page";
-            const isImage =
-              !isPage && (att.contentType?.startsWith("image/") ?? false);
-            const isVideo =
-              !isPage && (att.contentType?.startsWith("video/") ?? false);
-
-            return (
-              <div
-                key={att.id}
-                style={{
-                  height: 36,
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  padding: "0 10px",
-                  borderRadius: 4,
-                  border: "1px solid rgba(255, 255, 255, 0.06)",
-                  backgroundColor: "rgba(255, 255, 255, 0.02)",
-                  gap: 12,
-                }}
-              >
-                {/* Left: Icon + Name */}
-                <div
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 8,
-                    minWidth: 0,
-                    flex: 1,
-                  }}
-                >
-                  {isPage ? (
-                    <FileText size={16} color="var(--accent, #a78bfa)" />
-                  ) : isImage && att.url ? (
-                    <span
-                      style={{
-                        width: 20,
-                        height: 20,
-                        borderRadius: 2,
-                        overflow: "hidden",
-                        display: "inline-flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        backgroundColor: "#111",
-                        flexShrink: 0,
-                      }}
-                    >
-                      <img
-                        src={att.url}
-                        alt={att.name}
-                        style={{
-                          width: "100%",
-                          height: "100%",
-                          objectFit: "cover",
-                        }}
-                      />
-                    </span>
-                  ) : isVideo ? (
-                    <File size={16} color="var(--text-4)" />
-                  ) : (
-                    <File size={16} color="var(--text-4)" />
-                  )}
-
-                  {isPage ? (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        att.docId &&
-                        onNavigateToDocument?.(att.docId, att.contextId)
-                      }
-                      style={{
-                        all: "unset",
-                        fontSize: 12,
-                        fontWeight: 500,
-                        color: "var(--text-1)",
-                        cursor: "pointer",
-                        overflow: "hidden",
-                        textOverflow: "ellipsis",
-                        whiteSpace: "nowrap",
-                      }}
-                      title={`Open page: ${att.name}`}
-                    >
-                      {att.name}
-                    </button>
-                  ) : (
-                    <span
-                      title={att.name}
-                      style={{
-                        fontSize: 12,
-                        fontWeight: 500,
-                        color: "var(--text-1)",
-                        overflow: "hidden",
-                        textOverflow: "ellipsis",
-                        whiteSpace: "nowrap",
-                      }}
-                    >
-                      {att.name}
-                    </span>
-                  )}
-                </div>
-
-                {/* Right: Meta & Actions */}
-                <div
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 10,
-                    flexShrink: 0,
-                  }}
-                >
-                  {isPage ? (
-                    <span
-                      style={{
-                        fontSize: 10,
-                        color: "var(--text-4)",
-                        backgroundColor: "rgba(255, 255, 255, 0.06)",
-                        padding: "1px 5px",
-                        borderRadius: 3,
-                      }}
-                    >
-                      {att.docCode || "Page"}
-                    </span>
-                  ) : (
-                    <span style={{ fontSize: 11, color: "var(--text-4)" }}>
-                      {att.byteSize !== undefined
-                        ? formatSize(att.byteSize)
-                        : ""}
-                    </span>
-                  )}
-
-                  {!isPage && att.url && (
-                    <a
-                      href={att.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      style={{
-                        fontSize: 11,
-                        color: "var(--accent, #a78bfa)",
-                        textDecoration: "none",
-                      }}
-                    >
-                      Open
-                    </a>
-                  )}
-
-                  {isPage && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        att.docId &&
-                        onNavigateToDocument?.(att.docId, att.contextId)
-                      }
-                      style={{
-                        all: "unset",
-                        fontSize: 11,
-                        color: "var(--accent, #a78bfa)",
-                        cursor: "pointer",
-                      }}
-                    >
-                      Open
-                    </button>
-                  )}
-
-                  {editable && (
-                    <Button
-                      type="text"
-                      size="small"
-                      danger
-                      icon={<Trash size={12} />}
-                      onClick={() =>
-                        handleDeleteAttachment(att.id, isPage ? "page" : "file")
-                      }
-                      style={{ padding: "0 4px", height: 20 }}
-                      title={isPage ? "Unlink Page" : "Delete attachment"}
-                    />
-                  )}
-                </div>
-              </div>
-            );
-          })}
-        </div>
+        <AttachmentListView
+          attachments={attachments}
+          editable={editable}
+          onOpenPage={onNavigateToDocument}
+          onDeleteAttachment={handleDeleteAttachment}
+        />
       )}
 
-      {renderModals()}
+      <AttachmentModals
+        isNewPageModalOpen={isNewPageModalOpen}
+        onCloseNewPageModal={() => setIsNewPageModalOpen(false)}
+        newPageTitle={newPageTitle}
+        onChangeNewPageTitle={setNewPageTitle}
+        onConfirmCreateNewPage={handleConfirmCreateNewPage}
+        isCreatingPage={isCreatingPage}
+        isLinkPageModalOpen={isLinkPageModalOpen}
+        onCloseLinkPageModal={() => setIsLinkPageModalOpen(false)}
+        selectedLinkDocId={selectedLinkDocId}
+        onChangeSelectedLinkDocId={setSelectedLinkDocId}
+        onConfirmLinkPage={handleConfirmLinkPage}
+        isLinkingPage={isLinkingPage}
+        isLoadingPages={isLoadingPages}
+        availablePages={availablePages}
+      />
     </section>
   );
 }
