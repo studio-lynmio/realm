@@ -170,8 +170,10 @@ BEGIN
   END LOOP;
 
   RETURN jsonb_build_object(
-    'deleted_ids', v_deleted_ids,
+    'batch_id', v_batch_id,
+    'requested_count', cardinality(p_entity_ids),
     'deleted_count', v_deleted_count,
+    'deleted_ids', v_deleted_ids,
     'root_ids', p_entity_ids
   );
 END;
@@ -393,6 +395,7 @@ DECLARE
   v_res jsonb;
   v_all_restored uuid[] := ARRAY[]::uuid[];
   v_ret_ids uuid[];
+  v_any_detached boolean := false;
 BEGIN
   IF p_entity_ids IS NULL OR cardinality(p_entity_ids) = 0 THEN
     RAISE EXCEPTION 'p_entity_ids cannot be empty'
@@ -400,6 +403,10 @@ BEGIN
   END IF;
 
   FOREACH v_id IN ARRAY p_entity_ids LOOP
+    IF v_id = ANY(v_all_restored) THEN
+      CONTINUE;
+    END IF;
+
     v_res := api.restore_entity(v_id, p_restore_ancestors);
     SELECT array_agg(x::uuid)
       INTO v_ret_ids
@@ -408,6 +415,8 @@ BEGIN
     IF v_ret_ids IS NOT NULL THEN
       v_all_restored := array_cat(v_all_restored, v_ret_ids);
     END IF;
+
+    v_any_detached := v_any_detached OR COALESCE((v_res->>'detached_from_deleted_parent')::boolean, false);
   END LOOP;
 
   -- Deduplicate v_all_restored
@@ -417,7 +426,8 @@ BEGIN
 
   RETURN jsonb_build_object(
     'restored_ids', v_all_restored,
-    'restored_count', cardinality(v_all_restored)
+    'restored_count', cardinality(v_all_restored),
+    'detached_from_deleted_parent', v_any_detached
   );
 END;
 $$;
@@ -492,10 +502,13 @@ BEGIN
     e.deleted_at,
     lsd.deleted_by,
     e.created_by,
-    COALESCE(
-      GREATEST(cardinality(lsd.used_entity_ids) - 1, 0),
-      0
-    )::int AS cascade_child_count
+    COALESCE((
+      SELECT count(*)::int
+      FROM omc_core.entities ce
+      WHERE ce.id = ANY(lsd.used_entity_ids)
+        AND ce.id <> e.id
+        AND ce.deleted_at IS NOT NULL
+    ), 0) AS cascade_child_count
   FROM omc_core.entities e
   LEFT JOIN latest_soft_delete lsd ON lsd.entity_id = e.id
   WHERE e.deleted_at IS NOT NULL

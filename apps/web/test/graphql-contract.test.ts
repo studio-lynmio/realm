@@ -73,24 +73,32 @@ describe("GraphqlRealmClient <-> PostGraphile schema.graphql contract", () => {
                 result: {
                   batch_id: "00000000-0000-4000-8000-000000000001",
                   requested_count: 1,
-                  total_deleted_count: 1,
-                  deleted_entity_ids: ["00000000-0000-4000-8000-000000000001"],
+                  deleted_count: 1,
+                  deleted_ids: ["00000000-0000-4000-8000-000000000001"],
+                  root_ids: ["00000000-0000-4000-8000-000000000001"],
                 },
               },
               restoreEntity: {
                 result: {
                   restored_count: 1,
-                  restored_entity_ids: ["00000000-0000-4000-8000-000000000001"],
+                  restored_ids: ["00000000-0000-4000-8000-000000000001"],
+                  detached_from_deleted_parent: false,
                 },
               },
               restoreEntities: {
                 result: {
                   restored_count: 1,
-                  restored_entity_ids: ["00000000-0000-4000-8000-000000000001"],
+                  restored_ids: ["00000000-0000-4000-8000-000000000001"],
+                  detached_from_deleted_parent: false,
                 },
               },
               listTrashEntitiesList: [],
-              purgeEntity: { result: true },
+              purgeEntity: {
+                result: {
+                  purged_ids: ["00000000-0000-4000-8000-000000000001"],
+                  purged_count: 1,
+                },
+              },
               transitionEntityStatus: { result: {} },
               linkEntities: { result: {} },
               unlinkEntities: { result: true },
@@ -174,11 +182,32 @@ describe("GraphqlRealmClient <-> PostGraphile schema.graphql contract", () => {
       TEST_AUTH,
     );
     await client.deleteEntity(dummyId, TEST_AUTH);
-    await client.softDeleteEntities([dummyId], TEST_AUTH);
-    await client.restoreEntity(dummyId, false, TEST_AUTH);
-    await client.restoreEntities([dummyId], true, TEST_AUTH);
-    await client.listTrashEntities(null, 50, 0, TEST_AUTH);
-    await client.purgeEntity(dummyId, TEST_AUTH);
+    const delRes = await client.softDeleteEntities([dummyId], TEST_AUTH);
+    expect(delRes.deletedEntityIds.length).toBeGreaterThan(0);
+    expect(delRes.totalDeletedCount).toBe(1);
+
+    const restoreSingleRes = await client.restoreEntity(
+      dummyId,
+      false,
+      TEST_AUTH,
+    );
+    expect(restoreSingleRes.restoredEntityIds.length).toBeGreaterThan(0);
+    expect(restoreSingleRes.restoredCount).toBe(1);
+
+    const restoreBatchRes = await client.restoreEntities(
+      [dummyId],
+      true,
+      TEST_AUTH,
+    );
+    expect(restoreBatchRes.restoredEntityIds.length).toBeGreaterThan(0);
+    expect(restoreBatchRes.restoredCount).toBe(1);
+
+    const trashList = await client.listTrashEntities(null, 50, 0, TEST_AUTH);
+    expect(Array.isArray(trashList)).toBe(true);
+
+    const purgeRes = await client.purgeEntity(dummyId, TEST_AUTH);
+    expect(purgeRes.purgedCount).toBeGreaterThan(0);
+    expect(purgeRes.purgedIds.length).toBeGreaterThan(0);
     await client.transitionEntityStatus(
       dummyId,
       "in_progress",

@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(30);
+SELECT plan(33);
 
 -- ===========================================================================
 -- Setup test participants and initial entities (as superuser realm)
@@ -265,6 +265,33 @@ SELECT is(
   'TSK-B1 remains untouched due to atomic rollback'
 );
 
+-- Idempotent batch restore with parent and child passed together (and duplicate IDs)
+INSERT INTO test_ids (code, id)
+SELECT 'DOC-IP', (api.create_document('Idemp Parent', 'DOC-IP', 'page', NULL, '44444444-4444-4444-8444-444444444410')).id;
+
+INSERT INTO test_ids (code, id)
+SELECT 'DOC-IC', (api.create_document('Idemp Child', 'DOC-IC', 'page', (SELECT id FROM test_ids WHERE code = 'DOC-IP'), '44444444-4444-4444-8444-444444444410')).id;
+
+SELECT api.soft_delete_entities(ARRAY[
+  (SELECT id FROM test_ids WHERE code = 'DOC-IP'),
+  (SELECT id FROM test_ids WHERE code = 'DOC-IC')
+]);
+
+SELECT lives_ok(
+  $$SELECT api.restore_entities(ARRAY[
+    (SELECT id FROM test_ids WHERE code = 'DOC-IP'),
+    (SELECT id FROM test_ids WHERE code = 'DOC-IC'),
+    (SELECT id FROM test_ids WHERE code = 'DOC-IP')
+  ])$$,
+  'api.restore_entities succeeds without P0002 when parent, child, and duplicate IDs are passed together'
+);
+
+SELECT is(
+  test_count_active('DOC-IP', 'DOC-IC'),
+  2,
+  'Both parent and child are restored active'
+);
+
 -- ===========================================================================
 -- Test 5: Trash visibility & Purge permissions
 -- ===========================================================================
@@ -318,6 +345,26 @@ SELECT is(
   (SELECT (cascade_child_count >= 1) FROM api.list_trash_entities() WHERE code = 'DOC-P'),
   true,
   'Parent DOC-P has positive cascade_child_count'
+);
+
+-- Accurate cascade_child_count after partial restore
+INSERT INTO test_ids (code, id)
+SELECT 'DOC-ACC-P', (api.create_document('Acc Parent', 'DOC-ACC-P', 'page', NULL, '44444444-4444-4444-8444-444444444410')).id;
+
+INSERT INTO test_ids (code, id)
+SELECT 'DOC-ACC-C1', (api.create_document('Acc Child 1', 'DOC-ACC-C1', 'page', (SELECT id FROM test_ids WHERE code = 'DOC-ACC-P'), '44444444-4444-4444-8444-444444444410')).id;
+
+INSERT INTO test_ids (code, id)
+SELECT 'DOC-ACC-C2', (api.create_document('Acc Child 2', 'DOC-ACC-C2', 'page', (SELECT id FROM test_ids WHERE code = 'DOC-ACC-P'), '44444444-4444-4444-8444-444444444410')).id;
+
+SELECT api.soft_delete_entity((SELECT id FROM test_ids WHERE code = 'DOC-ACC-P'));
+
+SELECT api.restore_entity((SELECT id FROM test_ids WHERE code = 'DOC-ACC-C1'), false);
+
+SELECT is(
+  (SELECT cascade_child_count FROM api.list_trash_entities() WHERE code = 'DOC-ACC-P'),
+  1,
+  'Acc Parent DOC-ACC-P has cascade_child_count = 1 after one child was restored'
 );
 
 -- 27. Purge permission: Artist is blocked (42501)

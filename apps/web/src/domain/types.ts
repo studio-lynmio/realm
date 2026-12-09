@@ -525,7 +525,7 @@ export interface TrashEntityItem {
   status: string;
   createdBy: string;
   deletedAt: string;
-  deletedBy: string;
+  deletedBy: string | null;
   cascadeChildCount: number;
 }
 
@@ -543,8 +543,8 @@ export interface RestoreEntityResult {
 }
 
 export interface PurgeEntityResult {
+  purgedIds: string[];
   purgedCount: number;
-  purgedEntityId: string;
 }
 
 export function getEntitySubtype(entity: RealmEntity): string {

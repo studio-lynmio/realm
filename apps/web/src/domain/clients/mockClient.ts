@@ -19,6 +19,7 @@ import {
   type PresignUploadRequest,
   type PresignUploadResponse,
   type ProvActivity,
+  type PurgeEntityResult,
   type RealmEntity,
   type Relationship,
   type RelationshipType,
@@ -1089,6 +1090,9 @@ export class MockRealmClient implements RealmDataClient {
     let anyDetached = false;
 
     for (const rootId of entityIds) {
+      if (allToRestore.has(rootId)) {
+        continue;
+      }
       const target = this.entities.get(rootId);
       if (!target || !target.deletedAt) {
         throw new Error(`Entity ${rootId} not found in trash`);
@@ -1229,7 +1233,7 @@ export class MockRealmClient implements RealmDataClient {
           p.entityId === ent.id &&
           (p.payload as Record<string, unknown>)?.action === "soft_delete",
       );
-      const deletedBy = prov?.actorSub ?? ent.createdBy;
+      const deletedBy = prov?.actorSub ?? null;
 
       trashItems.push({
         id: ent.id,
@@ -1255,7 +1259,7 @@ export class MockRealmClient implements RealmDataClient {
   async purgeEntity(
     entityId: string,
     auth: AuthSessionContext,
-  ): Promise<boolean> {
+  ): Promise<PurgeEntityResult> {
     if (auth.role !== "studio_admin") {
       throw new Error(
         "Permission denied: studio_admin required to purge entities",
@@ -1291,7 +1295,10 @@ export class MockRealmClient implements RealmDataClient {
       toPurge,
     );
 
-    return true;
+    return {
+      purgedIds: toPurge,
+      purgedCount: toPurge.length,
+    };
   }
 
   async listRelationships(_auth: AuthSessionContext): Promise<Relationship[]> {

@@ -10,6 +10,7 @@ import type {
   PresignUploadRequest,
   PresignUploadResponse,
   ProvActivity,
+  PurgeEntityResult,
   RealmEntity,
   Relationship,
   RelationshipType,
@@ -1083,8 +1084,9 @@ export class GraphqlRealmClient implements RealmDataClient {
         result: {
           batch_id: string;
           requested_count: number;
-          total_deleted_count: number;
-          deleted_entity_ids: string[];
+          deleted_count: number;
+          deleted_ids: string[];
+          root_ids?: string[];
         };
       };
     }>(
@@ -1104,8 +1106,8 @@ export class GraphqlRealmClient implements RealmDataClient {
     return {
       batchId: res.batch_id,
       requestedCount: res.requested_count,
-      totalDeletedCount: res.total_deleted_count,
-      deletedEntityIds: res.deleted_entity_ids ?? [],
+      totalDeletedCount: res.deleted_count,
+      deletedEntityIds: res.deleted_ids ?? [],
     };
   }
 
@@ -1118,7 +1120,7 @@ export class GraphqlRealmClient implements RealmDataClient {
       restoreEntity: {
         result: {
           restored_count: number;
-          restored_entity_ids: string[];
+          restored_ids: string[];
           detached_from_deleted_parent?: boolean;
         };
       };
@@ -1139,7 +1141,7 @@ export class GraphqlRealmClient implements RealmDataClient {
     const res = data.restoreEntity.result;
     return {
       restoredCount: res.restored_count,
-      restoredEntityIds: res.restored_entity_ids ?? [],
+      restoredEntityIds: res.restored_ids ?? [],
       detachedFromDeletedParent: res.detached_from_deleted_parent,
     };
   }
@@ -1153,7 +1155,7 @@ export class GraphqlRealmClient implements RealmDataClient {
       restoreEntities: {
         result: {
           restored_count: number;
-          restored_entity_ids: string[];
+          restored_ids: string[];
           detached_from_deleted_parent?: boolean;
         };
       };
@@ -1174,7 +1176,7 @@ export class GraphqlRealmClient implements RealmDataClient {
     const res = data.restoreEntities.result;
     return {
       restoredCount: res.restored_count,
-      restoredEntityIds: res.restored_entity_ids ?? [],
+      restoredEntityIds: res.restored_ids ?? [],
       detachedFromDeletedParent: res.detached_from_deleted_parent,
     };
   }
@@ -1194,7 +1196,7 @@ export class GraphqlRealmClient implements RealmDataClient {
         status: string;
         createdBy: string;
         deletedAt: string;
-        deletedBy: string;
+        deletedBy: string | null;
         cascadeChildCount: number;
       }>;
     }>(
@@ -1226,7 +1228,7 @@ export class GraphqlRealmClient implements RealmDataClient {
       status: item.status,
       createdBy: item.createdBy,
       deletedAt: item.deletedAt,
-      deletedBy: item.deletedBy,
+      deletedBy: item.deletedBy ?? null,
       cascadeChildCount: item.cascadeChildCount,
     }));
   }
@@ -1234,10 +1236,13 @@ export class GraphqlRealmClient implements RealmDataClient {
   async purgeEntity(
     entityId: string,
     auth: AuthSessionContext,
-  ): Promise<boolean> {
+  ): Promise<PurgeEntityResult> {
     const data = await this.execute<{
       purgeEntity: {
-        result: boolean;
+        result: {
+          purged_ids: string[];
+          purged_count: number;
+        };
       };
     }>(
       `mutation PurgeEntity($input: PurgeEntityInput!) {
@@ -1252,6 +1257,10 @@ export class GraphqlRealmClient implements RealmDataClient {
       },
       auth,
     );
-    return Boolean(data.purgeEntity?.result);
+    const res = data.purgeEntity?.result;
+    return {
+      purgedIds: res?.purged_ids ?? [],
+      purgedCount: res?.purged_count ?? 0,
+    };
   }
 }

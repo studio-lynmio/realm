@@ -240,7 +240,8 @@ describe("MockRealmClient Trash and Restore", () => {
 
     // Admin purge succeeds
     const purged = await client.purgeEntity(t.id, ADMIN_AUTH);
-    expect(purged).toBe(true);
+    expect(purged.purgedCount).toBe(1);
+    expect(purged.purgedIds).toContain(t.id);
 
     // Entity is completely gone from client memory
     const trash = await client.listTrashEntities(
@@ -250,5 +251,37 @@ describe("MockRealmClient Trash and Restore", () => {
       ADMIN_AUTH,
     );
     expect(trash.some((item) => item.id === t.id)).toBe(false);
+  });
+
+  it("handles restoreEntities idempotently when parent and cascaded child are passed together", async () => {
+    const client = new MockRealmClient();
+
+    const docP = await client.createDocument(
+      { name: "Doc Idemp Parent", code: "DOC-IP" },
+      ARTIST1_AUTH,
+    );
+    const docC = await client.createDocument(
+      { name: "Doc Idemp Child", code: "DOC-IC", parentDocId: docP.id },
+      ARTIST1_AUTH,
+    );
+
+    // Soft delete parent (which cascades to child)
+    await client.softDeleteEntities([docP.id, docC.id], ARTIST1_AUTH);
+
+    // Call restoreEntities passing [parent, child, parent]
+    const res = await client.restoreEntities(
+      [docP.id, docC.id, docP.id],
+      false,
+      ARTIST1_AUTH,
+    );
+
+    expect(res.restoredCount).toBe(2);
+    expect(res.restoredEntityIds).toContain(docP.id);
+    expect(res.restoredEntityIds).toContain(docC.id);
+
+    // Both documents are active
+    const docs = await client.listDocuments(null, ARTIST1_AUTH);
+    expect(docs.some((d) => d.id === docP.id)).toBe(true);
+    expect(docs.some((d) => d.id === docC.id)).toBe(true);
   });
 });

@@ -312,5 +312,8 @@ export interface RealmDataClient {
     offset: number | undefined,
     auth: AuthSessionContext,
   ): Promise<TrashEntityItem[]>;
-  purgeEntity(entityId: string, auth: AuthSessionContext): Promise<boolean>;
+  purgeEntity(
+    entityId: string,
+    auth: AuthSessionContext,
+  ): Promise<PurgeEntityResult>;
 }
