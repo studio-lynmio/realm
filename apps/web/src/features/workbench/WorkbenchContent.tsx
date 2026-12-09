@@ -86,6 +86,7 @@ export interface WorkbenchContentProps {
   enableColumnCustomization?: boolean;
   actionsColumnConfig?: import("../../domain/viewSettings").ActionsColumnConfig;
   statusColumnConfig?: import("../../domain/viewSettings").StatusColumnConfig;
+  sizingResetRevision?: number;
   onExpandAll?: () => void;
   onCollapseAll?: () => void;
   collapsedTaskIds?: ReadonlySet<string>;
@@ -221,6 +222,7 @@ export function WorkbenchContent({
   enableColumnCustomization,
   actionsColumnConfig,
   statusColumnConfig,
+  sizingResetRevision,
   onExpandAll,
   onCollapseAll,
   collapsedTaskIds,
@@ -700,6 +702,7 @@ export function WorkbenchContent({
               enableColumnCustomization={enableColumnCustomization}
               actionsColumnConfig={actionsColumnConfig}
               statusColumnConfig={statusColumnConfig}
+              sizingResetRevision={sizingResetRevision}
               showActionTooltips={showActionTooltips}
               collapsedTaskIds={collapsedTaskIds}
               onToggleCollapseTask={onToggleCollapseTask}

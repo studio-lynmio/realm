@@ -203,6 +203,7 @@ export interface TaskOutlinerTableProps<
   enableColumnCustomization?: boolean | undefined;
   actionsColumnConfig?: ActionsColumnConfig | undefined;
   statusColumnConfig?: StatusColumnConfig | undefined;
+  sizingResetRevision?: number | undefined;
 }
 
 export interface OutlinerColumnWidths {

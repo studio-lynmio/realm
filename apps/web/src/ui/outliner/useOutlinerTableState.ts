@@ -8,7 +8,7 @@ import type {
   Updater,
   VisibilityState,
 } from "@tanstack/react-table";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 export const OUTLINER_COLUMN_SIZING_STORAGE_KEY =
   "realm.outlinerColumnSizing" as const;
@@ -168,20 +168,25 @@ function persistSizing(storageKey: string, sizing: ColumnSizingState): void {
     return;
   }
   try {
-    window.localStorage.setItem(storageKey, JSON.stringify(sizing));
+    if (Object.keys(sizing).length === 0) {
+      window.localStorage.removeItem(storageKey);
+    } else {
+      window.localStorage.setItem(storageKey, JSON.stringify(sizing));
+    }
   } catch {
     // ignore quota/storage errors
   }
 }
 
 export interface UseOutlinerTableStateOptions {
-  visibleColumns?: readonly string[];
-  defaultColumnOrder?: readonly string[];
-  storageKey?: string;
-  initialSorting?: SortingState;
-  initialColumnPinning?: ColumnPinningState;
-  onColumnOrderChange?: (order: string[]) => void;
-  onColumnSizingChange?: (sizing: ColumnSizingState) => void;
+  visibleColumns?: readonly string[] | undefined;
+  defaultColumnOrder?: readonly string[] | undefined;
+  storageKey?: string | undefined;
+  initialSorting?: SortingState | undefined;
+  initialColumnPinning?: ColumnPinningState | undefined;
+  onColumnOrderChange?: ((order: string[]) => void) | undefined;
+  onColumnSizingChange?: ((sizing: ColumnSizingState) => void) | undefined;
+  sizingResetRevision?: number | undefined;
 }
 
 export interface OutlinerTableStateResult {
@@ -241,6 +246,7 @@ export function useOutlinerTableState(
       "name",
       "owner",
       "status",
+      "actions",
       "priority",
       "dates",
       "estimate",
@@ -251,6 +257,7 @@ export function useOutlinerTableState(
     initialColumnPinning = { left: ["name"], right: [] },
     onColumnOrderChange,
     onColumnSizingChange,
+    sizingResetRevision,
   } = options;
 
   // 1. Column Visibility: derived from visibleColumns, name pinned non-hideable
@@ -258,12 +265,17 @@ export function useOutlinerTableState(
     if (!visibleColumns) {
       return { name: true };
     }
+    const visibleSet = new Set(visibleColumns);
     const vis: VisibilityState = { name: true };
+    for (const col of defaultColumnOrder) {
+      if (col === "name") continue;
+      vis[col] = visibleSet.has(col);
+    }
     for (const col of visibleColumns) {
       vis[col] = true;
     }
     return vis;
-  }, [visibleColumns]);
+  }, [visibleColumns, defaultColumnOrder]);
 
   const setColumnVisibility: OnChangeFn<VisibilityState> = useCallback(
     (_updater) => {
@@ -310,6 +322,20 @@ export function useOutlinerTableState(
   const [columnSizing, setColumnSizingState] = useState<ColumnSizingState>(() =>
     loadPersistedSizing(storageKey),
   );
+
+  const initialMountRef = useRef(true);
+  useEffect(() => {
+    if (initialMountRef.current) {
+      initialMountRef.current = false;
+      return;
+    }
+    if (sizingResetRevision !== undefined) {
+      setColumnSizingState({});
+      if (typeof window !== "undefined" && window.localStorage) {
+        window.localStorage.removeItem(storageKey);
+      }
+    }
+  }, [sizingResetRevision, storageKey]);
 
   useEffect(() => {
     persistSizing(storageKey, columnSizing);

@@ -22,20 +22,22 @@ export interface UseOutlinerColumnStateParams {
   visibleColumns?: readonly string[] | undefined;
   enableColumnCustomization?: boolean | undefined;
   globalFilter?: string | undefined;
+  sizingResetRevision?: number | undefined;
 }
 
 export function useOutlinerColumnState({
   visibleColumns,
   enableColumnCustomization = false,
   globalFilter,
+  sizingResetRevision,
 }: UseOutlinerColumnStateParams) {
   const tableState = useOutlinerTableState({
     ...(visibleColumns !== undefined ? { visibleColumns } : {}),
     defaultColumnOrder: [
       "name",
-      "actions",
       "owner",
       "status",
+      "actions",
       "priority",
       "dates",
       "estimate",
@@ -43,6 +45,7 @@ export function useOutlinerColumnState({
     ],
     storageKey: OUTLINER_COLUMN_SIZING_STORAGE_KEY,
     initialColumnPinning: { left: ["name"], right: [] },
+    sizingResetRevision,
   });
 
   useEffect(() => {

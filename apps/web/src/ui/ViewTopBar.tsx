@@ -39,11 +39,10 @@ export interface TopBarViewPresetItem {
 }
 
 export const TOP_BAR_COLUMN_OPTIONS: readonly TopBarColumnOption[] = [
-  { id: "code", label: "Code", pinned: true },
   { id: "name", label: "Task", pinned: true },
-  { id: "actions", label: "Actions" },
   { id: "owner", label: "Owner" },
   { id: "status", label: "Status" },
+  { id: "actions", label: "Actions" },
   { id: "priority", label: "Priority" },
   { id: "dates", label: "Dates" },
   { id: "estimate", label: "Estimate" },
@@ -110,8 +109,8 @@ export interface ViewTopBarProps {
   onRevertView?: () => void;
   isCustomPinned?: boolean;
   onTogglePinCustom?: () => void;
-  globalColumnPresets?: TopBarColumnPreset[];
-  columnOptions?: readonly TopBarColumnOption[];
+  globalColumnPresets?: TopBarColumnPreset[] | undefined;
+  columnOptions?: readonly TopBarColumnOption[] | undefined;
   activeColumnPresetId?: string;
   onSelectColumnPreset?: (id: string) => void;
   visibleColumns?: string[];

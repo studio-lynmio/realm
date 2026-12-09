@@ -77,6 +77,7 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>(
     alignGlyphToCss,
     resolveTaskExternalLinks,
     enableColumnCustomization = false,
+    sizingResetRevision,
   } = props;
 
   const [collapsedGroups, setCollapsedGroups] = useState<
@@ -122,6 +123,7 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>(
     visibleColumns,
     enableColumnCustomization,
     globalFilter,
+    sizingResetRevision,
   });
 
   const colWidths = useMemo(

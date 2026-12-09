@@ -29,9 +29,13 @@ import {
   saveShowTaskOperationTooltips,
 } from "../../domain/userPreferences";
 import {
+  type ActionsColumnConfig,
   buildViewScopeKey,
+  DEFAULT_ACTIONS_COLUMN_CONFIG,
+  DEFAULT_STATUS_COLUMN_CONFIG,
   type OwnerDisplayMode,
   readViewOptionsClipboard,
+  type StatusColumnConfig,
   type SuspendedGroupMode,
 } from "../../domain/viewSettings";
 import type {
@@ -268,6 +272,10 @@ export function useWorkbenchViewOptionsState() {
   const [ownerDisplayMode, setOwnerDisplayMode] =
     useState<OwnerDisplayMode>("avatar_only");
   const [globalFilter, setGlobalFilter] = useState<string>("");
+  const [actionsColumnConfig, setActionsColumnConfig] =
+    useState<ActionsColumnConfig>(DEFAULT_ACTIONS_COLUMN_CONFIG);
+  const [statusColumnConfig, setStatusColumnConfig] =
+    useState<StatusColumnConfig>(DEFAULT_STATUS_COLUMN_CONFIG);
 
   const [pasteModalOpen, setPasteModalOpen] = useState(false);
   const [pushModalOpen, setPushModalOpen] = useState(false);
@@ -300,6 +308,10 @@ export function useWorkbenchViewOptionsState() {
     setOwnerDisplayMode,
     globalFilter,
     setGlobalFilter,
+    actionsColumnConfig,
+    setActionsColumnConfig,
+    statusColumnConfig,
+    setStatusColumnConfig,
     pasteModalOpen,
     setPasteModalOpen,
     pushModalOpen,

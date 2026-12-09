@@ -6,8 +6,10 @@ import type { TaskVisibilityFilter } from "../../domain/taskAvailability";
 import { legacyVisibilityToRuleGroup } from "../../domain/taskFilterEngine";
 import type { TaskGroupBy } from "../../domain/taskTree";
 import type {
+  ActionsColumnConfig,
   SavedViewConfig,
   SortDirection,
+  StatusColumnConfig,
   TaskSortBy,
   ViewConfigRecord,
 } from "../../domain/types";
@@ -26,6 +28,8 @@ import {
   buildLegacyViewScopeKey,
   buildViewScopeKey,
   copyViewOptionsToClipboard,
+  DEFAULT_ACTIONS_COLUMN_CONFIG,
+  DEFAULT_STATUS_COLUMN_CONFIG,
   type GlobalColumnPreset,
   normalizeViewSettings,
   type OwnerDisplayMode,
@@ -85,7 +89,35 @@ function normalizeConfig(
     sortBy: raw?.sortBy ?? defaults.sortBy,
     sortDir: raw?.sortDir ?? defaults.sortDir,
     monochromeBullets: raw?.monochromeBullets ?? defaults.monochromeBullets,
+    actionsColumnConfig:
+      raw?.actionsColumnConfig ?? defaults.actionsColumnConfig,
+    statusColumnConfig: raw?.statusColumnConfig ?? defaults.statusColumnConfig,
   };
+}
+
+function areActionsConfigsEqual(
+  a?: ActionsColumnConfig,
+  b?: ActionsColumnConfig,
+): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  return (
+    a.includeHumanTaskOps === b.includeHumanTaskOps &&
+    a.includeOwnerOps === b.includeOwnerOps &&
+    a.includeSourceOps === b.includeSourceOps &&
+    a.hideWhenColumnVisible === b.hideWhenColumnVisible &&
+    a.ownerOpsScope === b.ownerOpsScope &&
+    a.displayStyle === b.displayStyle
+  );
+}
+
+function areStatusConfigsEqual(
+  a?: StatusColumnConfig,
+  b?: StatusColumnConfig,
+): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  return a.ownerOpsScope === b.ownerOpsScope;
 }
 
 function configsEqual(
@@ -106,7 +138,9 @@ function configsEqual(
     a.columnPresetId === b.columnPresetId &&
     a.sortBy === b.sortBy &&
     a.sortDir === b.sortDir &&
-    a.monochromeBullets === b.monochromeBullets
+    a.monochromeBullets === b.monochromeBullets &&
+    areActionsConfigsEqual(a.actionsColumnConfig, b.actionsColumnConfig) &&
+    areStatusConfigsEqual(a.statusColumnConfig, b.statusColumnConfig)
   );
 }
 
@@ -155,6 +189,10 @@ export function useWorkbenchViewConfigs(params: {
   setSortDir: (sortDir: SortDirection) => void;
   monochromeBullets: boolean;
   setMonochromeBullets: (monochrome: boolean) => void;
+  actionsColumnConfig?: ActionsColumnConfig;
+  setActionsColumnConfig?: (cfg: ActionsColumnConfig) => void;
+  statusColumnConfig?: StatusColumnConfig;
+  setStatusColumnConfig?: (cfg: StatusColumnConfig) => void;
 }) {
   const {
     client,
@@ -200,6 +238,10 @@ export function useWorkbenchViewConfigs(params: {
     setSortDir,
     monochromeBullets,
     setMonochromeBullets,
+    actionsColumnConfig,
+    setActionsColumnConfig,
+    statusColumnConfig,
+    setStatusColumnConfig,
   } = params;
 
   const queryClient = useQueryClient();
@@ -272,6 +314,8 @@ export function useWorkbenchViewConfigs(params: {
       sortBy: "manual",
       sortDir: "desc",
       monochromeBullets: false,
+      actionsColumnConfig: DEFAULT_ACTIONS_COLUMN_CONFIG,
+      statusColumnConfig: DEFAULT_STATUS_COLUMN_CONFIG,
     }),
     [defaultViewMode],
   );
@@ -306,6 +350,8 @@ export function useWorkbenchViewConfigs(params: {
       sortBy,
       sortDir,
       monochromeBullets,
+      actionsColumnConfig: actionsColumnConfig ?? DEFAULT_ACTIONS_COLUMN_CONFIG,
+      statusColumnConfig: statusColumnConfig ?? DEFAULT_STATUS_COLUMN_CONFIG,
     }),
     [
       viewMode,
@@ -328,6 +374,8 @@ export function useWorkbenchViewConfigs(params: {
       sortBy,
       sortDir,
       monochromeBullets,
+      actionsColumnConfig,
+      statusColumnConfig,
     ],
   );
 
@@ -346,6 +394,8 @@ export function useWorkbenchViewConfigs(params: {
       sortBy,
       sortDir,
       monochromeBullets,
+      actionsColumnConfig: actionsColumnConfig ?? DEFAULT_ACTIONS_COLUMN_CONFIG,
+      statusColumnConfig: statusColumnConfig ?? DEFAULT_STATUS_COLUMN_CONFIG,
     }),
     [
       groupBy,
@@ -361,6 +411,8 @@ export function useWorkbenchViewConfigs(params: {
       sortBy,
       sortDir,
       monochromeBullets,
+      actionsColumnConfig,
+      statusColumnConfig,
     ],
   );
 
@@ -485,8 +537,15 @@ export function useWorkbenchViewConfigs(params: {
       if (cfg.monochromeBullets !== undefined) {
         setMonochromeBullets(cfg.monochromeBullets);
       }
+      if (cfg.actionsColumnConfig && setActionsColumnConfig) {
+        setActionsColumnConfig(cfg.actionsColumnConfig);
+      }
+      if (cfg.statusColumnConfig && setStatusColumnConfig) {
+        setStatusColumnConfig(cfg.statusColumnConfig);
+      }
     },
     [
+      setActionsColumnConfig,
       setColumnPresetId,
       setDimFinalized,
       setDimUnavailable,
@@ -502,6 +561,7 @@ export function useWorkbenchViewConfigs(params: {
       setShowSubtaskBadge,
       setSortBy,
       setSortDir,
+      setStatusColumnConfig,
       setSubtasksDisplayMode,
       setSuspendedGroupMode,
       setVisibility,
@@ -550,7 +610,7 @@ export function useWorkbenchViewConfigs(params: {
             columnPresetId: nextColumnPresetId,
             showNotes: targetPreset.options.showDescriptions,
           },
-          isInitial,
+          false,
         );
         if (targetPreset.columnPresetId) {
           setCustomVisibleColumns(null);
@@ -702,7 +762,10 @@ export function useWorkbenchViewConfigs(params: {
     ],
   );
 
+  const [columnSizingRevision, setColumnSizingRevision] = useState(0);
+
   const resetToActivePreset = useCallback(() => {
+    setColumnSizingRevision((rev) => rev + 1);
     if (activePresetId === "custom" || !activePreset) {
       applyConfig(baseline, false);
       setCustomVisibleColumns(null);
@@ -720,13 +783,6 @@ export function useWorkbenchViewConfigs(params: {
         false,
       );
       setCustomVisibleColumns(null);
-      if (typeof window !== "undefined") {
-        try {
-          window.localStorage.removeItem("realm.outlinerColumnSizing");
-        } catch {
-          // ignore
-        }
-      }
     }
   }, [
     activePreset,
@@ -781,6 +837,7 @@ export function useWorkbenchViewConfigs(params: {
           id,
           name,
           options: { ...currentViewOptions },
+          ...(columnPresetId ? { columnPresetId } : {}),
         },
       ];
       await upsertMutation.mutateAsync({
@@ -791,7 +848,13 @@ export function useWorkbenchViewConfigs(params: {
       saveActivePresetId(id);
       return id;
     },
-    [auth.role, currentViewOptions, upsertMutation, viewConfigs],
+    [
+      auth.role,
+      columnPresetId,
+      currentViewOptions,
+      upsertMutation,
+      viewConfigs,
+    ],
   );
 
   const deleteCustomPreset = useCallback(
@@ -1004,6 +1067,12 @@ export function useWorkbenchViewConfigs(params: {
           sortBy: currentViewOptions.sortBy,
           sortDir: currentViewOptions.sortDir,
           monochromeBullets: currentViewOptions.monochromeBullets,
+          ...(currentViewOptions.actionsColumnConfig
+            ? { actionsColumnConfig: currentViewOptions.actionsColumnConfig }
+            : {}),
+          ...(currentViewOptions.statusColumnConfig
+            ? { statusColumnConfig: currentViewOptions.statusColumnConfig }
+            : {}),
           ...(syncColumnPreset ? { columnPresetId } : {}),
         };
         await upsertMutation.mutateAsync({
@@ -1088,5 +1157,6 @@ export function useWorkbenchViewConfigs(params: {
     saveCurrentToContextCustom,
     saveCurrentAsNewPreset,
     deleteCustomPreset,
+    columnSizingRevision,
   };
 }

@@ -1,6 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, App as AntdApp, Button } from "antd";
-import type React from "react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { AuthSessionContext, RealmDataClient } from "../domain/client";
 import { getDescendantContextIds } from "../domain/docTree";
@@ -21,9 +20,10 @@ import {
   type TaskPriority,
 } from "../domain/types";
 import { ACCENT_COLOR_PRESETS } from "../domain/userPreferences";
-import type {
-  OwnerDisplayMode,
-  SuspendedGroupMode,
+import {
+  OUTLINER_COLUMN_OPTIONS,
+  type OwnerDisplayMode,
+  type SuspendedGroupMode,
 } from "../domain/viewSettings";
 import {
   buildWorkDomainFromLens,
@@ -197,6 +197,10 @@ function WorkbenchPageInner({
     setOwnerDisplayMode,
     globalFilter,
     setGlobalFilter,
+    actionsColumnConfig,
+    setActionsColumnConfig,
+    statusColumnConfig,
+    setStatusColumnConfig,
     pasteModalOpen,
     setPasteModalOpen,
     pushModalOpen,
@@ -502,6 +506,7 @@ function WorkbenchPageInner({
     saveCurrentToContextCustom,
     saveCurrentAsNewPreset,
     deleteCustomPreset,
+    columnSizingRevision,
   } = useWorkbenchViewConfigs({
     client,
     auth: effectiveAuth,
@@ -547,6 +552,10 @@ function WorkbenchPageInner({
     setSortDir,
     monochromeBullets,
     setMonochromeBullets,
+    actionsColumnConfig,
+    setActionsColumnConfig,
+    statusColumnConfig,
+    setStatusColumnConfig,
   });
 
   const {
@@ -1137,6 +1146,15 @@ function WorkbenchPageInner({
                     onSaveCurrentAsNewPreset={handleSaveCurrentAsNewPreset}
                     onDeleteCustomPreset={deleteCustomPreset}
                     globalColumnPresets={globalColumnPresets}
+                    columnOptions={
+                      viewMode === "outliner"
+                        ? OUTLINER_COLUMN_OPTIONS
+                        : undefined
+                    }
+                    actionsColumnConfig={actionsColumnConfig}
+                    onChangeActionsColumnConfig={setActionsColumnConfig}
+                    statusColumnConfig={statusColumnConfig}
+                    onChangeStatusColumnConfig={setStatusColumnConfig}
                     activeColumnPresetId={columnPresetId}
                     onSelectColumnPreset={selectColumnPreset}
                     visibleColumns={visibleColumns}
@@ -1236,6 +1254,10 @@ function WorkbenchPageInner({
                 onExpandAll={expandAll}
                 onCollapseAll={() => collapseAll(allParentTaskIds)}
                 visibleColumns={visibleColumns}
+                enableColumnCustomization={activePresetId === "custom"}
+                actionsColumnConfig={actionsColumnConfig}
+                statusColumnConfig={statusColumnConfig}
+                sizingResetRevision={columnSizingRevision}
                 showActionTooltips={showTaskOperationTooltips}
                 collapsedTaskIds={collapsedTaskIds}
                 onToggleCollapseTask={handleToggleCollapseTask}

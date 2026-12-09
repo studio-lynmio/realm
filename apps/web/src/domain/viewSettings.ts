@@ -4,9 +4,11 @@ import {
   type RuleGroupType,
 } from "./taskFilterEngine";
 import type {
+  ActionsColumnConfig,
   OwnerDisplayMode,
   SavedViewConfig,
   SortDirection,
+  StatusColumnConfig,
   SuspendedGroupMode,
   TaskSortBy,
 } from "./types";
@@ -15,20 +17,12 @@ export {
   areRuleGroupsEqual,
   legacyVisibilityToRuleGroup,
 } from "./taskFilterEngine";
-export type { OwnerDisplayMode, SuspendedGroupMode } from "./types";
-
-export interface ActionsColumnConfig {
-  includeHumanTaskOps: boolean;
-  includeOwnerOps: boolean;
-  includeSourceOps: boolean;
-  hideWhenColumnVisible: boolean;
-  ownerOpsScope: "auto" | "always" | "never";
-  displayStyle: "split" | "menu";
-}
-
-export interface StatusColumnConfig {
-  ownerOpsScope: "auto" | "always" | "never";
-}
+export type {
+  ActionsColumnConfig,
+  OwnerDisplayMode,
+  StatusColumnConfig,
+  SuspendedGroupMode,
+} from "./types";
 
 export const DEFAULT_ACTIONS_COLUMN_CONFIG: ActionsColumnConfig = {
   includeHumanTaskOps: true,
@@ -130,6 +124,7 @@ export interface GlobalColumnPreset {
   name: string;
   visibleColumns: string[];
   columnSizing?: Record<string, number> | undefined;
+  isDefault?: boolean;
 }
 
 export interface GlobalColumnPresetsConfig {
@@ -150,6 +145,7 @@ export const OUTLINER_COLUMN_OPTIONS: ColumnDefinitionOption[] = [
   { id: "actions", label: "Actions", defaultVisible: false },
   { id: "priority", label: "Priority", defaultVisible: true },
   { id: "dates", label: "Dates", defaultVisible: true },
+  { id: "estimate", label: "Estimate", defaultVisible: false },
   { id: "source", label: "Source", defaultVisible: true },
 ];
 
@@ -162,21 +158,25 @@ export const DEFAULT_GLOBAL_COLUMN_PRESETS: Record<
       id: "default",
       name: "Default",
       visibleColumns: ["owner", "status", "priority", "dates"],
+      isDefault: true,
     },
     {
       id: "focus",
       name: "Focus",
       visibleColumns: ["actions", "priority", "dates"],
+      isDefault: true,
     },
     {
       id: "outline",
       name: "Outline",
       visibleColumns: [],
+      isDefault: true,
     },
     {
       id: "reflect",
       name: "Reflect",
       visibleColumns: ["owner", "status", "dates"],
+      isDefault: true,
     },
   ],
   grid: [
@@ -184,6 +184,7 @@ export const DEFAULT_GLOBAL_COLUMN_PRESETS: Record<
       id: "default",
       name: "Default",
       visibleColumns: ["owner", "status", "priority", "dates", "source"],
+      isDefault: true,
     },
   ],
 };
@@ -450,8 +451,10 @@ export function resolveGlobalColumnPresets(
       id: "default",
       name: "Default",
       visibleColumns: ["owner", "status", "priority", "dates"],
+      isDefault: true,
     },
   ];
+  const builtInIds = new Set(builtInDefaults.map((d) => d.id));
   const scopeKey = buildGlobalColumnPresetsScopeKey(viewType);
   const found = records.find((r) => r.scopeKey === scopeKey);
   if (found && typeof found.config === "object" && found.config !== null) {
@@ -471,6 +474,8 @@ export function resolveGlobalColumnPresets(
             : Array.isArray(p.visible)
               ? (p.visible as string[])
               : ["owner", "status", "priority", "dates"];
+          const isDefault =
+            builtInIds.has(p.id as string) || Boolean(p.isDefault);
           return {
             id: p.id as string,
             name: p.name as string,
@@ -478,6 +483,7 @@ export function resolveGlobalColumnPresets(
             ...(typeof p.columnSizing === "object" && p.columnSizing !== null
               ? { columnSizing: p.columnSizing as Record<string, number> }
               : {}),
+            ...(isDefault ? { isDefault: true } : {}),
           };
         });
       const savedIds = new Set(saved.map((p) => p.id));

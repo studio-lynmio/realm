@@ -659,6 +659,19 @@ export interface PresignUploadResponse {
 export type SuspendedGroupMode = "combined" | "with_source";
 export type OwnerDisplayMode = "avatar_only" | "avatar_name";
 
+export interface ActionsColumnConfig {
+  includeHumanTaskOps: boolean;
+  includeOwnerOps: boolean;
+  includeSourceOps: boolean;
+  hideWhenColumnVisible: boolean;
+  ownerOpsScope: "auto" | "always" | "never";
+  displayStyle: "split" | "menu";
+}
+
+export interface StatusColumnConfig {
+  ownerOpsScope: "auto" | "always" | "never";
+}
+
 export interface SavedViewConfig {
   viewMode?: string;
   groupBy?: string;
@@ -681,6 +694,8 @@ export interface SavedViewConfig {
   sortDir?: SortDirection;
   monochromeBullets?: boolean;
   filter?: RuleGroupType;
+  actionsColumnConfig?: ActionsColumnConfig;
+  statusColumnConfig?: StatusColumnConfig;
 }
 
 export type TaskSortBy = "manual" | "priority" | "completed_at";

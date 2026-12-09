@@ -7,6 +7,7 @@ import {
   DEFAULT_VIEW_OPTIONS,
   diffViewOptions,
   normalizeViewSettings,
+  OUTLINER_COLUMN_OPTIONS,
   resolveGlobalColumnPresets,
 } from "../src/domain/viewSettings";
 
@@ -98,17 +99,24 @@ describe("domain/viewSettings", () => {
     expect(diff[0]?.targetValue).toBe(false);
   });
 
-  it("resolves global column presets from records with fallback", () => {
+  it("resolves global column presets from records with fallback and preserves isDefault: true on built-ins", () => {
     const fallbackPresets = resolveGlobalColumnPresets([], "outliner");
     expect(fallbackPresets).toHaveLength(4);
     expect(fallbackPresets[0]?.id).toBe("default");
     expect(fallbackPresets[0]?.visibleColumns).toContain("status");
+    expect(fallbackPresets.every((p) => p.isDefault === true)).toBe(true);
 
     const customPresets = [
       {
         id: "compact",
         name: "Compact",
         visibleColumns: ["status", "priority"],
+      },
+      // Saved preset for a built-in ID that lacks isDefault in saved JSON
+      {
+        id: "focus",
+        name: "My Focus",
+        visibleColumns: ["actions", "dates"],
       },
     ];
     const resolved = resolveGlobalColumnPresets(
@@ -121,12 +129,34 @@ describe("domain/viewSettings", () => {
       "outliner",
     );
     expect(resolved[0]).toEqual(customPresets[0]);
+    expect(resolved[0]?.isDefault).toBeUndefined();
+    // Built-in "focus" should retain isDefault: true even when loaded from saved record
+    const focusPreset = resolved.find((p) => p.id === "focus");
+    expect(focusPreset?.isDefault).toBe(true);
+    expect(focusPreset?.name).toBe("My Focus");
+
     expect(resolved.map((p) => p.id)).toEqual([
       "compact",
-      "default",
       "focus",
+      "default",
       "outline",
       "reflect",
     ]);
+  });
+
+  it("verifies canonical OUTLINER_COLUMN_OPTIONS includes estimate and excludes ghost code", () => {
+    const ids = OUTLINER_COLUMN_OPTIONS.map((c) => c.id);
+    expect(ids).toEqual([
+      "name",
+      "owner",
+      "status",
+      "actions",
+      "priority",
+      "dates",
+      "estimate",
+      "source",
+    ]);
+    expect(ids).not.toContain("code");
+    expect(ids).toContain("estimate");
   });
 });
