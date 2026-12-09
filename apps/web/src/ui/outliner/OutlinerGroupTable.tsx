@@ -35,7 +35,9 @@ import {
   type OutlinerColumnWidths,
   type OutlinerTaskItem,
   type OutlinerTreeNode,
+  type TaskActionDescriptor,
 } from "./outlinerTypes";
+import { TaskStatusActionPopover } from "./TaskStatusActionPopover";
 
 export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
   nodes,
@@ -45,6 +47,8 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
   dndEnabled,
   dropIndicator,
   getAllowedNextStatuses,
+  getTaskActions,
+  onTaskAction,
   getStatusStage,
   getTaskAvailability,
   getTaskDependencies,
@@ -100,6 +104,10 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
   dndEnabled: boolean;
   dropIndicator: DropIndicator | null;
   getAllowedNextStatuses?: ((task: TTask) => readonly string[]) | undefined;
+  getTaskActions?:
+    | ((task: TTask) => readonly TaskActionDescriptor[])
+    | undefined;
+  onTaskAction?: ((task: TTask, actionKey: string) => void) | undefined;
   getStatusStage?:
     | ((status: string) => { key: string; label: string })
     | undefined;
@@ -313,6 +321,16 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
         header: "Status",
         cell: ({ row }) => {
           const task = row.original.task;
+          if (getTaskActions && onTaskAction) {
+            const actions = getTaskActions(task);
+            return (
+              <TaskStatusActionPopover
+                status={task.status}
+                actions={actions}
+                onActionSelect={(actionKey) => onTaskAction(task, actionKey)}
+              />
+            );
+          }
           const nextStatuses = getAllowedNextStatuses
             ? getAllowedNextStatuses(task)
             : [];
@@ -495,6 +513,8 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
       onToggleSelectTask,
       insetGutter,
       monochromeBullets,
+      getTaskActions,
+      onTaskAction,
     ],
   );
 

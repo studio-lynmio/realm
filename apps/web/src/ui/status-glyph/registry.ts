@@ -8,6 +8,66 @@ export interface StatusGlyphMeta {
 }
 
 export const STATUS_GLYPH_REGISTRY: Record<string, StatusGlyphMeta> = {
+  created: {
+    ring: "dashed",
+    op: "add",
+    inner: { kind: "none" },
+    color: "#8e8e8e",
+  },
+  ready: {
+    ring: "dashed",
+    op: "add",
+    inner: { kind: "none" },
+    color: "#06b6d4",
+  },
+  reserved: {
+    ring: "solid",
+    op: "add",
+    inner: { kind: "pie", progress: 0.15 },
+    color: "#a855f7",
+  },
+  suspended_ready: {
+    ring: "solid",
+    op: "add",
+    inner: { kind: "icon", name: "pause" },
+    color: "#f59e0b",
+  },
+  suspended_reserved: {
+    ring: "solid",
+    op: "add",
+    inner: { kind: "icon", name: "pause" },
+    color: "#f59e0b",
+  },
+  suspended_in_progress: {
+    ring: "solid",
+    op: "add",
+    inner: { kind: "icon", name: "pause" },
+    color: "#f59e0b",
+  },
+  failed: {
+    ring: "filled",
+    op: "subtract",
+    inner: { kind: "icon", name: "x" },
+    color: "#ef4444",
+  },
+  error: {
+    ring: "filled",
+    op: "subtract",
+    inner: { kind: "icon", name: "exclamation" },
+    color: "#dc2626",
+  },
+  exited: {
+    ring: "filled",
+    op: "subtract",
+    inner: { kind: "icon", name: "x" },
+    color: "#71717a",
+  },
+  obsolete: {
+    ring: "filled",
+    op: "subtract",
+    inner: { kind: "icon", name: "x" },
+    color: "#71717a",
+  },
   inbox: {
     ring: "dashed",
     op: "add",

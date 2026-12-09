@@ -139,6 +139,7 @@ input CreateTaskInput {
   pDueAt: Datetime
   pEstimatedHours: BigFloat
   pFrameRange: String
+  pIsSkipable: Boolean
   pName: String
   pParentTaskId: UUID
   pPlannedAt: Datetime
@@ -1047,6 +1048,108 @@ type Mutation {
     """
     input: SyncDocumentMentionsInput!
   ): SyncDocumentMentionsPayload
+  taskActivate(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: TaskActivateInput!
+  ): TaskActivatePayload
+  taskClaim(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: TaskClaimInput!
+  ): TaskClaimPayload
+  taskComplete(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: TaskCompleteInput!
+  ): TaskCompletePayload
+  taskCompleteAndRequestReview(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: TaskCompleteAndRequestReviewInput!
+  ): TaskCompleteAndRequestReviewPayload
+  taskCompleteReview(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: TaskCompleteReviewInput!
+  ): TaskCompleteReviewPayload
+  taskDelegate(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: TaskDelegateInput!
+  ): TaskDelegatePayload
+  taskFail(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: TaskFailInput!
+  ): TaskFailPayload
+  taskForward(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: TaskForwardInput!
+  ): TaskForwardPayload
+  taskNominate(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: TaskNominateInput!
+  ): TaskNominatePayload
+  taskProtocolError(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: TaskProtocolErrorInput!
+  ): TaskProtocolErrorPayload
+  taskProtocolExit(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: TaskProtocolExitInput!
+  ): TaskProtocolExitPayload
+  taskRelease(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: TaskReleaseInput!
+  ): TaskReleasePayload
+  taskResume(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: TaskResumeInput!
+  ): TaskResumePayload
+  taskSkip(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: TaskSkipInput!
+  ): TaskSkipPayload
+  taskStart(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: TaskStartInput!
+  ): TaskStartPayload
+  taskStop(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: TaskStopInput!
+  ): TaskStopPayload
+  taskSuspend(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: TaskSuspendInput!
+  ): TaskSuspendPayload
   transitionEntityStatus(
     """
     The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
@@ -2180,6 +2283,549 @@ type SyncDocumentMentionsPayload {
   query: Query
 }
 
+"""All input for the `taskActivate` mutation."""
+input TaskActivateInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  pTaskId: UUID
+}
+
+"""The output of our `taskActivate` mutation."""
+type TaskActivatePayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+  result: V1Task
+
+  """An edge for our `V1Task`. May be used by Relay 1."""
+  v1TaskEdge(
+    """The method to use when ordering `V1Task`."""
+    orderBy: [V1TaskOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): V1TaskEdge
+}
+
+"""All input for the `taskClaim` mutation."""
+input TaskClaimInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  pTaskId: UUID
+}
+
+"""The output of our `taskClaim` mutation."""
+type TaskClaimPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+  result: V1Task
+
+  """An edge for our `V1Task`. May be used by Relay 1."""
+  v1TaskEdge(
+    """The method to use when ordering `V1Task`."""
+    orderBy: [V1TaskOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): V1TaskEdge
+}
+
+"""All input for the `taskCompleteAndRequestReview` mutation."""
+input TaskCompleteAndRequestReviewInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  pExcludeMaker: Boolean
+  pOutputData: JSON
+  pReviewerId: UUID
+  pTaskId: UUID
+}
+
+"""The output of our `taskCompleteAndRequestReview` mutation."""
+type TaskCompleteAndRequestReviewPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+  result: V1Task
+
+  """An edge for our `V1Task`. May be used by Relay 1."""
+  v1TaskEdge(
+    """The method to use when ordering `V1Task`."""
+    orderBy: [V1TaskOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): V1TaskEdge
+}
+
+"""All input for the `taskComplete` mutation."""
+input TaskCompleteInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  pOutputData: JSON
+  pTaskId: UUID
+}
+
+"""The output of our `taskComplete` mutation."""
+type TaskCompletePayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+  result: V1Task
+
+  """An edge for our `V1Task`. May be used by Relay 1."""
+  v1TaskEdge(
+    """The method to use when ordering `V1Task`."""
+    orderBy: [V1TaskOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): V1TaskEdge
+}
+
+"""All input for the `taskCompleteReview` mutation."""
+input TaskCompleteReviewInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  pComment: String
+  pDecision: String
+  pReviewTaskId: UUID
+}
+
+"""The output of our `taskCompleteReview` mutation."""
+type TaskCompleteReviewPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+  result: V1Task
+
+  """An edge for our `V1Task`. May be used by Relay 1."""
+  v1TaskEdge(
+    """The method to use when ordering `V1Task`."""
+    orderBy: [V1TaskOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): V1TaskEdge
+}
+
+"""All input for the `taskDelegate` mutation."""
+input TaskDelegateInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  pTargetParticipantId: UUID
+  pTaskId: UUID
+}
+
+"""The output of our `taskDelegate` mutation."""
+type TaskDelegatePayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+  result: V1Task
+
+  """An edge for our `V1Task`. May be used by Relay 1."""
+  v1TaskEdge(
+    """The method to use when ordering `V1Task`."""
+    orderBy: [V1TaskOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): V1TaskEdge
+}
+
+"""All input for the `taskFail` mutation."""
+input TaskFailInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  pFaultData: JSON
+  pFaultName: String
+  pTaskId: UUID
+}
+
+"""The output of our `taskFail` mutation."""
+type TaskFailPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+  result: V1Task
+
+  """An edge for our `V1Task`. May be used by Relay 1."""
+  v1TaskEdge(
+    """The method to use when ordering `V1Task`."""
+    orderBy: [V1TaskOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): V1TaskEdge
+}
+
+"""All input for the `taskForward` mutation."""
+input TaskForwardInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  pTargetParticipantIds: [UUID]
+  pTaskId: UUID
+}
+
+"""The output of our `taskForward` mutation."""
+type TaskForwardPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+  result: V1Task
+
+  """An edge for our `V1Task`. May be used by Relay 1."""
+  v1TaskEdge(
+    """The method to use when ordering `V1Task`."""
+    orderBy: [V1TaskOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): V1TaskEdge
+}
+
+"""All input for the `taskNominate` mutation."""
+input TaskNominateInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  pAssigneeId: UUID
+  pTaskId: UUID
+}
+
+"""The output of our `taskNominate` mutation."""
+type TaskNominatePayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+  result: V1Task
+
+  """An edge for our `V1Task`. May be used by Relay 1."""
+  v1TaskEdge(
+    """The method to use when ordering `V1Task`."""
+    orderBy: [V1TaskOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): V1TaskEdge
+}
+
+"""All input for the `taskProtocolError` mutation."""
+input TaskProtocolErrorInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  pFaultData: JSON
+  pFaultName: String
+  pTaskId: UUID
+}
+
+"""The output of our `taskProtocolError` mutation."""
+type TaskProtocolErrorPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+  result: V1Task
+
+  """An edge for our `V1Task`. May be used by Relay 1."""
+  v1TaskEdge(
+    """The method to use when ordering `V1Task`."""
+    orderBy: [V1TaskOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): V1TaskEdge
+}
+
+"""All input for the `taskProtocolExit` mutation."""
+input TaskProtocolExitInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  pReason: String
+  pTaskId: UUID
+}
+
+"""The output of our `taskProtocolExit` mutation."""
+type TaskProtocolExitPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+  result: V1Task
+
+  """An edge for our `V1Task`. May be used by Relay 1."""
+  v1TaskEdge(
+    """The method to use when ordering `V1Task`."""
+    orderBy: [V1TaskOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): V1TaskEdge
+}
+
+"""All input for the `taskRelease` mutation."""
+input TaskReleaseInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  pTaskId: UUID
+}
+
+"""The output of our `taskRelease` mutation."""
+type TaskReleasePayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+  result: V1Task
+
+  """An edge for our `V1Task`. May be used by Relay 1."""
+  v1TaskEdge(
+    """The method to use when ordering `V1Task`."""
+    orderBy: [V1TaskOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): V1TaskEdge
+}
+
+"""All input for the `taskResume` mutation."""
+input TaskResumeInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  pTaskId: UUID
+}
+
+"""The output of our `taskResume` mutation."""
+type TaskResumePayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+  result: V1Task
+
+  """An edge for our `V1Task`. May be used by Relay 1."""
+  v1TaskEdge(
+    """The method to use when ordering `V1Task`."""
+    orderBy: [V1TaskOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): V1TaskEdge
+}
+
+"""All input for the `taskSkip` mutation."""
+input TaskSkipInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  pReason: String
+  pTaskId: UUID
+}
+
+"""The output of our `taskSkip` mutation."""
+type TaskSkipPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+  result: V1Task
+
+  """An edge for our `V1Task`. May be used by Relay 1."""
+  v1TaskEdge(
+    """The method to use when ordering `V1Task`."""
+    orderBy: [V1TaskOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): V1TaskEdge
+}
+
+"""All input for the `taskStart` mutation."""
+input TaskStartInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  pTaskId: UUID
+}
+
+"""The output of our `taskStart` mutation."""
+type TaskStartPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+  result: V1Task
+
+  """An edge for our `V1Task`. May be used by Relay 1."""
+  v1TaskEdge(
+    """The method to use when ordering `V1Task`."""
+    orderBy: [V1TaskOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): V1TaskEdge
+}
+
+"""All input for the `taskStop` mutation."""
+input TaskStopInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  pTaskId: UUID
+}
+
+"""The output of our `taskStop` mutation."""
+type TaskStopPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+  result: V1Task
+
+  """An edge for our `V1Task`. May be used by Relay 1."""
+  v1TaskEdge(
+    """The method to use when ordering `V1Task`."""
+    orderBy: [V1TaskOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): V1TaskEdge
+}
+
+"""All input for the `taskSuspend` mutation."""
+input TaskSuspendInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  pTaskId: UUID
+  pUntil: Datetime
+}
+
+"""The output of our `taskSuspend` mutation."""
+type TaskSuspendPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+  result: V1Task
+
+  """An edge for our `V1Task`. May be used by Relay 1."""
+  v1TaskEdge(
+    """The method to use when ordering `V1Task`."""
+    orderBy: [V1TaskOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): V1TaskEdge
+}
+
 """All input for the `transitionEntityStatus` mutation."""
 input TransitionEntityStatusInput {
   """
@@ -2377,6 +3023,7 @@ input UpdateTaskInput {
   pEstimatedHours: BigFloat
   pFrameRange: String
   pId: UUID
+  pIsSkipable: Boolean
   pName: String
   pPlannedAt: Datetime
   pPriority: String
@@ -4562,20 +5209,25 @@ type V1Task implements Node {
   entityKind: String
   estimatedHours: BigFloat
   externalLinks: JSON
+  faultData: JSON
+  faultName: String
   frameRange: String
 
   """
   A globally unique identifier. Can be used in various places throughout the system to identify this single value.
   """
   id: ID!
+  isSkipable: Boolean
   name: String
   notes: String
+  outputData: JSON
   plannedAt: Datetime
   priority: String
   rowId: UUID!
   sortOrder: Float
   startAt: Datetime
   status: String
+  suspendUntil: Datetime
   taskKind: String
   taskType: String
   updatedAt: Datetime
@@ -4627,8 +5279,14 @@ input V1TaskCondition {
   """Checks for equality with the object’s `estimatedHours` field."""
   estimatedHours: BigFloat
 
+  """Checks for equality with the object’s `faultName` field."""
+  faultName: String
+
   """Checks for equality with the object’s `frameRange` field."""
   frameRange: String
+
+  """Checks for equality with the object’s `isSkipable` field."""
+  isSkipable: Boolean
 
   """Checks for equality with the object’s `name` field."""
   name: String
@@ -4653,6 +5311,9 @@ input V1TaskCondition {
 
   """Checks for equality with the object’s `status` field."""
   status: String
+
+  """Checks for equality with the object’s `suspendUntil` field."""
+  suspendUntil: Datetime
 
   """Checks for equality with the object’s `taskKind` field."""
   taskKind: String
@@ -4720,8 +5381,12 @@ enum V1TaskOrderBy {
   ENTITY_KIND_DESC
   ESTIMATED_HOURS_ASC
   ESTIMATED_HOURS_DESC
+  FAULT_NAME_ASC
+  FAULT_NAME_DESC
   FRAME_RANGE_ASC
   FRAME_RANGE_DESC
+  IS_SKIPABLE_ASC
+  IS_SKIPABLE_DESC
   NAME_ASC
   NAME_DESC
   NATURAL
@@ -4741,6 +5406,8 @@ enum V1TaskOrderBy {
   START_AT_DESC
   STATUS_ASC
   STATUS_DESC
+  SUSPEND_UNTIL_ASC
+  SUSPEND_UNTIL_DESC
   TASK_KIND_ASC
   TASK_KIND_DESC
   TASK_TYPE_ASC

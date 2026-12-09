@@ -14,6 +14,7 @@ import {
   type InlineTaskDraft,
 } from "../../ui/InlineTaskComposer";
 import { IconAdd, IconSubtasks } from "../../ui/icons";
+import type { TaskActionDescriptor } from "../../ui/outliner/outlinerTypes";
 import { TaskOutlinerTable } from "../../ui/TaskOutlinerTable";
 
 export interface EntitySubtasksSectionProps {
@@ -58,6 +59,8 @@ export interface EntitySubtasksSectionProps {
     newParentTaskId: string | null,
     sortOrder: number,
   ) => Promise<void> | void;
+  getTaskActions?: (task: Task) => readonly TaskActionDescriptor[];
+  onTaskAction?: (task: Task, actionKey: string) => void;
 }
 
 export function EntitySubtasksSection({
@@ -87,6 +90,8 @@ export function EntitySubtasksSection({
   onTransitionTaskStatus,
   onChangeTaskPriority,
   onMoveTask,
+  getTaskActions,
+  onTaskAction,
 }: EntitySubtasksSectionProps) {
   const [addingRootSubtask, setAddingRootSubtask] = useState(false);
   const [subtasksCollapsed, setSubtasksCollapsed] = useState(false);
@@ -237,6 +242,8 @@ export function EntitySubtasksSection({
             onChangeTaskPriority?.(task, priority)
           }
           {...(onMoveTask ? { onMoveTask } : {})}
+          {...(getTaskActions ? { getTaskActions } : {})}
+          {...(onTaskAction ? { onTaskAction } : {})}
         />
       )}
 

@@ -23,7 +23,7 @@ function makeTask(overrides: Partial<Task> = {}): Task {
     code: "TSK-1",
     name: "Animate shot 010",
     description: "",
-    status: "inbox",
+    status: "ready",
     taskType: "animation",
     priority: "medium",
     assigneeId: null,
@@ -38,6 +38,11 @@ function makeTask(overrides: Partial<Task> = {}): Task {
     frameRange: null,
     sortOrder: 1000,
     taskKind: "task",
+    isSkipable: false,
+    suspendUntil: null,
+    outputData: null,
+    faultName: null,
+    faultData: null,
     customAttrs: {},
     createdBy: "dev:director",
     createdAt: "2026-12-01T02:00:00.000Z", // 10:00 +08:00
@@ -96,7 +101,10 @@ describe("calendarProjection domain engine", () => {
   });
 
   it("discards intervals shorter than minIntervalMinutes and merges same-day short pauses", () => {
-    const task = makeTask({ status: "paused", estimatedHours: 8 });
+    const task = makeTask({
+      status: "suspended_in_progress",
+      estimatedHours: 8,
+    });
     const transitions = [
       // 2-minute accidental click -> discarded (< 15 min)
       makeTransition("t1", task.id, "in_progress", "2026-12-07T02:00:00Z"),
@@ -230,7 +238,7 @@ describe("calendarProjection domain engine", () => {
     const milestone = makeTask({
       id: "task-ms",
       taskKind: "milestone",
-      status: "inbox",
+      status: "ready",
       plannedAt: "2026-12-10T02:00:00Z",
       dueAt: "2026-12-10T10:00:00Z",
       deferUntil: "2026-12-09T02:00:00Z",
@@ -264,7 +272,7 @@ describe("calendarProjection domain engine", () => {
   it("does not emit forecast_planned for inbox->paused tasks without plannedAt/deferUntil or working intervals", () => {
     const pausedTask = makeTask({
       id: "task-paused-no-plan",
-      status: "paused",
+      status: "suspended_in_progress",
       plannedAt: null,
       deferUntil: null,
     });

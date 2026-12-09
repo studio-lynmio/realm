@@ -28,6 +28,9 @@ import {
   type SavedViewConfig,
   type SoftDeleteBatchResult,
   type Task,
+  type TaskOperationPayload,
+  type TaskStatus,
+  type TaskType,
   type TrashEntityItem,
   type ViewConfigRecord,
 } from "../types";
@@ -175,13 +178,14 @@ export class MockRealmClient implements RealmDataClient {
       }
     }
     const now = new Date().toISOString();
+    const status: TaskStatus = input.assigneeId ? "reserved" : "ready";
     const created: Task = {
       id: makeUuid(),
       entityKind: "task",
       code: input.code,
       name: input.name,
       description: "",
-      status: "inbox",
+      status,
       taskType: input.taskType,
       priority: input.priority ?? "none",
       assigneeId: input.assigneeId ?? null,
@@ -196,6 +200,11 @@ export class MockRealmClient implements RealmDataClient {
       frameRange: input.frameRange ?? null,
       sortOrder: 1000,
       taskKind: input.taskKind ?? "task",
+      isSkipable: input.isSkipable ?? false,
+      suspendUntil: null,
+      outputData: null,
+      faultName: null,
+      faultData: null,
       customAttrs,
       createdBy: auth.sub ?? `dev:${auth.role}`,
       createdAt: now,
@@ -381,6 +390,9 @@ export class MockRealmClient implements RealmDataClient {
       } else if (input.estimatedHours !== undefined) {
         updated.estimatedHours = input.estimatedHours;
       }
+      if (input.isSkipable !== undefined) {
+        updated.isSkipable = input.isSkipable;
+      }
       if (input.actualHours !== undefined)
         updated.actualHours = input.actualHours;
       if (input.frameRange !== undefined) updated.frameRange = input.frameRange;
@@ -541,6 +553,302 @@ export class MockRealmClient implements RealmDataClient {
       });
     }
     return structuredClone(updated);
+  }
+
+  async executeTaskOperation(
+    taskId: string,
+    payload: TaskOperationPayload,
+    auth: AuthSessionContext,
+  ): Promise<Task> {
+    if (auth.role === "studio_anon") {
+      throw new Error(
+        "Permission denied: studio_anon cannot execute task operations",
+      );
+    }
+    const existing = this.entities.get(taskId);
+    if (!existing || existing.entityKind !== "task" || existing.deletedAt) {
+      throw new Error(`Task not found: ${taskId}`);
+    }
+    const task = existing as Task;
+    const now = new Date().toISOString();
+    const updatedTask = { ...task, updatedAt: now };
+
+    switch (payload.operation) {
+      case "activate": {
+        updatedTask.status = "ready";
+        break;
+      }
+      case "nominate": {
+        updatedTask.status = "reserved";
+        updatedTask.assigneeId = payload.targetParticipantId;
+        break;
+      }
+      case "claim": {
+        updatedTask.status = "reserved";
+        updatedTask.assigneeId = auth.actorId;
+        break;
+      }
+      case "start": {
+        updatedTask.status = "in_progress";
+        if (!updatedTask.assigneeId) {
+          updatedTask.assigneeId = auth.actorId;
+        }
+        if (!updatedTask.startAt) {
+          updatedTask.startAt = now;
+        }
+        break;
+      }
+      case "stop": {
+        updatedTask.status = "reserved";
+        break;
+      }
+      case "release": {
+        updatedTask.status = "ready";
+        updatedTask.assigneeId = null;
+        break;
+      }
+      case "suspend": {
+        if (task.status === "ready") {
+          updatedTask.status = "suspended_ready";
+        } else if (task.status === "reserved") {
+          updatedTask.status = "suspended_reserved";
+        } else if (task.status === "in_progress") {
+          updatedTask.status = "suspended_in_progress";
+        }
+        updatedTask.suspendUntil = payload.until ?? null;
+        break;
+      }
+      case "resume": {
+        if (task.status === "suspended_ready") {
+          updatedTask.status = "ready";
+        } else if (task.status === "suspended_reserved") {
+          updatedTask.status = "reserved";
+        } else if (task.status === "suspended_in_progress") {
+          updatedTask.status = "in_progress";
+        }
+        updatedTask.suspendUntil = null;
+        break;
+      }
+      case "complete": {
+        updatedTask.status = "completed";
+        updatedTask.completedAt = now;
+        updatedTask.outputData = payload.outputData ?? null;
+        break;
+      }
+      case "fail": {
+        updatedTask.status = "failed";
+        updatedTask.completedAt = now;
+        updatedTask.faultName = payload.faultName;
+        updatedTask.faultData = payload.faultData ?? null;
+        break;
+      }
+      case "skip": {
+        updatedTask.status = "obsolete";
+        updatedTask.completedAt = now;
+        break;
+      }
+      case "delegate": {
+        updatedTask.status = "reserved";
+        updatedTask.assigneeId = payload.targetParticipantId;
+        break;
+      }
+      case "forward": {
+        updatedTask.status = "ready";
+        updatedTask.assigneeId = null;
+        for (const candidateId of payload.targetParticipantIds) {
+          this.relationships.push({
+            id: makeUuid(),
+            sourceId: taskId,
+            targetId: candidateId,
+            relationshipType: "POTENTIAL_OWNER",
+            metadata: {},
+            createdBy: auth.sub ?? `dev:${auth.role}`,
+            createdAt: now,
+          });
+        }
+        break;
+      }
+      case "protocol_exit": {
+        updatedTask.status = "exited";
+        updatedTask.completedAt = now;
+        break;
+      }
+      case "protocol_error": {
+        updatedTask.status = "error";
+        updatedTask.completedAt = now;
+        updatedTask.faultName = payload.faultName;
+        updatedTask.faultData = payload.faultData ?? null;
+        break;
+      }
+      case "complete_and_request_review": {
+        updatedTask.status = "completed";
+        updatedTask.completedAt = now;
+        updatedTask.outputData = payload.outputData ?? null;
+        this.entities.set(taskId, updatedTask);
+        this.recordProv("status_transition", taskId, auth, {
+          operation: payload.operation,
+          fromStatus: task.status,
+          toStatus: "completed",
+        });
+
+        const round = Number(task.customAttrs?.review_round ?? 1);
+        const makerId = task.assigneeId;
+        const reviewTaskId = makeUuid();
+        const reviewTask: Task = {
+          id: reviewTaskId,
+          entityKind: "task",
+          code: `${task.code}-REV-${round}`,
+          name: `${task.name} [Review #${round}]`,
+          description: `Review round ${round} for ${task.name}`,
+          status: payload.reviewerId ? "reserved" : "ready",
+          taskType: "review",
+          priority: task.priority,
+          assigneeId: payload.reviewerId ?? null,
+          contextId: task.contextId,
+          startAt: null,
+          deferUntil: null,
+          plannedAt: null,
+          dueAt: null,
+          completedAt: null,
+          estimatedHours: null,
+          actualHours: null,
+          frameRange: task.frameRange,
+          sortOrder: 1000,
+          taskKind: "task",
+          isSkipable: false,
+          suspendUntil: null,
+          outputData: null,
+          faultName: null,
+          faultData: null,
+          customAttrs: {
+            review_round: round,
+            maker_id: makerId,
+            source_task_id: task.id,
+            original_task_type: task.taskType,
+          },
+          createdBy: auth.sub ?? `dev:${auth.role}`,
+          createdAt: now,
+          updatedAt: now,
+          deletedAt: null,
+        };
+        this.entities.set(reviewTaskId, reviewTask);
+        this.recordProv("create", reviewTaskId, auth, {
+          code: reviewTask.code,
+        });
+
+        this.relationships.push({
+          id: makeUuid(),
+          sourceId: reviewTaskId,
+          targetId: task.id,
+          relationshipType: "DERIVED_FROM",
+          metadata: {},
+          createdBy: auth.sub ?? `dev:${auth.role}`,
+          createdAt: now,
+        });
+
+        if (payload.excludeMaker && makerId) {
+          this.relationships.push({
+            id: makeUuid(),
+            sourceId: reviewTaskId,
+            targetId: makerId,
+            relationshipType: "EXCLUDED_OWNER",
+            metadata: {},
+            createdBy: auth.sub ?? `dev:${auth.role}`,
+            createdAt: now,
+          });
+        }
+
+        return structuredClone(reviewTask);
+      }
+      case "complete_review": {
+        updatedTask.status = "completed";
+        updatedTask.completedAt = now;
+        updatedTask.outputData = {
+          review_result: payload.decision,
+          review_comment: payload.comment ?? "",
+        };
+        this.entities.set(taskId, updatedTask);
+        this.recordProv("status_transition", taskId, auth, {
+          operation: payload.operation,
+          fromStatus: task.status,
+          toStatus: "completed",
+        });
+
+        if (payload.decision === "approved") {
+          return structuredClone(updatedTask);
+        }
+
+        const round = Number(task.customAttrs?.review_round ?? 1) + 1;
+        const makerId =
+          (task.customAttrs?.maker_id as string | undefined) ?? null;
+        const baseName = task.name.replace(/\s*\[Review #\d+\]/, "");
+        const reworkTaskId = makeUuid();
+        const reworkTask: Task = {
+          id: reworkTaskId,
+          entityKind: "task",
+          code: `${task.code}-REW-${round}`,
+          name: `${baseName} [Rework #${round}]`,
+          description: payload.comment ?? "",
+          status: makerId ? "reserved" : "ready",
+          taskType:
+            (task.customAttrs?.original_task_type as TaskType | undefined) ??
+            task.taskType,
+          priority: task.priority,
+          assigneeId: makerId,
+          contextId: task.contextId,
+          startAt: null,
+          deferUntil: null,
+          plannedAt: null,
+          dueAt: null,
+          completedAt: null,
+          estimatedHours: null,
+          actualHours: null,
+          frameRange: task.frameRange,
+          sortOrder: 1000,
+          taskKind: "task",
+          isSkipable: false,
+          suspendUntil: null,
+          outputData: null,
+          faultName: null,
+          faultData: null,
+          customAttrs: {
+            review_round: round,
+            maker_id: makerId,
+            source_task_id: task.id,
+            original_task_type: task.taskType,
+          },
+          createdBy: auth.sub ?? `dev:${auth.role}`,
+          createdAt: now,
+          updatedAt: now,
+          deletedAt: null,
+        };
+        this.entities.set(reworkTaskId, reworkTask);
+        this.recordProv("create", reworkTaskId, auth, {
+          code: reworkTask.code,
+        });
+
+        this.relationships.push({
+          id: makeUuid(),
+          sourceId: reworkTaskId,
+          targetId: task.id,
+          relationshipType: "DERIVED_FROM",
+          metadata: {},
+          createdBy: auth.sub ?? `dev:${auth.role}`,
+          createdAt: now,
+        });
+
+        return structuredClone(reworkTask);
+      }
+    }
+
+    this.entities.set(taskId, updatedTask);
+    this.recordProv("status_transition", taskId, auth, {
+      operation: payload.operation,
+      fromStatus: task.status,
+      toStatus: updatedTask.status,
+    });
+
+    return structuredClone(updatedTask);
   }
 
   async moveTask(
@@ -712,6 +1020,9 @@ export class MockRealmClient implements RealmDataClient {
     if (!existing) {
       throw new Error(`Entity not found: ${entityId}`);
     }
+    if (existing.entityKind === "task") {
+      throw new Error("Task 状态仅可通过 WS-HumanTask 合法操作变更");
+    }
     const check = canTransitionStatus(
       {
         role: auth.role,
@@ -731,16 +1042,6 @@ export class MockRealmClient implements RealmDataClient {
       ...existing,
       status: toStatus,
       updatedAt: now,
-      ...(existing.entityKind === "task"
-        ? {
-            completedAt:
-              toStatus === "completed"
-                ? now
-                : fromStatus === "completed"
-                  ? null
-                  : ((existing as Task).completedAt ?? null),
-          }
-        : {}),
     } as RealmEntity;
     this.entities.set(next.id, next);
     this.recordProv("status_transition", next.id, auth, {

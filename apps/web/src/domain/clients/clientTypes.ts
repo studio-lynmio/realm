@@ -26,6 +26,7 @@ import type {
   SoftDeleteBatchResult,
   Task,
   TaskKind,
+  TaskOperationPayload,
   TaskPriority,
   TaskType,
   TrashEntityItem,
@@ -66,6 +67,7 @@ export interface CreateTaskInput {
   customAttrs?: Record<string, unknown>;
   parentTaskId?: string | null;
   taskKind?: TaskKind;
+  isSkipable?: boolean;
 }
 
 export interface CreateContextInput {
@@ -131,6 +133,7 @@ export interface UpdateEntityInput {
   actualHours?: number | null;
   frameRange?: string | null;
   taskKind?: TaskKind;
+  isSkipable?: boolean;
   clearDeferUntil?: boolean;
   clearPlannedAt?: boolean;
   clearDueAt?: boolean;
@@ -170,6 +173,11 @@ export interface RealmDataClient {
     auth: AuthSessionContext,
   ): Promise<Asset>;
   createTask(input: CreateTaskInput, auth: AuthSessionContext): Promise<Task>;
+  executeTaskOperation(
+    taskId: string,
+    payload: TaskOperationPayload,
+    auth: AuthSessionContext,
+  ): Promise<Task>;
   createContext(
     input: CreateContextInput,
     auth: AuthSessionContext,

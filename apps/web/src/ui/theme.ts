@@ -98,6 +98,16 @@ export const REALM_ANTD_THEME: ThemeConfig = {
 };
 
 export const STATUS_COLOR_MAP: Record<string, string> = {
+  created: "default",
+  ready: "cyan",
+  reserved: "purple",
+  suspended_ready: "warning",
+  suspended_reserved: "warning",
+  suspended_in_progress: "warning",
+  failed: "error",
+  error: "error",
+  exited: "default",
+  obsolete: "default",
   inbox: "default",
   draft: "default",
   todo: "default",
@@ -122,6 +132,16 @@ export const STATUS_COLOR_MAP: Record<string, string> = {
 };
 
 export const STATUS_LABELS: Record<string, string> = {
+  created: "Created",
+  ready: "Ready",
+  reserved: "Reserved",
+  suspended_ready: "Suspended (Ready)",
+  suspended_reserved: "Suspended (Reserved)",
+  suspended_in_progress: "Suspended (In Progress)",
+  failed: "Failed",
+  error: "Error",
+  exited: "Exited",
+  obsolete: "Obsolete",
   inbox: "Inbox",
   draft: "Draft",
   todo: "Todo",
