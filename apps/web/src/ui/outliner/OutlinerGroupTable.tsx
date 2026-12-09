@@ -396,12 +396,20 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
         cell: ({ row }) => {
           const task = row.original.task;
           const actions = getTaskActions ? getTaskActions(task) : [];
-          const ownerScope = actionsColumnConfig?.ownerOpsScope ?? "auto";
+          const hideWhenVisible =
+            actionsColumnConfig?.hideWhenColumnVisible ?? true;
           const includeOwner =
-            ownerScope === "always" || (ownerScope === "auto" && isOwnerHidden);
-          const allowedScopes = includeOwner
-            ? (["status", "owner"] as const)
-            : (["status"] as const);
+            actionsColumnConfig?.includeOwnerOps !== false &&
+            (!hideWhenVisible || isOwnerHidden);
+          const ownerScope = actionsColumnConfig?.ownerOpsScope ?? "auto";
+          const allowOwnerOps =
+            includeOwner &&
+            (ownerScope === "always" ||
+              (ownerScope === "auto" && isOwnerHidden));
+
+          const allowedScopes: ("status" | "owner")[] = allowOwnerOps
+            ? ["status", "owner"]
+            : ["status"];
 
           return (
             <div
@@ -421,9 +429,7 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
                 actions={actions}
                 onActionSelect={(actionKey) => onTaskAction?.(task, actionKey)}
                 hideProtocolError={true}
-                allowedScopes={
-                  allowedScopes as unknown as ("status" | "owner")[]
-                }
+                allowedScopes={allowedScopes}
                 triggerMode="operation"
                 faultName={task.faultName}
                 faultData={task.faultData}
@@ -726,6 +732,10 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
           return (
             <div
               style={{
+                display: "flex",
+                alignItems: "center",
+                minHeight: compact ? 36 : 42,
+                padding: compact ? "0 6px" : "0 8px",
                 maxWidth: "100%",
                 minWidth: 0,
                 overflow: "hidden",

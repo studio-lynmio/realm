@@ -72,7 +72,7 @@ export function TopBarSearchInput({
   }
 
   return (
-    <Tooltip title="Search tasks (/ to focus)">
+    <Tooltip title="Search tasks (/)">
       <button
         type="button"
         aria-label="Search"

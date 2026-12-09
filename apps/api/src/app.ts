@@ -23,6 +23,10 @@ import {
   type PresignPutObjectFn,
   type QueryablePool,
 } from "./routes/ext.js";
+import {
+  createWebhookRoutes,
+  dispatchPendingWebhooks,
+} from "./routes/webhooks.js";
 
 export interface CreateAppDeps {
   config?: AppConfig | undefined;
@@ -33,6 +37,7 @@ export interface CreateAppDeps {
   presignFn?: PresignPutObjectFn | undefined;
   presignGetFn?: PresignGetObjectFn | undefined;
   now?: (() => number) | undefined;
+  webhookFetchImpl?: typeof fetch | undefined;
   /** Optional pre-built GraphQL schema (used by tests to run Grafserv offline). */
   schema?: GraphQLSchema | PromiseLike<GraphQLSchema> | undefined;
   /** Optional pre-built HonoGrafserv instance. */
@@ -107,6 +112,24 @@ export async function createApp(deps: CreateAppDeps = {}): Promise<CreatedApp> {
   });
   app.route("/", extRoutes);
 
+  const webhookRoutes = createWebhookRoutes({
+    config,
+    pool,
+    ...(deps.webhookFetchImpl ? { fetchImpl: deps.webhookFetchImpl } : {}),
+  });
+  app.route("/", webhookRoutes);
+
+  let webhookInterval: NodeJS.Timeout | undefined;
+  if (config.webhookTargetUrl && config.nodeEnv !== "test") {
+    webhookInterval = setInterval(async () => {
+      try {
+        await dispatchPendingWebhooks(pool, config, deps.webhookFetchImpl);
+      } catch {
+        // ignore background poll errors
+      }
+    }, config.webhookPollIntervalMs);
+  }
+
   let pglInstance: PostGraphileInstance | undefined;
   let serv: HonoGrafserv;
 
@@ -136,6 +159,9 @@ export async function createApp(deps: CreateAppDeps = {}): Promise<CreatedApp> {
     });
 
   async function release(): Promise<void> {
+    if (webhookInterval) {
+      clearInterval(webhookInterval);
+    }
     collabServer.closeConnections();
     await collabServer.flushPendingStores();
     if (pglInstance) {

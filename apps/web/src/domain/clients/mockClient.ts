@@ -46,7 +46,7 @@ import type {
   UpdateDocumentContentInput,
   UpdateEntityInput,
   UpsertSavedViewInput,
-} from "./clientTypes";
+} from "./types";
 
 export function makeUuid(): string {
   if (
@@ -64,6 +64,7 @@ export class MockRealmClient implements RealmDataClient {
   private provActivities: ProvActivity[];
   private savedViews: SavedView[];
   private viewConfigs: Map<string, ViewConfigRecord>;
+  private userPreferencesBySub: Map<string, Record<string, unknown>>;
 
   constructor() {
     this.entities = new Map(
@@ -73,6 +74,7 @@ export class MockRealmClient implements RealmDataClient {
     this.provActivities = structuredClone(FIXTURE_PROV_ACTIVITIES);
     this.savedViews = structuredClone(FIXTURE_SAVED_VIEWS);
     this.viewConfigs = new Map();
+    this.userPreferencesBySub = new Map();
   }
 
   private sanitizeEntityForAuth(
@@ -2193,6 +2195,24 @@ export class MockRealmClient implements RealmDataClient {
     return Array.from(this.viewConfigs.values()).map((vc) =>
       structuredClone(vc),
     );
+  }
+
+  async getMyPreferences(
+    auth: AuthSessionContext,
+  ): Promise<Record<string, unknown>> {
+    const sub = auth.sub ?? "anon";
+    return structuredClone(this.userPreferencesBySub.get(sub) ?? {});
+  }
+
+  async upsertMyPreferences(
+    prefs: Record<string, unknown>,
+    auth: AuthSessionContext,
+  ): Promise<Record<string, unknown>> {
+    const sub = auth.sub ?? "anon";
+    const existing = this.userPreferencesBySub.get(sub) ?? {};
+    const updated = { ...existing, ...prefs };
+    this.userPreferencesBySub.set(sub, updated);
+    return structuredClone(updated);
   }
 
   async upsertViewConfig(

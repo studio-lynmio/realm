@@ -47,6 +47,9 @@ describe("domain/viewPresets", () => {
       monochromeBullets: false,
       actionsColumnConfig: {
         includeHumanTaskOps: true,
+        includeOwnerOps: true,
+        includeSourceOps: true,
+        hideWhenColumnVisible: true,
         ownerOpsScope: "auto",
         displayStyle: "split",
       },
@@ -74,6 +77,9 @@ describe("domain/viewPresets", () => {
       monochromeBullets: false,
       actionsColumnConfig: {
         includeHumanTaskOps: true,
+        includeOwnerOps: true,
+        includeSourceOps: true,
+        hideWhenColumnVisible: true,
         ownerOpsScope: "auto",
         displayStyle: "split",
       },
@@ -101,6 +107,9 @@ describe("domain/viewPresets", () => {
       monochromeBullets: true,
       actionsColumnConfig: {
         includeHumanTaskOps: true,
+        includeOwnerOps: true,
+        includeSourceOps: true,
+        hideWhenColumnVisible: true,
         ownerOpsScope: "auto",
         displayStyle: "split",
       },
@@ -128,6 +137,9 @@ describe("domain/viewPresets", () => {
       monochromeBullets: false,
       actionsColumnConfig: {
         includeHumanTaskOps: true,
+        includeOwnerOps: true,
+        includeSourceOps: true,
+        hideWhenColumnVisible: true,
         ownerOpsScope: "auto",
         displayStyle: "split",
       },
@@ -155,6 +167,9 @@ describe("domain/viewPresets", () => {
       monochromeBullets: false,
       actionsColumnConfig: {
         includeHumanTaskOps: true,
+        includeOwnerOps: true,
+        includeSourceOps: true,
+        hideWhenColumnVisible: true,
         ownerOpsScope: "auto",
         displayStyle: "split",
       },

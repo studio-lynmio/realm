@@ -50,6 +50,9 @@ export const BUILT_IN_VIEW_PRESETS: Record<
       monochromeBullets: false,
       actionsColumnConfig: {
         includeHumanTaskOps: true,
+        includeOwnerOps: true,
+        includeSourceOps: true,
+        hideWhenColumnVisible: true,
         ownerOpsScope: "auto",
         displayStyle: "split",
       },
@@ -83,6 +86,9 @@ export const BUILT_IN_VIEW_PRESETS: Record<
       monochromeBullets: false,
       actionsColumnConfig: {
         includeHumanTaskOps: true,
+        includeOwnerOps: true,
+        includeSourceOps: true,
+        hideWhenColumnVisible: true,
         ownerOpsScope: "auto",
         displayStyle: "split",
       },
@@ -116,6 +122,9 @@ export const BUILT_IN_VIEW_PRESETS: Record<
       monochromeBullets: true,
       actionsColumnConfig: {
         includeHumanTaskOps: true,
+        includeOwnerOps: true,
+        includeSourceOps: true,
+        hideWhenColumnVisible: true,
         ownerOpsScope: "auto",
         displayStyle: "split",
       },
@@ -149,6 +158,9 @@ export const BUILT_IN_VIEW_PRESETS: Record<
       monochromeBullets: false,
       actionsColumnConfig: {
         includeHumanTaskOps: true,
+        includeOwnerOps: true,
+        includeSourceOps: true,
+        hideWhenColumnVisible: true,
         ownerOpsScope: "auto",
         displayStyle: "split",
       },
@@ -182,6 +194,9 @@ export const BUILT_IN_VIEW_PRESETS: Record<
       monochromeBullets: false,
       actionsColumnConfig: {
         includeHumanTaskOps: true,
+        includeOwnerOps: true,
+        includeSourceOps: true,
+        hideWhenColumnVisible: true,
         ownerOpsScope: "auto",
         displayStyle: "split",
       },
@@ -230,11 +245,13 @@ export function doesViewOptionsMatchPreset(
     current.monochromeBullets === presetOptions.monochromeBullets &&
     sortDirMatches &&
     (presetOptions.actionsColumnConfig === undefined ||
-      JSON.stringify(current.actionsColumnConfig ?? null) ===
-        JSON.stringify(presetOptions.actionsColumnConfig ?? null)) &&
+      current.actionsColumnConfig === undefined ||
+      JSON.stringify(current.actionsColumnConfig) ===
+        JSON.stringify(presetOptions.actionsColumnConfig)) &&
     (presetOptions.statusColumnConfig === undefined ||
-      JSON.stringify(current.statusColumnConfig ?? null) ===
-        JSON.stringify(presetOptions.statusColumnConfig ?? null))
+      current.statusColumnConfig === undefined ||
+      JSON.stringify(current.statusColumnConfig) ===
+        JSON.stringify(presetOptions.statusColumnConfig))
   );
 }
 

@@ -929,6 +929,24 @@ BEGIN
     )
   );
 
+  PERFORM omc_core.enqueue_webhook_event(
+    'task.suspended',
+    p_task_id,
+    jsonb_build_object(
+      'taskId', p_task_id,
+      'code', v_e.code,
+      'name', v_e.name,
+      'operation', 'suspend',
+      'fromStatus', v_from_status,
+      'toStatus', v_to_status,
+      'actorSub', v_actor_sub,
+      'assigneeId', v_t.assignee_id,
+      'reason', NULL,
+      'faultName', NULL,
+      'cascadedSubtaskCount', 0
+    )
+  );
+
   SELECT * INTO v_row FROM api.v1_tasks WHERE id = p_task_id;
   RETURN v_row;
 END;
@@ -1122,6 +1140,24 @@ BEGIN
     )
   );
 
+  PERFORM omc_core.enqueue_webhook_event(
+    'task.completed',
+    p_task_id,
+    jsonb_build_object(
+      'taskId', p_task_id,
+      'code', v_e.code,
+      'name', v_e.name,
+      'operation', 'complete',
+      'fromStatus', 'in_progress',
+      'toStatus', 'completed',
+      'actorSub', v_actor_sub,
+      'assigneeId', v_t.assignee_id,
+      'reason', NULL,
+      'faultName', NULL,
+      'cascadedSubtaskCount', 0
+    )
+  );
+
   SELECT * INTO v_row FROM api.v1_tasks WHERE id = p_task_id;
   RETURN v_row;
 END;
@@ -1216,6 +1252,24 @@ BEGIN
       'to_status', 'failed',
       'fault_name', p_fault_name,
       'fault_data', p_fault_data
+    )
+  );
+
+  PERFORM omc_core.enqueue_webhook_event(
+    'task.failed',
+    p_task_id,
+    jsonb_build_object(
+      'taskId', p_task_id,
+      'code', v_e.code,
+      'name', v_e.name,
+      'operation', 'fail',
+      'fromStatus', 'in_progress',
+      'toStatus', 'failed',
+      'actorSub', v_actor_sub,
+      'assigneeId', v_t.assignee_id,
+      'reason', NULL,
+      'faultName', p_fault_name,
+      'cascadedSubtaskCount', 0
     )
   );
 
@@ -1437,6 +1491,24 @@ BEGIN
     )
   );
 
+  PERFORM omc_core.enqueue_webhook_event(
+    'task.delegated',
+    p_task_id,
+    jsonb_build_object(
+      'taskId', p_task_id,
+      'code', v_e.code,
+      'name', v_e.name,
+      'operation', 'delegate',
+      'fromStatus', v_from_status,
+      'toStatus', 'reserved',
+      'actorSub', v_actor_sub,
+      'assigneeId', p_target_participant_id,
+      'reason', NULL,
+      'faultName', NULL,
+      'cascadedSubtaskCount', 0
+    )
+  );
+
   SELECT * INTO v_row FROM api.v1_tasks WHERE id = p_task_id;
   RETURN v_row;
 END;
@@ -1563,6 +1635,24 @@ BEGIN
     )
   );
 
+  PERFORM omc_core.enqueue_webhook_event(
+    'task.forwarded',
+    p_task_id,
+    jsonb_build_object(
+      'taskId', p_task_id,
+      'code', v_e.code,
+      'name', v_e.name,
+      'operation', 'forward',
+      'fromStatus', v_from_status,
+      'toStatus', 'ready',
+      'actorSub', v_actor_sub,
+      'assigneeId', NULL,
+      'reason', NULL,
+      'faultName', NULL,
+      'cascadedSubtaskCount', 0
+    )
+  );
+
   SELECT * INTO v_row FROM api.v1_tasks WHERE id = p_task_id;
   RETURN v_row;
 END;
@@ -1645,6 +1735,24 @@ BEGIN
       'from_status', v_e.status,
       'to_status', 'exited',
       'reason', COALESCE(p_reason, '')
+    )
+  );
+
+  PERFORM omc_core.enqueue_webhook_event(
+    'task.exited',
+    p_task_id,
+    jsonb_build_object(
+      'taskId', p_task_id,
+      'code', v_e.code,
+      'name', v_e.name,
+      'operation', 'protocol_exit',
+      'fromStatus', v_e.status,
+      'toStatus', 'exited',
+      'actorSub', v_actor_sub,
+      'assigneeId', v_t.assignee_id,
+      'reason', p_reason,
+      'faultName', NULL,
+      'cascadedSubtaskCount', 0
     )
   );
 
@@ -1731,6 +1839,24 @@ BEGIN
       'to_status', 'error',
       'fault_name', p_fault_name,
       'fault_data', p_fault_data
+    )
+  );
+
+  PERFORM omc_core.enqueue_webhook_event(
+    'task.protocol_error',
+    p_task_id,
+    jsonb_build_object(
+      'taskId', p_task_id,
+      'code', v_e.code,
+      'name', v_e.name,
+      'operation', 'protocol_error',
+      'fromStatus', v_e.status,
+      'toStatus', 'error',
+      'actorSub', v_actor_sub,
+      'assigneeId', v_t.assignee_id,
+      'reason', NULL,
+      'faultName', p_fault_name,
+      'cascadedSubtaskCount', 0
     )
   );
 
@@ -1933,6 +2059,26 @@ BEGIN
     )
   );
 
+  PERFORM omc_core.enqueue_webhook_event(
+    'task.review_requested',
+    p_task_id,
+    jsonb_build_object(
+      'taskId', p_task_id,
+      'code', v_e.code,
+      'name', v_e.name,
+      'operation', 'complete_and_request_review',
+      'fromStatus', 'in_progress',
+      'toStatus', 'completed',
+      'actorSub', v_actor_sub,
+      'assigneeId', v_t.assignee_id,
+      'reason', NULL,
+      'faultName', NULL,
+      'reviewTaskId', v_rev_task_id,
+      'reviewRound', v_round,
+      'cascadedSubtaskCount', 0
+    )
+  );
+
   -- 5. Link (new_review_task) --[DERIVED_FROM]--> (p_task_id)
   INSERT INTO omc_core.relationships (
     source_id, target_id, relationship_type, metadata, created_by
@@ -2075,6 +2221,25 @@ BEGIN
       'to_status', 'completed',
       'decision', p_decision,
       'comment', COALESCE(p_comment, '')
+    )
+  );
+
+  PERFORM omc_core.enqueue_webhook_event(
+    'task.completed',
+    p_review_task_id,
+    jsonb_build_object(
+      'taskId', p_review_task_id,
+      'code', v_rev_e.code,
+      'name', v_rev_e.name,
+      'operation', 'complete_review',
+      'fromStatus', 'in_progress',
+      'toStatus', 'completed',
+      'actorSub', v_actor_sub,
+      'assigneeId', v_rev_t.assignee_id,
+      'reason', NULL,
+      'faultName', NULL,
+      'decision', p_decision,
+      'cascadedSubtaskCount', 0
     )
   );
 

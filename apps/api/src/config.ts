@@ -15,6 +15,9 @@ export interface AppConfig {
   r2SecretAccessKey: string;
   r2Region: string;
   r2PublicBaseUrl?: string | undefined;
+  webhookTargetUrl?: string | undefined;
+  webhookSigningSecret?: string | undefined;
+  webhookPollIntervalMs: number;
 }
 
 function parseNodeEnv(raw: string | undefined): NodeEnv {
@@ -82,6 +85,16 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   const r2Region = env.R2_REGION?.trim() || "auto";
   const r2PublicBaseUrl = env.R2_PUBLIC_BASE_URL?.trim() || undefined;
 
+  const webhookTargetUrl = env.WEBHOOK_TARGET_URL?.trim() || undefined;
+  const webhookSigningSecret = env.WEBHOOK_SIGNING_SECRET?.trim() || undefined;
+  const parsedPollInterval = env.WEBHOOK_POLL_INTERVAL_MS
+    ? Number.parseInt(env.WEBHOOK_POLL_INTERVAL_MS, 10)
+    : 3000;
+  const webhookPollIntervalMs =
+    Number.isInteger(parsedPollInterval) && parsedPollInterval > 0
+      ? parsedPollInterval
+      : 3000;
+
   return {
     port,
     nodeEnv,
@@ -96,5 +109,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     r2SecretAccessKey,
     r2Region,
     ...(r2PublicBaseUrl ? { r2PublicBaseUrl } : {}),
+    ...(webhookTargetUrl ? { webhookTargetUrl } : {}),
+    ...(webhookSigningSecret ? { webhookSigningSecret } : {}),
+    webhookPollIntervalMs,
   };
 }

@@ -380,13 +380,30 @@ export function useWorkbenchViewConfigs(params: {
     [allViewPresets, activePresetId],
   );
 
+  const [customVisibleColumns, setCustomVisibleColumns] = useState<
+    string[] | null
+  >(null);
+
   const isPresetModified = useMemo(() => {
     if (activePresetId === "custom" || !activePreset) return false;
+    if (customVisibleColumns !== null) return true;
+    if (
+      activePreset.columnPresetId &&
+      columnPresetId !== activePreset.columnPresetId
+    ) {
+      return true;
+    }
     return !doesViewOptionsMatchPreset(
       currentViewOptions,
       activePreset.options,
     );
-  }, [activePresetId, activePreset, currentViewOptions]);
+  }, [
+    activePresetId,
+    activePreset,
+    columnPresetId,
+    currentViewOptions,
+    customVisibleColumns,
+  ]);
 
   const isDirty = useMemo(
     () => activePresetId === "custom" && !configsEqual(currentConfig, baseline),
@@ -688,8 +705,9 @@ export function useWorkbenchViewConfigs(params: {
   const resetToActivePreset = useCallback(() => {
     if (activePresetId === "custom" || !activePreset) {
       applyConfig(baseline, false);
+      setCustomVisibleColumns(null);
     } else {
-      const nextColumnPresetId = activePreset.columnPresetId ?? columnPresetId;
+      const nextColumnPresetId = activePreset.columnPresetId ?? "default";
       applyConfig(
         {
           ...baseline,
@@ -701,8 +719,13 @@ export function useWorkbenchViewConfigs(params: {
         },
         false,
       );
-      if (activePreset.columnPresetId) {
-        setCustomVisibleColumns(null);
+      setCustomVisibleColumns(null);
+      if (typeof window !== "undefined") {
+        try {
+          window.localStorage.removeItem("realm.outlinerColumnSizing");
+        } catch {
+          // ignore
+        }
       }
     }
   }, [
@@ -710,7 +733,6 @@ export function useWorkbenchViewConfigs(params: {
     activePresetId,
     applyConfig,
     baseline,
-    columnPresetId,
     subtasksDisplayMode,
     viewMode,
   ]);
@@ -813,9 +835,6 @@ export function useWorkbenchViewConfigs(params: {
   );
 
   // Global Column Presets (Track 2)
-  const [customVisibleColumns, setCustomVisibleColumns] = useState<
-    string[] | null
-  >(null);
 
   const globalColumnPresets = useMemo(
     () => resolveGlobalColumnPresets(viewConfigs, viewMode),

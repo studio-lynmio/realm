@@ -396,12 +396,14 @@ export function buildActionRows({
   showActionTooltips,
   allowedScopes,
   onActionSelect,
+  sectioned = false,
 }: {
   filteredActions: readonly TaskActionDescriptor[];
   loading: boolean;
   showActionTooltips: boolean;
   allowedScopes: readonly ("status" | "owner" | "protocol")[];
   onActionSelect: (key: string) => void;
+  sectioned?: boolean;
 }): ReactNode {
   const row1Elements: ReactNode[] = [];
   const row2Elements: ReactNode[] = [];
@@ -604,65 +606,173 @@ export function buildActionRows({
   }
 
   const rows: ReactNode[] = [];
-  if (row1Elements.length > 0) {
-    rows.push(
-      <div
-        key="row1"
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: 6,
-          flexWrap: "nowrap",
-        }}
-      >
-        {row1Elements}
-      </div>,
-    );
-  }
-  if (row2Elements.length > 0) {
-    rows.push(
-      <div
-        key="row2"
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: 6,
-          flexWrap: "nowrap",
-        }}
-      >
-        {row2Elements}
-      </div>,
-    );
-  }
-  if (ownerRowElements.length > 0) {
-    rows.push(
-      <div
-        key="ownerRow"
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: 6,
-          flexWrap: "nowrap",
-        }}
-      >
-        {ownerRowElements}
-      </div>,
-    );
-  }
-  if (row3Elements.length > 0) {
-    rows.push(
-      <div
-        key="row3"
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: 6,
-          flexWrap: "nowrap",
-        }}
-      >
-        {row3Elements}
-      </div>,
-    );
+  if (sectioned) {
+    const hasLifecycle = row1Elements.length > 0 || row2Elements.length > 0;
+    if (hasLifecycle) {
+      rows.push(
+        <div
+          key="sec_lifecycle"
+          style={{ display: "flex", flexDirection: "column", gap: 4 }}
+        >
+          <div
+            style={{
+              fontSize: 10,
+              fontWeight: 600,
+              color: "var(--text-4, #71717a)",
+              textTransform: "uppercase",
+              letterSpacing: "0.05em",
+            }}
+          >
+            Lifecycle
+          </div>
+          {row1Elements.length > 0 && (
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 6,
+                flexWrap: "nowrap",
+              }}
+            >
+              {row1Elements}
+            </div>
+          )}
+          {row2Elements.length > 0 && (
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 6,
+                flexWrap: "nowrap",
+              }}
+            >
+              {row2Elements}
+            </div>
+          )}
+        </div>,
+      );
+    }
+    if (ownerRowElements.length > 0) {
+      rows.push(
+        <div
+          key="sec_owner"
+          style={{ display: "flex", flexDirection: "column", gap: 4 }}
+        >
+          <div
+            style={{
+              fontSize: 10,
+              fontWeight: 600,
+              color: "var(--text-4, #71717a)",
+              textTransform: "uppercase",
+              letterSpacing: "0.05em",
+            }}
+          >
+            Ownership
+          </div>
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 6,
+              flexWrap: "nowrap",
+            }}
+          >
+            {ownerRowElements}
+          </div>
+        </div>,
+      );
+    }
+    if (row3Elements.length > 0) {
+      rows.push(
+        <div
+          key="sec_protocol"
+          style={{ display: "flex", flexDirection: "column", gap: 4 }}
+        >
+          <div
+            style={{
+              fontSize: 10,
+              fontWeight: 600,
+              color: "var(--text-4, #71717a)",
+              textTransform: "uppercase",
+              letterSpacing: "0.05em",
+            }}
+          >
+            Protocol & Exit
+          </div>
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 6,
+              flexWrap: "nowrap",
+            }}
+          >
+            {row3Elements}
+          </div>
+        </div>,
+      );
+    }
+  } else {
+    if (row1Elements.length > 0) {
+      rows.push(
+        <div
+          key="row1"
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 6,
+            flexWrap: "nowrap",
+          }}
+        >
+          {row1Elements}
+        </div>,
+      );
+    }
+    if (row2Elements.length > 0) {
+      rows.push(
+        <div
+          key="row2"
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 6,
+            flexWrap: "nowrap",
+          }}
+        >
+          {row2Elements}
+        </div>,
+      );
+    }
+    if (ownerRowElements.length > 0) {
+      rows.push(
+        <div
+          key="ownerRow"
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 6,
+            flexWrap: "nowrap",
+          }}
+        >
+          {ownerRowElements}
+        </div>,
+      );
+    }
+    if (row3Elements.length > 0) {
+      rows.push(
+        <div
+          key="row3"
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 6,
+            flexWrap: "nowrap",
+          }}
+        >
+          {row3Elements}
+        </div>,
+      );
+    }
   }
 
   return (

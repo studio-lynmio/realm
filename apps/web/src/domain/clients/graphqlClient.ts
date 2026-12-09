@@ -24,6 +24,16 @@ import type {
   TrashEntityItem,
   ViewConfigRecord,
 } from "../types";
+import {
+  ASSET_FIELDS,
+  buildAuthHeaders,
+  CHANNEL_FIELDS,
+  CONTEXT_FIELDS,
+  DOCUMENT_FIELDS,
+  type GraphqlResponse,
+  PARTICIPANT_FIELDS,
+  TASK_FIELDS,
+} from "./graphqlFragments";
 import type {
   AuthSessionContext,
   CreateAssetInput,
@@ -35,17 +45,7 @@ import type {
   UpdateDocumentContentInput,
   UpdateEntityInput,
   UpsertSavedViewInput,
-} from "./clientTypes";
-import {
-  ASSET_FIELDS,
-  buildAuthHeaders,
-  CHANNEL_FIELDS,
-  CONTEXT_FIELDS,
-  DOCUMENT_FIELDS,
-  type GraphqlResponse,
-  PARTICIPANT_FIELDS,
-  TASK_FIELDS,
-} from "./graphqlFragments";
+} from "./types";
 
 export class GraphqlRealmClient implements RealmDataClient {
   private readonly baseUrl: string;
@@ -1183,6 +1183,53 @@ export class GraphqlRealmClient implements RealmDataClient {
       auth,
     );
     return data.upsertViewConfig.result;
+  }
+
+  async getMyPreferences(
+    auth: AuthSessionContext,
+  ): Promise<Record<string, unknown>> {
+    const data = await this.execute<{
+      getMyPreferences:
+        | { preferences?: Record<string, unknown> }
+        | Record<string, unknown>
+        | null;
+    }>(
+      `query GetMyPreferences {
+        getMyPreferences {
+          preferences
+        }
+      }`,
+      {},
+      auth,
+    );
+    const raw = data.getMyPreferences;
+    if (raw && typeof raw === "object" && "preferences" in raw) {
+      return (raw.preferences ?? {}) as Record<string, unknown>;
+    }
+    return (raw ?? {}) as Record<string, unknown>;
+  }
+
+  async upsertMyPreferences(
+    prefs: Record<string, unknown>,
+    auth: AuthSessionContext,
+  ): Promise<Record<string, unknown>> {
+    const data = await this.execute<{
+      upsertMyPreferences: {
+        preferences?: Record<string, unknown>;
+        result?: Record<string, unknown>;
+      };
+    }>(
+      `mutation UpsertMyPreferences($input: UpsertMyPreferencesInput!) {
+        upsertMyPreferences(input: $input) {
+          preferences
+        }
+      }`,
+      { input: { pPrefs: prefs } },
+      auth,
+    );
+    return (data.upsertMyPreferences?.preferences ??
+      data.upsertMyPreferences?.result ??
+      {}) as Record<string, unknown>;
   }
 
   async listDocuments(

@@ -50,41 +50,50 @@ export interface EntitySubtasksSectionProps {
   totalDescendants: number;
   composerVisibleFields: readonly string[];
   composerFieldOptions: ReadonlyArray<{ key: string; label: string }>;
-  onChangeComposerFields?: (keys: string[]) => void;
+  onChangeComposerFields?: ((keys: string[]) => void) | undefined;
   taskTypeOptions?: readonly string[] | undefined;
   defaultContextId?: string | null | undefined;
   contextOptions?: ReadonlyArray<{ id: string; label: string }> | undefined;
   dimFinalized?: boolean | undefined;
   ownerDisplayMode?: OwnerDisplayMode | undefined;
   showActionTooltips?: boolean | undefined;
-  onSelectEntityId?: (id: string) => void;
-  onFocusTask?: (taskId: string) => void;
+  onSelectEntityId?: ((id: string) => void) | undefined;
+  onFocusTask?: ((taskId: string) => void) | undefined;
   onClose: () => void;
-  onCopyLink?: (entity: Task) => void;
-  onCopyMarkdownLink?: (entity: Task) => void;
-  onCopyCode?: (entity: Task) => void;
-  onOpenInNewTab?: (entity: Task) => void;
-  onOpenInDrawer?: (task: Task) => void;
-  onToggleArchive?: (entity: Task) => Promise<void> | void;
-  onDeleteEntity?: (entity: Task) => Promise<void> | void;
-  onRenameTask?: (task: Task, nextName: string) => Promise<void> | void;
-  onCreateSubtask?: (
-    parentTask: Task,
-    title: string,
-    draft?: InlineTaskDraft,
-  ) => Promise<void> | void;
-  onTransitionTaskStatus?: (
-    task: Task,
-    toStatus: string,
-  ) => Promise<void> | void;
-  onChangeTaskPriority?: (task: Task, priority: string) => Promise<void> | void;
-  onMoveTask?: (
-    taskId: string,
-    newParentTaskId: string | null,
-    sortOrder: number,
-  ) => Promise<void> | void;
-  getTaskActions?: (task: Task) => readonly TaskActionDescriptor[];
-  onTaskAction?: (task: Task, actionKey: string) => void;
+  onCopyLink?: ((entity: Task) => void) | undefined;
+  onCopyMarkdownLink?: ((entity: Task) => void) | undefined;
+  onCopyCode?: ((entity: Task) => void) | undefined;
+  onOpenInNewTab?: ((entity: Task) => void) | undefined;
+  onOpenInDrawer?: ((task: Task) => void) | undefined;
+  onToggleArchive?: ((entity: Task) => Promise<void> | void) | undefined;
+  onDeleteEntity?: ((entity: Task) => Promise<void> | void) | undefined;
+  onRenameTask?:
+    | ((task: Task, nextName: string) => Promise<void> | void)
+    | undefined;
+  onCreateSubtask?:
+    | ((
+        parentTask: Task,
+        title: string,
+        draft?: InlineTaskDraft,
+      ) => Promise<void> | void)
+    | undefined;
+  onTransitionTaskStatus?:
+    | ((task: Task, toStatus: string) => Promise<void> | void)
+    | undefined;
+  onChangeTaskPriority?:
+    | ((task: Task, priority: string) => Promise<void> | void)
+    | undefined;
+  onMoveTask?:
+    | ((
+        taskId: string,
+        newParentTaskId: string | null,
+        sortOrder: number,
+      ) => Promise<void> | void)
+    | undefined;
+  getTaskActions?:
+    | ((task: Task) => readonly TaskActionDescriptor[])
+    | undefined;
+  onTaskAction?: ((task: Task, actionKey: string) => void) | undefined;
 }
 
 function sortTreeNodes(

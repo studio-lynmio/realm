@@ -192,7 +192,8 @@ export function OutlinerTableHeader({
           >
             {visibleHeaderCols.map((colId) => {
               const isName = colId === "name";
-              const isSortable = !isName && colId !== "source";
+              const isSortable =
+                canCustomizeColumns && !isName && colId !== "source";
               const sortEntry = tableState.sorting.find(
                 (s: { id: string; desc: boolean }) => s.id === colId,
               );
@@ -232,7 +233,7 @@ export function OutlinerTableHeader({
                     }
                   }}
                   onClick={(e) => {
-                    if (isSortable) {
+                    if (isSortable && canCustomizeColumns) {
                       tableState.cycleColumnSort(colId, e.shiftKey);
                     }
                   }}

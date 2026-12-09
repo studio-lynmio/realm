@@ -1,3 +1,4 @@
+import type { AuthSessionContext, RealmDataClient } from "./clients/types";
 import type { RoleTier } from "./types";
 
 export const SHOW_TASK_OPERATION_TOOLTIPS_STORAGE_KEY =
@@ -135,4 +136,77 @@ export function saveShowTaskOperationTooltips(value: boolean): void {
   } catch {
     // ignore quota/security errors
   }
+}
+
+export const CUSTOM_COLORS_STORAGE_KEY = "realm.pref.customColors";
+
+export interface UserPreferencesPayload {
+  accentColor?: AccentColorId;
+  showTaskOperationTooltips?: boolean;
+  customColors?: Record<string, unknown>;
+  [key: string]: unknown;
+}
+
+export async function hydrateUserPreferencesFromClient(
+  client: RealmDataClient,
+  auth: AuthSessionContext,
+): Promise<UserPreferencesPayload> {
+  if (auth.role === "studio_anon") {
+    return {};
+  }
+  try {
+    const prefs = (await client.getMyPreferences(
+      auth,
+    )) as UserPreferencesPayload;
+    if (typeof window !== "undefined" && window.localStorage) {
+      if (typeof prefs.accentColor === "string") {
+        saveAccentColor(prefs.accentColor);
+      }
+      if (typeof prefs.showTaskOperationTooltips === "boolean") {
+        saveShowTaskOperationTooltips(prefs.showTaskOperationTooltips);
+      }
+      if (prefs.customColors && typeof prefs.customColors === "object") {
+        try {
+          window.localStorage.setItem(
+            CUSTOM_COLORS_STORAGE_KEY,
+            JSON.stringify(prefs.customColors),
+          );
+        } catch {
+          // ignore
+        }
+      }
+    }
+    return prefs;
+  } catch {
+    return {};
+  }
+}
+
+export async function persistUserPreferencesToClient(
+  client: RealmDataClient,
+  auth: AuthSessionContext,
+  delta: Record<string, unknown>,
+): Promise<Record<string, unknown>> {
+  if (auth.role === "studio_anon") {
+    return delta;
+  }
+  if (typeof window !== "undefined" && window.localStorage) {
+    if (typeof delta.accentColor === "string") {
+      saveAccentColor(delta.accentColor as AccentColorId);
+    }
+    if (typeof delta.showTaskOperationTooltips === "boolean") {
+      saveShowTaskOperationTooltips(delta.showTaskOperationTooltips);
+    }
+    if (delta.customColors && typeof delta.customColors === "object") {
+      try {
+        window.localStorage.setItem(
+          CUSTOM_COLORS_STORAGE_KEY,
+          JSON.stringify(delta.customColors),
+        );
+      } catch {
+        // ignore
+      }
+    }
+  }
+  return client.upsertMyPreferences(delta, auth);
 }

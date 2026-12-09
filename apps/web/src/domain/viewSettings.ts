@@ -19,6 +19,9 @@ export type { OwnerDisplayMode, SuspendedGroupMode } from "./types";
 
 export interface ActionsColumnConfig {
   includeHumanTaskOps: boolean;
+  includeOwnerOps: boolean;
+  includeSourceOps: boolean;
+  hideWhenColumnVisible: boolean;
   ownerOpsScope: "auto" | "always" | "never";
   displayStyle: "split" | "menu";
 }
@@ -29,6 +32,9 @@ export interface StatusColumnConfig {
 
 export const DEFAULT_ACTIONS_COLUMN_CONFIG: ActionsColumnConfig = {
   includeHumanTaskOps: true,
+  includeOwnerOps: true,
+  includeSourceOps: true,
+  hideWhenColumnVisible: true,
   ownerOpsScope: "auto",
   displayStyle: "split",
 };
@@ -123,6 +129,7 @@ export interface GlobalColumnPreset {
   id: string;
   name: string;
   visibleColumns: string[];
+  columnSizing?: Record<string, number> | undefined;
 }
 
 export interface GlobalColumnPresetsConfig {
@@ -154,7 +161,7 @@ export const DEFAULT_GLOBAL_COLUMN_PRESETS: Record<
     {
       id: "default",
       name: "Default",
-      visibleColumns: ["owner", "status", "priority", "dates", "source"],
+      visibleColumns: ["owner", "status", "priority", "dates"],
     },
     {
       id: "focus",
@@ -299,6 +306,18 @@ export function normalizeViewSettings(
       rawConfig.actionsColumnConfig?.includeHumanTaskOps !== undefined
         ? Boolean(rawConfig.actionsColumnConfig.includeHumanTaskOps)
         : (base.actionsColumnConfig?.includeHumanTaskOps ?? true),
+    includeOwnerOps:
+      rawConfig.actionsColumnConfig?.includeOwnerOps !== undefined
+        ? Boolean(rawConfig.actionsColumnConfig.includeOwnerOps)
+        : (base.actionsColumnConfig?.includeOwnerOps ?? true),
+    includeSourceOps:
+      rawConfig.actionsColumnConfig?.includeSourceOps !== undefined
+        ? Boolean(rawConfig.actionsColumnConfig.includeSourceOps)
+        : (base.actionsColumnConfig?.includeSourceOps ?? true),
+    hideWhenColumnVisible:
+      rawConfig.actionsColumnConfig?.hideWhenColumnVisible !== undefined
+        ? Boolean(rawConfig.actionsColumnConfig.hideWhenColumnVisible)
+        : (base.actionsColumnConfig?.hideWhenColumnVisible ?? true),
     ownerOpsScope:
       rawConfig.actionsColumnConfig?.ownerOpsScope === "always" ||
       rawConfig.actionsColumnConfig?.ownerOpsScope === "never" ||
@@ -426,12 +445,19 @@ export function resolveGlobalColumnPresets(
   records: Array<{ scopeKey: string; config: unknown }>,
   viewType: string,
 ): GlobalColumnPreset[] {
+  const builtInDefaults = DEFAULT_GLOBAL_COLUMN_PRESETS[viewType] ?? [
+    {
+      id: "default",
+      name: "Default",
+      visibleColumns: ["owner", "status", "priority", "dates"],
+    },
+  ];
   const scopeKey = buildGlobalColumnPresetsScopeKey(viewType);
   const found = records.find((r) => r.scopeKey === scopeKey);
   if (found && typeof found.config === "object" && found.config !== null) {
     const candidate = found.config as { presets?: unknown };
     if (Array.isArray(candidate.presets) && candidate.presets.length > 0) {
-      return candidate.presets
+      const saved = candidate.presets
         .filter(
           (p): p is Record<string, unknown> =>
             typeof p === "object" &&
@@ -444,23 +470,23 @@ export function resolveGlobalColumnPresets(
             ? (p.visibleColumns as string[])
             : Array.isArray(p.visible)
               ? (p.visible as string[])
-              : ["status", "priority", "dates", "source"];
+              : ["owner", "status", "priority", "dates"];
           return {
             id: p.id as string,
             name: p.name as string,
             visibleColumns: cols,
+            ...(typeof p.columnSizing === "object" && p.columnSizing !== null
+              ? { columnSizing: p.columnSizing as Record<string, number> }
+              : {}),
           };
         });
+      const savedIds = new Set(saved.map((p) => p.id));
+      const missingBuiltIns = builtInDefaults.filter(
+        (d) => !savedIds.has(d.id),
+      );
+      return [...saved, ...missingBuiltIns];
     }
   }
 
-  return (
-    DEFAULT_GLOBAL_COLUMN_PRESETS[viewType] ?? [
-      {
-        id: "default",
-        name: "Default",
-        visibleColumns: ["status", "owner", "priority", "dates", "source"],
-      },
-    ]
-  );
+  return builtInDefaults;
 }

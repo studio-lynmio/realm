@@ -120,6 +120,13 @@ describe("domain/viewSettings", () => {
       ],
       "outliner",
     );
-    expect(resolved).toEqual(customPresets);
+    expect(resolved[0]).toEqual(customPresets[0]);
+    expect(resolved.map((p) => p.id)).toEqual([
+      "compact",
+      "default",
+      "focus",
+      "outline",
+      "reflect",
+    ]);
   });
 });

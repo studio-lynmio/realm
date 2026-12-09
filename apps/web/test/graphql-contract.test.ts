@@ -436,4 +436,72 @@ describe("GraphqlRealmClient <-> PostGraphile schema.graphql contract", () => {
       expect(inFields.pTargetParticipantIds).toBeDefined();
     }
   });
+
+  it("executes getMyPreferences and upsertMyPreferences with proper query shapes", async () => {
+    const captured: Array<{ query: string; variables: unknown }> = [];
+
+    const mockFetch = vi.fn(
+      async (_input: RequestInfo | URL, init?: RequestInit) => {
+        const body = JSON.parse(String(init?.body ?? "{}")) as {
+          query?: string;
+          variables?: unknown;
+        };
+        captured.push({
+          query: body.query ?? "",
+          variables: body.variables,
+        });
+
+        if (body.query?.includes("GetMyPreferences")) {
+          return new Response(
+            JSON.stringify({
+              data: {
+                getMyPreferences: {
+                  preferences: {
+                    accentColor: "blue",
+                    showTaskOperationTooltips: false,
+                  },
+                },
+              },
+            }),
+            { status: 200, headers: { "content-type": "application/json" } },
+          );
+        }
+
+        if (body.query?.includes("UpsertMyPreferences")) {
+          return new Response(
+            JSON.stringify({
+              data: {
+                upsertMyPreferences: {
+                  preferences: { accentColor: "emerald" },
+                },
+              },
+            }),
+            { status: 200, headers: { "content-type": "application/json" } },
+          );
+        }
+
+        return new Response(JSON.stringify({ data: {} }), { status: 200 });
+      },
+    );
+
+    vi.stubGlobal("fetch", mockFetch);
+
+    const client = new GraphqlRealmClient("http://localhost:4100");
+    const prefs = await client.getMyPreferences(TEST_AUTH);
+    expect(prefs).toEqual({
+      accentColor: "blue",
+      showTaskOperationTooltips: false,
+    });
+    expect(captured[0]?.query).toContain("query GetMyPreferences");
+
+    const updated = await client.upsertMyPreferences(
+      { accentColor: "emerald" },
+      TEST_AUTH,
+    );
+    expect(updated).toEqual({ accentColor: "emerald" });
+    expect(captured[1]?.query).toContain("mutation UpsertMyPreferences");
+    expect(captured[1]?.variables).toEqual({
+      input: { pPrefs: { accentColor: "emerald" } },
+    });
+  });
 });

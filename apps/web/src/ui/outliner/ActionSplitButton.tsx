@@ -161,6 +161,7 @@ export function ActionSplitButton({
     showActionTooltips,
     allowedScopes,
     onActionSelect: handleSelectAction,
+    sectioned: true,
   });
 
   if (primaryForwardAct && displayStyle === "split") {

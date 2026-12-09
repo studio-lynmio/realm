@@ -5,6 +5,9 @@ import type { TopBarColumnOption, TopBarColumnPreset } from "../ViewTopBar";
 
 export interface ActionsColumnConfig {
   includeHumanTaskOps: boolean;
+  includeOwnerOps: boolean;
+  includeSourceOps: boolean;
+  hideWhenColumnVisible: boolean;
   ownerOpsScope: "auto" | "always" | "never";
   displayStyle: "split" | "menu";
 }
@@ -15,6 +18,9 @@ export interface StatusColumnConfig {
 
 export const DEFAULT_ACTIONS_COLUMN_CONFIG: ActionsColumnConfig = {
   includeHumanTaskOps: true,
+  includeOwnerOps: true,
+  includeSourceOps: true,
+  hideWhenColumnVisible: true,
   ownerOpsScope: "auto",
   displayStyle: "split",
 };
@@ -343,6 +349,65 @@ export function ColumnConfigPopover({
                         onChangeActionsColumnConfig?.({
                           ...actionsColumnConfig,
                           includeHumanTaskOps: e.target.checked,
+                        })
+                      }
+                    />
+                  </div>
+
+                  <div
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                    }}
+                  >
+                    <span style={{ fontSize: 11 }}>Owner / Assignment</span>
+                    <Checkbox
+                      checked={actionsColumnConfig.includeOwnerOps}
+                      onChange={(e) =>
+                        onChangeActionsColumnConfig?.({
+                          ...actionsColumnConfig,
+                          includeOwnerOps: e.target.checked,
+                        })
+                      }
+                    />
+                  </div>
+
+                  <div
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                    }}
+                  >
+                    <span style={{ fontSize: 11 }}>Source / References</span>
+                    <Checkbox
+                      checked={actionsColumnConfig.includeSourceOps}
+                      onChange={(e) =>
+                        onChangeActionsColumnConfig?.({
+                          ...actionsColumnConfig,
+                          includeSourceOps: e.target.checked,
+                        })
+                      }
+                    />
+                  </div>
+
+                  <div
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                    }}
+                  >
+                    <span style={{ fontSize: 11 }}>
+                      Auto-deduplicate Visible
+                    </span>
+                    <Checkbox
+                      checked={actionsColumnConfig.hideWhenColumnVisible}
+                      onChange={(e) =>
+                        onChangeActionsColumnConfig?.({
+                          ...actionsColumnConfig,
+                          hideWhenColumnVisible: e.target.checked,
                         })
                       }
                     />
