@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode } from "react";
-import { FIELD_ICONS, PriorityFlagIcon } from "./icons";
+import { FIELD_ICONS, KIND_ICONS, PriorityFlagIcon } from "./icons";
 import { StatusGlyph } from "./status-glyph";
 import {
   formatPriorityLabel,
@@ -50,6 +50,38 @@ export function StatusTag({ status }: StatusTagProps) {
       }}
     >
       <StatusIcon status={status} size={15} color="currentColor" />
+      <span>{label}</span>
+    </span>
+  );
+}
+
+export interface ContextTagProps {
+  label: string;
+  muted?: boolean;
+}
+
+export function ContextTag({ label, muted = false }: ContextTagProps) {
+  const palette = muted
+    ? { bg: "#3f3f46", fg: "#d4d4d8" }
+    : { bg: "#52525b", fg: "#ffffff" };
+  return (
+    <span
+      style={{
+        display: "inline-flex",
+        alignItems: "center",
+        gap: 5,
+        height: 24,
+        padding: "0 8px 0 6px",
+        borderRadius: 4,
+        fontSize: "var(--fs-pill)",
+        fontWeight: 600,
+        lineHeight: "24px",
+        whiteSpace: "nowrap",
+        backgroundColor: palette.bg,
+        color: palette.fg,
+      }}
+    >
+      <KIND_ICONS.context size={15} color="currentColor" />
       <span>{label}</span>
     </span>
   );

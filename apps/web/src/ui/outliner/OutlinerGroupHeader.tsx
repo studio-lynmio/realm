@@ -2,8 +2,7 @@ import { useDroppable } from "@dnd-kit/core";
 import { CaretRight, Plus } from "@phosphor-icons/react";
 import { Tag, Tooltip, Typography } from "antd";
 import { useState } from "react";
-import { KIND_ICONS } from "../icons";
-import { PriorityTag, StatusTag } from "../StatusTag";
+import { ContextTag, PriorityTag, StatusTag } from "../StatusTag";
 import { REALM_PALETTE, STATUS_COLOR_MAP, STATUS_LABELS } from "../theme";
 import {
   OUTLINER_CARET_WIDTH,
@@ -98,17 +97,10 @@ export function OutlinerGroupHeader<TTask extends OutlinerTaskItem>({
         ) : groupByMode === "priority" ? (
           <PriorityTag priority={group.key} showEmptyLabel />
         ) : groupByMode === "context" ? (
-          <Tag
-            icon={<KIND_ICONS.context size={12} />}
-            style={{
-              margin: 0,
-              display: "inline-flex",
-              alignItems: "center",
-              gap: 5,
-            }}
-          >
-            {group.label}
-          </Tag>
+          <ContextTag
+            label={group.label}
+            muted={group.key === "__no_context__"}
+          />
         ) : (
           <Tag color={pillColor} style={{ margin: 0 }}>
             {groupLabel}
