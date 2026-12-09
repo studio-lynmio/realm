@@ -115,7 +115,7 @@ export interface BuildOutlinerNameColumnParams<TTask extends OutlinerTaskItem> {
   getTaskAvailability?:
     | ((
         task: TTask,
-      ) => "available" | "deferred" | "blocked" | "paused" | "closed")
+      ) => "available" | "deferred" | "blocked" | "suspended" | "closed")
     | undefined;
   getTaskDependencies?:
     | ((task: TTask) => { waitingOn: string[]; blocking: string[] })
@@ -486,7 +486,7 @@ export function buildOutlinerNameColumn<TTask extends OutlinerTaskItem>(
                 const isUnavailable =
                   availability === "deferred" ||
                   availability === "blocked" ||
-                  availability === "paused";
+                  availability === "suspended";
                 const isClosed = availability === "closed";
                 const isFinalStatus =
                   task.status === "completed" ||

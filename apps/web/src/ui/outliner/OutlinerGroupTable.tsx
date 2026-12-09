@@ -151,7 +151,7 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
   getTaskAvailability?:
     | ((
         task: TTask,
-      ) => "available" | "deferred" | "blocked" | "paused" | "closed")
+      ) => "available" | "deferred" | "blocked" | "suspended" | "closed")
     | undefined;
   getTaskDependencies?:
     | ((task: TTask) => { waitingOn: string[]; blocking: string[] })

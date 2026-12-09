@@ -67,7 +67,9 @@ describe("taskAvailability OmniFocus engine", () => {
       completedAt: "2026-12-07T00:00:00Z",
     });
     const cancelledTask = makeTask("cancelled", { status: "exited" });
-    const pausedTask = makeTask("paused", { status: "suspended_in_progress" });
+    const pausedTask = makeTask("suspended", {
+      status: "suspended_in_progress",
+    });
     const depBlockedTask = makeTask("dep-blocked", { status: "ready" });
     const depUnblockedTask = makeTask("dep-unblocked", { status: "ready" });
     const prereqTodo = makeTask("prereq-todo", { status: "in_progress" });
@@ -104,7 +106,9 @@ describe("taskAvailability OmniFocus engine", () => {
     expect(getTaskAvailability(cancelledTask, allTasks, rels, now)).toBe(
       "closed",
     );
-    expect(getTaskAvailability(pausedTask, allTasks, rels, now)).toBe("paused");
+    expect(getTaskAvailability(pausedTask, allTasks, rels, now)).toBe(
+      "suspended",
+    );
     expect(getTaskAvailability(depBlockedTask, allTasks, rels, now)).toBe(
       "blocked",
     );

@@ -105,7 +105,7 @@ export interface TaskOutlinerTableProps<
   getStatusStage?: (status: string) => { key: string; label: string };
   getTaskAvailability?: (
     task: TTask,
-  ) => "available" | "deferred" | "blocked" | "paused" | "closed";
+  ) => "available" | "deferred" | "blocked" | "suspended" | "closed";
   getTaskDependencies?: (task: TTask) => {
     waitingOn: string[];
     blocking: string[];

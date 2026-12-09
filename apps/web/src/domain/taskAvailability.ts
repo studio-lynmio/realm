@@ -5,7 +5,7 @@ export type TaskAvailability =
   | "available"
   | "deferred"
   | "blocked"
-  | "paused"
+  | "suspended"
   | "closed";
 
 export type TaskVisibilityFilter =
@@ -47,7 +47,7 @@ export function getTaskAvailability(
     task.status === "suspended_reserved" ||
     task.status === "suspended_in_progress"
   ) {
-    return "paused";
+    return "suspended";
   }
 
   const nowMs = now.getTime();

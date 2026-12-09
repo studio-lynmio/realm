@@ -68,18 +68,6 @@ export const STATUS_GLYPH_REGISTRY: Record<string, StatusGlyphMeta> = {
     inner: { kind: "icon", name: "slash" },
     color: "#71717a",
   },
-  inbox: {
-    ring: "dashed",
-    op: "add",
-    inner: { kind: "none" },
-    color: "#8e8e8e",
-  },
-  todo: {
-    ring: "dashed",
-    op: "add",
-    inner: { kind: "none" },
-    color: "#8e8e8e",
-  },
   draft: {
     ring: "dashed",
     op: "add",
@@ -91,12 +79,6 @@ export const STATUS_GLYPH_REGISTRY: Record<string, StatusGlyphMeta> = {
     op: "add",
     inner: { kind: "none" },
     color: "#ec4899",
-  },
-  next: {
-    ring: "dashed",
-    op: "add",
-    inner: { kind: "none" },
-    color: "#f97316",
   },
   in_progress: {
     ring: "solid",
@@ -128,24 +110,6 @@ export const STATUS_GLYPH_REGISTRY: Record<string, StatusGlyphMeta> = {
     inner: { kind: "pie", progress: 0.75 },
     color: "#06b6d4",
   },
-  paused: {
-    ring: "solid",
-    op: "add",
-    inner: { kind: "icon", name: "pause" },
-    color: "#f59e0b",
-  },
-  blocked: {
-    ring: "solid",
-    op: "add",
-    inner: { kind: "icon", name: "exclamation" },
-    color: "#ef4444",
-  },
-  done: {
-    ring: "filled",
-    op: "subtract",
-    inner: { kind: "icon", name: "check" },
-    color: "#22c55e",
-  },
   approved: {
     ring: "filled",
     op: "subtract",
@@ -169,12 +133,6 @@ export const STATUS_GLYPH_REGISTRY: Record<string, StatusGlyphMeta> = {
     op: "subtract",
     inner: { kind: "icon", name: "check" },
     color: "#22c55e",
-  },
-  cancelled: {
-    ring: "filled",
-    op: "subtract",
-    inner: { kind: "icon", name: "x" },
-    color: "#71717a",
   },
   archived: {
     ring: "filled",

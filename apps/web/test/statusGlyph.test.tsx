@@ -89,11 +89,11 @@ describe("StatusGlyph algorithmic boolean-composed engine", () => {
       inner: { kind: "pie", progress: 0.55 },
       color: "#eab308",
     });
-    expect(STATUS_GLYPH_REGISTRY.paused).toEqual({
-      ring: "solid",
+    expect(STATUS_GLYPH_REGISTRY.suspended_in_progress).toEqual({
+      ring: "dashed",
       op: "add",
-      inner: { kind: "icon", name: "pause" },
-      color: "#f59e0b",
+      inner: { kind: "pie", progress: 0.55 },
+      color: "#9c853f",
     });
     expect(STATUS_GLYPH_REGISTRY.in_review).toEqual({
       ring: "solid",
@@ -101,21 +101,20 @@ describe("StatusGlyph algorithmic boolean-composed engine", () => {
       inner: { kind: "icon", name: "telescope" },
       color: "#06b6d4",
     });
-    expect(STATUS_GLYPH_REGISTRY.blocked).toEqual({
+    expect(STATUS_GLYPH_REGISTRY.locked).toEqual({
       ring: "solid",
       op: "add",
-      inner: { kind: "icon", name: "exclamation" },
-      color: "#ef4444",
+      inner: { kind: "pie", progress: 0.75 },
+      color: "#06b6d4",
     });
 
-    const { container: blocked } = render(
-      <StatusGlyph status="blocked" size={16} />,
+    const { container: locked } = render(
+      <StatusGlyph status="locked" size={16} />,
     );
-    expect(blocked.querySelector("rect")).not.toBeNull();
-    expect(blocked.querySelectorAll("circle").length).toBe(2);
+    expect(locked.querySelector("circle")).not.toBeNull();
 
-    const custom = resolveStatusGlyph("paused", {
-      paused: {
+    const custom = resolveStatusGlyph("suspended_in_progress", {
+      suspended_in_progress: {
         ring: "solid",
         op: "add",
         inner: { kind: "icon", name: "pause" },
