@@ -267,6 +267,10 @@ enums:
         description: Source document formally documents target entity (task, asset, context, or document).
       REFERENCES:
         description: Source document mentions target entity inline within its body text.
+      POTENTIAL_OWNER:
+        description: Participant eligible to claim or start the target task.
+      EXCLUDED_OWNER:
+        description: Participant explicitly excluded from claiming, starting, or being delegated the target task (WS-HumanTask 1.1).
 
   ProvActivityType:
     description: W3C PROV-O audit activity categories recorded by database RPCs.
@@ -307,24 +311,32 @@ enums:
         description: Retired and archived from active production.
 
   TaskStatus:
-    description: Lifecycle states for production tasks.
+    description: Lifecycle states for production tasks (WS-HumanTask 1.1).
     permissible_values:
-      inbox:
-        description: Captured item awaiting initial triage and planning.
-      planned:
-        description: Scheduled and planned for execution in a future horizon.
-      next:
-        description: High-leverage actionable next action ready to pull.
+      created:
+        description: Initial created state awaiting activation or nomination.
+      ready:
+        description: Actionable task ready to be claimed or started by potential owners.
+      reserved:
+        description: Claimed or nominated task assigned to an actual owner.
       in_progress:
-        description: Actively being executed.
-      paused:
-        description: Temporarily paused by the artist or supervisor.
-      in_review:
-        description: Work completed and awaiting director or TD review sign-off.
+        description: Actively being executed by the actual owner.
+      suspended_ready:
+        description: Suspended from ready state.
+      suspended_reserved:
+        description: Suspended from reserved state.
+      suspended_in_progress:
+        description: Suspended from in_progress state.
       completed:
-        description: Approved and completed.
-      cancelled:
-        description: Cancelled and no longer scheduled.
+        description: Completed normally with optional output data.
+      failed:
+        description: Terminated with a fault or failure during execution.
+      error:
+        description: Terminated due to program or coordination protocol error.
+      exited:
+        description: Cancelled or exited by coordination protocol or admin.
+      obsolete:
+        description: Skipped or superseded task rendered obsolete.
 
   ContextStatus:
     description: Lifecycle states for production contexts.
@@ -564,6 +576,26 @@ slots:
   frame_range:
     description: Frame range string associated with the task, e.g. 1001-1120.
     range: string
+    required: false
+  is_skipable:
+    description: Whether the task can be skipped (WS-HumanTask 1.1).
+    range: boolean
+    required: true
+  suspend_until:
+    description: Optional target timestamp until which the task is suspended.
+    range: datetime
+    required: false
+  output_data:
+    description: Output data payload produced upon normal task completion.
+    range: JsonObject
+    required: false
+  fault_name:
+    description: Fault identifier or error name if the task failed or erred.
+    range: string
+    required: false
+  fault_data:
+    description: Fault payload or error details if the task failed or erred.
+    range: JsonObject
     required: false
 
   channel_type:
@@ -809,6 +841,11 @@ classes:
       - estimated_hours
       - actual_hours
       - frame_range
+      - is_skipable
+      - suspend_until
+      - output_data
+      - fault_name
+      - fault_data
     slot_usage:
       entity_kind:
         range: string

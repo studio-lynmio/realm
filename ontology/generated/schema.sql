@@ -9,12 +9,12 @@ CREATE TYPE "DccSoftware" AS ENUM ('blender', 'maya', 'houdini', 'unreal', 'subs
 CREATE TYPE "AssetStatus" AS ENUM ('draft', 'in_progress', 'in_review', 'approved', 'published', 'archived');
 CREATE TYPE "TaskType" AS ENUM ('modeling', 'rigging', 'lookdev', 'layout', 'animation', 'mocap_cleanup', 'lighting', 'fx', 'rendering', 'compositing', 'review', 'distribution');
 CREATE TYPE "TaskPriority" AS ENUM ('low', 'medium', 'high', 'urgent');
-CREATE TYPE "TaskStatus" AS ENUM ('inbox', 'planned', 'next', 'in_progress', 'paused', 'in_review', 'completed', 'cancelled');
+CREATE TYPE "TaskStatus" AS ENUM ('created', 'ready', 'reserved', 'in_progress', 'suspended_ready', 'suspended_reserved', 'suspended_in_progress', 'completed', 'failed', 'error', 'exited', 'obsolete');
 CREATE TYPE "ChannelType" AS ENUM ('app_store', 'web_portal', 'streaming_platform', 'social_video', 'internal_review', 'package_registry', 'other');
 CREATE TYPE "DistributionStatus" AS ENUM ('planned', 'submitted', 'live', 'deprecated', 'archived');
 CREATE TYPE "DocumentType" AS ENUM ('page', 'brief', 'meeting_note', 'spec');
 CREATE TYPE "DocumentStatus" AS ENUM ('draft', 'active', 'archived');
-CREATE TYPE "RelationshipType" AS ENUM ('DEPENDS_ON', 'PART_OF', 'INSTANCE_OF', 'DERIVED_FROM', 'INPUT_TO', 'OUTPUT_OF', 'ASSIGNED_TO', 'IN_CONTEXT', 'DELIVERED_TO', 'DOCUMENTS', 'REFERENCES');
+CREATE TYPE "RelationshipType" AS ENUM ('DEPENDS_ON', 'PART_OF', 'INSTANCE_OF', 'DERIVED_FROM', 'INPUT_TO', 'OUTPUT_OF', 'ASSIGNED_TO', 'IN_CONTEXT', 'DELIVERED_TO', 'DOCUMENTS', 'REFERENCES', 'POTENTIAL_OWNER', 'EXCLUDED_OWNER');
 CREATE TYPE "ProvActivityType" AS ENUM ('create', 'update', 'status_transition', 'clone', 'attach_media', 'relationship_link', 'relationship_unlink', 'legacy_import', 'archive');
 
 CREATE TABLE "Entity" (
@@ -32,8 +32,8 @@ CREATE TABLE "Entity" (
 	PRIMARY KEY (id),
 	UNIQUE (code)
 );
-CREATE INDEX "ix_Entity_id" ON "Entity" (id);
 CREATE INDEX "Entity_code_idx" ON "Entity" (code);
+CREATE INDEX "ix_Entity_id" ON "Entity" (id);
 COMMENT ON TABLE "Entity" IS 'Base class for all core OMC production entities stored via class-table inheritance.';
 COMMENT ON COLUMN "Entity".id IS 'Primary UUID identifier of the record.';
 COMMENT ON COLUMN "Entity".entity_kind IS 'Concrete entity discriminator matching the subclass table.';
@@ -107,8 +107,8 @@ CREATE TABLE "Participant" (
 	PRIMARY KEY (id),
 	UNIQUE (oidc_sub)
 );
-CREATE INDEX "ix_Participant_id" ON "Participant" (id);
 CREATE INDEX "Participant_oidc_sub_idx" ON "Participant" (oidc_sub);
+CREATE INDEX "ix_Participant_id" ON "Participant" (id);
 COMMENT ON TABLE "Participant" IS 'Studio person or automated pipeline software agent participating in production.';
 COMMENT ON COLUMN "Participant".participant_type IS 'Classification of the studio participant.';
 COMMENT ON COLUMN "Participant".oidc_sub IS 'Unique OIDC subject identifier from Authentik.';
@@ -208,6 +208,11 @@ CREATE TABLE "Task" (
 	estimated_hours NUMERIC,
 	actual_hours NUMERIC,
 	frame_range TEXT,
+	is_skipable BOOLEAN NOT NULL,
+	suspend_until TIMESTAMP WITHOUT TIME ZONE,
+	output_data TEXT,
+	fault_name TEXT,
+	fault_data TEXT,
 	id TEXT NOT NULL,
 	entity_kind TEXT NOT NULL,
 	code TEXT NOT NULL,
@@ -235,6 +240,11 @@ COMMENT ON COLUMN "Task".completed_at IS 'Completion timestamp automatically rec
 COMMENT ON COLUMN "Task".estimated_hours IS 'Estimated effort in person-hours.';
 COMMENT ON COLUMN "Task".actual_hours IS 'Recorded actual effort in person-hours.';
 COMMENT ON COLUMN "Task".frame_range IS 'Frame range string associated with the task, e.g. 1001-1120.';
+COMMENT ON COLUMN "Task".is_skipable IS 'Whether the task can be skipped (WS-HumanTask 1.1).';
+COMMENT ON COLUMN "Task".suspend_until IS 'Optional target timestamp until which the task is suspended.';
+COMMENT ON COLUMN "Task".output_data IS 'Output data payload produced upon normal task completion.';
+COMMENT ON COLUMN "Task".fault_name IS 'Fault identifier or error name if the task failed or erred.';
+COMMENT ON COLUMN "Task".fault_data IS 'Fault payload or error details if the task failed or erred.';
 COMMENT ON COLUMN "Task".id IS 'Primary UUID identifier of the record.';
 COMMENT ON COLUMN "Task".entity_kind IS 'Concrete entity discriminator matching the subclass table.';
 COMMENT ON COLUMN "Task".code IS 'Unique human-readable studio code identifier.';
@@ -343,8 +353,8 @@ CREATE TABLE "Relationship" (
 	FOREIGN KEY(source_id) REFERENCES "Entity" (id),
 	FOREIGN KEY(target_id) REFERENCES "Entity" (id)
 );
-CREATE INDEX "ix_Relationship_id" ON "Relationship" (id);
 CREATE INDEX "Relationship_source_id_target_id_relationship_type_idx" ON "Relationship" (source_id, target_id, relationship_type);
+CREATE INDEX "ix_Relationship_id" ON "Relationship" (id);
 COMMENT ON TABLE "Relationship" IS 'Directed typed edge connecting two entities in the studio ontology graph.';
 COMMENT ON COLUMN "Relationship".id IS 'Primary UUID identifier of the record.';
 COMMENT ON COLUMN "Relationship".source_id IS 'Source entity UUID in a directed relationship.';
@@ -398,8 +408,8 @@ CREATE TABLE "ProvActivity_generated_entity_ids" (
 	FOREIGN KEY("ProvActivity_id") REFERENCES "ProvActivity" (id),
 	FOREIGN KEY(generated_entity_ids_id) REFERENCES "Entity" (id)
 );
-CREATE INDEX "ix_ProvActivity_generated_entity_ids_generated_entity_ids_id" ON "ProvActivity_generated_entity_ids" (generated_entity_ids_id);
 CREATE INDEX "ix_ProvActivity_generated_entity_ids_ProvActivity_id" ON "ProvActivity_generated_entity_ids" ("ProvActivity_id");
+CREATE INDEX "ix_ProvActivity_generated_entity_ids_generated_entity_ids_id" ON "ProvActivity_generated_entity_ids" (generated_entity_ids_id);
 COMMENT ON TABLE "ProvActivity_generated_entity_ids" IS 'None';
 COMMENT ON COLUMN "ProvActivity_generated_entity_ids"."ProvActivity_id" IS 'Autocreated FK slot';
 COMMENT ON COLUMN "ProvActivity_generated_entity_ids".generated_entity_ids_id IS 'Entities generated or mutated by the provenance activity.';

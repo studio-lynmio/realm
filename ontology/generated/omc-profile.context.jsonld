@@ -150,6 +150,12 @@
          "@type": "xsd:decimal",
          "@id": "estimated_hours"
       },
+      "fault_data": {
+         "@id": "fault_data"
+      },
+      "fault_name": {
+         "@id": "fault_name"
+      },
       "fps": {
          "@type": "xsd:decimal",
          "@id": "fps"
@@ -181,6 +187,10 @@
          "@type": "xsd:boolean",
          "@id": "is_shared"
       },
+      "is_skipable": {
+         "@type": "xsd:boolean",
+         "@id": "is_skipable"
+      },
       "metadata": {
          "@id": "metadata"
       },
@@ -192,6 +202,9 @@
       },
       "oidc_sub": {
          "@id": "oidc_sub"
+      },
+      "output_data": {
+         "@id": "output_data"
       },
       "owner_id": {
          "@type": "@id",
@@ -267,6 +280,10 @@
       },
       "status": {
          "@id": "status"
+      },
+      "suspend_until": {
+         "@type": "xsd:dateTime",
+         "@id": "suspend_until"
       },
       "target_id": {
          "@type": "@id",

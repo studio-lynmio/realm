@@ -7,7 +7,8 @@ VALUES
   ('11111111-1111-4111-8111-111111111101', 'asset', 'AST-OWNED', 'Owned Asset', 'draft', 'artist-1'),
   ('11111111-1111-4111-8111-111111111102', 'asset', 'AST-OTHER', 'Other Asset', 'draft', 'artist-2'),
   ('11111111-1111-4111-8111-111111111103', 'asset', 'AST-DELETED', 'Deleted Asset', 'archived', 'admin-1'),
-  ('11111111-1111-4111-8111-111111111104', 'participant', 'PRT-ART1', 'Artist 1', 'active', 'admin-1');
+  ('11111111-1111-4111-8111-111111111104', 'participant', 'PRT-ART1', 'Artist 1', 'active', 'admin-1'),
+  ('11111111-1111-4111-8111-111111111105', 'participant', 'PRT-DIR1', 'Director 1', 'active', 'admin-1');
 
 UPDATE omc_core.entities
 SET deleted_at = now()
@@ -21,7 +22,8 @@ VALUES
 
 INSERT INTO omc_core.participants (entity_id, entity_kind, participant_type, oidc_sub, role_tier)
 VALUES
-  ('11111111-1111-4111-8111-111111111104', 'participant', 'artist', 'artist-1', 'studio_artist');
+  ('11111111-1111-4111-8111-111111111104', 'participant', 'artist', 'artist-1', 'studio_artist'),
+  ('11111111-1111-4111-8111-111111111105', 'participant', 'director', 'director-1', 'studio_director');
 
 -- 1-3: studio_anon cannot write or read private participant columns
 SET LOCAL ROLE studio_anon;
@@ -229,13 +231,14 @@ SELECT lives_ok(
   DECLARE
     v_task_id uuid := (SELECT id FROM api.v1_tasks WHERE code = 'TSK-OMNI-1');
   BEGIN
-    PERFORM api.transition_entity_status(v_task_id, 'in_progress', 'Start');
-    PERFORM api.transition_entity_status(v_task_id, 'paused', 'Wait for feedback');
-    PERFORM api.transition_entity_status(v_task_id, 'in_progress', 'Resume');
+    PERFORM api.task_activate(v_task_id);
+    PERFORM api.task_start(v_task_id);
+    PERFORM api.task_suspend(v_task_id);
+    PERFORM api.task_resume(v_task_id);
   END
   $do$;
   $$,
-  'task transitions in_progress -> paused -> in_progress succeed'
+  'task transitions start -> suspend -> resume succeed'
 );
 
 SELECT is(
@@ -243,9 +246,9 @@ SELECT is(
    FROM omc_core.prov_activities
    WHERE entity_id = (SELECT id FROM api.v1_tasks WHERE code = 'TSK-OMNI-1')
      AND activity_type = 'status_transition'
-     AND payload->>'to_status' = 'paused'),
+     AND payload->>'operation' = 'suspend'),
   1,
-  'prov_activities records status_transition to paused'
+  'prov_activities records status_transition to suspended_in_progress'
 );
 
 SELECT is(

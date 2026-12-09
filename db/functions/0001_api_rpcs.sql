@@ -224,6 +224,8 @@ DROP FUNCTION IF EXISTS api.create_task(
 );
 
 DROP FUNCTION IF EXISTS api.create_task(text, text, text, text, uuid, uuid, timestamptz, timestamptz, numeric, text, jsonb, uuid);
+DROP FUNCTION IF EXISTS api.create_task(text, text, text, text, uuid, uuid, timestamptz, timestamptz, numeric, text, jsonb, uuid, timestamptz, timestamptz, text);
+DROP FUNCTION IF EXISTS api.create_task(text, text, text, text, uuid, uuid, timestamptz, timestamptz, numeric, text, jsonb, uuid, timestamptz, timestamptz, text, boolean);
 
 CREATE OR REPLACE FUNCTION api.create_task(
   p_code text,
@@ -240,7 +242,8 @@ CREATE OR REPLACE FUNCTION api.create_task(
   p_parent_task_id uuid DEFAULT NULL,
   p_defer_until timestamptz DEFAULT NULL,
   p_planned_at timestamptz DEFAULT NULL,
-  p_task_kind text DEFAULT 'task'
+  p_task_kind text DEFAULT 'task',
+  p_is_skipable boolean DEFAULT false
 )
 RETURNS api.v1_tasks
 LANGUAGE plpgsql
@@ -254,6 +257,7 @@ DECLARE
   v_actor_id uuid;
   v_id uuid;
   v_rel_id uuid;
+  v_initial_status text;
   v_attrs jsonb := COALESCE(p_custom_attrs, '{}'::jsonb);
   v_row api.v1_tasks;
 BEGIN
@@ -281,22 +285,32 @@ BEGIN
   WHERE p.oidc_sub = v_sub
   LIMIT 1;
 
+  IF p_assignee_id IS NOT NULL THEN
+    v_initial_status := 'reserved';
+  ELSIF p_defer_until IS NOT NULL AND p_defer_until > now() THEN
+    v_initial_status := 'created';
+  ELSE
+    v_initial_status := 'ready';
+  END IF;
+
   INSERT INTO omc_core.entities (
     entity_kind, code, name, description, status, custom_attrs, created_by
   )
   VALUES (
-    'task', p_code, p_name, '', 'inbox', v_attrs, v_actor_sub
+    'task', p_code, p_name, '', v_initial_status, v_attrs, v_actor_sub
   )
   RETURNING id INTO v_id;
 
   INSERT INTO omc_core.tasks (
     entity_id, entity_kind, task_type, priority, assignee_id, context_id,
-    start_at, due_at, estimated_hours, frame_range, defer_until, planned_at, task_kind
+    start_at, due_at, estimated_hours, frame_range, defer_until, planned_at, task_kind,
+    is_skipable
   )
   VALUES (
     v_id, 'task', p_task_type, COALESCE(p_priority, 'none'),
     p_assignee_id, p_context_id, p_start_at, p_due_at, p_estimated_hours, p_frame_range,
-    p_defer_until, p_planned_at, COALESCE(p_task_kind, 'task')
+    p_defer_until, p_planned_at, COALESCE(p_task_kind, 'task'),
+    COALESCE(p_is_skipable, false)
   );
 
   INSERT INTO omc_core.prov_activities (
@@ -308,7 +322,7 @@ BEGIN
     v_actor_id,
     v_actor_sub,
     ARRAY[v_id],
-    jsonb_build_object('entity_kind', 'task', 'task_type', p_task_type, 'code', p_code)
+    jsonb_build_object('entity_kind', 'task', 'task_type', p_task_type, 'code', p_code, 'initial_status', v_initial_status)
   );
 
   IF p_parent_task_id IS NOT NULL THEN
@@ -350,6 +364,12 @@ DROP FUNCTION IF EXISTS api.update_task(uuid, text, text, text, uuid, timestampt
 DROP FUNCTION IF EXISTS api.update_task(
   uuid, text, text, text, uuid, timestamptz, timestamptz, numeric, numeric, text, jsonb, timestamptz, timestamptz, text, text, boolean, boolean, boolean, boolean
 );
+DROP FUNCTION IF EXISTS api.update_task(
+  uuid, text, text, text, uuid, timestamptz, timestamptz, numeric, numeric, text, jsonb, timestamptz, timestamptz, text, text, boolean, boolean, boolean, boolean, uuid, boolean
+);
+DROP FUNCTION IF EXISTS api.update_task(
+  uuid, text, text, text, uuid, timestamptz, timestamptz, numeric, numeric, text, jsonb, timestamptz, timestamptz, text, text, boolean, boolean, boolean, boolean, uuid, boolean, boolean
+);
 
 CREATE OR REPLACE FUNCTION api.update_task(
   p_id uuid,
@@ -372,7 +392,8 @@ CREATE OR REPLACE FUNCTION api.update_task(
   p_clear_due_at boolean DEFAULT false,
   p_clear_estimated_hours boolean DEFAULT false,
   p_context_id uuid DEFAULT NULL,
-  p_clear_context_id boolean DEFAULT false
+  p_clear_context_id boolean DEFAULT false,
+  p_is_skipable boolean DEFAULT NULL
 )
 RETURNS api.v1_tasks
 LANGUAGE plpgsql
@@ -411,6 +432,11 @@ BEGIN
   SELECT * INTO v_old_t
   FROM omc_core.tasks
   WHERE entity_id = p_id;
+
+  IF p_assignee_id IS NOT NULL AND p_assignee_id IS DISTINCT FROM v_old_t.assignee_id THEN
+    RAISE EXCEPTION 'Task owner cannot be updated directly; use WS-HumanTask claim/release/delegate/nominate RPCs'
+      USING ERRCODE = '42501';
+  END IF;
 
   v_next_attrs := COALESCE(p_custom_attrs, v_old_e.custom_attrs);
 
@@ -460,7 +486,6 @@ BEGIN
   UPDATE omc_core.tasks
   SET
     priority = COALESCE(p_priority, priority),
-    assignee_id = COALESCE(p_assignee_id, assignee_id),
     context_id = CASE WHEN p_clear_context_id THEN NULL ELSE COALESCE(p_context_id, context_id) END,
     start_at = COALESCE(p_start_at, start_at),
     due_at = CASE WHEN p_clear_due_at THEN NULL ELSE COALESCE(p_due_at, due_at) END,
@@ -470,7 +495,8 @@ BEGIN
     defer_until = CASE WHEN p_clear_defer_until THEN NULL ELSE COALESCE(p_defer_until, defer_until) END,
     planned_at = CASE WHEN p_clear_planned_at THEN NULL ELSE COALESCE(p_planned_at, planned_at) END,
     task_kind = COALESCE(p_task_kind, task_kind),
-    task_type = COALESCE(p_task_type, task_type)
+    task_type = COALESCE(p_task_type, task_type),
+    is_skipable = COALESCE(p_is_skipable, is_skipable)
   WHERE entity_id = p_id
   RETURNING * INTO v_new_t;
 
@@ -500,6 +526,9 @@ BEGIN
   END IF;
   IF v_new_t.estimated_hours IS DISTINCT FROM v_old_t.estimated_hours THEN
     v_changes := v_changes || jsonb_build_object('estimated_hours', jsonb_build_object('from', v_old_t.estimated_hours, 'to', v_new_t.estimated_hours));
+  END IF;
+  IF v_new_t.is_skipable IS DISTINCT FROM v_old_t.is_skipable THEN
+    v_changes := v_changes || jsonb_build_object('is_skipable', jsonb_build_object('from', v_old_t.is_skipable, 'to', v_new_t.is_skipable));
   END IF;
   IF v_new_t.context_id IS DISTINCT FROM v_old_t.context_id THEN
     SELECT name INTO v_old_ctx_name FROM omc_core.entities WHERE id = v_old_t.context_id;
@@ -820,14 +849,8 @@ BEGIN
     END IF;
 
   ELSIF v_kind = 'task' THEN
-    IF p_to_status NOT IN ('inbox', 'planned', 'next', 'in_progress', 'paused', 'in_review', 'completed', 'cancelled') THEN
-      RAISE EXCEPTION 'Invalid task status: %', p_to_status
-        USING ERRCODE = '22023';
-    END IF;
-    IF NOT (pg_has_role(v_role, 'studio_director', 'MEMBER') OR v_is_owner_or_assignee) THEN
-      RAISE EXCEPTION 'Permission denied: artist can only transition own/assigned task'
-        USING ERRCODE = '42501';
-    END IF;
+    RAISE EXCEPTION 'Task status is read-only; use WS-HumanTask participant or coordination RPCs'
+      USING ERRCODE = '42501';
 
   ELSIF v_kind = 'context' THEN
     IF p_to_status NOT IN ('planned', 'active', 'locked', 'completed', 'archived') THEN
@@ -1620,8 +1643,8 @@ $$;
 -- ---------------------------------------------------------------------------
 REVOKE ALL ON FUNCTION api.create_asset(text, text, text, text, text, text, uuid, jsonb) FROM PUBLIC;
 REVOKE ALL ON FUNCTION api.update_asset(uuid, text, text, text, text, uuid, jsonb, boolean) FROM PUBLIC;
-REVOKE ALL ON FUNCTION api.create_task(text, text, text, text, uuid, uuid, timestamptz, timestamptz, numeric, text, jsonb, uuid, timestamptz, timestamptz, text) FROM PUBLIC;
-REVOKE ALL ON FUNCTION api.update_task(uuid, text, text, text, uuid, timestamptz, timestamptz, numeric, numeric, text, jsonb, timestamptz, timestamptz, text, text, boolean, boolean, boolean, boolean, uuid, boolean) FROM PUBLIC;
+REVOKE ALL ON FUNCTION api.create_task(text, text, text, text, uuid, uuid, timestamptz, timestamptz, numeric, text, jsonb, uuid, timestamptz, timestamptz, text, boolean) FROM PUBLIC;
+REVOKE ALL ON FUNCTION api.update_task(uuid, text, text, text, uuid, timestamptz, timestamptz, numeric, numeric, text, jsonb, timestamptz, timestamptz, text, text, boolean, boolean, boolean, boolean, uuid, boolean, boolean) FROM PUBLIC;
 REVOKE ALL ON FUNCTION api.create_context(text, text, text, uuid, int, int, numeric, jsonb) FROM PUBLIC;
 REVOKE ALL ON FUNCTION api.update_context(uuid, text, text, uuid, int, int, numeric, jsonb) FROM PUBLIC;
 REVOKE ALL ON FUNCTION api.transition_entity_status(uuid, text, text) FROM PUBLIC;
@@ -1637,9 +1660,9 @@ GRANT EXECUTE ON FUNCTION api.create_asset(text, text, text, text, text, text, u
   TO studio_artist, studio_director, studio_admin;
 GRANT EXECUTE ON FUNCTION api.update_asset(uuid, text, text, text, text, uuid, jsonb, boolean)
   TO studio_artist, studio_director, studio_admin;
-GRANT EXECUTE ON FUNCTION api.create_task(text, text, text, text, uuid, uuid, timestamptz, timestamptz, numeric, text, jsonb, uuid, timestamptz, timestamptz, text)
+GRANT EXECUTE ON FUNCTION api.create_task(text, text, text, text, uuid, uuid, timestamptz, timestamptz, numeric, text, jsonb, uuid, timestamptz, timestamptz, text, boolean)
   TO studio_artist, studio_director, studio_admin;
-GRANT EXECUTE ON FUNCTION api.update_task(uuid, text, text, text, uuid, timestamptz, timestamptz, numeric, numeric, text, jsonb, timestamptz, timestamptz, text, text, boolean, boolean, boolean, boolean, uuid, boolean)
+GRANT EXECUTE ON FUNCTION api.update_task(uuid, text, text, text, uuid, timestamptz, timestamptz, numeric, numeric, text, jsonb, timestamptz, timestamptz, text, text, boolean, boolean, boolean, boolean, uuid, boolean, boolean)
   TO studio_artist, studio_director, studio_admin;
 GRANT EXECUTE ON FUNCTION api.create_context(text, text, text, uuid, int, int, numeric, jsonb)
   TO studio_director, studio_admin;

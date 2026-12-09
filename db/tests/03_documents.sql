@@ -5,7 +5,7 @@ SELECT plan(23);
 INSERT INTO omc_core.entities (id, entity_kind, code, name, status, created_by, notes)
 VALUES
   ('33333333-3333-4333-8333-333333333301', 'context', 'CTX-DOC1', 'Doc Test Context', 'active', 'director-1', ''),
-  ('33333333-3333-4333-8333-333333333302', 'task', 'TSK-DOC1', 'Doc Test Task', 'inbox', 'artist-1', 'Initial task notes to promote'),
+  ('33333333-3333-4333-8333-333333333302', 'task', 'TSK-DOC1', 'Doc Test Task', 'ready', 'artist-1', 'Initial task notes to promote'),
   ('33333333-3333-4333-8333-333333333303', 'participant', 'PRT-DOC1', 'Artist 1', 'active', 'admin-1', ''),
   ('33333333-3333-4333-8333-333333333304', 'participant', 'PRT-DOC2', 'Artist 2', 'active', 'admin-1', '');
 

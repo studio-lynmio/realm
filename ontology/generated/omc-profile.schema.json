@@ -949,7 +949,9 @@
                 "IN_CONTEXT",
                 "DELIVERED_TO",
                 "DOCUMENTS",
-                "REFERENCES"
+                "REFERENCES",
+                "POTENTIAL_OWNER",
+                "EXCLUDED_OWNER"
             ],
             "title": "RelationshipType",
             "type": "string"
@@ -1102,6 +1104,20 @@
                         "null"
                     ]
                 },
+                "fault_data": {
+                    "description": "Fault payload or error details if the task failed or erred.",
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "fault_name": {
+                    "description": "Fault identifier or error name if the task failed or erred.",
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
                 "frame_range": {
                     "description": "Frame range string associated with the task, e.g. 1001-1120.",
                     "type": [
@@ -1114,9 +1130,20 @@
                     "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
                     "type": "string"
                 },
+                "is_skipable": {
+                    "description": "Whether the task can be skipped (WS-HumanTask 1.1).",
+                    "type": "boolean"
+                },
                 "name": {
                     "description": "Display name of the entity or saved view.",
                     "type": "string"
+                },
+                "output_data": {
+                    "description": "Output data payload produced upon normal task completion.",
+                    "type": [
+                        "string",
+                        "null"
+                    ]
                 },
                 "priority": {
                     "$ref": "#/$defs/TaskPriority",
@@ -1134,6 +1161,14 @@
                     "$ref": "#/$defs/TaskStatus",
                     "description": "Lifecycle status string constrained per entity subclass."
                 },
+                "suspend_until": {
+                    "description": "Optional target timestamp until which the task is suspended.",
+                    "format": "date-time",
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
                 "task_type": {
                     "$ref": "#/$defs/TaskType",
                     "description": "Pipeline discipline of the task."
@@ -1147,6 +1182,7 @@
             "required": [
                 "task_type",
                 "priority",
+                "is_skipable",
                 "id",
                 "entity_kind",
                 "code",
@@ -1173,16 +1209,20 @@
             "type": "string"
         },
         "TaskStatus": {
-            "description": "Lifecycle states for production tasks.",
+            "description": "Lifecycle states for production tasks (WS-HumanTask 1.1).",
             "enum": [
-                "inbox",
-                "planned",
-                "next",
+                "created",
+                "ready",
+                "reserved",
                 "in_progress",
-                "paused",
-                "in_review",
+                "suspended_ready",
+                "suspended_reserved",
+                "suspended_in_progress",
                 "completed",
-                "cancelled"
+                "failed",
+                "error",
+                "exited",
+                "obsolete"
             ],
             "title": "TaskStatus",
             "type": "string"
