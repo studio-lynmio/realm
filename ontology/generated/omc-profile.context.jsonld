@@ -44,6 +44,9 @@
          "@type": "@id",
          "@id": "assignee_id"
       },
+      "bpmn_xml": {
+         "@id": "bpmn:bpmnXml"
+      },
       "byte_size": {
          "@type": "xsd:integer",
          "@id": "byte_size"
@@ -106,6 +109,9 @@
          },
          "@id": "dcc_software"
       },
+      "definition_id": {
+         "@id": "definitionId"
+      },
       "deleted_at": {
          "@type": "xsd:dateTime",
          "@id": "deleted_at"
@@ -147,9 +153,15 @@
          },
          "@id": "entity_kind"
       },
+      "error_detail": {
+         "@id": "errorDetail"
+      },
       "estimated_hours": {
          "@type": "xsd:decimal",
          "@id": "estimated_hours"
+      },
+      "execution_summary": {
+         "@id": "executionSummary"
       },
       "fault_data": {
          "@id": "fault_data"
@@ -191,6 +203,10 @@
       "is_skipable": {
          "@type": "xsd:boolean",
          "@id": "is_skipable"
+      },
+      "lock_version": {
+         "@type": "xsd:integer",
+         "@id": "lockVersion"
       },
       "metadata": {
          "@id": "metadata"
@@ -287,8 +303,14 @@
          "@type": "xsd:dateTime",
          "@id": "started_at"
       },
+      "started_by": {
+         "@id": "startedBy"
+      },
       "status": {
          "@id": "status"
+      },
+      "subject_entity_id": {
+         "@id": "subjectEntityId"
       },
       "suspend_until": {
          "@type": "xsd:dateTime",
@@ -342,6 +364,13 @@
       "view_state": {
          "@id": "view_state"
       },
+      "workflow_key": {
+         "@id": "workflowKey"
+      },
+      "workflow_version": {
+         "@type": "xsd:integer",
+         "@id": "workflowVersion"
+      },
       "Asset": {
          "@id": "omc:Asset"
       },
@@ -371,6 +400,12 @@
       },
       "Task": {
          "@id": "omc:Task"
+      },
+      "WorkflowDefinition": {
+         "@id": "WorkflowDefinition"
+      },
+      "WorkflowInstance": {
+         "@id": "WorkflowInstance"
       }
    }
 }

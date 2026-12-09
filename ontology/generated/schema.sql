@@ -18,6 +18,8 @@ CREATE TYPE "DocumentType" AS ENUM ('page', 'brief', 'meeting_note', 'spec');
 CREATE TYPE "DocumentStatus" AS ENUM ('draft', 'active', 'archived');
 CREATE TYPE "RelationshipType" AS ENUM ('DEPENDS_ON', 'PART_OF', 'INSTANCE_OF', 'DERIVED_FROM', 'INPUT_TO', 'OUTPUT_OF', 'ASSIGNED_TO', 'IN_CONTEXT', 'DELIVERED_TO', 'DOCUMENTS', 'REFERENCES', 'POTENTIAL_OWNER', 'EXCLUDED_OWNER');
 CREATE TYPE "ProvActivityType" AS ENUM ('create', 'update', 'status_transition', 'clone', 'attach_media', 'relationship_link', 'relationship_unlink', 'legacy_import', 'archive');
+CREATE TYPE "WorkflowDefinitionStatus" AS ENUM ('draft', 'published', 'archived');
+CREATE TYPE "WorkflowInstanceStatus" AS ENUM ('running', 'waiting', 'completed', 'failed', 'cancelled');
 
 CREATE TABLE "Entity" (
 	id TEXT NOT NULL,
@@ -34,8 +36,8 @@ CREATE TABLE "Entity" (
 	PRIMARY KEY (id),
 	UNIQUE (code)
 );
-CREATE INDEX "ix_Entity_id" ON "Entity" (id);
 CREATE INDEX "Entity_code_idx" ON "Entity" (code);
+CREATE INDEX "ix_Entity_id" ON "Entity" (id);
 COMMENT ON TABLE "Entity" IS 'Base class for all core OMC production entities stored via class-table inheritance.';
 COMMENT ON COLUMN "Entity".id IS 'Primary UUID identifier of the record.';
 COMMENT ON COLUMN "Entity".entity_kind IS 'Concrete entity discriminator matching the subclass table.';
@@ -151,6 +153,34 @@ COMMENT ON COLUMN "SavedView".is_shared IS 'Whether the saved view is shared acr
 COMMENT ON COLUMN "SavedView".view_state IS 'Serialized JSON workbench view state (filters, sorting, viewMode).';
 COMMENT ON COLUMN "SavedView".created_at IS 'Timestamp when the record was created.';
 COMMENT ON COLUMN "SavedView".updated_at IS 'Timestamp when the record was last updated.';
+
+CREATE TABLE "WorkflowDefinition" (
+	id TEXT NOT NULL,
+	workflow_key TEXT NOT NULL,
+	workflow_version INTEGER NOT NULL,
+	name TEXT NOT NULL,
+	description TEXT,
+	bpmn_xml TEXT NOT NULL,
+	status "WorkflowDefinitionStatus" NOT NULL,
+	created_by TEXT NOT NULL,
+	created_at TIMESTAMP WITHOUT TIME ZONE NOT NULL,
+	updated_at TIMESTAMP WITHOUT TIME ZONE NOT NULL,
+	PRIMARY KEY (id),
+	UNIQUE (workflow_key, workflow_version)
+);
+CREATE INDEX "WorkflowDefinition_workflow_key_workflow_version_idx" ON "WorkflowDefinition" (workflow_key, workflow_version);
+CREATE INDEX "ix_WorkflowDefinition_id" ON "WorkflowDefinition" (id);
+COMMENT ON TABLE "WorkflowDefinition" IS 'Versioned BPMN 2.0 workflow process definition with lynmio extensions.';
+COMMENT ON COLUMN "WorkflowDefinition".id IS 'Primary UUID identifier of the record.';
+COMMENT ON COLUMN "WorkflowDefinition".workflow_key IS 'Unique machine identifier for workflow definition family.';
+COMMENT ON COLUMN "WorkflowDefinition".workflow_version IS 'Monotonically increasing version number for workflow definition.';
+COMMENT ON COLUMN "WorkflowDefinition".name IS 'Display name of the entity or saved view.';
+COMMENT ON COLUMN "WorkflowDefinition".description IS 'Detailed human-readable description.';
+COMMENT ON COLUMN "WorkflowDefinition".bpmn_xml IS 'Raw BPMN 2.0 XML with lynmio extension elements.';
+COMMENT ON COLUMN "WorkflowDefinition".status IS 'Lifecycle status string constrained per entity subclass.';
+COMMENT ON COLUMN "WorkflowDefinition".created_by IS 'OIDC subject identifier of the creating actor.';
+COMMENT ON COLUMN "WorkflowDefinition".created_at IS 'Timestamp when the record was created.';
+COMMENT ON COLUMN "WorkflowDefinition".updated_at IS 'Timestamp when the record was last updated.';
 
 CREATE TABLE "Asset" (
 	asset_type "AssetType" NOT NULL,
@@ -394,6 +424,35 @@ COMMENT ON COLUMN "ProvActivity".payload IS 'Structured JSON diff or audit conte
 COMMENT ON COLUMN "ProvActivity".started_at IS 'Timestamp when the provenance activity started.';
 COMMENT ON COLUMN "ProvActivity".ended_at IS 'Timestamp when the provenance activity ended.';
 
+CREATE TABLE "WorkflowInstance" (
+	id TEXT NOT NULL,
+	definition_id TEXT NOT NULL,
+	context_id TEXT,
+	subject_entity_id TEXT,
+	status "WorkflowInstanceStatus" NOT NULL,
+	execution_summary TEXT NOT NULL,
+	error_detail TEXT,
+	lock_version INTEGER NOT NULL,
+	started_by TEXT NOT NULL,
+	started_at TIMESTAMP WITHOUT TIME ZONE NOT NULL,
+	completed_at TIMESTAMP WITHOUT TIME ZONE,
+	PRIMARY KEY (id),
+	FOREIGN KEY(context_id) REFERENCES "Context" (id)
+);
+CREATE INDEX "ix_WorkflowInstance_id" ON "WorkflowInstance" (id);
+COMMENT ON TABLE "WorkflowInstance" IS 'Execution instance of a BPMN workflow definition.';
+COMMENT ON COLUMN "WorkflowInstance".id IS 'Primary UUID identifier of the record.';
+COMMENT ON COLUMN "WorkflowInstance".definition_id IS 'Foreign key reference to WorkflowDefinition.';
+COMMENT ON COLUMN "WorkflowInstance".context_id IS 'Associated production context for the asset or task.';
+COMMENT ON COLUMN "WorkflowInstance".subject_entity_id IS 'Optional realm entity this workflow instance operates upon.';
+COMMENT ON COLUMN "WorkflowInstance".status IS 'Lifecycle status string constrained per entity subclass.';
+COMMENT ON COLUMN "WorkflowInstance".execution_summary IS 'High-level node state projection for fast UI rendering.';
+COMMENT ON COLUMN "WorkflowInstance".error_detail IS 'Structured fault and diagnostic payload when instance fails.';
+COMMENT ON COLUMN "WorkflowInstance".lock_version IS 'Optimistic concurrency lock version.';
+COMMENT ON COLUMN "WorkflowInstance".started_by IS 'User sub or automated trigger actor that started the instance.';
+COMMENT ON COLUMN "WorkflowInstance".started_at IS 'Timestamp when the provenance activity started.';
+COMMENT ON COLUMN "WorkflowInstance".completed_at IS 'Completion timestamp automatically recorded when transitioning to completed.';
+
 CREATE TABLE "ProvActivity_used_entity_ids" (
 	"ProvActivity_id" TEXT,
 	used_entity_ids_id TEXT,
@@ -401,8 +460,8 @@ CREATE TABLE "ProvActivity_used_entity_ids" (
 	FOREIGN KEY("ProvActivity_id") REFERENCES "ProvActivity" (id),
 	FOREIGN KEY(used_entity_ids_id) REFERENCES "Entity" (id)
 );
-CREATE INDEX "ix_ProvActivity_used_entity_ids_used_entity_ids_id" ON "ProvActivity_used_entity_ids" (used_entity_ids_id);
 CREATE INDEX "ix_ProvActivity_used_entity_ids_ProvActivity_id" ON "ProvActivity_used_entity_ids" ("ProvActivity_id");
+CREATE INDEX "ix_ProvActivity_used_entity_ids_used_entity_ids_id" ON "ProvActivity_used_entity_ids" (used_entity_ids_id);
 COMMENT ON TABLE "ProvActivity_used_entity_ids" IS 'None';
 COMMENT ON COLUMN "ProvActivity_used_entity_ids"."ProvActivity_id" IS 'Autocreated FK slot';
 COMMENT ON COLUMN "ProvActivity_used_entity_ids".used_entity_ids_id IS 'Entities consumed as inputs by the provenance activity.';

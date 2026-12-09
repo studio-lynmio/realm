@@ -1359,6 +1359,183 @@
             ],
             "title": "TaskStructuralClass",
             "type": "string"
+        },
+        "WorkflowDefinition": {
+            "additionalProperties": false,
+            "description": "Versioned BPMN 2.0 workflow process definition with lynmio extensions.",
+            "properties": {
+                "bpmn_xml": {
+                    "description": "Raw BPMN 2.0 XML with lynmio extension elements.",
+                    "type": "string"
+                },
+                "created_at": {
+                    "description": "Timestamp when the record was created.",
+                    "format": "date-time",
+                    "type": "string"
+                },
+                "created_by": {
+                    "description": "OIDC subject identifier of the creating actor.",
+                    "type": "string"
+                },
+                "description": {
+                    "description": "Detailed human-readable description.",
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "id": {
+                    "description": "Primary UUID identifier of the record.",
+                    "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+                    "type": "string"
+                },
+                "name": {
+                    "description": "Display name of the entity or saved view.",
+                    "type": "string"
+                },
+                "status": {
+                    "$ref": "#/$defs/WorkflowDefinitionStatus",
+                    "description": "Lifecycle status string constrained per entity subclass."
+                },
+                "updated_at": {
+                    "description": "Timestamp when the record was last updated.",
+                    "format": "date-time",
+                    "type": "string"
+                },
+                "workflow_key": {
+                    "description": "Unique machine identifier for workflow definition family.",
+                    "type": "string"
+                },
+                "workflow_version": {
+                    "description": "Monotonically increasing version number for workflow definition.",
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "id",
+                "workflow_key",
+                "workflow_version",
+                "name",
+                "bpmn_xml",
+                "status",
+                "created_by",
+                "created_at",
+                "updated_at"
+            ],
+            "title": "WorkflowDefinition",
+            "type": "object"
+        },
+        "WorkflowDefinitionStatus": {
+            "description": "Lifecycle state of a BPMN workflow definition.",
+            "enum": [
+                "draft",
+                "published",
+                "archived"
+            ],
+            "title": "WorkflowDefinitionStatus",
+            "type": "string"
+        },
+        "WorkflowInstance": {
+            "additionalProperties": false,
+            "description": "Execution instance of a BPMN workflow definition.",
+            "properties": {
+                "completed_at": {
+                    "description": "Completion timestamp automatically recorded when transitioning to completed.",
+                    "format": "date-time",
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "context_id": {
+                    "description": "Associated production context for the asset or task.",
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "definition_id": {
+                    "description": "Foreign key reference to WorkflowDefinition.",
+                    "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+                    "type": "string"
+                },
+                "error_detail": {
+                    "description": "Structured fault and diagnostic payload when instance fails.",
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "execution_summary": {
+                    "description": "High-level node state projection for fast UI rendering.",
+                    "type": "string"
+                },
+                "id": {
+                    "description": "Primary UUID identifier of the record.",
+                    "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+                    "type": "string"
+                },
+                "lock_version": {
+                    "description": "Optimistic concurrency lock version.",
+                    "type": "integer"
+                },
+                "started_at": {
+                    "description": "Timestamp when the provenance activity started.",
+                    "format": "date-time",
+                    "type": "string"
+                },
+                "started_by": {
+                    "description": "User sub or automated trigger actor that started the instance.",
+                    "type": "string"
+                },
+                "status": {
+                    "$ref": "#/$defs/WorkflowInstanceStatus",
+                    "description": "Lifecycle status string constrained per entity subclass."
+                },
+                "subject_entity_id": {
+                    "description": "Optional realm entity this workflow instance operates upon.",
+                    "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                }
+            },
+            "required": [
+                "id",
+                "definition_id",
+                "status",
+                "execution_summary",
+                "lock_version",
+                "started_by",
+                "started_at"
+            ],
+            "title": "WorkflowInstance",
+            "type": "object"
+        },
+        "WorkflowInstanceStatus": {
+            "description": "Execution state of a BPMN workflow instance.",
+            "enum": [
+                "running",
+                "waiting",
+                "completed",
+                "failed",
+                "cancelled"
+            ],
+            "title": "WorkflowInstanceStatus",
+            "type": "string"
+        },
+        "WorkflowTaskBindingStatus": {
+            "description": "Synchronization state between SpiffWorkflow task and realm task.",
+            "enum": [
+                "active",
+                "completed",
+                "failed",
+                "skipped",
+                "cancelled"
+            ],
+            "title": "WorkflowTaskBindingStatus",
+            "type": "string"
         }
     },
     "$id": "https://lynmio.com/ontology/omc-profile",

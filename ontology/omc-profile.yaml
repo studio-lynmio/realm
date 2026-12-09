@@ -1042,6 +1042,75 @@ enums:
       archived:
         description: Deprecated or historical document.
 
+  WorkflowDefinitionStatus:
+    description: Lifecycle state of a BPMN workflow definition.
+    enum_uri: lynmio:WorkflowDefinitionStatus
+    permissible_values:
+      draft:
+        title: Draft
+        description: Editable workflow definition draft.
+        meaning: lynmio:WorkflowDefinitionStatusDraft
+      published:
+        title: Published
+        description: Active published workflow definition available for execution.
+        meaning: lynmio:WorkflowDefinitionStatusPublished
+      archived:
+        title: Archived
+        description: Historical workflow definition preserved for lineage.
+        meaning: lynmio:WorkflowDefinitionStatusArchived
+
+  WorkflowInstanceStatus:
+    description: Execution state of a BPMN workflow instance.
+    enum_uri: lynmio:WorkflowInstanceStatus
+    close_mappings:
+      - bpmn:ProcessInstanceState
+    permissible_values:
+      running:
+        title: Running
+        description: Instance actively executing or evaluating steps.
+        meaning: lynmio:WorkflowInstanceStatusRunning
+      waiting:
+        title: Waiting
+        description: Instance suspended waiting for human task, timer, or external job completion.
+        meaning: lynmio:WorkflowInstanceStatusWaiting
+      completed:
+        title: Completed
+        description: Instance reached end event successfully.
+        meaning: lynmio:WorkflowInstanceStatusCompleted
+      failed:
+        title: Failed
+        description: Instance terminated with an uncaught error or fatal failure.
+        meaning: lynmio:WorkflowInstanceStatusFailed
+      cancelled:
+        title: Cancelled
+        description: Instance terminated administratively or via external cancellation.
+        meaning: lynmio:WorkflowInstanceStatusCancelled
+
+  WorkflowTaskBindingStatus:
+    description: Synchronization state between SpiffWorkflow task and realm task.
+    enum_uri: lynmio:WorkflowTaskBindingStatus
+    permissible_values:
+      active:
+        title: Active
+        description: Human task currently active and awaiting resolution.
+        meaning: lynmio:WorkflowTaskBindingStatusActive
+      completed:
+        title: Completed
+        description: Human task resolved with successful completion.
+        meaning: lynmio:WorkflowTaskBindingStatusCompleted
+      failed:
+        title: Failed
+        description: Human task terminated with a fault/error.
+        meaning: lynmio:WorkflowTaskBindingStatusFailed
+      skipped:
+        title: Skipped
+        description: Human task skipped by authorized user.
+        meaning: lynmio:WorkflowTaskBindingStatusSkipped
+      cancelled:
+        title: Cancelled
+        description: Task binding cancelled due to interrupting boundary event or process exit.
+        meaning: lynmio:WorkflowTaskBindingStatusCancelled
+
 slots:
   id:
     description: Primary UUID identifier of the record.
@@ -1379,6 +1448,60 @@ slots:
     range: string
     required: true
 
+  workflow_key:
+    description: Unique machine identifier for workflow definition family.
+    range: string
+    required: true
+    slot_uri: lynmio:workflowKey
+
+  workflow_version:
+    description: Monotonically increasing version number for workflow definition.
+    range: integer
+    required: true
+    slot_uri: lynmio:workflowVersion
+
+  bpmn_xml:
+    description: Raw BPMN 2.0 XML with lynmio extension elements.
+    range: string
+    required: true
+    slot_uri: bpmn:bpmnXml
+
+  definition_id:
+    description: Foreign key reference to WorkflowDefinition.
+    range: Uuid
+    required: true
+    slot_uri: lynmio:definitionId
+
+  subject_entity_id:
+    description: Optional realm entity this workflow instance operates upon.
+    range: Uuid
+    required: false
+    slot_uri: lynmio:subjectEntityId
+
+  execution_summary:
+    description: High-level node state projection for fast UI rendering.
+    range: JsonObject
+    required: true
+    slot_uri: lynmio:executionSummary
+
+  error_detail:
+    description: Structured fault and diagnostic payload when instance fails.
+    range: JsonObject
+    required: false
+    slot_uri: lynmio:errorDetail
+
+  lock_version:
+    description: Optimistic concurrency lock version.
+    range: integer
+    required: true
+    slot_uri: lynmio:lockVersion
+
+  started_by:
+    description: User sub or automated trigger actor that started the instance.
+    range: string
+    required: true
+    slot_uri: lynmio:startedBy
+
 classes:
   Entity:
     description: Base class for all core OMC production entities stored via class-table inheritance.
@@ -1598,3 +1721,52 @@ classes:
       - view_state
       - created_at
       - updated_at
+
+  WorkflowDefinition:
+    description: Versioned BPMN 2.0 workflow process definition with lynmio extensions.
+    class_uri: lynmio:WorkflowDefinition
+    close_mappings:
+      - bpmn:Process
+    slots:
+      - id
+      - workflow_key
+      - workflow_version
+      - name
+      - description
+      - bpmn_xml
+      - status
+      - created_by
+      - created_at
+      - updated_at
+    slot_usage:
+      description:
+        required: false
+      status:
+        range: WorkflowDefinitionStatus
+    unique_keys:
+      workflow_definition_key_version_uk:
+        description: Prevents duplicate workflow versions under the same key.
+        unique_key_slots:
+          - workflow_key
+          - workflow_version
+
+  WorkflowInstance:
+    description: Execution instance of a BPMN workflow definition.
+    class_uri: lynmio:WorkflowInstance
+    close_mappings:
+      - prov:Activity
+    slots:
+      - id
+      - definition_id
+      - context_id
+      - subject_entity_id
+      - status
+      - execution_summary
+      - error_detail
+      - lock_version
+      - started_by
+      - started_at
+      - completed_at
+    slot_usage:
+      status:
+        range: WorkflowInstanceStatus
