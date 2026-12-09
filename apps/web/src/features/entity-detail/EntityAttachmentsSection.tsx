@@ -73,6 +73,7 @@ export function EntityAttachmentsSection({
   const [isDragging, setIsDragging] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
+  const [, setMenuOpenTick] = useState(0);
 
   // New Page modal state
   const [isNewPageModalOpen, setIsNewPageModalOpen] = useState(false);
@@ -274,7 +275,7 @@ export function EntityAttachmentsSection({
       );
 
       try {
-        await client.linkEntities(entity.id, newDoc.id, "DOCUMENTS", auth);
+        await client.linkEntities(newDoc.id, entity.id, "DOCUMENTS", auth);
         onRelationshipsChanged?.();
       } catch {
         // optional best-effort relationship
@@ -351,7 +352,7 @@ export function EntityAttachmentsSection({
     setIsLinkingPage(true);
     try {
       try {
-        await client.linkEntities(entity.id, targetDoc.id, "DOCUMENTS", auth);
+        await client.linkEntities(targetDoc.id, entity.id, "DOCUMENTS", auth);
         onRelationshipsChanged?.();
       } catch {
         // optional best-effort relationship
@@ -409,13 +410,8 @@ export function EntityAttachmentsSection({
       // 3. Clear local draft immediately
       clearLocalDraft(entity.id);
 
-      // 4. Link relationship
-      try {
-        await client.linkEntities(entity.id, newDoc.id, "DOCUMENTS", auth);
-        onRelationshipsChanged?.();
-      } catch {
-        // best-effort
-      }
+      // 4. Invalidate/notify relationship changes (promoteEntityNotesToDocument already links newDoc -> entity)
+      onRelationshipsChanged?.();
 
       // 5. Append to customAttrs.attachments
       const newAttachment: EntityAttachmentItem = {
@@ -661,7 +657,15 @@ export function EntityAttachmentsSection({
           style={{ display: "none" }}
           onChange={handleFileInputChange}
         />
-        <Dropdown menu={dropdownMenu} trigger={["click"]}>
+        <Dropdown
+          menu={dropdownMenu}
+          trigger={["click"]}
+          onOpenChange={(open) => {
+            if (open) {
+              setMenuOpenTick((n) => n + 1);
+            }
+          }}
+        >
           <div>
             <DetailActionRow
               icon={
@@ -815,7 +819,15 @@ export function EntityAttachmentsSection({
               ]}
             />
             {editable && (
-              <Dropdown menu={dropdownMenu} trigger={["click"]}>
+              <Dropdown
+                menu={dropdownMenu}
+                trigger={["click"]}
+                onOpenChange={(open) => {
+                  if (open) {
+                    setMenuOpenTick((n) => n + 1);
+                  }
+                }}
+              >
                 <Tooltip title="Attach..." placement="top">
                   <button
                     type="button"
