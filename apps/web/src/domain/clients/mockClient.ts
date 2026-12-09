@@ -638,6 +638,132 @@ export class MockRealmClient implements RealmDataClient {
     return structuredClone(updated);
   }
 
+  private cascadeExitSubtasks(
+    parentTaskId: string,
+    auth: AuthSessionContext,
+    parentOperation: string,
+    reason = "",
+  ): void {
+    const queue: string[] = [];
+    for (const rel of this.relationships) {
+      if (rel.relationshipType === "PART_OF" && rel.targetId === parentTaskId) {
+        queue.push(rel.sourceId);
+      }
+    }
+
+    const visited = new Set<string>([parentTaskId]);
+    const finalStatuses = new Set([
+      "completed",
+      "failed",
+      "error",
+      "exited",
+      "obsolete",
+    ]);
+    const now = new Date().toISOString();
+
+    while (queue.length > 0) {
+      const childId = queue.shift()!;
+      if (visited.has(childId)) {
+        continue;
+      }
+      visited.add(childId);
+
+      const ent = this.entities.get(childId);
+      if (ent && ent.entityKind === "task" && !ent.deletedAt) {
+        const childTask = ent as Task;
+        if (!finalStatuses.has(childTask.status)) {
+          const fromStatus = childTask.status;
+          const updatedChild: Task = {
+            ...childTask,
+            status: "exited",
+            completedAt: now,
+            updatedAt: now,
+          };
+          this.entities.set(childId, updatedChild);
+          this.recordProv("status_transition", childId, auth, {
+            operation: "cascade_exit",
+            cascade_root_task_id: parentTaskId,
+            parent_operation: parentOperation,
+            fromStatus,
+            toStatus: "exited",
+            reason,
+          });
+        }
+      }
+
+      for (const rel of this.relationships) {
+        if (rel.relationshipType === "PART_OF" && rel.targetId === childId) {
+          if (!visited.has(rel.sourceId)) {
+            queue.push(rel.sourceId);
+          }
+        }
+      }
+    }
+  }
+
+  private cascadeSuspendSubtasks(
+    parentTaskId: string,
+    auth: AuthSessionContext,
+    until: string | null = null,
+  ): void {
+    const queue: string[] = [];
+    for (const rel of this.relationships) {
+      if (rel.relationshipType === "PART_OF" && rel.targetId === parentTaskId) {
+        queue.push(rel.sourceId);
+      }
+    }
+
+    const visited = new Set<string>([parentTaskId]);
+    const now = new Date().toISOString();
+
+    while (queue.length > 0) {
+      const childId = queue.shift()!;
+      if (visited.has(childId)) {
+        continue;
+      }
+      visited.add(childId);
+
+      const ent = this.entities.get(childId);
+      if (ent && ent.entityKind === "task" && !ent.deletedAt) {
+        const childTask = ent as Task;
+        let toStatus: TaskStatus | null = null;
+        if (childTask.status === "ready") {
+          toStatus = "suspended_ready";
+        } else if (childTask.status === "reserved") {
+          toStatus = "suspended_reserved";
+        } else if (childTask.status === "in_progress") {
+          toStatus = "suspended_in_progress";
+        }
+
+        if (toStatus) {
+          const fromStatus = childTask.status;
+          const updatedChild: Task = {
+            ...childTask,
+            status: toStatus,
+            suspendUntil: until,
+            updatedAt: now,
+          };
+          this.entities.set(childId, updatedChild);
+          this.recordProv("status_transition", childId, auth, {
+            operation: "cascade_suspend",
+            propagated_from: parentTaskId,
+            fromStatus,
+            toStatus,
+            suspend_until: until,
+          });
+        }
+      }
+
+      for (const rel of this.relationships) {
+        if (rel.relationshipType === "PART_OF" && rel.targetId === childId) {
+          if (!visited.has(rel.sourceId)) {
+            queue.push(rel.sourceId);
+          }
+        }
+      }
+    }
+  }
+
   async executeTaskOperation(
     taskId: string,
     payload: TaskOperationPayload,
@@ -672,6 +798,14 @@ export class MockRealmClient implements RealmDataClient {
         break;
       }
       case "start": {
+        if (
+          task.status === "reserved" &&
+          (!auth.actorId || task.assigneeId !== auth.actorId)
+        ) {
+          throw new Error(
+            "Permission denied: only Actual Owner can start reserved task (Business Administrators must delegate or release first)",
+          );
+        }
         updatedTask.status = "in_progress";
         if (!updatedTask.assigneeId) {
           updatedTask.assigneeId = auth.actorId;
@@ -682,6 +816,11 @@ export class MockRealmClient implements RealmDataClient {
         break;
       }
       case "stop": {
+        if (!auth.actorId || task.assigneeId !== auth.actorId) {
+          throw new Error(
+            "Permission denied: only Actual Owner can stop in_progress task (Business Administrators must delegate or release first)",
+          );
+        }
         updatedTask.status = "reserved";
         break;
       }
@@ -699,6 +838,7 @@ export class MockRealmClient implements RealmDataClient {
           updatedTask.status = "suspended_in_progress";
         }
         updatedTask.suspendUntil = payload.until ?? null;
+        this.cascadeSuspendSubtasks(taskId, auth, payload.until ?? null);
         break;
       }
       case "resume": {
@@ -713,21 +853,34 @@ export class MockRealmClient implements RealmDataClient {
         break;
       }
       case "complete": {
+        if (!auth.actorId || task.assigneeId !== auth.actorId) {
+          throw new Error(
+            "Permission denied: only Actual Owner can complete task (Business Administrators must delegate or release first)",
+          );
+        }
         updatedTask.status = "completed";
         updatedTask.completedAt = now;
         updatedTask.outputData = payload.outputData ?? null;
+        this.cascadeExitSubtasks(taskId, auth, "complete");
         break;
       }
       case "fail": {
+        if (!auth.actorId || task.assigneeId !== auth.actorId) {
+          throw new Error(
+            "Permission denied: only Actual Owner can fail task (Business Administrators must delegate or release first)",
+          );
+        }
         updatedTask.status = "failed";
         updatedTask.completedAt = now;
         updatedTask.faultName = payload.faultName;
         updatedTask.faultData = payload.faultData ?? null;
+        this.cascadeExitSubtasks(taskId, auth, "fail", payload.faultName);
         break;
       }
       case "skip": {
         updatedTask.status = "obsolete";
         updatedTask.completedAt = now;
+        this.cascadeExitSubtasks(taskId, auth, "skip", payload.reason);
         break;
       }
       case "delegate": {
@@ -754,6 +907,7 @@ export class MockRealmClient implements RealmDataClient {
       case "protocol_exit": {
         updatedTask.status = "exited";
         updatedTask.completedAt = now;
+        this.cascadeExitSubtasks(taskId, auth, "protocol_exit", payload.reason);
         break;
       }
       case "protocol_error": {
@@ -761,12 +915,24 @@ export class MockRealmClient implements RealmDataClient {
         updatedTask.completedAt = now;
         updatedTask.faultName = payload.faultName;
         updatedTask.faultData = payload.faultData ?? null;
+        this.cascadeExitSubtasks(
+          taskId,
+          auth,
+          "protocol_error",
+          payload.faultName,
+        );
         break;
       }
       case "complete_and_request_review": {
+        if (!auth.actorId || task.assigneeId !== auth.actorId) {
+          throw new Error(
+            "Permission denied: only Actual Owner can complete task (Business Administrators must delegate or release first)",
+          );
+        }
         updatedTask.status = "completed";
         updatedTask.completedAt = now;
         updatedTask.outputData = payload.outputData ?? null;
+        this.cascadeExitSubtasks(taskId, auth, "complete_and_request_review");
         this.entities.set(taskId, updatedTask);
         this.recordProv("status_transition", taskId, auth, {
           operation: payload.operation,
@@ -844,12 +1010,18 @@ export class MockRealmClient implements RealmDataClient {
         return structuredClone(reviewTask);
       }
       case "complete_review": {
+        if (!auth.actorId || task.assigneeId !== auth.actorId) {
+          throw new Error(
+            "Permission denied: only Actual Owner can complete task (Business Administrators must delegate or release first)",
+          );
+        }
         updatedTask.status = "completed";
         updatedTask.completedAt = now;
         updatedTask.outputData = {
           review_result: payload.decision,
           review_comment: payload.comment ?? "",
         };
+        this.cascadeExitSubtasks(taskId, auth, "complete_review");
         this.entities.set(taskId, updatedTask);
         this.recordProv("status_transition", taskId, auth, {
           operation: payload.operation,

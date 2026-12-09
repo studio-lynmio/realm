@@ -1,9 +1,9 @@
+import { NotePencil } from "@phosphor-icons/react";
 import { Input } from "antd";
 import { useCallback, useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { DetailActionRow, DetailSectionHeader } from "../../ui/DetailSection";
-import { IconMarkdown } from "../../ui/icons";
 
 export interface EntityNotesSectionProps {
   entityId: string;
@@ -70,6 +70,10 @@ export function EntityNotesSection({
 
   const lastSavedRef = useRef(notes);
   const draftRef = useRef(draft);
+  const isEditingRef = useRef(isEditing);
+  isEditingRef.current = isEditing;
+  const saveStateRef = useRef(saveState);
+  saveStateRef.current = saveState;
   const notesRef = useRef(notes);
   notesRef.current = notes;
   const onSaveNotesRef = useRef(onSaveNotes);
@@ -144,24 +148,29 @@ export function EntityNotesSection({
 
   useEffect(() => {
     lastSavedRef.current = notes;
-    if (!isEditing) {
+    if (
+      !isEditingRef.current &&
+      saveStateRef.current !== "saving" &&
+      saveStateRef.current !== "error"
+    ) {
       setDraft(notes);
       draftRef.current = notes;
     }
-  }, [notes, isEditing]);
+  }, [notes]);
 
-  const trimmed = notes.trim();
+  const displayNotes = draft;
+  const trimmed = displayNotes.trim();
   if (!trimmed && !isEditing) {
     if (!editable) {
       return null;
     }
     return (
       <DetailActionRow
-        icon={<IconMarkdown size={15} />}
+        icon={<NotePencil size={15} weight="bold" />}
         label="Add note"
         onClick={() => {
-          setDraft(notes);
-          draftRef.current = notes;
+          setDraft(displayNotes);
+          draftRef.current = displayNotes;
           setCollapsed(false);
           setSaveState("idle");
           setRestoredDraft(false);
@@ -170,6 +179,14 @@ export function EntityNotesSection({
       />
     );
   }
+
+  const startEditing = () => {
+    setDraft(displayNotes);
+    draftRef.current = displayNotes;
+    setCollapsed(false);
+    setSaveState("idle");
+    setIsEditing(true);
+  };
 
   const commit = () => {
     clearDebounceTimer();
@@ -269,11 +286,7 @@ export function EntityNotesSection({
                     if (isEditing) {
                       commit();
                     } else {
-                      setDraft(notes);
-                      draftRef.current = notes;
-                      setCollapsed(false);
-                      setSaveState("idle");
-                      setIsEditing(true);
+                      startEditing();
                     }
                   }}
                 >
@@ -324,20 +337,26 @@ export function EntityNotesSection({
             />
           </div>
         ) : (
-          // biome-ignore lint/a11y/noStaticElementInteractions: double-click shortcut alongside explicit Edit button
+          // biome-ignore lint/a11y/noStaticElementInteractions: click-to-edit shortcut alongside explicit Edit button
+          // biome-ignore lint/a11y/useKeyWithClickEvents: explicit Edit button handles keyboard activation
           <div
             className="realm-markdown"
-            style={{ paddingLeft: "var(--detail-content-indent)" }}
-            onDoubleClick={() => {
-              if (editable) {
-                setDraft(notes);
-                draftRef.current = notes;
-                setSaveState("idle");
-                setIsEditing(true);
-              }
+            style={{
+              paddingLeft: "var(--detail-content-indent)",
+              cursor: editable ? "text" : undefined,
+            }}
+            onClick={(e) => {
+              if (!editable) return;
+              const target = e.target as HTMLElement | null;
+              if (target?.closest("a, button, input")) return;
+              const selection = window.getSelection()?.toString().trim();
+              if (selection) return;
+              startEditing();
             }}
           >
-            <ReactMarkdown remarkPlugins={[remarkGfm]}>{notes}</ReactMarkdown>
+            <ReactMarkdown remarkPlugins={[remarkGfm]}>
+              {displayNotes}
+            </ReactMarkdown>
           </div>
         ))}
     </div>

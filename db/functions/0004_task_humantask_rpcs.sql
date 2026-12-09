@@ -128,6 +128,167 @@ BEGIN
 END;
 $$;
 
+-- ----------------------------------------------------------------------------
+-- 0.1 Internal Subtask Cascade Helpers (WS-HumanTask 1.1 §4.10.4)
+-- ----------------------------------------------------------------------------
+
+CREATE OR REPLACE FUNCTION omc_core.ht_cascade_exit_subtasks(
+  p_parent_task_id uuid,
+  p_actor_id uuid,
+  p_actor_sub text,
+  p_parent_operation text,
+  p_reason text DEFAULT ''
+)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = omc_core, public, pg_temp
+AS $$
+DECLARE
+  v_descendant_id uuid;
+  v_desc_status text;
+BEGIN
+  FOR v_descendant_id, v_desc_status IN
+    WITH RECURSIVE task_tree AS (
+      SELECT r.source_id AS id, ARRAY[p_parent_task_id, r.source_id] AS path
+      FROM omc_core.relationships r
+      JOIN omc_core.entities child ON child.id = r.source_id
+      WHERE r.target_id = p_parent_task_id
+        AND r.relationship_type = 'PART_OF'
+        AND child.entity_kind = 'task'
+        AND child.deleted_at IS NULL
+
+      UNION ALL
+
+      SELECT r.source_id AS id, tt.path || r.source_id
+      FROM omc_core.relationships r
+      JOIN task_tree tt ON tt.id = r.target_id
+      JOIN omc_core.entities child ON child.id = r.source_id
+      WHERE r.relationship_type = 'PART_OF'
+        AND child.entity_kind = 'task'
+        AND child.deleted_at IS NULL
+        AND NOT (r.source_id = ANY(tt.path))
+    )
+    SELECT e.id, e.status
+    FROM omc_core.entities e
+    JOIN task_tree tt ON tt.id = e.id
+    WHERE e.status NOT IN ('completed', 'failed', 'error', 'exited', 'obsolete')
+    FOR UPDATE OF e
+  LOOP
+    UPDATE omc_core.entities
+    SET status = 'exited'
+    WHERE id = v_descendant_id;
+
+    UPDATE omc_core.tasks
+    SET completed_at = now()
+    WHERE entity_id = v_descendant_id;
+
+    INSERT INTO omc_core.prov_activities (
+      activity_type, entity_id, actor_id, actor_sub, used_entity_ids, payload
+    )
+    VALUES (
+      'status_transition',
+      v_descendant_id,
+      p_actor_id,
+      p_actor_sub,
+      ARRAY[v_descendant_id, p_parent_task_id],
+      jsonb_build_object(
+        'entity_kind', 'task',
+        'operation', 'cascade_exit',
+        'propagated_from', p_parent_task_id,
+        'parent_operation', p_parent_operation,
+        'from_status', v_desc_status,
+        'to_status', 'exited',
+        'reason', COALESCE(p_reason, '')
+      )
+    );
+  END LOOP;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION omc_core.ht_cascade_suspend_subtasks(
+  p_parent_task_id uuid,
+  p_actor_id uuid,
+  p_actor_sub text,
+  p_until timestamptz DEFAULT NULL
+)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = omc_core, public, pg_temp
+AS $$
+DECLARE
+  v_descendant_id uuid;
+  v_desc_status text;
+  v_new_status text;
+BEGIN
+  FOR v_descendant_id, v_desc_status IN
+    WITH RECURSIVE task_tree AS (
+      SELECT r.source_id AS id, ARRAY[p_parent_task_id, r.source_id] AS path
+      FROM omc_core.relationships r
+      JOIN omc_core.entities child ON child.id = r.source_id
+      WHERE r.target_id = p_parent_task_id
+        AND r.relationship_type = 'PART_OF'
+        AND child.entity_kind = 'task'
+        AND child.deleted_at IS NULL
+
+      UNION ALL
+
+      SELECT r.source_id AS id, tt.path || r.source_id
+      FROM omc_core.relationships r
+      JOIN task_tree tt ON tt.id = r.target_id
+      JOIN omc_core.entities child ON child.id = r.source_id
+      WHERE r.relationship_type = 'PART_OF'
+        AND child.entity_kind = 'task'
+        AND child.deleted_at IS NULL
+        AND NOT (r.source_id = ANY(tt.path))
+    )
+    SELECT e.id, e.status
+    FROM omc_core.entities e
+    JOIN task_tree tt ON tt.id = e.id
+    WHERE e.status IN ('ready', 'reserved', 'in_progress')
+    FOR UPDATE OF e
+  LOOP
+    IF v_desc_status = 'ready' THEN
+      v_new_status := 'suspended_ready';
+    ELSIF v_desc_status = 'reserved' THEN
+      v_new_status := 'suspended_reserved';
+    ELSIF v_desc_status = 'in_progress' THEN
+      v_new_status := 'suspended_in_progress';
+    ELSE
+      CONTINUE;
+    END IF;
+
+    UPDATE omc_core.entities
+    SET status = v_new_status
+    WHERE id = v_descendant_id;
+
+    UPDATE omc_core.tasks
+    SET suspend_until = p_until
+    WHERE entity_id = v_descendant_id;
+
+    INSERT INTO omc_core.prov_activities (
+      activity_type, entity_id, actor_id, actor_sub, used_entity_ids, payload
+    )
+    VALUES (
+      'status_transition',
+      v_descendant_id,
+      p_actor_id,
+      p_actor_sub,
+      ARRAY[v_descendant_id, p_parent_task_id],
+      jsonb_build_object(
+        'entity_kind', 'task',
+        'operation', 'cascade_suspend',
+        'propagated_from', p_parent_task_id,
+        'from_status', v_desc_status,
+        'to_status', v_new_status,
+        'suspend_until', p_until
+      )
+    );
+  END LOOP;
+END;
+$$;
+
 
 -- ----------------------------------------------------------------------------
 -- 1. Participant Operations (§7.1.1)
@@ -457,12 +618,9 @@ BEGIN
     END IF;
     v_new_assignee_id := v_actor_id;
   ELSE
-    -- reserved: must be actual owner or Business Admin
-    IF NOT (
-      (v_actor_id IS NOT NULL AND v_t.assignee_id = v_actor_id)
-      OR omc_core.ht_is_business_admin(v_role)
-    ) THEN
-      RAISE EXCEPTION 'Permission denied: only actual owner or Business Admin can start reserved task'
+    -- reserved: must be actual owner only (Business Admin must delegate or release first per WS-HumanTask 1.1 §7.1.1)
+    IF NOT (v_actor_id IS NOT NULL AND v_t.assignee_id = v_actor_id) THEN
+      RAISE EXCEPTION 'Permission denied: only Actual Owner can start reserved task (Business Administrators must delegate or release first)'
         USING ERRCODE = '42501';
     END IF;
     v_new_assignee_id := v_t.assignee_id;
@@ -549,11 +707,8 @@ BEGIN
       USING ERRCODE = '22023';
   END IF;
 
-  IF NOT (
-    (v_actor_id IS NOT NULL AND v_t.assignee_id = v_actor_id)
-    OR omc_core.ht_is_business_admin(v_role)
-  ) THEN
-    RAISE EXCEPTION 'Permission denied: only actual owner or Business Admin can stop in_progress task'
+  IF NOT (v_actor_id IS NOT NULL AND v_t.assignee_id = v_actor_id) THEN
+    RAISE EXCEPTION 'Permission denied: only Actual Owner can stop in_progress task (Business Administrators must delegate or release first)'
       USING ERRCODE = '42501';
   END IF;
 
@@ -753,6 +908,9 @@ BEGIN
   SET suspend_until = p_until
   WHERE entity_id = p_task_id;
 
+  -- Recursively cascade suspend to all non-final, non-suspended PART_OF descendants (§4.10.4)
+  PERFORM omc_core.ht_cascade_suspend_subtasks(p_task_id, v_actor_id, v_actor_sub, p_until);
+
   INSERT INTO omc_core.prov_activities (
     activity_type, entity_id, actor_id, actor_sub, used_entity_ids, payload
   )
@@ -925,11 +1083,8 @@ BEGIN
       USING ERRCODE = '22023';
   END IF;
 
-  IF NOT (
-    (v_actor_id IS NOT NULL AND v_t.assignee_id = v_actor_id)
-    OR omc_core.ht_is_business_admin(v_role)
-  ) THEN
-    RAISE EXCEPTION 'Permission denied: only actual owner or Business Admin can complete task'
+  IF NOT (v_actor_id IS NOT NULL AND v_t.assignee_id = v_actor_id) THEN
+    RAISE EXCEPTION 'Permission denied: only Actual Owner can complete task (Business Administrators must delegate or release first)'
       USING ERRCODE = '42501';
   END IF;
 
@@ -945,6 +1100,9 @@ BEGIN
     completed_at = now(),
     output_data = COALESCE(p_output_data, output_data)
   WHERE entity_id = p_task_id;
+
+  -- Recursively cascade exit to all non-final PART_OF descendants (§4.10.4)
+  PERFORM omc_core.ht_cascade_exit_subtasks(p_task_id, v_actor_id, v_actor_sub, 'complete');
 
   INSERT INTO omc_core.prov_activities (
     activity_type, entity_id, actor_id, actor_sub, used_entity_ids, payload
@@ -1023,11 +1181,8 @@ BEGIN
       USING ERRCODE = '22023';
   END IF;
 
-  IF NOT (
-    (v_actor_id IS NOT NULL AND v_t.assignee_id = v_actor_id)
-    OR omc_core.ht_is_business_admin(v_role)
-  ) THEN
-    RAISE EXCEPTION 'Permission denied: only actual owner or Business Admin can fail task'
+  IF NOT (v_actor_id IS NOT NULL AND v_t.assignee_id = v_actor_id) THEN
+    RAISE EXCEPTION 'Permission denied: only Actual Owner can fail task (Business Administrators must delegate or release first)'
       USING ERRCODE = '42501';
   END IF;
 
@@ -1041,6 +1196,9 @@ BEGIN
     fault_name = p_fault_name,
     fault_data = p_fault_data
   WHERE entity_id = p_task_id;
+
+  -- Recursively cascade exit to all non-final PART_OF descendants (§4.10.4)
+  PERFORM omc_core.ht_cascade_exit_subtasks(p_task_id, v_actor_id, v_actor_sub, 'fail', p_fault_name);
 
   INSERT INTO omc_core.prov_activities (
     activity_type, entity_id, actor_id, actor_sub, used_entity_ids, payload
@@ -1140,6 +1298,9 @@ BEGIN
   UPDATE omc_core.tasks
   SET completed_at = now()
   WHERE entity_id = p_task_id;
+
+  -- Recursively cascade exit to all non-final PART_OF descendants (§4.10.4)
+  PERFORM omc_core.ht_cascade_exit_subtasks(p_task_id, v_actor_id, v_actor_sub, 'skip', p_reason);
 
   INSERT INTO omc_core.prov_activities (
     activity_type, entity_id, actor_id, actor_sub, used_entity_ids, payload
@@ -1466,6 +1627,9 @@ BEGIN
   SET completed_at = now()
   WHERE entity_id = p_task_id;
 
+  -- 2. Recursively cascade to all non-final descendant tasks linked via PART_OF (§4.10.4)
+  PERFORM omc_core.ht_cascade_exit_subtasks(p_task_id, v_actor_id, v_actor_sub, 'protocol_exit', p_reason);
+
   INSERT INTO omc_core.prov_activities (
     activity_type, entity_id, actor_id, actor_sub, used_entity_ids, payload
   )
@@ -1483,62 +1647,6 @@ BEGIN
       'reason', COALESCE(p_reason, '')
     )
   );
-
-  -- 2. Recursively cascade to all non-final descendant tasks linked via PART_OF (source is child, target is parent)
-  FOR v_descendant_id, v_desc_status IN
-    WITH RECURSIVE task_tree AS (
-      SELECT r.source_id AS id, ARRAY[p_task_id, r.source_id] AS path
-      FROM omc_core.relationships r
-      JOIN omc_core.entities child ON child.id = r.source_id
-      WHERE r.target_id = p_task_id
-        AND r.relationship_type = 'PART_OF'
-        AND child.entity_kind = 'task'
-        AND child.deleted_at IS NULL
-
-      UNION ALL
-
-      SELECT r.source_id AS id, tt.path || r.source_id
-      FROM omc_core.relationships r
-      JOIN task_tree tt ON tt.id = r.target_id
-      JOIN omc_core.entities child ON child.id = r.source_id
-      WHERE r.relationship_type = 'PART_OF'
-        AND child.entity_kind = 'task'
-        AND child.deleted_at IS NULL
-        AND NOT (r.source_id = ANY(tt.path))
-    )
-    SELECT e.id, e.status
-    FROM omc_core.entities e
-    JOIN task_tree tt ON tt.id = e.id
-    WHERE e.status NOT IN ('completed', 'failed', 'error', 'exited', 'obsolete')
-    FOR UPDATE OF e
-  LOOP
-    UPDATE omc_core.entities
-    SET status = 'exited'
-    WHERE id = v_descendant_id;
-
-    UPDATE omc_core.tasks
-    SET completed_at = now()
-    WHERE entity_id = v_descendant_id;
-
-    INSERT INTO omc_core.prov_activities (
-      activity_type, entity_id, actor_id, actor_sub, used_entity_ids, payload
-    )
-    VALUES (
-      'status_transition',
-      v_descendant_id,
-      v_actor_id,
-      v_actor_sub,
-      ARRAY[v_descendant_id, p_task_id],
-      jsonb_build_object(
-        'entity_kind', 'task',
-        'operation', 'protocol_exit_cascade',
-        'cascade_root_task_id', p_task_id,
-        'from_status', v_desc_status,
-        'to_status', 'exited',
-        'reason', COALESCE(p_reason, '')
-      )
-    );
-  END LOOP;
 
   SELECT * INTO v_row FROM api.v1_tasks WHERE id = p_task_id;
   RETURN v_row;
@@ -1603,6 +1711,9 @@ BEGIN
     fault_name = p_fault_name,
     fault_data = p_fault_data
   WHERE entity_id = p_task_id;
+
+  -- Recursively cascade exit to all non-final PART_OF descendants (§4.10.4)
+  PERFORM omc_core.ht_cascade_exit_subtasks(p_task_id, v_actor_id, v_actor_sub, 'protocol_error', p_fault_name);
 
   INSERT INTO omc_core.prov_activities (
     activity_type, entity_id, actor_id, actor_sub, used_entity_ids, payload
@@ -1694,11 +1805,8 @@ BEGIN
       USING ERRCODE = '22023';
   END IF;
 
-  IF NOT (
-    (v_actor_id IS NOT NULL AND v_t.assignee_id = v_actor_id)
-    OR omc_core.ht_is_business_admin(v_role)
-  ) THEN
-    RAISE EXCEPTION 'Permission denied: only actual owner or Business Admin can complete task'
+  IF NOT (v_actor_id IS NOT NULL AND v_t.assignee_id = v_actor_id) THEN
+    RAISE EXCEPTION 'Permission denied: only Actual Owner can complete task (Business Administrators must delegate or release first)'
       USING ERRCODE = '42501';
   END IF;
 
@@ -1736,6 +1844,9 @@ BEGIN
     completed_at = now(),
     output_data = COALESCE(p_output_data, output_data)
   WHERE entity_id = p_task_id;
+
+  -- Recursively cascade exit to all non-final PART_OF descendants (§4.10.4)
+  PERFORM omc_core.ht_cascade_exit_subtasks(p_task_id, v_actor_id, v_actor_sub, 'complete_and_request_review');
 
   INSERT INTO omc_core.prov_activities (
     activity_type, entity_id, actor_id, actor_sub, used_entity_ids, payload
@@ -1929,11 +2040,8 @@ BEGIN
       USING ERRCODE = '22023';
   END IF;
 
-  IF NOT (
-    (v_actor_id IS NOT NULL AND v_rev_t.assignee_id = v_actor_id)
-    OR omc_core.ht_is_business_admin(v_role)
-  ) THEN
-    RAISE EXCEPTION 'Permission denied: only actual reviewer or Business Admin can complete review'
+  IF NOT (v_actor_id IS NOT NULL AND v_rev_t.assignee_id = v_actor_id) THEN
+    RAISE EXCEPTION 'Permission denied: only Actual Owner can complete review (Business Administrators must delegate or release first)'
       USING ERRCODE = '42501';
   END IF;
 
@@ -1947,6 +2055,9 @@ BEGIN
     completed_at = now(),
     output_data = jsonb_build_object('review_result', p_decision, 'review_comment', COALESCE(p_comment, ''))
   WHERE entity_id = p_review_task_id;
+
+  -- Recursively cascade exit to all non-final PART_OF descendants (§4.10.4)
+  PERFORM omc_core.ht_cascade_exit_subtasks(p_review_task_id, v_actor_id, v_actor_sub, 'complete_review');
 
   INSERT INTO omc_core.prov_activities (
     activity_type, entity_id, actor_id, actor_sub, used_entity_ids, payload

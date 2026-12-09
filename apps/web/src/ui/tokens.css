@@ -8,10 +8,16 @@
   --border-hairline: rgba(255, 255, 255, 0.08);
   --border-strong: rgba(255, 255, 255, 0.16);
 
-  /* Brand Accent: Industrial Yellow */
-  --accent-yellow: #ffef75;
-  --accent-yellow-text-on: #1c1c1c;
-  --accent-yellow-subtle: rgba(255, 239, 117, 0.08);
+  /* Brand Accent */
+  --accent: #ffef75;
+  --accent-text-on: #121212;
+  --accent-subtle: rgba(255, 239, 117, 0.12);
+  --accent-border: rgba(255, 239, 117, 0.28);
+
+  /* Legacy Aliases */
+  --accent-yellow: var(--accent);
+  --accent-yellow-text-on: var(--accent-text-on);
+  --accent-yellow-subtle: var(--accent-subtle);
 
   /* 5-Step Text Luminance */
   --text-1: #f5f5f5;
@@ -56,12 +62,12 @@
 
 .realm-cell-trigger {
   width: 100%;
-  min-height: 32px;
+  min-height: 42px;
   display: flex;
   align-items: center;
   justify-content: flex-start;
-  padding: 4px 8px;
-  border-radius: 6px;
+  padding: 0 8px;
+  border-radius: 0;
   border: none;
   background: transparent;
   cursor: pointer;
@@ -70,6 +76,23 @@
 
 .realm-cell-trigger:hover {
   background-color: rgba(255, 255, 255, 0.05);
+}
+
+tr.realm-outliner-row--compact .realm-cell-trigger {
+  min-height: 36px;
+  padding: 0 6px;
+}
+
+td.realm-outliner-cell > span {
+  min-height: 42px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 8px;
+}
+
+tr.realm-outliner-row--compact td.realm-outliner-cell > span {
+  min-height: 36px;
+  padding: 0 6px;
 }
 
 .realm-icon-btn {
@@ -722,15 +745,15 @@ tr.realm-outliner-row:hover .realm-source-cell__hover,
 }
 
 .realm-control-pill--active {
-  border-color: rgba(255, 239, 117, 0.35);
-  background: rgba(255, 239, 117, 0.08);
-  color: var(--accent-yellow);
+  border-color: var(--accent-border);
+  background: var(--accent-subtle);
+  color: var(--accent);
 }
 
 .realm-control-pill--active:hover {
-  border-color: rgba(255, 239, 117, 0.5);
-  background: rgba(255, 239, 117, 0.12);
-  color: var(--accent-yellow);
+  border-color: var(--accent);
+  background: var(--accent-subtle);
+  color: var(--accent);
 }
 
 .ant-dropdown .ant-dropdown-menu .ant-dropdown-menu-item:hover,
@@ -782,7 +805,7 @@ pre,
 }
 
 ::selection {
-  background-color: rgba(255, 239, 117, 0.22);
+  background-color: var(--accent-border);
   color: var(--text-primary);
 }
 
@@ -819,9 +842,9 @@ pre,
 }
 
 .realm-cal-forecast {
-  background-color: rgba(255, 239, 117, 0.16) !important;
-  border: 1px dashed rgba(255, 239, 117, 0.72) !important;
-  color: #ffef75 !important;
+  background-color: var(--accent-subtle) !important;
+  border: 1px dashed var(--accent) !important;
+  color: var(--accent) !important;
 }
 
 .realm-cal-due {

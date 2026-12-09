@@ -166,10 +166,11 @@ Notes on preset semantics & column linkage:
 - **Engage & Triage**: Pure `availability = "remaining"` (`stateGroup != "final"`) with the full `default` column set. `failed` and `error` are terminal states with their own fault/recovery actions and do not pollute `Engage`.
 - **Organize**: Unfiltered (`rules: []`) with `outline` column preset (`visibleColumns: []`) — hides all metadata columns (`owner`, `status`, `priority`, `dates`, `source`) so the Outliner behaves as a pure distraction-free text outline editor with monochrome bullets and dimmed/struck-through finalized items.
 - **Reflect**: `stateGroup = "final"`, capturing all 5 WS-HumanTask terminal states chronologically by `completed_at` with `reflect` columns (`owner`, `status`, `dates`).
-- **Column Preset Linkage Behavior**:
+- **Column Preset Linkage & Progressive Disclosure**:
   - Add built-in Outliner column presets `default`, `focus`, `outline`, and `reflect` to `DEFAULT_GLOBAL_COLUMN_PRESETS.outliner` in `viewSettings.ts`.
   - Selecting a View Preset with a defined `columnPresetId` applies both its `ViewOptions` and its linked column preset (`columnPresetId` + `visibleColumns`) atomically. Custom View Presets can optionally save the active `columnPresetId` as well.
-  - Manually toggling columns afterward updates the active view's `visibleColumns` / Column Preset state without flipping the active View Preset to `Custom`.
+  - Because View Presets own their linked column preset, hide `[ ▥ Columns ]` under built-in/named View Presets and progressively disclose `[ ▥ Columns ]` **only in `Custom` mode** (matching `Group` / `Filter` / `⋯ Display` / `⚙ Settings` / `Pin`; non-task views with `viewPresets.length === 0` keep `[ ▥ Columns ]` visible).
+  - Fix `Pin` button visual state in `Custom` mode: render filled `<PushPin weight="fill" />` + accent color when `isCustomPinned === true`.
 - **No Forced `archived` Rule**: Built-in presets do not inject `archived = false`; users can add an explicit `archived` rule via the Filter Builder whenever needed.
 - `doesViewOptionsMatchPreset()` compares `filter` via deterministic structural equality (`areRuleGroupsEqual`, ignoring volatile rule `id` UUIDs) and continues to ignore `sortDir` on `Reflect` so toggling Newest/Oldest does not flip the preset to `custom`.
 
@@ -214,11 +215,11 @@ URL serialization in `viewCodec.ts`:
    - Selecting any of the 5 built-in presets (or a saved custom preset) replaces `ViewOptions.filter` and display flags atomically.
    - Editing any rule in `TaskFilterBuilder` updates `ViewOptions.filter` live; `doesViewOptionsMatchPreset()` automatically transitions the preset indicator to `Custom` if the rule tree no longer matches a preset, or snaps back to the matching preset if reverted.
 
-### 6.3 Personal Preference: Task Operation Tooltips & Authorization Explanation
+### 6.3 Personal Preferences: Task Operation Tooltips, Authorization Explanation & Accent Color
 
-Add a lightweight personal preference store (`apps/web/src/domain/userPreferences.ts`, persisted to `localStorage` under `realm.pref.showTaskOperationTooltips`) exposed in the bottom-left account / role menu of `AppSidebar.tsx`:
+Add a lightweight personal preference store (`apps/web/src/domain/userPreferences.ts`, persisted to `localStorage`) exposed in the bottom-left account / role menu of `AppSidebar.tsx`:
 
-1. **Role-Aware Default**:
+1. **Task Operation Tooltips (`realm.pref.showTaskOperationTooltips`) — Role-Aware Default**:
    - `studio_admin` and `studio_director` → **`false` (off by default)**.
    - `studio_artist` and `studio_anon` → **`true` (on by default)**.
    - Once the user toggles the switch in the `AppSidebar.tsx` account/role dropdown (`Show Task Operation Tooltips`), the explicit boolean overrides the role default.
@@ -230,6 +231,10 @@ Add a lightweight personal preference store (`apps/web/src/domain/userPreference
      - `Business Administrator (<role>)` (`studio_director` / `studio_admin`)
    - When `showTaskOperationTooltips` is enabled, `buildTaskActionMenuItem` in `TaskStatusActionPopover.tsx` renders a muted metadata footer below `specDescription` showing both the spec clause and the caller's authorization reason (e.g., `WS-HumanTask 1.1 · §7.1.1 · Allowed as Actual Owner`).
    - When `showTaskOperationTooltips` is disabled, enabled action pills render without the hover `<Tooltip>` (disabled items still show `disabledReason` if present).
+3. **Personal Accent Color (`realm.pref.accentColor`)**:
+   - Store the user's preferred accent color preset in `localStorage` (`userPreferences.ts`), defaulting to **Industrial Yellow (`#ffef75`)** with curated dark-mode presets (**Ice Blue `#38bdf8`**, **Electric Violet `#a78bfa`**, **Mint Green `#4ade80`**, **Coral Rose `#fb7185`**, **Monochrome White `#e5e5e5`**) and contrast-safe `textOn` (`#1c1c1c` / `#ffffff`).
+   - Unify `tokens.css` hardcoded `rgba(255, 239, 117, ...)` rules under `--accent` / `--accent-text-on` / `--accent-subtle` / `--accent-border` (aliasing `--accent-yellow: var(--accent)` for backward compatibility), apply them to `document.documentElement`, and pass a dynamic `buildRealmAntdTheme(accent)` into `ConfigProvider`.
+   - Expose a compact color-swatch row inside the bottom-left account / role menu of `AppSidebar.tsx`.
 
 ### 6.4 Outliner Columns, Owner Cell & Columns Menu Polish
 
@@ -257,13 +262,14 @@ Add a lightweight personal preference store (`apps/web/src/domain/userPreference
    - Whenever the `owner` column is **hidden** (`!visibleColumns.includes("owner")`, e.g., in `Focus` preset or after manual column hiding), automatically pass `allowedScopes={["status", "owner"]}` to `TaskStatusActionPopover`.
    - Inside `TaskStatusActionPopover.tsx`, render `actionScope === "owner"` operations as their own dedicated horizontal pill row (`flexWrap: "nowrap"`, `gap: 6`, no dividers) positioned **immediately below Row 2 (`Suspend | Until · Stop`)** (and above Protocol actions if present), so `Release` / `Claim` / `Delegate` / `Forward` remain one-click accessible without cluttering Row 1.
    - When **both** `owner` and `status` columns are hidden (e.g., `Organize` pure text outliner with `visibleColumns: []`), allow clicking the row's leading `StatusGlyph` to open `TaskStatusActionPopover` with `allowedScopes={["status", "owner"]}` so lifecycle and ownership actions remain reachable without leaving outline mode.
-7. **No-Tone Primary Operation Split-Button When Grouped by Status (`outlinerColumns.tsx` & `TaskStatusActionPopover.tsx`)**:
-   - When `groupBy === "status"`, the group header already identifies the task status; repeating bright solid-colored `StatusTag` pills down every row creates visual clutter.
-   - In `groupBy === "status"` mode, adapt the `status` column header label to **`Actions`** and replace the colored `StatusTag` trigger with a **no-tone (monochrome neutral ghost) split button** (`rgba(255,255,255,0.05)` subtle surface on hover, `var(--text-3)`/`var(--text-2)` text, zero bright fill):
-     - Left half directly fires the primary forward operation available to the current actor (`created` → `Activate`, `ready` → `Claim` if allowed, `reserved` → `Start`, `in_progress` → `Complete`, `suspended_*` → `Resume` — which also makes suspended items immediately recognizable under `suspendedGroupMode: "with_source"`).
-     - Right `▾` caret opens the full `TaskStatusActionPopover` (respecting `allowedScopes`, including the hidden-`owner` fallback row).
-     - If no primary forward operation is available to the current actor, fall back to a single quiet no-tone `Actions ▾` trigger; for `failed` / `error`, render a quiet no-tone `Fault` trigger opening `FaultPopoverContent`; for terminal states with no actions (`completed` / `obsolete` / `exited`), render empty.
-   - When `groupBy !== "status"` (`context`, `stage`, `none`, etc.), continue rendering the full colored `StatusTag` trigger as before.
+7. **Dedicated `actions` Outliner Column & Per-Column Operation Config (Automation-Ready, No `Status` Morphing)**:
+   - Keep `status` as a pure Status column (`StatusTag` + action popover) regardless of `groupByMode`. Do **not** implicitly morph the `status` column header/cell into `Actions` when `groupBy === "status"`.
+   - Add **`actions`** (`Actions`) as its own first-class Outliner column in `OUTLINER_COLUMN_OPTIONS` / Column Presets (e.g., `focus` can show `["actions", "priority", "dates"]` while `default` shows `["owner", "status", "priority", "dates", "source"]`, and users can toggle `status` and `actions` independently in Custom mode).
+   - **Per-Column Config (Paving the Way for Pipeline Automations)**:
+     - **`actions` column config**: Controls which action groups appear (`includeHumanTaskOps: boolean` default `true`, `ownerOpsScope: "auto" | "always" | "never"` default `"auto"`, `displayStyle: "split" | "menu"` default `"split"`, plus future extensibility slot for domain/automation actions such as n8n / DCC pipeline triggers).
+     - **`status` column config**: Exposes `ownerOpsScope: "auto" | "always" | "never"` (default `"auto"` — includes `Claim` / `Release` / `Delegate` / `Forward` / `Nominate` when the `owner` column is hidden, or lets users override explicitly).
+   - Inside the `actions` column, render a native Ant Design `<Space.Compact size="small">` split button (`<Button>` primary forward operation + `<Dropdown>` `▾` trigger opening `TaskStatusActionPopover`, vertically centered in the `42px` / `36px` cell), using desaturated and slightly darkened operation button tones so operations stay visually distinct from status badges.
+   - Left half fires the primary forward operation available to the current actor (`created` → `Activate`, `ready` → `Claim`, `reserved` → `Start`, `in_progress` → `Complete`, `suspended_*` → `Resume`); falls back to `Actions ▾` if no primary forward op, `Fault` for `failed`/`error`, or empty for terminal states with no actions.
 8. **Entity Relations Row Icon Fix (`apps/web/src/features/entity-detail/EntityRelationsSection.tsx`)**:
    - `EntityRelationsSection.tsx` currently renders `<StatusGlyph status={other?.status ?? "inbox"} size={14} />` unconditionally for every related item, causing Pages (`document`) and other non-task entities (`asset`, `context`, `participant`, `distribution_channel`) to display a task status pie glyph.
    - Fix: Only render `<StatusGlyph>` when `other?.entityKind === "task"`; for non-task entities, render the matching entity-kind icon (e.g., Page/Document icon for `document`, Asset/Context/Participant icons matching `KindBadge`).

@@ -3,12 +3,18 @@ import { useMemo } from "react";
 import type { AuthSessionContext, RealmDataClient } from "../../domain/client";
 import {
   getStatusCategory,
+  isTerminalTaskStatus,
   STATUS_OPTIONS_BY_KIND,
 } from "../../domain/stateMachine";
 import {
   filterTasksByVisibility,
   type TaskVisibilityFilter,
 } from "../../domain/taskAvailability";
+import {
+  filterTasksByQuery,
+  legacyVisibilityToRuleGroup,
+  type RuleGroupType,
+} from "../../domain/taskFilterEngine";
 import {
   buildContextTree,
   buildMultiContextBreadcrumb,
@@ -29,6 +35,7 @@ import {
   type RealmEntity,
   type Relationship,
   type SortDirection,
+  type SuspendedGroupMode,
   type Task,
   type TaskSortBy,
 } from "../../domain/types";
@@ -196,6 +203,8 @@ export function useWorkbenchData(params: {
   sortBy?: TaskSortBy;
   sortDir?: SortDirection;
   statusGroupOrder?: SortDirection;
+  filter?: RuleGroupType;
+  suspendedGroupMode?: SuspendedGroupMode;
 }) {
   const {
     client,
@@ -214,6 +223,8 @@ export function useWorkbenchData(params: {
     sortBy,
     sortDir,
     statusGroupOrder = "desc",
+    filter,
+    suspendedGroupMode = "combined",
   } = params;
 
   const queryKey = useMemo(
@@ -402,13 +413,15 @@ export function useWorkbenchData(params: {
       return true;
     });
     if (activeKind === "task") {
-      return filterTasksByVisibility(
-        base.filter((e): e is Task => e.entityKind === "task"),
+      const tasks = base.filter((e): e is Task => e.entityKind === "task");
+      const effectiveFilter =
+        filter ??
+        legacyVisibilityToRuleGroup(visibility ?? "remaining", showClosed);
+      return filterTasksByQuery(tasks, effectiveFilter, {
         relationships,
-        visibility,
-        new Date(),
-        showClosed,
-      );
+        now: new Date(),
+        currentActorId: auth.actorId ?? null,
+      });
     }
     return base;
   }, [
@@ -424,6 +437,8 @@ export function useWorkbenchData(params: {
     showClosed,
     showArchived,
     activeDomain,
+    filter,
+    auth.actorId,
   ]);
 
   const entityById = useMemo(() => {
@@ -478,6 +493,7 @@ export function useWorkbenchData(params: {
       contextNameById,
       relationships,
       statusGroupOrder,
+      suspendedGroupMode,
     );
   }, [
     activeKind,
@@ -489,6 +505,7 @@ export function useWorkbenchData(params: {
     sortBy,
     sortDir,
     statusGroupOrder,
+    suspendedGroupMode,
   ]);
 
   const taskBreadcrumbs = useMemo<Task[]>(() => {
@@ -694,9 +711,8 @@ export function useWorkbenchData(params: {
         e.entityKind === "task" && !e.deletedAt && !e.archivedAt,
     );
     for (const task of tasksList) {
-      const category = getStatusCategory("task", task.status);
-      const isDone = category === "done";
-      const isFinished = category === "done" || category === "closed";
+      const isDone = task.status === "completed";
+      const isFinished = isTerminalTaskStatus(task.status);
       const directIds = new Set<string>();
       if (task.contextId) directIds.add(task.contextId);
       for (const cid of extraContextsByTask.get(task.id) ?? []) {

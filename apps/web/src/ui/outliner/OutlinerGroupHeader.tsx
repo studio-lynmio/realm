@@ -1,13 +1,16 @@
 import { useDroppable } from "@dnd-kit/core";
 import { CaretRight, Plus } from "@phosphor-icons/react";
 import { Tag, Tooltip, Typography } from "antd";
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { FIELD_ICONS } from "../icons";
 import { ContextTag, PriorityTag, StatusTag } from "../StatusTag";
 import { REALM_PALETTE, STATUS_COLOR_MAP, STATUS_LABELS } from "../theme";
 import {
   OUTLINER_CARET_WIDTH,
+  OUTLINER_GUTTER_WIDTH,
   type OutlinerGroup,
   type OutlinerTaskItem,
+  type OutlinerTreeNode,
 } from "./outlinerTypes";
 
 export function OutlinerGroupHeader<TTask extends OutlinerTaskItem>({
@@ -19,6 +22,10 @@ export function OutlinerGroupHeader<TTask extends OutlinerTaskItem>({
   onToggleCollapse,
   onStartAddTask,
   leftInset = 0,
+  insetGutter = false,
+  isGroupFullySelected = false,
+  isGroupPartiallySelected = false,
+  onToggleGroupSelection,
 }: {
   group: OutlinerGroup<TTask>;
   groupByMode: "status" | "stage" | "priority" | "context" | "none";
@@ -28,6 +35,10 @@ export function OutlinerGroupHeader<TTask extends OutlinerTaskItem>({
   onToggleCollapse: () => void;
   onStartAddTask?: () => void;
   leftInset?: number;
+  insetGutter?: boolean;
+  isGroupFullySelected?: boolean;
+  isGroupPartiallySelected?: boolean;
+  onToggleGroupSelection?: (select?: boolean) => void;
 }) {
   const [hovered, setHovered] = useState(false);
   const { setNodeRef } = useDroppable({
@@ -38,6 +49,28 @@ export function OutlinerGroupHeader<TTask extends OutlinerTaskItem>({
   const pillColor = STATUS_COLOR_MAP[group.key] ?? "default";
   const groupLabel = STATUS_LABELS[group.key] ?? group.label;
 
+  const totalHours = useMemo(() => {
+    function sum(nodes: readonly OutlinerTreeNode<TTask>[]): number {
+      let tot = 0;
+      for (const node of nodes) {
+        if (
+          typeof node.task.estimatedHours === "number" &&
+          !Number.isNaN(node.task.estimatedHours)
+        ) {
+          tot += node.task.estimatedHours;
+        }
+        if (node.subRows && node.subRows.length > 0) {
+          tot += sum(node.subRows);
+        }
+      }
+      return tot;
+    }
+    return sum(group.nodes);
+  }, [group.nodes]);
+
+  const hasSelection = Boolean(onToggleGroupSelection);
+  const actualLeftPadding = hasSelection && insetGutter ? 0 : leftInset;
+
   return (
     <section
       ref={setNodeRef}
@@ -45,12 +78,13 @@ export function OutlinerGroupHeader<TTask extends OutlinerTaskItem>({
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       style={{
+        position: "relative",
         width: "100%",
         display: "flex",
         alignItems: "center",
         justifyContent: "flex-start",
         gap: 8,
-        padding: `6px 4px 6px ${leftInset}px`,
+        padding: `6px 4px 6px ${actualLeftPadding}px`,
         borderRadius: 6,
         backgroundColor: isOver ? REALM_PALETTE.accentSubtle : "transparent",
         boxShadow: isOver
@@ -58,6 +92,53 @@ export function OutlinerGroupHeader<TTask extends OutlinerTaskItem>({
           : undefined,
       }}
     >
+      {hasSelection && (
+        <div
+          style={
+            insetGutter
+              ? {
+                  width: OUTLINER_GUTTER_WIDTH,
+                  height: 22,
+                  flexShrink: 0,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "flex-end",
+                  paddingRight: 4,
+                }
+              : {
+                  position: "absolute",
+                  left: -OUTLINER_GUTTER_WIDTH,
+                  top: 0,
+                  bottom: 0,
+                  width: OUTLINER_GUTTER_WIDTH,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "flex-end",
+                  paddingRight: 4,
+                }
+          }
+        >
+          <input
+            type="checkbox"
+            ref={(el) => {
+              if (el) {
+                el.indeterminate = Boolean(
+                  isGroupPartiallySelected && !isGroupFullySelected,
+                );
+              }
+            }}
+            checked={Boolean(isGroupFullySelected)}
+            aria-label={`Select all in ${groupLabel}`}
+            className={
+              isGroupFullySelected || isGroupPartiallySelected || hovered
+                ? "realm-row-checkbox realm-row-checkbox--visible"
+                : "realm-row-checkbox"
+            }
+            onChange={() => onToggleGroupSelection?.(!isGroupFullySelected)}
+            onClick={(e) => e.stopPropagation()}
+          />
+        </div>
+      )}
       <button
         type="button"
         onClick={onToggleCollapse}
@@ -114,6 +195,26 @@ export function OutlinerGroupHeader<TTask extends OutlinerTaskItem>({
         >
           {group.nodes.length}
         </Typography.Text>
+        {totalHours > 0 && (
+          <span
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 3,
+              fontSize: "var(--fs-meta)",
+              color: "var(--text-4)",
+              marginLeft: 2,
+            }}
+            title={`Total estimate: ${totalHours}h`}
+          >
+            <FIELD_ICONS.estimate size={11} />
+            <span>
+              {Number.isInteger(totalHours)
+                ? `${totalHours}h`
+                : `${totalHours.toFixed(1)}h`}
+            </span>
+          </span>
+        )}
       </button>
       {onStartAddTask && (
         <Tooltip title="Add Task">

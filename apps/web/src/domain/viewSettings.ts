@@ -1,55 +1,122 @@
-import type { SavedViewConfig, SortDirection, TaskSortBy } from "./types";
+import {
+  areRuleGroupsEqual,
+  legacyVisibilityToRuleGroup,
+  type RuleGroupType,
+} from "./taskFilterEngine";
+import type {
+  OwnerDisplayMode,
+  SavedViewConfig,
+  SortDirection,
+  SuspendedGroupMode,
+  TaskSortBy,
+} from "./types";
+
+export {
+  areRuleGroupsEqual,
+  legacyVisibilityToRuleGroup,
+} from "./taskFilterEngine";
+export type { OwnerDisplayMode, SuspendedGroupMode } from "./types";
+
+export interface ActionsColumnConfig {
+  includeHumanTaskOps: boolean;
+  ownerOpsScope: "auto" | "always" | "never";
+  displayStyle: "split" | "menu";
+}
+
+export interface StatusColumnConfig {
+  ownerOpsScope: "auto" | "always" | "never";
+}
+
+export const DEFAULT_ACTIONS_COLUMN_CONFIG: ActionsColumnConfig = {
+  includeHumanTaskOps: true,
+  ownerOpsScope: "auto",
+  displayStyle: "split",
+};
+
+export const DEFAULT_STATUS_COLUMN_CONFIG: StatusColumnConfig = {
+  ownerOpsScope: "auto",
+};
 
 export interface ViewOptions {
   groupBy: string;
-  visibility: string;
-  showArchived: boolean;
-  showClosed: boolean;
+  filter: RuleGroupType;
   showDescriptions: boolean;
   showContextBadge: boolean;
   showDependencyBadges: boolean;
   showSubtaskBadge: boolean;
   dimUnavailable: boolean;
+  dimFinalized: boolean;
+  suspendedGroupMode: SuspendedGroupMode;
+  ownerDisplayMode: OwnerDisplayMode;
   sortBy: TaskSortBy;
   sortDir: SortDirection;
   monochromeBullets: boolean;
+  actionsColumnConfig?: ActionsColumnConfig;
+  statusColumnConfig?: StatusColumnConfig;
 }
 
 export const DEFAULT_VIEW_OPTIONS: ViewOptions = {
   groupBy: "status",
-  visibility: "remaining",
-  showArchived: false,
-  showClosed: false,
+  filter: {
+    combinator: "and",
+    rules: [{ field: "availability", operator: "=", value: "remaining" }],
+  },
   showDescriptions: false,
   showContextBadge: true,
   showDependencyBadges: true,
   showSubtaskBadge: true,
   dimUnavailable: true,
+  dimFinalized: true,
+  suspendedGroupMode: "combined",
+  ownerDisplayMode: "avatar_only",
   sortBy: "manual",
   sortDir: "desc",
   monochromeBullets: false,
+  actionsColumnConfig: DEFAULT_ACTIONS_COLUMN_CONFIG,
+  statusColumnConfig: DEFAULT_STATUS_COLUMN_CONFIG,
+};
+
+export const NEUTRAL_VIEW_OPTIONS: ViewOptions = {
+  groupBy: "none",
+  sortBy: "manual",
+  sortDir: "desc",
+  filter: { combinator: "and", rules: [] },
+  showDescriptions: true,
+  showContextBadge: true,
+  showDependencyBadges: true,
+  showSubtaskBadge: true,
+  dimUnavailable: true,
+  dimFinalized: true,
+  monochromeBullets: false,
+  ownerDisplayMode: "avatar_only",
+  suspendedGroupMode: "combined",
+  actionsColumnConfig: DEFAULT_ACTIONS_COLUMN_CONFIG,
+  statusColumnConfig: DEFAULT_STATUS_COLUMN_CONFIG,
 };
 
 export const VIEW_OPTION_LABELS: Record<keyof ViewOptions, string> = {
   groupBy: "Grouping",
-  visibility: "Task Availability Filter",
-  showArchived: "Show Archived Tasks",
-  showClosed: "Show Closed Tasks",
+  filter: "Filter Rules",
   showDescriptions: "Show Descriptions",
   showContextBadge: "Show Context Badges",
   showDependencyBadges: "Show Dependency Badges",
   showSubtaskBadge: "Show Subtask Counts",
   dimUnavailable: "Dim Unavailable Tasks",
+  dimFinalized: "Dim Finalized Tasks",
+  suspendedGroupMode: "Suspended Task Grouping",
+  ownerDisplayMode: "Owner Display Mode",
   sortBy: "Sort By",
   sortDir: "Sort Direction",
   monochromeBullets: "Monochrome Status Bullets",
+  actionsColumnConfig: "Actions Column Config",
+  statusColumnConfig: "Status Column Config",
 };
 
 export interface ViewOptionsDiffItem {
   key: keyof ViewOptions;
   label: string;
-  sourceValue: string | boolean;
-  targetValue: string | boolean;
+  sourceValue: unknown;
+  targetValue: unknown;
 }
 
 export interface GlobalColumnPreset {
@@ -73,6 +140,7 @@ export const OUTLINER_COLUMN_OPTIONS: ColumnDefinitionOption[] = [
   { id: "name", label: "Task", defaultVisible: true, pinned: true },
   { id: "owner", label: "Owner", defaultVisible: true },
   { id: "status", label: "Status", defaultVisible: true },
+  { id: "actions", label: "Actions", defaultVisible: false },
   { id: "priority", label: "Priority", defaultVisible: true },
   { id: "dates", label: "Dates", defaultVisible: true },
   { id: "source", label: "Source", defaultVisible: true },
@@ -87,6 +155,21 @@ export const DEFAULT_GLOBAL_COLUMN_PRESETS: Record<
       id: "default",
       name: "Default",
       visibleColumns: ["owner", "status", "priority", "dates", "source"],
+    },
+    {
+      id: "focus",
+      name: "Focus",
+      visibleColumns: ["actions", "priority", "dates"],
+    },
+    {
+      id: "outline",
+      name: "Outline",
+      visibleColumns: [],
+    },
+    {
+      id: "reflect",
+      name: "Reflect",
+      visibleColumns: ["owner", "status", "dates"],
     },
   ],
   grid: [
@@ -140,6 +223,11 @@ export function buildCollapsedTasksStorageKey(
   return `realm.collapsedTasks.${userIdentifier}.${scopeSegment}`;
 }
 
+type NormalizedSavedViewSource = Partial<SavedViewConfig> & {
+  actionsColumnConfig?: ActionsColumnConfig;
+  statusColumnConfig?: StatusColumnConfig;
+};
+
 export function normalizeViewSettings(
   raw?: Partial<SavedViewConfig> | null,
   fallback?: Partial<ViewOptions>,
@@ -151,6 +239,23 @@ export function normalizeViewSettings(
 
   if (!raw) {
     return base;
+  }
+
+  const rawConfig = raw as NormalizedSavedViewSource;
+
+  // Handle filter with legacy visibility fallback
+  let filter = base.filter;
+  if (
+    raw.filter &&
+    typeof raw.filter === "object" &&
+    Array.isArray(raw.filter.rules)
+  ) {
+    filter = raw.filter;
+  } else if (typeof raw.visibility === "string") {
+    filter = legacyVisibilityToRuleGroup(
+      raw.visibility,
+      Boolean(raw.showClosed),
+    );
   }
 
   // Handle showDescriptions with legacy showNotes fallback
@@ -178,16 +283,44 @@ export function normalizeViewSettings(
       ? Boolean(raw.monochromeBullets)
       : base.monochromeBullets;
 
+  const dimFinalized =
+    raw.dimFinalized !== undefined
+      ? Boolean(raw.dimFinalized)
+      : base.dimFinalized;
+
+  const suspendedGroupMode: SuspendedGroupMode =
+    raw.suspendedGroupMode === "with_source" ? "with_source" : "combined";
+
+  const ownerDisplayMode: OwnerDisplayMode =
+    raw.ownerDisplayMode === "avatar_name" ? "avatar_name" : "avatar_only";
+
+  const actionsColumnConfig: ActionsColumnConfig = {
+    includeHumanTaskOps:
+      rawConfig.actionsColumnConfig?.includeHumanTaskOps !== undefined
+        ? Boolean(rawConfig.actionsColumnConfig.includeHumanTaskOps)
+        : (base.actionsColumnConfig?.includeHumanTaskOps ?? true),
+    ownerOpsScope:
+      rawConfig.actionsColumnConfig?.ownerOpsScope === "always" ||
+      rawConfig.actionsColumnConfig?.ownerOpsScope === "never" ||
+      rawConfig.actionsColumnConfig?.ownerOpsScope === "auto"
+        ? rawConfig.actionsColumnConfig.ownerOpsScope
+        : (base.actionsColumnConfig?.ownerOpsScope ?? "auto"),
+    displayStyle:
+      rawConfig.actionsColumnConfig?.displayStyle === "menu" ? "menu" : "split",
+  };
+
+  const statusColumnConfig: StatusColumnConfig = {
+    ownerOpsScope:
+      rawConfig.statusColumnConfig?.ownerOpsScope === "always" ||
+      rawConfig.statusColumnConfig?.ownerOpsScope === "never" ||
+      rawConfig.statusColumnConfig?.ownerOpsScope === "auto"
+        ? rawConfig.statusColumnConfig.ownerOpsScope
+        : (base.statusColumnConfig?.ownerOpsScope ?? "auto"),
+  };
+
   return {
     groupBy: typeof raw.groupBy === "string" ? raw.groupBy : base.groupBy,
-    visibility:
-      typeof raw.visibility === "string" ? raw.visibility : base.visibility,
-    showArchived:
-      raw.showArchived !== undefined
-        ? Boolean(raw.showArchived)
-        : base.showArchived,
-    showClosed:
-      raw.showClosed !== undefined ? Boolean(raw.showClosed) : base.showClosed,
+    filter,
     showDescriptions,
     showContextBadge:
       raw.showContextBadge !== undefined
@@ -205,9 +338,14 @@ export function normalizeViewSettings(
       raw.dimUnavailable !== undefined
         ? Boolean(raw.dimUnavailable)
         : base.dimUnavailable,
+    dimFinalized,
+    suspendedGroupMode,
+    ownerDisplayMode,
     sortBy,
     sortDir,
     monochromeBullets,
+    actionsColumnConfig,
+    statusColumnConfig,
   };
 }
 
@@ -219,6 +357,32 @@ export function diffViewOptions(
   const keys = Object.keys(DEFAULT_VIEW_OPTIONS) as (keyof ViewOptions)[];
 
   for (const key of keys) {
+    if (key === "filter") {
+      if (!areRuleGroupsEqual(source.filter, target.filter)) {
+        diffs.push({
+          key,
+          label: VIEW_OPTION_LABELS.filter,
+          sourceValue: JSON.stringify(source.filter),
+          targetValue: JSON.stringify(target.filter),
+        });
+      }
+      continue;
+    }
+
+    if (key === "actionsColumnConfig" || key === "statusColumnConfig") {
+      const srcVal = JSON.stringify(source[key] ?? null);
+      const tgtVal = JSON.stringify(target[key] ?? null);
+      if (srcVal !== tgtVal) {
+        diffs.push({
+          key,
+          label: VIEW_OPTION_LABELS[key] ?? key,
+          sourceValue: source[key],
+          targetValue: target[key],
+        });
+      }
+      continue;
+    }
+
     if (source[key] !== target[key]) {
       diffs.push({
         key,

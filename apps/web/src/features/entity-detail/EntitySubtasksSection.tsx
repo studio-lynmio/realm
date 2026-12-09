@@ -1,13 +1,34 @@
-import { Tooltip, Typography } from "antd";
-import { useState } from "react";
+import {
+  ArrowsDownUp,
+  CaretDown,
+  CaretRight,
+  CaretUp,
+} from "@phosphor-icons/react";
+import { Dropdown, type MenuProps, Tooltip, Typography } from "antd";
+import { useCallback, useMemo, useState } from "react";
 import type { AuthSessionContext } from "../../domain/client";
 import {
   getAllowedNextStatuses,
-  getStatusCategory,
-  STATUS_CATEGORY_LABELS,
+  getTaskLifecyclePhase,
+  TASK_LIFECYCLE_PHASE_LABELS,
 } from "../../domain/stateMachine";
-import { isDescendantTask } from "../../domain/taskTree";
-import type { Relationship, Task } from "../../domain/types";
+import {
+  createTaskComparator,
+  isDescendantTask,
+  type TaskTreeNode,
+} from "../../domain/taskTree";
+import type {
+  Relationship,
+  SortDirection,
+  Task,
+  TaskSortBy,
+  TaskStatus,
+} from "../../domain/types";
+import {
+  DEFAULT_GLOBAL_COLUMN_PRESETS,
+  NEUTRAL_VIEW_OPTIONS,
+  type OwnerDisplayMode,
+} from "../../domain/viewSettings";
 import { DetailActionRow, DetailSectionHeader } from "../../ui/DetailSection";
 import {
   InlineTaskComposer,
@@ -33,6 +54,9 @@ export interface EntitySubtasksSectionProps {
   taskTypeOptions?: readonly string[] | undefined;
   defaultContextId?: string | null | undefined;
   contextOptions?: ReadonlyArray<{ id: string; label: string }> | undefined;
+  dimFinalized?: boolean | undefined;
+  ownerDisplayMode?: OwnerDisplayMode | undefined;
+  showActionTooltips?: boolean | undefined;
   onSelectEntityId?: (id: string) => void;
   onFocusTask?: (taskId: string) => void;
   onClose: () => void;
@@ -63,6 +87,23 @@ export interface EntitySubtasksSectionProps {
   onTaskAction?: (task: Task, actionKey: string) => void;
 }
 
+function sortTreeNodes(
+  nodes: readonly TaskTreeNode[],
+  comparator: (a: Task, b: Task) => number,
+): TaskTreeNode[] {
+  return [...nodes]
+    .sort((a, b) => comparator(a.task, b.task))
+    .map((node) => {
+      if (!node.subRows || node.subRows.length === 0) {
+        return node;
+      }
+      return {
+        ...node,
+        subRows: sortTreeNodes(node.subRows, comparator),
+      };
+    });
+}
+
 export function EntitySubtasksSection({
   entity,
   auth,
@@ -75,6 +116,9 @@ export function EntitySubtasksSection({
   taskTypeOptions,
   defaultContextId,
   contextOptions,
+  dimFinalized,
+  ownerDisplayMode,
+  showActionTooltips,
   onSelectEntityId,
   onFocusTask,
   onClose,
@@ -95,7 +139,232 @@ export function EntitySubtasksSection({
 }: EntitySubtasksSectionProps) {
   const [addingRootSubtask, setAddingRootSubtask] = useState(false);
   const [subtasksCollapsed, setSubtasksCollapsed] = useState(false);
-  const hasSubtasks = (subtaskGroups[0]?.nodes.length ?? 0) > 0;
+  const [sortBy, setSortBy] = useState<TaskSortBy>("manual");
+  const [sortDir, setSortDir] = useState<SortDirection>("desc");
+  const [collapsedTaskIds, setCollapsedTaskIds] = useState<ReadonlySet<string>>(
+    new Set(),
+  );
+  const [showFinalized, setShowFinalized] = useState(false);
+
+  const rawNodes = subtaskGroups[0]?.nodes ?? [];
+  const hasSubtasks = rawNodes.length > 0;
+
+  const defaultOutlinerColumns = useMemo(
+    () =>
+      DEFAULT_GLOBAL_COLUMN_PRESETS.outliner?.find((p) => p.id === "default")
+        ?.visibleColumns ?? ["owner", "status", "priority", "dates", "source"],
+    [],
+  );
+
+  const sortedNodes = useMemo(() => {
+    if (sortBy === "manual") {
+      return rawNodes;
+    }
+    const comparator = createTaskComparator(sortBy, sortDir);
+    return sortTreeNodes(rawNodes, comparator);
+  }, [rawNodes, sortBy, sortDir]);
+
+  const { activeNodes, finalizedNodes } = useMemo(() => {
+    const active: TaskTreeNode[] = [];
+    const finalized: TaskTreeNode[] = [];
+    for (const node of sortedNodes) {
+      if (getTaskLifecyclePhase(node.task.status as TaskStatus) === "final") {
+        finalized.push(node);
+      } else {
+        active.push(node);
+      }
+    }
+    return { activeNodes: active, finalizedNodes: finalized };
+  }, [sortedNodes]);
+
+  const allParentTaskIds = useMemo(() => {
+    const ids: string[] = [];
+    function collect(nodes: readonly TaskTreeNode[]) {
+      for (const n of nodes) {
+        if (n.subRows && n.subRows.length > 0) {
+          ids.push(n.task.id);
+          collect(n.subRows);
+        }
+      }
+    }
+    collect(rawNodes);
+    return ids;
+  }, [rawNodes]);
+
+  const allCollapsed =
+    allParentTaskIds.length > 0 &&
+    allParentTaskIds.every((id) => collapsedTaskIds.has(id));
+
+  const handleToggleCollapseAll = useCallback(() => {
+    if (allCollapsed) {
+      setCollapsedTaskIds(new Set());
+    } else {
+      setCollapsedTaskIds(new Set(allParentTaskIds));
+    }
+  }, [allCollapsed, allParentTaskIds]);
+
+  const handleToggleCollapseTask = useCallback(
+    (taskId: string, _recursive?: boolean) => {
+      setCollapsedTaskIds((prev) => {
+        const next = new Set(prev);
+        if (next.has(taskId)) {
+          next.delete(taskId);
+        } else {
+          next.add(taskId);
+        }
+        return next;
+      });
+    },
+    [],
+  );
+
+  const handleExpandSubtasks = useCallback((taskId: string) => {
+    setCollapsedTaskIds((prev) => {
+      if (!prev.has(taskId)) return prev;
+      const next = new Set(prev);
+      next.delete(taskId);
+      return next;
+    });
+  }, []);
+
+  const handleCollapseSubtasks = useCallback((taskId: string) => {
+    setCollapsedTaskIds((prev) => {
+      if (prev.has(taskId)) return prev;
+      const next = new Set(prev);
+      next.add(taskId);
+      return next;
+    });
+  }, []);
+
+  const sortMenuItems: MenuProps["items"] = useMemo(
+    () => [
+      {
+        key: "manual",
+        label: "Manual (Default)",
+        onClick: () => {
+          setSortBy("manual");
+          setSortDir("desc");
+        },
+      },
+      {
+        key: "priority",
+        label: "Priority",
+        onClick: () => {
+          setSortBy("priority");
+          setSortDir("desc");
+        },
+      },
+      {
+        key: "completed_at",
+        label: "Completed date",
+        onClick: () => {
+          setSortBy("completed_at");
+          setSortDir("desc");
+        },
+      },
+    ],
+    [],
+  );
+
+  const outlinerCommonProps = useMemo(
+    () => ({
+      compact: true,
+      showGroupHeaders: false,
+      alignGlyphToCss: "var(--detail-content-indent)",
+      rootTaskId: entity.id,
+      defaultContextId: defaultContextId ?? entity.contextId,
+      contextOptions,
+      getAllowedNextStatuses: (task: Task) =>
+        getAllowedNextStatuses({
+          role: auth.role,
+          sub: auth.sub,
+          actorId: auth.actorId,
+          entity: task,
+        }),
+      getStatusStage: (status: string) => {
+        const phase = getTaskLifecyclePhase(status as TaskStatus);
+        return {
+          key: phase,
+          label: TASK_LIFECYCLE_PHASE_LABELS[phase],
+        };
+      },
+      isDescendant: (ancestorId: string, candidateId: string) =>
+        isDescendantTask(ancestorId, candidateId, relationships),
+      onOpenDetail: (task: Task) => onSelectEntityId?.(task.id),
+      onFocusTask: (task: Task) => {
+        onFocusTask?.(task.id);
+        onClose();
+      },
+      ...(onCopyLink ? { onCopyLink } : {}),
+      ...(onCopyMarkdownLink ? { onCopyMarkdownLink } : {}),
+      ...(onCopyCode ? { onCopyCode } : {}),
+      ...(onOpenInNewTab ? { onOpenInNewTab } : {}),
+      ...(onOpenInDrawer ? { onOpenInDrawer } : {}),
+      ...(onToggleArchive ? { onToggleArchive } : {}),
+      ...(onDeleteEntity ? { onDeleteTask: onDeleteEntity } : {}),
+      onRenameTask: (task: Task, nextName: string) =>
+        onRenameTask?.(task, nextName),
+      onCreateSubtask: (parentTask: Task, title: string) =>
+        onCreateSubtask?.(parentTask, title),
+      onTransitionStatus: (task: Task, toStatus: string) =>
+        onTransitionTaskStatus?.(task, toStatus),
+      onChangePriority: (task: Task, priority: string) =>
+        onChangeTaskPriority?.(task, priority),
+      ...(onMoveTask ? { onMoveTask } : {}),
+      ...(getTaskActions ? { getTaskActions } : {}),
+      ...(onTaskAction ? { onTaskAction } : {}),
+      visibleColumns: defaultOutlinerColumns,
+      dimUnavailable: NEUTRAL_VIEW_OPTIONS.dimUnavailable,
+      dimFinalized: dimFinalized ?? NEUTRAL_VIEW_OPTIONS.dimFinalized,
+      ownerDisplayMode:
+        ownerDisplayMode ?? NEUTRAL_VIEW_OPTIONS.ownerDisplayMode,
+      showDescriptions: NEUTRAL_VIEW_OPTIONS.showDescriptions,
+      showContextBadge: NEUTRAL_VIEW_OPTIONS.showContextBadge,
+      showDependencyBadges: NEUTRAL_VIEW_OPTIONS.showDependencyBadges,
+      showSubtaskBadge: NEUTRAL_VIEW_OPTIONS.showSubtaskBadge,
+      monochromeBullets: NEUTRAL_VIEW_OPTIONS.monochromeBullets,
+      showActionTooltips,
+      collapsedTaskIds,
+      onToggleCollapseTask: handleToggleCollapseTask,
+      onExpandSubtasks: handleExpandSubtasks,
+      onCollapseSubtasks: handleCollapseSubtasks,
+    }),
+    [
+      entity.id,
+      entity.contextId,
+      defaultContextId,
+      contextOptions,
+      auth.role,
+      auth.sub,
+      auth.actorId,
+      relationships,
+      onSelectEntityId,
+      onFocusTask,
+      onClose,
+      onCopyLink,
+      onCopyMarkdownLink,
+      onCopyCode,
+      onOpenInNewTab,
+      onOpenInDrawer,
+      onToggleArchive,
+      onDeleteEntity,
+      onRenameTask,
+      onCreateSubtask,
+      onTransitionTaskStatus,
+      onChangeTaskPriority,
+      onMoveTask,
+      getTaskActions,
+      onTaskAction,
+      defaultOutlinerColumns,
+      dimFinalized,
+      ownerDisplayMode,
+      showActionTooltips,
+      collapsedTaskIds,
+      handleToggleCollapseTask,
+      handleExpandSubtasks,
+      handleCollapseSubtasks,
+    ],
+  );
 
   return (
     <div>
@@ -138,21 +407,100 @@ export function EntitySubtasksSection({
             </span>
           }
           extra={
-            hasSubtasks && onCreateSubtask ? (
-              <Tooltip title="Add subtask" placement="top">
-                <button
-                  type="button"
-                  aria-label="Add subtask"
-                  className="realm-subtle-icon-btn"
-                  onClick={() => {
-                    setSubtasksCollapsed(false);
-                    setAddingRootSubtask(true);
-                  }}
-                >
-                  <IconAdd size={14} />
-                </button>
-              </Tooltip>
-            ) : null
+            <div
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 6,
+              }}
+            >
+              {hasSubtasks && (
+                <>
+                  <Dropdown
+                    menu={{
+                      items: sortMenuItems,
+                      selectedKeys: [sortBy],
+                    }}
+                    trigger={["click"]}
+                    placement="bottomRight"
+                  >
+                    <button
+                      type="button"
+                      className="realm-subtle-icon-btn"
+                      aria-label="Sort subtasks"
+                      title={`Sort subtasks (current: ${sortBy})`}
+                      style={{
+                        color:
+                          sortBy !== "manual"
+                            ? "var(--accent)"
+                            : "var(--text-3)",
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 4,
+                        fontSize: "var(--fs-caption, 12px)",
+                      }}
+                    >
+                      <ArrowsDownUp size={13} />
+                      {sortBy !== "manual" && (
+                        <span style={{ fontSize: "var(--fs-caption, 11px)" }}>
+                          {sortBy === "priority" ? "Priority" : "Completed"}
+                        </span>
+                      )}
+                    </button>
+                  </Dropdown>
+                  {allParentTaskIds.length > 0 && (
+                    <Tooltip
+                      title={
+                        allCollapsed
+                          ? "Expand all subtasks"
+                          : "Collapse all subtasks"
+                      }
+                      placement="top"
+                    >
+                      <button
+                        type="button"
+                        className="realm-subtle-icon-btn"
+                        aria-label={
+                          allCollapsed ? "Expand all" : "Collapse all"
+                        }
+                        onClick={handleToggleCollapseAll}
+                        style={{
+                          color:
+                            collapsedTaskIds.size > 0
+                              ? "var(--accent)"
+                              : "var(--text-3)",
+                        }}
+                      >
+                        <CaretRight
+                          size={13}
+                          style={{
+                            transform: allCollapsed
+                              ? "rotate(0deg)"
+                              : "rotate(90deg)",
+                            transition: "transform 120ms ease",
+                          }}
+                        />
+                      </button>
+                    </Tooltip>
+                  )}
+                </>
+              )}
+              {hasSubtasks && onCreateSubtask ? (
+                <Tooltip title="Add subtask" placement="top">
+                  <button
+                    type="button"
+                    aria-label="Add subtask"
+                    className="realm-subtle-icon-btn"
+                    onClick={() => {
+                      setSubtasksCollapsed(false);
+                      setAddingRootSubtask(true);
+                    }}
+                  >
+                    <IconAdd size={14} />
+                  </button>
+                </Tooltip>
+              ) : null}
+            </div>
           }
         />
       )}
@@ -193,95 +541,124 @@ export function EntitySubtasksSection({
       )}
 
       {!subtasksCollapsed && hasSubtasks && (
-        <TaskOutlinerTable<Task>
-          compact
-          showGroupHeaders={false}
-          alignGlyphToCss="var(--detail-content-indent)"
-          rootTaskId={entity.id}
-          groups={subtaskGroups}
-          defaultContextId={defaultContextId ?? entity.contextId}
-          contextOptions={contextOptions}
-          getAllowedNextStatuses={(task) =>
-            getAllowedNextStatuses({
-              role: auth.role,
-              sub: auth.sub,
-              actorId: auth.actorId,
-              entity: task,
-            })
-          }
-          getStatusStage={(status) => {
-            const cat = getStatusCategory("task", status);
-            return {
-              key: cat,
-              label: STATUS_CATEGORY_LABELS[cat],
-            };
-          }}
-          isDescendant={(ancestorId, candidateId) =>
-            isDescendantTask(ancestorId, candidateId, relationships)
-          }
-          onOpenDetail={(task) => onSelectEntityId?.(task.id)}
-          onFocusTask={(task) => {
-            onFocusTask?.(task.id);
-            onClose();
-          }}
-          {...(onCopyLink ? { onCopyLink } : {})}
-          {...(onCopyMarkdownLink ? { onCopyMarkdownLink } : {})}
-          {...(onCopyCode ? { onCopyCode } : {})}
-          {...(onOpenInNewTab ? { onOpenInNewTab } : {})}
-          {...(onOpenInDrawer ? { onOpenInDrawer } : {})}
-          {...(onToggleArchive ? { onToggleArchive } : {})}
-          {...(onDeleteEntity ? { onDeleteTask: onDeleteEntity } : {})}
-          onRenameTask={(task, nextName) => onRenameTask?.(task, nextName)}
-          onCreateSubtask={(parentTask, title) =>
-            onCreateSubtask?.(parentTask, title)
-          }
-          onTransitionStatus={(task, toStatus) =>
-            onTransitionTaskStatus?.(task, toStatus)
-          }
-          onChangePriority={(task, priority) =>
-            onChangeTaskPriority?.(task, priority)
-          }
-          {...(onMoveTask ? { onMoveTask } : {})}
-          {...(getTaskActions ? { getTaskActions } : {})}
-          {...(onTaskAction ? { onTaskAction } : {})}
-        />
-      )}
-
-      {!subtasksCollapsed && hasSubtasks && onCreateSubtask && (
-        <div
-          style={{ marginTop: 4, paddingLeft: "var(--detail-content-indent)" }}
-        >
-          {addingRootSubtask ? (
-            <InlineTaskComposer
-              keepOpenOnSubmit
-              defaultContextId={defaultContextId ?? entity.contextId}
-              contextOptions={contextOptions}
-              visibleFields={composerVisibleFields}
-              fieldOptions={composerFieldOptions}
-              onChangeVisibleFields={onChangeComposerFields}
-              {...(taskTypeOptions ? { taskTypeOptions } : {})}
-              placeholder="Add subtask... (Enter to save, Esc to cancel)"
-              onSubmit={async (draft) => {
-                await onCreateSubtask(entity, draft.title, draft);
-              }}
-              onCancel={() => {
-                setAddingRootSubtask(false);
-              }}
+        <>
+          {activeNodes.length > 0 && (
+            <TaskOutlinerTable<Task>
+              {...outlinerCommonProps}
+              groups={[
+                {
+                  key: "active-subtasks",
+                  label: "Subtasks",
+                  nodes: activeNodes,
+                },
+              ]}
             />
-          ) : (
-            <button
-              type="button"
-              className="realm-add-task-btn"
-              style={{ padding: "7px 0" }}
-              onClick={() => {
-                setAddingRootSubtask(true);
+          )}
+
+          {onCreateSubtask && (
+            <div
+              style={{
+                marginTop: 4,
+                paddingLeft: "var(--detail-content-indent)",
               }}
             >
-              <IconAdd size={13} />
-              <span>Add subtask</span>
-            </button>
+              {addingRootSubtask ? (
+                <InlineTaskComposer
+                  keepOpenOnSubmit
+                  defaultContextId={defaultContextId ?? entity.contextId}
+                  contextOptions={contextOptions}
+                  visibleFields={composerVisibleFields}
+                  fieldOptions={composerFieldOptions}
+                  onChangeVisibleFields={onChangeComposerFields}
+                  {...(taskTypeOptions ? { taskTypeOptions } : {})}
+                  placeholder="Add subtask... (Enter to save, Esc to cancel)"
+                  onSubmit={async (draft) => {
+                    await onCreateSubtask(entity, draft.title, draft);
+                  }}
+                  onCancel={() => {
+                    setAddingRootSubtask(false);
+                  }}
+                />
+              ) : (
+                <button
+                  type="button"
+                  className="realm-add-task-btn"
+                  style={{ padding: "7px 0" }}
+                  onClick={() => {
+                    setAddingRootSubtask(true);
+                  }}
+                >
+                  <IconAdd size={13} />
+                  <span>Add subtask</span>
+                </button>
+              )}
+            </div>
           )}
-        </div>
+
+          {finalizedNodes.length > 0 && (
+            <div
+              style={{
+                marginTop: 6,
+                paddingLeft: "var(--detail-content-indent)",
+              }}
+            >
+              <button
+                type="button"
+                className="realm-subtle-toggle-btn"
+                onClick={() => setShowFinalized((prev) => !prev)}
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 6,
+                  background: "none",
+                  border: "none",
+                  padding: "4px 8px",
+                  borderRadius: 4,
+                  cursor: "pointer",
+                  fontSize: "var(--fs-caption, 12px)",
+                  fontWeight: 500,
+                  color: "var(--text-3)",
+                  transition: "color 120ms ease, background-color 120ms ease",
+                }}
+                onMouseEnter={(e) => {
+                  e.currentTarget.style.color = "var(--text-1)";
+                  e.currentTarget.style.backgroundColor =
+                    "var(--bg-hover, rgba(255, 255, 255, 0.04))";
+                }}
+                onMouseLeave={(e) => {
+                  e.currentTarget.style.color = "var(--text-3)";
+                  e.currentTarget.style.backgroundColor = "transparent";
+                }}
+              >
+                {showFinalized ? (
+                  <CaretDown size={12} />
+                ) : (
+                  <CaretUp size={12} />
+                )}
+                <span>
+                  {showFinalized
+                    ? `Hide ${finalizedNodes.length} finalized`
+                    : `Show ${finalizedNodes.length} finalized`}
+                </span>
+              </button>
+            </div>
+          )}
+
+          {showFinalized && finalizedNodes.length > 0 && (
+            <div style={{ marginTop: 4 }}>
+              <TaskOutlinerTable<Task>
+                {...outlinerCommonProps}
+                groups={[
+                  {
+                    key: "finalized-subtasks",
+                    label: "Finalized",
+                    nodes: finalizedNodes,
+                  },
+                ]}
+              />
+            </div>
+          )}
+        </>
       )}
     </div>
   );

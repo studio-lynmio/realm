@@ -40,6 +40,21 @@ export interface SidebarRoleOption {
   initial: string;
 }
 
+export interface SidebarAccentOption {
+  id: string;
+  label: string;
+  hex: string;
+}
+
+const DEFAULT_SIDEBAR_ACCENTS: readonly SidebarAccentOption[] = [
+  { id: "yellow", label: "Industrial Yellow", hex: "#ffef75" },
+  { id: "blue", label: "Ice Blue", hex: "#38bdf8" },
+  { id: "violet", label: "Electric Violet", hex: "#a78bfa" },
+  { id: "green", label: "Mint Green", hex: "#4ade80" },
+  { id: "rose", label: "Coral Rose", hex: "#fb7185" },
+  { id: "white", label: "Monochrome White", hex: "#e5e5e5" },
+];
+
 const SIDEBAR_COLLAPSED_KEY = "realm.sidebarCollapsed";
 
 function readStoredSidebarCollapsed(): boolean {
@@ -90,6 +105,9 @@ export interface AppSidebarProps {
   onOpenTrash?: (() => void) | undefined;
   showTaskOperationTooltips?: boolean | undefined;
   onToggleShowTaskOperationTooltips?: ((show: boolean) => void) | undefined;
+  accentOptions?: readonly SidebarAccentOption[] | undefined;
+  activeAccentId?: string | undefined;
+  onSelectAccent?: ((id: string) => void) | undefined;
 }
 
 export function AppSidebar({
@@ -110,6 +128,9 @@ export function AppSidebar({
   onOpenTrash,
   showTaskOperationTooltips,
   onToggleShowTaskOperationTooltips,
+  accentOptions,
+  activeAccentId,
+  onSelectAccent,
 }: AppSidebarProps) {
   const [collapsed, setCollapsed] = useState<boolean>(() =>
     readStoredSidebarCollapsed(),
@@ -183,7 +204,62 @@ export function AppSidebar({
       ? userLabel.trim().slice(0, 1).toUpperCase()
       : roleInfo.initial;
   const hasUserMenu = Boolean(
-    onChangeRole || onSignOut || onToggleShowTaskOperationTooltips,
+    onChangeRole ||
+      onSignOut ||
+      onToggleShowTaskOperationTooltips ||
+      onSelectAccent,
+  );
+
+  const accentSwatches = (
+    <div
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        gap: 6,
+        padding: "4px 2px",
+        minWidth: 150,
+      }}
+    >
+      <span
+        style={{
+          fontSize: "var(--fs-meta)",
+          color: "var(--text-4)",
+          fontWeight: 500,
+        }}
+      >
+        Accent Color
+      </span>
+      <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+        {(accentOptions ?? DEFAULT_SIDEBAR_ACCENTS).map((opt) => {
+          const isSelected = opt.id === (activeAccentId ?? "yellow");
+          return (
+            <button
+              key={opt.id}
+              type="button"
+              title={opt.label}
+              aria-label={opt.label}
+              onClick={(e) => {
+                e.stopPropagation();
+                onSelectAccent?.(opt.id);
+              }}
+              style={{
+                width: 18,
+                height: 18,
+                borderRadius: "50%",
+                backgroundColor: opt.hex,
+                border: isSelected
+                  ? "2px solid #ffffff"
+                  : "1px solid rgba(255, 255, 255, 0.2)",
+                boxShadow: isSelected ? `0 0 0 1px ${opt.hex}` : "none",
+                cursor: "pointer",
+                padding: 0,
+                outline: "none",
+              }}
+            />
+          );
+        })}
+      </div>
+    </div>
   );
 
   const roleMenuItems: MenuProps["items"] = [
@@ -237,6 +313,11 @@ export function AppSidebar({
           },
         ]
       : []),
+    { type: "divider" as const },
+    {
+      key: "pref-accent-swatches",
+      label: accentSwatches,
+    },
   ];
 
   const signOutMenuItems: MenuProps["items"] = [
@@ -276,6 +357,11 @@ export function AppSidebar({
           },
         ]
       : []),
+    { type: "divider" as const },
+    {
+      key: "pref-accent-swatches-signout",
+      label: accentSwatches,
+    },
     ...(onSignOut
       ? [
           { type: "divider" as const },
@@ -486,6 +572,8 @@ export function AppSidebar({
             flexShrink: 0,
           }}
         >
+          {bottomDomains.map(renderDomainButton)}
+
           {onOpenTrash && (
             <Tooltip
               title={(trashCount ?? 0) > 0 ? `Trash (${trashCount})` : "Trash"}
@@ -499,33 +587,9 @@ export function AppSidebar({
                 style={{ position: "relative" }}
               >
                 <Trash size={18} weight="bold" />
-                {(trashCount ?? 0) > 0 && (
-                  <span
-                    style={{
-                      position: "absolute",
-                      top: 4,
-                      right: 4,
-                      backgroundColor: "#ff4d4f",
-                      color: "#fff",
-                      fontSize: 10,
-                      fontWeight: 700,
-                      lineHeight: "14px",
-                      minWidth: 14,
-                      height: 14,
-                      borderRadius: 7,
-                      padding: "0 3px",
-                      textAlign: "center",
-                      pointerEvents: "none",
-                    }}
-                  >
-                    {(trashCount ?? 0) > 99 ? "99+" : trashCount}
-                  </span>
-                )}
               </button>
             </Tooltip>
           )}
-
-          {bottomDomains.map(renderDomainButton)}
 
           {onChangeRole ? (
             <Dropdown

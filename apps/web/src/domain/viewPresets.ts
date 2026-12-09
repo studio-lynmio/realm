@@ -1,3 +1,4 @@
+import { areRuleGroupsEqual } from "./taskFilterEngine";
 import type { ViewOptions } from "./viewSettings";
 
 export type BuiltInViewPresetId =
@@ -13,6 +14,7 @@ export interface ViewPresetItem {
   name: string;
   summary: string;
   options: ViewOptions;
+  columnPresetId?: string;
   isBuiltIn: boolean;
 }
 
@@ -24,100 +26,168 @@ export const BUILT_IN_VIEW_PRESETS: Record<
     id: "focus",
     name: "Focus",
     summary: "Status · Priority · Available",
+    columnPresetId: "focus",
     isBuiltIn: true,
     options: {
       groupBy: "status",
-      visibility: "available",
-      showArchived: false,
-      showClosed: false,
+      filter: {
+        combinator: "and",
+        rules: [
+          { field: "availability", operator: "=", value: "available" },
+          { field: "actualOwner", operator: "=", value: "$me" },
+        ],
+      },
       showDescriptions: true,
       dimUnavailable: true,
+      dimFinalized: true,
+      suspendedGroupMode: "combined",
+      ownerDisplayMode: "avatar_only",
       showContextBadge: true,
       showDependencyBadges: false,
       showSubtaskBadge: true,
       sortBy: "priority",
       sortDir: "desc",
       monochromeBullets: false,
+      actionsColumnConfig: {
+        includeHumanTaskOps: true,
+        ownerOpsScope: "auto",
+        displayStyle: "split",
+      },
+      statusColumnConfig: {
+        ownerOpsScope: "auto",
+      },
     },
   },
   engage: {
     id: "engage",
     name: "Engage",
     summary: "Status · Remaining",
+    columnPresetId: "default",
     isBuiltIn: true,
     options: {
       groupBy: "status",
-      visibility: "remaining",
-      showArchived: false,
-      showClosed: false,
+      filter: {
+        combinator: "and",
+        rules: [{ field: "availability", operator: "=", value: "remaining" }],
+      },
       showDescriptions: true,
       dimUnavailable: true,
+      dimFinalized: true,
+      suspendedGroupMode: "combined",
+      ownerDisplayMode: "avatar_only",
       showContextBadge: true,
       showDependencyBadges: false,
       showSubtaskBadge: true,
       sortBy: "manual",
       sortDir: "desc",
       monochromeBullets: false,
+      actionsColumnConfig: {
+        includeHumanTaskOps: true,
+        ownerOpsScope: "auto",
+        displayStyle: "split",
+      },
+      statusColumnConfig: {
+        ownerOpsScope: "auto",
+      },
     },
   },
   organize: {
     id: "organize",
     name: "Organize",
     summary: "Context · Monochrome",
+    columnPresetId: "outline",
     isBuiltIn: true,
     options: {
       groupBy: "context",
-      visibility: "remaining",
-      showArchived: false,
-      showClosed: false,
+      filter: {
+        combinator: "and",
+        rules: [],
+      },
       showDescriptions: true,
       dimUnavailable: false,
+      dimFinalized: true,
+      suspendedGroupMode: "combined",
+      ownerDisplayMode: "avatar_only",
       showContextBadge: true,
       showDependencyBadges: true,
       showSubtaskBadge: true,
       sortBy: "manual",
       sortDir: "desc",
       monochromeBullets: true,
+      actionsColumnConfig: {
+        includeHumanTaskOps: true,
+        ownerOpsScope: "auto",
+        displayStyle: "split",
+      },
+      statusColumnConfig: {
+        ownerOpsScope: "auto",
+      },
     },
   },
   triage: {
     id: "triage",
     name: "Triage",
     summary: "Status · Blockers · Compact",
+    columnPresetId: "default",
     isBuiltIn: true,
     options: {
       groupBy: "status",
-      visibility: "remaining",
-      showArchived: false,
-      showClosed: false,
+      filter: {
+        combinator: "and",
+        rules: [{ field: "availability", operator: "=", value: "remaining" }],
+      },
       showDescriptions: false,
       dimUnavailable: true,
+      dimFinalized: true,
+      suspendedGroupMode: "combined",
+      ownerDisplayMode: "avatar_only",
       showContextBadge: true,
       showDependencyBadges: true,
       showSubtaskBadge: true,
       sortBy: "manual",
       sortDir: "desc",
       monochromeBullets: false,
+      actionsColumnConfig: {
+        includeHumanTaskOps: true,
+        ownerOpsScope: "auto",
+        displayStyle: "split",
+      },
+      statusColumnConfig: {
+        ownerOpsScope: "auto",
+      },
     },
   },
   reflect: {
     id: "reflect",
     name: "Reflect",
     summary: "Context · Completed · Chronological",
+    columnPresetId: "reflect",
     isBuiltIn: true,
     options: {
       groupBy: "context",
-      visibility: "completed",
-      showArchived: false,
-      showClosed: true,
+      filter: {
+        combinator: "and",
+        rules: [{ field: "stateGroup", operator: "=", value: "final" }],
+      },
       showDescriptions: false,
       dimUnavailable: false,
+      dimFinalized: false,
+      suspendedGroupMode: "combined",
+      ownerDisplayMode: "avatar_only",
       showContextBadge: false,
       showDependencyBadges: true,
       showSubtaskBadge: true,
       sortBy: "completed_at",
       sortDir: "desc",
       monochromeBullets: false,
+      actionsColumnConfig: {
+        includeHumanTaskOps: true,
+        ownerOpsScope: "auto",
+        displayStyle: "split",
+      },
+      statusColumnConfig: {
+        ownerOpsScope: "auto",
+      },
     },
   },
 };
@@ -139,9 +209,7 @@ export function doesViewOptionsMatchPreset(
 ): boolean {
   // If comparing against reflect, ignore sortDir so toggling between Newest / Oldest
   // doesn't unmatch reflect and turn into custom!
-  const isReflectPreset =
-    presetOptions.visibility === "completed" &&
-    presetOptions.sortBy === "completed_at";
+  const isReflectPreset = presetOptions.sortBy === "completed_at";
 
   const sortDirMatches = isReflectPreset
     ? true
@@ -149,17 +217,24 @@ export function doesViewOptionsMatchPreset(
 
   return (
     current.groupBy === presetOptions.groupBy &&
-    current.visibility === presetOptions.visibility &&
-    current.showArchived === presetOptions.showArchived &&
-    current.showClosed === presetOptions.showClosed &&
+    areRuleGroupsEqual(current.filter, presetOptions.filter) &&
     current.showDescriptions === presetOptions.showDescriptions &&
     current.showContextBadge === presetOptions.showContextBadge &&
     current.showDependencyBadges === presetOptions.showDependencyBadges &&
     current.showSubtaskBadge === presetOptions.showSubtaskBadge &&
     current.dimUnavailable === presetOptions.dimUnavailable &&
+    current.dimFinalized === presetOptions.dimFinalized &&
+    current.suspendedGroupMode === presetOptions.suspendedGroupMode &&
+    current.ownerDisplayMode === presetOptions.ownerDisplayMode &&
     current.sortBy === presetOptions.sortBy &&
     current.monochromeBullets === presetOptions.monochromeBullets &&
-    sortDirMatches
+    sortDirMatches &&
+    (presetOptions.actionsColumnConfig === undefined ||
+      JSON.stringify(current.actionsColumnConfig ?? null) ===
+        JSON.stringify(presetOptions.actionsColumnConfig ?? null)) &&
+    (presetOptions.statusColumnConfig === undefined ||
+      JSON.stringify(current.statusColumnConfig ?? null) ===
+        JSON.stringify(presetOptions.statusColumnConfig ?? null))
   );
 }
 
@@ -192,6 +267,7 @@ export interface CustomViewPreset {
   id: string;
   name: string;
   options: ViewOptions;
+  columnPresetId?: string;
 }
 
 export function resolveAllViewPresets(
@@ -218,6 +294,10 @@ export function resolveAllViewPresets(
             name: p.name,
             summary: "Custom global preset",
             options: p.options as ViewOptions,
+            columnPresetId:
+              typeof p.columnPresetId === "string"
+                ? p.columnPresetId
+                : undefined,
             isBuiltIn: false,
           });
         }

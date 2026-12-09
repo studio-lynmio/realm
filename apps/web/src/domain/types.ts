@@ -1,3 +1,5 @@
+import type { RuleGroupType } from "./taskFilterEngine";
+
 export type RoleTier =
   | "studio_anon"
   | "studio_artist"
@@ -581,6 +583,7 @@ export interface SavedViewState {
   targetKind: EntityKind;
   search: string;
   filters: Record<string, string[]>;
+  filter?: RuleGroupType;
   sortBy?: string;
   sortDir?: "asc" | "desc";
   visibleColumns?: string[];
@@ -653,6 +656,9 @@ export interface PresignUploadResponse {
   };
 }
 
+export type SuspendedGroupMode = "combined" | "with_source";
+export type OwnerDisplayMode = "avatar_only" | "avatar_name";
+
 export interface SavedViewConfig {
   viewMode?: string;
   groupBy?: string;
@@ -661,6 +667,9 @@ export interface SavedViewConfig {
   showArchived?: boolean;
   showClosed?: boolean;
   dimUnavailable?: boolean;
+  dimFinalized?: boolean;
+  suspendedGroupMode?: SuspendedGroupMode;
+  ownerDisplayMode?: OwnerDisplayMode;
   showNotes?: boolean;
   showDescriptions?: boolean;
   showContextBadge?: boolean;
@@ -671,6 +680,7 @@ export interface SavedViewConfig {
   sortBy?: TaskSortBy;
   sortDir?: SortDirection;
   monochromeBullets?: boolean;
+  filter?: RuleGroupType;
 }
 
 export type TaskSortBy = "manual" | "priority" | "completed_at";

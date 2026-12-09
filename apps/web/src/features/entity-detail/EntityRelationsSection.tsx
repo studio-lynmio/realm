@@ -1,11 +1,35 @@
+import { Megaphone, User } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
 import { Button, Popover, Select, Tooltip, Typography } from "antd";
 import { useEffect, useMemo, useState } from "react";
 import type { AuthSessionContext, RealmDataClient } from "../../domain/client";
 import type { RealmEntity, Relationship, Task } from "../../domain/types";
 import { DetailActionRow, DetailSectionHeader } from "../../ui/DetailSection";
-import { IconAdd, IconClose, IconRelationships } from "../../ui/icons";
+import {
+  IconAdd,
+  IconClose,
+  IconPage,
+  IconRelationships,
+  KIND_ICONS,
+} from "../../ui/icons";
 import { StatusGlyph } from "../../ui/status-glyph";
+
+function renderEntityKindIcon(kind?: string) {
+  switch (kind) {
+    case "asset":
+      return <KIND_ICONS.asset size={14} />;
+    case "context":
+      return <KIND_ICONS.context size={14} />;
+    case "document":
+      return <IconPage size={14} />;
+    case "participant":
+      return <User size={14} weight="bold" />;
+    case "distribution_channel":
+      return <Megaphone size={14} weight="bold" />;
+    default:
+      return <IconPage size={14} />;
+  }
+}
 
 export interface EntityRelationsSectionProps {
   entity: RealmEntity;
@@ -268,7 +292,11 @@ export function EntityRelationsSection({
           }}
           onClick={() => other && onSelectEntityId?.(other.id)}
         >
-          <StatusGlyph status={other?.status ?? "inbox"} size={14} />
+          {other?.entityKind === "task" ? (
+            <StatusGlyph status={other?.status ?? "inbox"} size={14} />
+          ) : (
+            renderEntityKindIcon(other?.entityKind)
+          )}
           <span
             style={{
               overflow: "hidden",

@@ -7,6 +7,27 @@ import type { InlineTaskDraft } from "../InlineTaskComposer";
 import type { SchedulePatch } from "../SchedulePopover";
 import { formatPriorityLabel, STATUS_LABELS } from "../theme";
 
+import type {
+  ActionsColumnConfig,
+  StatusColumnConfig,
+} from "../topbar/ColumnConfigPopover";
+
+export const DEFAULT_COMPOSER_VISIBLE_FIELDS: readonly string[] = [
+  "dates",
+  "priority",
+];
+
+export const DEFAULT_COMPOSER_FIELD_OPTIONS: ReadonlyArray<{
+  key: string;
+  label: string;
+}> = [
+  { key: "dates", label: "Dates" },
+  { key: "priority", label: "Priority" },
+  { key: "context", label: "Context" },
+  { key: "taskType", label: "Task Type" },
+  { key: "taskKind", label: "Task Kind" },
+];
+
 export interface OutlinerTaskItem {
   id: string;
   code: string;
@@ -143,6 +164,11 @@ export interface TaskOutlinerTableProps<
   ) => Promise<void> | void;
   subtasksDisplayMode?: "expanded" | "collapsed" | undefined;
   dimUnavailable?: boolean | undefined;
+  dimFinalized?: boolean | undefined;
+  ownerDisplayMode?: "avatar_only" | "avatar_name" | undefined;
+  globalFilter?: string | undefined;
+  onGlobalFilterChange?: ((v: string) => void) | undefined;
+  onBatchAction?: ((action: string, taskIds: string[]) => void) | undefined;
   showNotes?: boolean | undefined;
   showDescriptions?: boolean | undefined;
   showContextBadge?: boolean | undefined;
@@ -174,9 +200,13 @@ export interface TaskOutlinerTableProps<
     nextLinks: ExternalLinkItemView[],
   ) => Promise<void> | void;
   showActionTooltips?: boolean | undefined;
+  enableColumnCustomization?: boolean | undefined;
+  actionsColumnConfig?: ActionsColumnConfig | undefined;
+  statusColumnConfig?: StatusColumnConfig | undefined;
 }
 
 export interface OutlinerColumnWidths {
+  actions: number;
   status: number;
   owner: number;
   priority: number;
@@ -188,6 +218,7 @@ export function getOutlinerColumnWidths(
   compact: boolean,
 ): OutlinerColumnWidths {
   return {
+    actions: compact ? 110 : 120,
     status: compact ? 125 : 160,
     owner: compact ? 114 : 138,
     priority: compact ? 90 : 115,
@@ -215,6 +246,7 @@ export function computeOutlinerColumnWidths<
   compact: boolean;
   formatDatesText: (task: TTask) => string;
   getTaskOwnerLabel?: (task: TTask) => string | null;
+  ownerDisplayMode?: "avatar_only" | "avatar_name" | undefined;
   resolveTaskExternalLinks?: (
     task: TTask,
   ) => readonly ResolvedExternalLinkView[];
@@ -224,6 +256,7 @@ export function computeOutlinerColumnWidths<
     compact,
     formatDatesText,
     getTaskOwnerLabel,
+    ownerDisplayMode,
     resolveTaskExternalLinks,
   } = params;
   let maxStatusLabelPx = 0;
@@ -294,16 +327,22 @@ export function computeOutlinerColumnWidths<
   }
 
   return {
+    actions: compact ? 110 : 120,
     status: clampWidth(
       maxStatusLabelPx + 48,
       compact ? 96 : 104,
       compact ? 124 : 138,
     ),
-    owner: clampWidth(
-      maxOwnerLabelPx + 46,
-      compact ? 114 : 138,
-      compact ? 148 : 180,
-    ),
+    owner:
+      ownerDisplayMode !== "avatar_name"
+        ? compact
+          ? 52
+          : 56
+        : clampWidth(
+            maxOwnerLabelPx + 46,
+            compact ? 114 : 138,
+            compact ? 148 : 180,
+          ),
     priority: clampWidth(maxPriorityLabelPx + 42, 64, compact ? 92 : 104),
     dates: clampWidth(maxDatesTextPx + 28, 72, compact ? 145 : 185),
     source: clampWidth(maxSourceLabelPx + 42, 142, 175),
@@ -388,4 +427,15 @@ export function buildPlacementMap<TTask extends OutlinerTaskItem>(
       buildPlacementMap(children, node.task.id, out);
     }
   }
+}
+
+export function buildPlacementMapForGroups<TTask extends OutlinerTaskItem>(
+  groups: readonly OutlinerGroup<TTask>[],
+  rootTaskId: string | null = null,
+): Map<string, TaskPlacement<TTask>> {
+  const map = new Map<string, TaskPlacement<TTask>>();
+  for (const group of groups) {
+    buildPlacementMap(group.nodes, rootTaskId, map);
+  }
+  return map;
 }

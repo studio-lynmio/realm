@@ -30,11 +30,35 @@ export const STATUS_CATEGORY_LABELS: Record<StatusCategory, string> = {
 
 export type TaskLifecyclePhase = "initial" | "active" | "suspended" | "final";
 
+export const TASK_LIFECYCLE_PHASE_ORDER_ASC: readonly TaskLifecyclePhase[] = [
+  "initial",
+  "active",
+  "suspended",
+  "final",
+] as const;
+
+export const TASK_LIFECYCLE_PHASE_ORDER_DESC: readonly TaskLifecyclePhase[] = [
+  "final",
+  "active",
+  "suspended",
+  "initial",
+] as const;
+
 export const TASK_LIFECYCLE_PHASE_LABELS: Record<TaskLifecyclePhase, string> = {
   initial: "Initial",
   active: "Active",
   suspended: "Suspended",
   final: "Final",
+};
+
+export const TASK_STATUSES_BY_PHASE: Record<
+  TaskLifecyclePhase,
+  readonly TaskStatus[]
+> = {
+  initial: ["created"],
+  active: ["ready", "reserved", "in_progress"],
+  suspended: ["suspended_ready", "suspended_reserved", "suspended_in_progress"],
+  final: ["completed", "failed", "error", "exited", "obsolete"],
 };
 
 export function getTaskLifecyclePhase(status: TaskStatus): TaskLifecyclePhase {
@@ -837,7 +861,7 @@ export function getAvailableTaskOperations(
     }
 
     case "reserved": {
-      if (isActualOwner || isAdmin) {
+      if (isActualOwner) {
         addOp({
           operation: "start",
           label: "Start",
@@ -845,7 +869,7 @@ export function getAvailableTaskOperations(
           color: "yellow",
           iconName: "Play",
           requiresInput: false,
-          authorizedBy: getOwnerAdminRoles(),
+          authorizedBy: "Actual Owner",
         });
       }
       if (isActualOwner || isAdmin) {
@@ -918,7 +942,7 @@ export function getAvailableTaskOperations(
 
     case "in_progress": {
       if (task.taskType === "review") {
-        if (isActualOwner || isAdmin) {
+        if (isActualOwner) {
           addOp({
             key: "complete_review_approve",
             operation: "complete_review",
@@ -927,7 +951,7 @@ export function getAvailableTaskOperations(
             color: "blue",
             iconName: "SealCheck",
             requiresInput: false,
-            authorizedBy: getOwnerAdminRoles(),
+            authorizedBy: "Actual Owner",
           });
           addOp({
             key: "complete_review_reject",
@@ -937,11 +961,11 @@ export function getAvailableTaskOperations(
             color: "red",
             iconName: "ArrowCounterClockwise",
             requiresInput: true,
-            authorizedBy: getOwnerAdminRoles(),
+            authorizedBy: "Actual Owner",
           });
         }
       } else {
-        if (isActualOwner || isAdmin) {
+        if (isActualOwner) {
           addOp({
             operation: "complete",
             label: "Complete",
@@ -949,7 +973,7 @@ export function getAvailableTaskOperations(
             color: "green",
             iconName: "CheckCircle",
             requiresInput: false,
-            authorizedBy: getOwnerAdminRoles(),
+            authorizedBy: "Actual Owner",
           });
           addOp({
             operation: "complete_and_request_review",
@@ -958,12 +982,12 @@ export function getAvailableTaskOperations(
             color: "cyan",
             iconName: "PaperPlaneTilt",
             requiresInput: true,
-            authorizedBy: getOwnerAdminRoles(),
+            authorizedBy: "Actual Owner",
           });
         }
       }
 
-      if (isActualOwner || isAdmin) {
+      if (isActualOwner) {
         addOp({
           operation: "stop",
           label: "Stop",
@@ -971,8 +995,11 @@ export function getAvailableTaskOperations(
           color: "orange",
           iconName: "Stop",
           requiresInput: false,
-          authorizedBy: getOwnerAdminRoles(),
+          authorizedBy: "Actual Owner",
         });
+      }
+
+      if (isActualOwner || isAdmin) {
         addOp({
           operation: "release",
           label: "Release",
@@ -1009,7 +1036,7 @@ export function getAvailableTaskOperations(
         });
       }
 
-      if (isActualOwner || isAdmin) {
+      if (isActualOwner) {
         addOp({
           operation: "fail",
           label: "Fail",
@@ -1017,7 +1044,7 @@ export function getAvailableTaskOperations(
           color: "red",
           iconName: "WarningCircle",
           requiresInput: true,
-          authorizedBy: getOwnerAdminRoles(),
+          authorizedBy: "Actual Owner",
         });
       }
 

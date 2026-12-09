@@ -145,7 +145,7 @@ describe("taskTree pure helpers", () => {
     expect(byStatusAsc.map((g) => g.key)).toEqual(["ready", "in_progress"]);
 
     const byStage = groupTaskTreeNodes(forest, "stage");
-    expect(byStage.map((g) => g.key)).toEqual(["not_started", "active"]);
+    expect(byStage.map((g) => g.key)).toEqual(["active"]);
 
     const byPriority = groupTaskTreeNodes(forest, "priority");
     expect(byPriority.map((g) => g.key)).toEqual(["urgent", "low"]);

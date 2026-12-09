@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(50);
+SELECT plan(60);
 
 -- Seed test participants
 INSERT INTO omc_core.entities (id, entity_kind, code, name, status, created_by)
@@ -419,6 +419,132 @@ SELECT is(
   )).status),
   'completed',
   'approved review completes successfully'
+);
+
+-- =========================================================================
+-- Task Pack 3B: WS-HumanTask 1.1 §7.1.1 Authorization Matrix Tests
+-- =========================================================================
+-- Reset to artist1 and create a task, claim it to reserved
+SET LOCAL ROLE studio_artist;
+SELECT set_config('jwt.claims.sub', 'ws-art1', true);
+SELECT api.create_task('TSK-AUTH-PARITY', 'Auth Parity Task', 'modeling');
+SELECT api.task_claim((SELECT id FROM api.v1_tasks WHERE code = 'TSK-AUTH-PARITY'));
+
+-- Switch to studio_director (Business Administrator).
+-- Per WS-HumanTask 1.1 §7.1.1, director CANNOT execute work directly (start/stop/complete/fail) on a task owned by someone else!
+SET LOCAL ROLE studio_director;
+SELECT set_config('jwt.claims.sub', 'director-1', true);
+
+-- 51: Director rejected on start when reserved by ws-art1
+SELECT throws_ok(
+  $$SELECT api.task_start((SELECT id FROM api.v1_tasks WHERE code = 'TSK-AUTH-PARITY')$$,
+  '42501',
+  'Permission denied: only Actual Owner can start reserved task. Business Administrators must delegate or release+claim first.',
+  '§7.1.1: Business Admin cannot start reserved task owned by another user'
+);
+
+-- Director delegates task to themselves or starts work after claiming. But artist starts work:
+SET LOCAL ROLE studio_artist;
+SELECT set_config('jwt.claims.sub', 'ws-art1', true);
+SELECT api.task_start((SELECT id FROM api.v1_tasks WHERE code = 'TSK-AUTH-PARITY'));
+
+-- Now task is in_progress owned by ws-art1.
+-- Switch back to director:
+SET LOCAL ROLE studio_director;
+SELECT set_config('jwt.claims.sub', 'director-1', true);
+
+-- 52: Director rejected on stop when in_progress by ws-art1
+SELECT throws_ok(
+  $$SELECT api.task_stop((SELECT id FROM api.v1_tasks WHERE code = 'TSK-AUTH-PARITY')$$,
+  '42501',
+  'Permission denied: only Actual Owner can stop task. Business Administrators must delegate or release+claim first.',
+  '§7.1.1: Business Admin cannot stop in_progress task owned by another user'
+);
+
+-- 53: Director rejected on complete when in_progress by ws-art1
+SELECT throws_ok(
+  $$SELECT api.task_complete((SELECT id FROM api.v1_tasks WHERE code = 'TSK-AUTH-PARITY'), '{"result": 1}'::jsonb)$$,
+  '42501',
+  'Permission denied: only Actual Owner can complete task. Business Administrators must delegate or release+claim first.',
+  '§7.1.1: Business Admin cannot complete in_progress task owned by another user'
+);
+
+-- 54: Director rejected on fail when in_progress by ws-art1
+SELECT throws_ok(
+  $$SELECT api.task_fail((SELECT id FROM api.v1_tasks WHERE code = 'TSK-AUTH-PARITY'), 'Blocked by external dependency')$$,
+  '42501',
+  'Permission denied: only Actual Owner can fail task. Business Administrators must delegate or release+claim first.',
+  '§7.1.1: Business Admin cannot fail in_progress task owned by another user'
+);
+
+-- 55: But Director CAN perform coordination/lifecycle operations: e.g. protocol_exit
+SELECT lives_ok(
+  $$SELECT api.task_protocol_exit((SELECT id FROM api.v1_tasks WHERE code = 'TSK-AUTH-PARITY'), 'Administrative cancel')$$,
+  '§7.1.1: Business Admin CAN perform coordination operation protocol_exit'
+);
+
+-- =========================================================================
+-- Task Pack 3B: WS-HumanTask 1.1 §4.10.4 Subtask Event Propagation Tests
+-- =========================================================================
+SET LOCAL ROLE studio_artist;
+SELECT set_config('jwt.claims.sub', 'ws-art1', true);
+
+-- Create parent task and two subtasks
+SELECT api.create_task('TSK-PARENT-1', 'Parent Task 1', 'modeling');
+SELECT api.create_task('TSK-CHILD-READY', 'Child Task Ready', 'modeling');
+SELECT api.create_task('TSK-CHILD-DONE', 'Child Task Done', 'modeling');
+
+-- Form PART_OF relationships
+INSERT INTO omc_core.relationships (subject_id, predicate, object_id)
+VALUES
+  ((SELECT id FROM api.v1_tasks WHERE code = 'TSK-CHILD-READY'), 'PART_OF', (SELECT id FROM api.v1_tasks WHERE code = 'TSK-PARENT-1')),
+  ((SELECT id FROM api.v1_tasks WHERE code = 'TSK-CHILD-DONE'), 'PART_OF', (SELECT id FROM api.v1_tasks WHERE code = 'TSK-PARENT-1'));
+
+-- Finish TSK-CHILD-DONE
+SELECT api.task_claim((SELECT id FROM api.v1_tasks WHERE code = 'TSK-CHILD-DONE'));
+SELECT api.task_start((SELECT id FROM api.v1_tasks WHERE code = 'TSK-CHILD-DONE'));
+SELECT api.task_complete((SELECT id FROM api.v1_tasks WHERE code = 'TSK-CHILD-DONE'), '{"sub": "done"}'::jsonb);
+
+-- Claim and start parent
+SELECT api.task_claim((SELECT id FROM api.v1_tasks WHERE code = 'TSK-PARENT-1'));
+SELECT api.task_start((SELECT id FROM api.v1_tasks WHERE code = 'TSK-PARENT-1'));
+
+-- 56: Complete parent task -> triggers downward cascade to non-final subtasks
+SELECT api.task_complete((SELECT id FROM api.v1_tasks WHERE code = 'TSK-PARENT-1'), '{"parent": "done"}'::jsonb);
+
+-- 57: Verify unfinished child was cascaded to exited
+SELECT is(
+  (SELECT status FROM api.v1_tasks WHERE code = 'TSK-CHILD-READY'),
+  'exited',
+  '§4.10.4: non-final subtask cascaded to exited when parent completed'
+);
+
+-- 58: Verify already completed child remains completed
+SELECT is(
+  (SELECT status FROM api.v1_tasks WHERE code = 'TSK-CHILD-DONE'),
+  'completed',
+  '§4.10.4: already completed subtask remains completed'
+);
+
+-- Test Suspend cascade
+SELECT api.create_task('TSK-PARENT-SUSP', 'Parent Suspend Task', 'modeling');
+SELECT api.create_task('TSK-CHILD-ACT', 'Child Active Task', 'modeling');
+
+INSERT INTO omc_core.relationships (subject_id, predicate, object_id)
+VALUES
+  ((SELECT id FROM api.v1_tasks WHERE code = 'TSK-CHILD-ACT'), 'PART_OF', (SELECT id FROM api.v1_tasks WHERE code = 'TSK-PARENT-SUSP'));
+
+SELECT api.task_claim((SELECT id FROM api.v1_tasks WHERE code = 'TSK-PARENT-SUSP'));
+SELECT api.task_start((SELECT id FROM api.v1_tasks WHERE code = 'TSK-PARENT-SUSP'));
+
+-- 59: Suspend parent task
+SELECT api.task_suspend((SELECT id FROM api.v1_tasks WHERE code = 'TSK-PARENT-SUSP'), '2026-12-31T23:59:59Z'::timestamptz);
+
+-- 60: Verify child (which was ready) was cascaded to suspended_ready with suspend_until
+SELECT is(
+  (SELECT status FROM api.v1_tasks WHERE code = 'TSK-CHILD-ACT'),
+  'suspended_ready',
+  '§4.10.4: ready subtask cascaded to suspended_ready when parent suspended'
 );
 
 RESET ROLE;

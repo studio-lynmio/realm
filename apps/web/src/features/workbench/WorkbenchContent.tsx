@@ -72,6 +72,10 @@ export interface WorkbenchContentProps {
   groupBy: TaskGroupBy;
   subtasksDisplayMode: SubtasksDisplayMode;
   dimUnavailable: boolean;
+  dimFinalized?: boolean;
+  ownerDisplayMode?: "avatar_only" | "avatar_name";
+  globalFilter?: string;
+  onGlobalFilterChange?: (filter: string) => void;
   showNotes: boolean;
   showDescriptions?: boolean;
   showContextBadge?: boolean;
@@ -79,6 +83,9 @@ export interface WorkbenchContentProps {
   showSubtaskBadge?: boolean;
   monochromeBullets?: boolean;
   visibleColumns?: string[];
+  enableColumnCustomization?: boolean;
+  actionsColumnConfig?: import("../../domain/viewSettings").ActionsColumnConfig;
+  statusColumnConfig?: import("../../domain/viewSettings").StatusColumnConfig;
   onExpandAll?: () => void;
   onCollapseAll?: () => void;
   collapsedTaskIds?: ReadonlySet<string>;
@@ -200,6 +207,10 @@ export function WorkbenchContent({
   groupBy,
   subtasksDisplayMode,
   dimUnavailable,
+  dimFinalized = true,
+  ownerDisplayMode = "avatar_only",
+  globalFilter,
+  onGlobalFilterChange,
   showNotes,
   showDescriptions,
   showContextBadge,
@@ -207,6 +218,9 @@ export function WorkbenchContent({
   showSubtaskBadge,
   monochromeBullets,
   visibleColumns,
+  enableColumnCustomization,
+  actionsColumnConfig,
+  statusColumnConfig,
   onExpandAll,
   onCollapseAll,
   collapsedTaskIds,
@@ -673,6 +687,9 @@ export function WorkbenchContent({
               groupByMode={groupBy}
               subtasksDisplayMode={subtasksDisplayMode}
               dimUnavailable={dimUnavailable}
+              dimFinalized={dimFinalized}
+              ownerDisplayMode={ownerDisplayMode}
+              globalFilter={globalFilter}
               showNotes={showNotes}
               showDescriptions={showDescriptions}
               showContextBadge={showContextBadge}
@@ -680,6 +697,9 @@ export function WorkbenchContent({
               showSubtaskBadge={showSubtaskBadge}
               monochromeBullets={monochromeBullets}
               visibleColumns={visibleColumns}
+              enableColumnCustomization={enableColumnCustomization}
+              actionsColumnConfig={actionsColumnConfig}
+              statusColumnConfig={statusColumnConfig}
               showActionTooltips={showActionTooltips}
               collapsedTaskIds={collapsedTaskIds}
               onToggleCollapseTask={onToggleCollapseTask}

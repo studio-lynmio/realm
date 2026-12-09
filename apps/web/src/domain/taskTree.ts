@@ -1,7 +1,9 @@
 import {
-  getStatusCategory,
-  STATUS_CATEGORY_LABELS,
-  STATUS_CATEGORY_ORDER,
+  getTaskLifecyclePhase,
+  TASK_LIFECYCLE_PHASE_LABELS,
+  TASK_LIFECYCLE_PHASE_ORDER_ASC,
+  TASK_LIFECYCLE_PHASE_ORDER_DESC,
+  type TaskLifecyclePhase,
 } from "./stateMachine";
 import {
   type Context,
@@ -292,12 +294,41 @@ export const TASK_STATUS_ORDER_DESC = [
   "exited",
 ] as const;
 
+export const TASK_STATUS_COMBINED_ORDER_ASC = [
+  "created",
+  "ready",
+  "reserved",
+  "in_progress",
+  "suspended",
+  "completed",
+  "failed",
+  "error",
+  "obsolete",
+  "exited",
+] as const;
+
+export const TASK_STATUS_COMBINED_ORDER_DESC = [
+  "completed",
+  "failed",
+  "error",
+  "in_progress",
+  "reserved",
+  "ready",
+  "suspended",
+  "created",
+  "obsolete",
+  "exited",
+] as const;
+
+export type SuspendedGroupMode = "combined" | "with_source";
+
 export function groupTaskTreeNodes(
   nodes: readonly TaskTreeNode[],
   groupBy: TaskGroupBy,
   contextNameById?: ReadonlyMap<string, string>,
   relationships?: readonly Relationship[],
   statusGroupOrder: SortDirection = "desc",
+  suspendedGroupMode: SuspendedGroupMode = "combined",
 ): TaskTreeGroup[] {
   if (groupBy === "none") {
     return [{ key: "all", label: "All Tasks", nodes: [...nodes] }];
@@ -338,36 +369,56 @@ export function groupTaskTreeNodes(
   if (groupBy === "status") {
     const buckets = new Map<string, TaskTreeNode[]>();
     for (const node of nodes) {
-      const list = buckets.get(node.task.status) ?? [];
+      let key: string = node.task.status;
+      if (suspendedGroupMode === "with_source") {
+        if (key === "suspended_ready") key = "ready";
+        else if (key === "suspended_reserved") key = "reserved";
+        else if (key === "suspended_in_progress") key = "in_progress";
+      } else {
+        if (
+          key === "suspended_ready" ||
+          key === "suspended_reserved" ||
+          key === "suspended_in_progress"
+        ) {
+          key = "suspended";
+        }
+      }
+      const list = buckets.get(key) ?? [];
       list.push(node);
-      buckets.set(node.task.status, list);
+      buckets.set(key, list);
     }
     const order =
       statusGroupOrder === "desc"
-        ? TASK_STATUS_ORDER_DESC
-        : TASK_STATUS_ORDER_ASC;
+        ? TASK_STATUS_COMBINED_ORDER_DESC
+        : TASK_STATUS_COMBINED_ORDER_ASC;
     return order
       .map((status) => ({
         key: status,
-        label: status,
+        label: status === "suspended" ? "Suspended" : status,
         nodes: buckets.get(status) ?? [],
       }))
       .filter((group) => group.nodes.length > 0);
   }
 
   if (groupBy === "stage") {
-    const buckets = new Map<string, TaskTreeNode[]>();
+    const buckets = new Map<TaskLifecyclePhase, TaskTreeNode[]>();
     for (const node of nodes) {
-      const stage = getStatusCategory("task", node.task.status);
+      const stage = getTaskLifecyclePhase(node.task.status);
       const list = buckets.get(stage) ?? [];
       list.push(node);
       buckets.set(stage, list);
     }
-    return STATUS_CATEGORY_ORDER.map((stage) => ({
-      key: stage,
-      label: STATUS_CATEGORY_LABELS[stage],
-      nodes: buckets.get(stage) ?? [],
-    })).filter((group) => group.nodes.length > 0);
+    const order =
+      statusGroupOrder === "asc"
+        ? TASK_LIFECYCLE_PHASE_ORDER_ASC
+        : TASK_LIFECYCLE_PHASE_ORDER_DESC;
+    return order
+      .map((stage) => ({
+        key: stage,
+        label: TASK_LIFECYCLE_PHASE_LABELS[stage],
+        nodes: buckets.get(stage) ?? [],
+      }))
+      .filter((group) => group.nodes.length > 0);
   }
 
   const buckets = new Map<string, TaskTreeNode[]>();
@@ -415,6 +466,66 @@ export function isDescendantTask(
     cursor = parent;
   }
   return false;
+}
+
+const FINAL_PHASE_STATUSES = new Set([
+  "completed",
+  "failed",
+  "error",
+  "exited",
+  "obsolete",
+]);
+
+export function countNonFinalDescendants(
+  taskId: string,
+  tasks: readonly Task[],
+  relationships: readonly Relationship[],
+): number {
+  const taskById = new Map<string, Task>();
+  for (const t of tasks) {
+    if (!t.deletedAt) {
+      taskById.set(t.id, t);
+    }
+  }
+
+  const childrenByParent = new Map<string, string[]>();
+  for (const rel of relationships) {
+    if (rel.relationshipType === "PART_OF") {
+      const list = childrenByParent.get(rel.targetId) ?? [];
+      list.push(rel.sourceId);
+      childrenByParent.set(rel.targetId, list);
+    }
+  }
+
+  let count = 0;
+  const queue = [...(childrenByParent.get(taskId) ?? [])];
+  const visited = new Set<string>([taskId]);
+
+  while (queue.length > 0) {
+    const childId = queue.shift()!;
+    if (visited.has(childId)) {
+      continue;
+    }
+    visited.add(childId);
+
+    const childTask = taskById.get(childId);
+    if (childTask) {
+      if (!FINAL_PHASE_STATUSES.has(childTask.status)) {
+        count++;
+      }
+    }
+
+    const nextChildren = childrenByParent.get(childId);
+    if (nextChildren) {
+      for (const nextId of nextChildren) {
+        if (!visited.has(nextId)) {
+          queue.push(nextId);
+        }
+      }
+    }
+  }
+
+  return count;
 }
 
 export function computeFractionalSortOrder(
@@ -614,9 +725,13 @@ export function buildContextTree(
     if (parentByChild.has(childId)) {
       return;
     }
+    const childCtx = byId.get(childId);
+    if (!childCtx) {
+      return;
+    }
     parentByChild.set(childId, parentId);
     const list = childrenByParent.get(parentId) ?? [];
-    list.push(byId.get(childId)!);
+    list.push(childCtx);
     childrenByParent.set(parentId, list);
   };
 

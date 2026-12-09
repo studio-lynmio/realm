@@ -284,9 +284,15 @@ export function TaskActionModal({
             <Select
               ref={participantSelectRef}
               showSearch
+              autoFocus
+              defaultOpen
               placeholder="Select participant"
               optionFilterProp="label"
               options={participantOptions}
+              onSelect={(val: string) => {
+                form.setFieldValue("targetParticipantId", val);
+                void handleOk();
+              }}
             />
           </Form.Item>
         )}
@@ -306,7 +312,9 @@ export function TaskActionModal({
               ref={participantSelectRef}
               mode="multiple"
               showSearch
-              placeholder="Select participants"
+              autoFocus
+              defaultOpen
+              placeholder="Select participants (Cmd/Ctrl+Enter to submit)"
               optionFilterProp="label"
               options={participantOptions}
             />
@@ -360,6 +368,8 @@ export function TaskActionModal({
               </div>
               <DatePicker
                 showTime
+                autoFocus
+                defaultOpen
                 style={{ width: "100%" }}
                 open={calendarOpen}
                 onOpenChange={setCalendarOpen}
@@ -379,7 +389,7 @@ export function TaskActionModal({
               label="Fault Name"
               rules={[{ required: true, message: "Please enter a fault name" }]}
             >
-              <Input placeholder="e.g. RENDER_FAILED or TIMEOUT" />
+              <Input autoFocus placeholder="e.g. RENDER_FAILED or TIMEOUT" />
             </Form.Item>
             <Form.Item name="faultDataStr" label="Fault Details (JSON / text)">
               <Input.TextArea
@@ -403,6 +413,7 @@ export function TaskActionModal({
           >
             <Input.TextArea
               ref={reasonInputRef}
+              autoFocus
               rows={3}
               placeholder="Reason for skipping or exiting this task..."
             />

@@ -27,77 +27,140 @@ describe("domain/viewPresets", () => {
 
     expect(BUILT_IN_VIEW_PRESETS.focus.options).toEqual({
       groupBy: "status",
-      visibility: "available",
-      showArchived: false,
-      showClosed: false,
+      filter: {
+        combinator: "and",
+        rules: [
+          { field: "availability", operator: "=", value: "available" },
+          { field: "actualOwner", operator: "=", value: "$me" },
+        ],
+      },
       showDescriptions: true,
       dimUnavailable: true,
+      dimFinalized: true,
+      suspendedGroupMode: "combined",
+      ownerDisplayMode: "avatar_only",
       showContextBadge: true,
       showDependencyBadges: false,
       showSubtaskBadge: true,
       sortBy: "priority",
       sortDir: "desc",
       monochromeBullets: false,
+      actionsColumnConfig: {
+        includeHumanTaskOps: true,
+        ownerOpsScope: "auto",
+        displayStyle: "split",
+      },
+      statusColumnConfig: {
+        ownerOpsScope: "auto",
+      },
     });
 
     expect(BUILT_IN_VIEW_PRESETS.engage.options).toEqual({
       groupBy: "status",
-      visibility: "remaining",
-      showArchived: false,
-      showClosed: false,
+      filter: {
+        combinator: "and",
+        rules: [{ field: "availability", operator: "=", value: "remaining" }],
+      },
       showDescriptions: true,
       dimUnavailable: true,
+      dimFinalized: true,
+      suspendedGroupMode: "combined",
+      ownerDisplayMode: "avatar_only",
       showContextBadge: true,
       showDependencyBadges: false,
       showSubtaskBadge: true,
       sortBy: "manual",
       sortDir: "desc",
       monochromeBullets: false,
+      actionsColumnConfig: {
+        includeHumanTaskOps: true,
+        ownerOpsScope: "auto",
+        displayStyle: "split",
+      },
+      statusColumnConfig: {
+        ownerOpsScope: "auto",
+      },
     });
 
     expect(BUILT_IN_VIEW_PRESETS.organize.options).toEqual({
       groupBy: "context",
-      visibility: "remaining",
-      showArchived: false,
-      showClosed: false,
+      filter: {
+        combinator: "and",
+        rules: [],
+      },
       showDescriptions: true,
       dimUnavailable: false,
+      dimFinalized: true,
+      suspendedGroupMode: "combined",
+      ownerDisplayMode: "avatar_only",
       showContextBadge: true,
       showDependencyBadges: true,
       showSubtaskBadge: true,
       sortBy: "manual",
       sortDir: "desc",
       monochromeBullets: true,
+      actionsColumnConfig: {
+        includeHumanTaskOps: true,
+        ownerOpsScope: "auto",
+        displayStyle: "split",
+      },
+      statusColumnConfig: {
+        ownerOpsScope: "auto",
+      },
     });
 
     expect(BUILT_IN_VIEW_PRESETS.triage.options).toEqual({
       groupBy: "status",
-      visibility: "remaining",
-      showArchived: false,
-      showClosed: false,
+      filter: {
+        combinator: "and",
+        rules: [{ field: "availability", operator: "=", value: "remaining" }],
+      },
       showDescriptions: false,
       dimUnavailable: true,
+      dimFinalized: true,
+      suspendedGroupMode: "combined",
+      ownerDisplayMode: "avatar_only",
       showContextBadge: true,
       showDependencyBadges: true,
       showSubtaskBadge: true,
       sortBy: "manual",
       sortDir: "desc",
       monochromeBullets: false,
+      actionsColumnConfig: {
+        includeHumanTaskOps: true,
+        ownerOpsScope: "auto",
+        displayStyle: "split",
+      },
+      statusColumnConfig: {
+        ownerOpsScope: "auto",
+      },
     });
 
     expect(BUILT_IN_VIEW_PRESETS.reflect.options).toEqual({
       groupBy: "context",
-      visibility: "completed",
-      showArchived: false,
-      showClosed: true,
+      filter: {
+        combinator: "and",
+        rules: [{ field: "stateGroup", operator: "=", value: "final" }],
+      },
       showDescriptions: false,
       dimUnavailable: false,
+      dimFinalized: false,
+      suspendedGroupMode: "combined",
+      ownerDisplayMode: "avatar_only",
       showContextBadge: false,
       showDependencyBadges: true,
       showSubtaskBadge: true,
       sortBy: "completed_at",
       sortDir: "desc",
       monochromeBullets: false,
+      actionsColumnConfig: {
+        includeHumanTaskOps: true,
+        ownerOpsScope: "auto",
+        displayStyle: "split",
+      },
+      statusColumnConfig: {
+        ownerOpsScope: "auto",
+      },
     });
 
     // Assert that no two built-in presets have identical options
@@ -134,7 +197,15 @@ describe("domain/viewPresets", () => {
 
     expect(
       doesViewOptionsMatchPreset(
-        { ...focusOptions, visibility: "remaining" },
+        {
+          ...focusOptions,
+          filter: {
+            combinator: "and",
+            rules: [
+              { field: "availability", operator: "=", value: "remaining" },
+            ],
+          },
+        },
         focusOptions,
       ),
     ).toBe(false);

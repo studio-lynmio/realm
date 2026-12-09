@@ -73,7 +73,7 @@ describe("domain/viewSettings", () => {
     });
     // showDescriptions takes precedence over showNotes
     expect(modern.showDescriptions).toBe(false);
-    expect(modern.showClosed).toBe(true);
+    expect(modern.filter).toBeDefined();
     expect(modern.showContextBadge).toBe(false);
     expect(modern.sortBy).toBe("priority");
     expect(modern.sortDir).toBe("asc");
@@ -84,12 +84,12 @@ describe("domain/viewSettings", () => {
     const source = {
       ...DEFAULT_VIEW_OPTIONS,
       showDescriptions: true,
-      showClosed: true,
+      dimFinalized: true,
     };
     const target = {
       ...DEFAULT_VIEW_OPTIONS,
       showDescriptions: false,
-      showClosed: true,
+      dimFinalized: true,
     };
     const diff = diffViewOptions(source, target);
     expect(diff).toHaveLength(1);
@@ -100,7 +100,7 @@ describe("domain/viewSettings", () => {
 
   it("resolves global column presets from records with fallback", () => {
     const fallbackPresets = resolveGlobalColumnPresets([], "outliner");
-    expect(fallbackPresets).toHaveLength(1);
+    expect(fallbackPresets).toHaveLength(4);
     expect(fallbackPresets[0]?.id).toBe("default");
     expect(fallbackPresets[0]?.visibleColumns).toContain("status");
 

@@ -43,6 +43,7 @@ export interface InlineTaskComposerProps {
   contextOptions?: ReadonlyArray<{ id: string; label: string }> | undefined;
   placeholder?: string | undefined;
   keepOpenOnSubmit?: boolean | undefined;
+  monochrome?: boolean | undefined;
   onSubmit: (draft: InlineTaskDraft) => Promise<void> | void;
   onCancel: () => void;
 }
@@ -83,7 +84,7 @@ const slotBtnBase: React.CSSProperties = {
 };
 
 export function InlineTaskComposer({
-  defaultStatus = "ready",
+  defaultStatus = "created",
   visibleFields,
   fieldOptions,
   onChangeVisibleFields,
@@ -94,6 +95,7 @@ export function InlineTaskComposer({
   contextOptions,
   placeholder = "Task name... (Enter to save, Esc to cancel)",
   keepOpenOnSubmit = false,
+  monochrome = false,
   onSubmit,
   onCancel,
 }: InlineTaskComposerProps) {
@@ -223,7 +225,7 @@ export function InlineTaskComposer({
         border: "1px solid rgba(255, 255, 255, 0.12)",
       }}
     >
-      <StatusGlyph status={defaultStatus} size={16} />
+      <StatusGlyph status={defaultStatus} size={16} monochrome={monochrome} />
 
       <Input
         ref={inputRef}

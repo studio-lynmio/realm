@@ -106,6 +106,9 @@ export interface EntityDetailViewProps {
     newParentTaskId: string | null,
     sortOrder: number,
   ) => Promise<void> | void;
+  dimFinalized?: boolean | undefined;
+  ownerDisplayMode?: ("avatar_only" | "avatar_name") | undefined;
+  showActionTooltips?: boolean | undefined;
   onRelationshipsChanged?: () => void;
   onNavigateToDocument?: (docId: string, docContextId?: string | null) => void;
 }
@@ -147,6 +150,9 @@ export function EntityDetailView({
   onTransitionTaskStatus,
   onChangeTaskPriority,
   onMoveTask,
+  dimFinalized,
+  ownerDisplayMode,
+  showActionTooltips,
   onRelationshipsChanged,
   onNavigateToDocument,
 }: EntityDetailViewProps) {
@@ -931,6 +937,9 @@ export function EntityDetailView({
                 totalDescendants={taskSubtree?.totalDescendants ?? 0}
                 composerVisibleFields={composerVisibleFields}
                 composerFieldOptions={composerFieldOptions}
+                dimFinalized={dimFinalized}
+                ownerDisplayMode={ownerDisplayMode}
+                showActionTooltips={showActionTooltips}
                 defaultContextId={
                   defaultContextId ??
                   (entity.entityKind === "task" ? entity.contextId : null)

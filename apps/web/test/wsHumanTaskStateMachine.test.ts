@@ -354,7 +354,8 @@ describe("WS-HumanTask 1.1 State Machine & Capabilities", () => {
         });
         expect(bystanderOps).toEqual([]);
 
-        // studio_director sees admin/owner actions even on another artist's reserved task
+        // studio_director sees admin/coordination actions on another artist's reserved task,
+        // but per strict WS-HumanTask 1.1 §7.1.1, execution operations like 'start' are restricted to Actual Owner
         const directorOps = getAvailableTaskOperations({
           role: "studio_director",
           sub: "usr-director",
@@ -363,7 +364,7 @@ describe("WS-HumanTask 1.1 State Machine & Capabilities", () => {
           relationships: [],
         });
         const directorOpNames = directorOps.map((o) => o.operation);
-        expect(directorOpNames).toContain("start");
+        expect(directorOpNames).not.toContain("start");
         expect(directorOpNames).toContain("release");
         expect(directorOpNames).toContain("suspend");
         expect(directorOpNames).toContain("delegate");
@@ -374,7 +375,7 @@ describe("WS-HumanTask 1.1 State Machine & Capabilities", () => {
     });
 
     describe("In Progress state & review loop branching", () => {
-      it("allows studio_director to manage another artist's in_progress execution task", () => {
+      it("restricts in_progress execution operations to Actual Owner, while allowing studio_director coordination operations", () => {
         const task = createMockTask({
           status: "in_progress",
           assigneeId: "act-worker",
@@ -398,12 +399,14 @@ describe("WS-HumanTask 1.1 State Machine & Capabilities", () => {
           relationships: [],
         });
         const directorOpNames = directorOps.map((o) => o.operation);
-        expect(directorOpNames).toContain("complete");
-        expect(directorOpNames).toContain("complete_and_request_review");
-        expect(directorOpNames).toContain("stop");
+        // Execution operations restricted to Actual Owner per §7.1.1
+        expect(directorOpNames).not.toContain("complete");
+        expect(directorOpNames).not.toContain("complete_and_request_review");
+        expect(directorOpNames).not.toContain("stop");
+        expect(directorOpNames).not.toContain("fail");
+        // Coordination operations allowed for Business Administrator
         expect(directorOpNames).toContain("release");
         expect(directorOpNames).toContain("suspend");
-        expect(directorOpNames).toContain("fail");
         expect(directorOpNames).toContain("delegate");
         expect(directorOpNames).toContain("forward");
         expect(directorOpNames).toContain("protocol_exit");
@@ -461,7 +464,7 @@ describe("WS-HumanTask 1.1 State Machine & Capabilities", () => {
         expect(rejectOp?.requiresInput).toBe(true);
       });
 
-      it("allows studio_director to approve or reject another artist's review task", () => {
+      it("restricts review approval/rejection to Actual Owner, while allowing studio_director coordination", () => {
         const reviewTask = createMockTask({
           status: "in_progress",
           assigneeId: "act-reviewer",
@@ -477,18 +480,29 @@ describe("WS-HumanTask 1.1 State Machine & Capabilities", () => {
         });
 
         const opKeys = directorOps.map((o) => o.key);
-        expect(opKeys).toContain("complete_review_approve");
-        expect(opKeys).toContain("complete_review_reject");
+        // Execution operations restricted to Actual Owner per §7.1.1
+        expect(opKeys).not.toContain("complete_review_approve");
+        expect(opKeys).not.toContain("complete_review_reject");
         expect(opKeys).not.toContain("complete");
         expect(opKeys).not.toContain("complete_and_request_review");
 
-        const approveOp = directorOps.find(
-          (o) => o.key === "complete_review_approve",
-        );
-        expect(approveOp?.color).toBe("blue");
-        expect(approveOp?.iconName).toBe("SealCheck");
+        // Business Administrator has coordination ops
+        expect(opKeys).toContain("release");
+        expect(opKeys).toContain("suspend");
+        expect(opKeys).toContain("delegate");
+        expect(opKeys).toContain("forward");
+        expect(opKeys).toContain("protocol_exit");
+        expect(opKeys).toContain("protocol_error");
 
-        const rejectOp = directorOps.find(
+        // Actual Owner on the other hand DOES have approve and reject
+        const ownerOps = getAvailableTaskOperations({
+          role: "studio_artist",
+          sub: "usr-reviewer",
+          actorId: "act-reviewer",
+          task: reviewTask,
+          relationships: [],
+        });
+        const rejectOp = ownerOps.find(
           (o) => o.key === "complete_review_reject",
         );
         expect(rejectOp?.color).toBe("red");
@@ -752,7 +766,7 @@ describe("WS-HumanTask 1.1 State Machine & Capabilities", () => {
         expect(stopOp?.authorizedBy).toBe("Actual Owner");
       });
 
-      it("attributes Business Administrator for studio_admin and studio_director", () => {
+      it("attributes Business Administrator for studio_admin and studio_director on coordination operations", () => {
         const task = createMockTask({
           status: "in_progress",
           assigneeId: "act-someone-else",
@@ -764,8 +778,8 @@ describe("WS-HumanTask 1.1 State Machine & Capabilities", () => {
           task,
           relationships: [],
         });
-        const stopOp = ops.find((o) => o.operation === "stop");
-        expect(stopOp?.authorizedBy).toContain(
+        const suspendOp = ops.find((o) => o.operation === "suspend");
+        expect(suspendOp?.authorizedBy).toContain(
           "Business Administrator (studio_admin)",
         );
       });

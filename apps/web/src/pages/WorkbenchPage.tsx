@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, App as AntdApp } from "antd";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import type { RuleGroupType } from "react-querybuilder";
 import type { AuthSessionContext, RealmDataClient } from "../domain/client";
 import { getDescendantContextIds } from "../domain/docTree";
 import {
@@ -10,7 +11,9 @@ import {
 } from "../domain/externalLinks";
 import type { TaskVisibilityFilter } from "../domain/taskAvailability";
 import { QUICK_TASK_FIELD_REGISTRY } from "../domain/taskFieldConfig";
+import { TASK_FILTER_FIELDS } from "../domain/taskFilterFields";
 import {
+  countNonFinalDescendants,
   getContextBreadcrumbs,
   getEntityContextIds,
   type TaskGroupBy,
@@ -27,12 +30,17 @@ import {
   type TaskSortBy,
 } from "../domain/types";
 import {
+  ACCENT_COLOR_PRESETS,
+  loadAccentColor,
   loadShowTaskOperationTooltips,
+  saveAccentColor,
   saveShowTaskOperationTooltips,
 } from "../domain/userPreferences";
 import {
   buildViewScopeKey,
+  type OwnerDisplayMode,
   readViewOptionsClipboard,
+  type SuspendedGroupMode,
 } from "../domain/viewSettings";
 import {
   buildWorkDomainFromLens,
@@ -92,7 +100,7 @@ const ROLE_OPTIONS: readonly SidebarRoleOption[] = [
 
 const GROUP_BY_OPTIONS: Array<{ label: string; value: TaskGroupBy }> = [
   { label: "Status", value: "status" },
-  { label: "Stage", value: "stage" },
+  { label: "State Group", value: "stage" },
   { label: "Priority", value: "priority" },
   { label: "Context", value: "context" },
   { label: "None", value: "none" },
@@ -234,6 +242,28 @@ function WorkbenchPageInner({
   const [monochromeBullets, setMonochromeBullets] = useState<boolean>(false);
   const [statusGroupOrder, setStatusGroupOrder] =
     useState<SortDirection>("desc");
+
+  const [filter, setFilter] = useState<RuleGroupType>(() => ({
+    combinator: "and",
+    rules: [{ field: "availability", operator: "=", value: "remaining" }],
+  }));
+  const [dimFinalized, setDimFinalized] = useState<boolean>(true);
+  const [suspendedGroupMode, setSuspendedGroupMode] =
+    useState<SuspendedGroupMode>("combined");
+  const [ownerDisplayMode, setOwnerDisplayMode] =
+    useState<OwnerDisplayMode>("avatar_only");
+  const [globalFilter, setGlobalFilter] = useState<string>("");
+
+  const [activeAccentColor, setActiveAccentColor] = useState(() =>
+    loadAccentColor(),
+  );
+
+  const handleSelectAccent = useCallback((presetId: string) => {
+    const target = ACCENT_COLOR_PRESETS.find((p) => p.id === presetId);
+    if (!target) return;
+    setActiveAccentColor(target);
+    saveAccentColor(target);
+  }, []);
 
   const [showTaskOperationTooltips, setShowTaskOperationTooltips] = useState(
     () => loadShowTaskOperationTooltips(auth.role),
@@ -428,6 +458,8 @@ function WorkbenchPageInner({
     focusedTaskId,
     groupBy,
     visibility,
+    filter,
+    suspendedGroupMode,
     showClosed,
     showArchived,
     selectedEntityId,
@@ -472,7 +504,7 @@ function WorkbenchPageInner({
     handleMoveContext,
     handleToggleArchive,
     handleDeleteEntity,
-    handleExecuteTaskOperation,
+    handleExecuteTaskOperation: rawExecuteTaskOperation,
   } = useWorkbenchMutations({
     client,
     auth,
@@ -485,6 +517,41 @@ function WorkbenchPageInner({
     setErrorMsg,
     onBoardChanged: bumpBoardRevision,
   });
+
+  const handleExecuteTaskOperation = useCallback(
+    (
+      taskId: string,
+      payload: Parameters<typeof rawExecuteTaskOperation>[1],
+    ) => {
+      const isCompleteOp =
+        payload.operation === "complete" ||
+        payload.operation === "complete_and_request_review" ||
+        payload.operation === "complete_review";
+
+      if (isCompleteOp) {
+        const nonFinalCount = countNonFinalDescendants(
+          taskId,
+          allTaskEntities,
+          relationships,
+        );
+        if (nonFinalCount > 0) {
+          modal.confirm({
+            title: "Cascading Subtask Completion",
+            content: `This task has ${nonFinalCount} unfinished subtask(s). Completing it will mark all ${nonFinalCount} subtask(s) as Exited per WS-HumanTask 1.1 §4.10.4. Do you want to proceed?`,
+            okText: "Proceed",
+            cancelText: "Cancel",
+            onOk: () => {
+              rawExecuteTaskOperation(taskId, payload);
+            },
+          });
+          return;
+        }
+      }
+
+      rawExecuteTaskOperation(taskId, payload);
+    },
+    [rawExecuteTaskOperation, allTaskEntities, relationships, modal],
+  );
 
   const {
     handleQuickCreateSubtask,
@@ -553,6 +620,14 @@ function WorkbenchPageInner({
     setViewMode,
     groupBy,
     setGroupBy,
+    filter,
+    setFilter,
+    dimFinalized,
+    setDimFinalized,
+    suspendedGroupMode,
+    setSuspendedGroupMode,
+    ownerDisplayMode,
+    setOwnerDisplayMode,
     visibility,
     setVisibility,
     subtasksDisplayMode,
@@ -1141,6 +1216,9 @@ function WorkbenchPageInner({
         onToggleShowTaskOperationTooltips={
           handleToggleShowTaskOperationTooltips
         }
+        accentOptions={ACCENT_COLOR_PRESETS}
+        activeAccentId={activeAccentColor.id}
+        onSelectAccent={handleSelectAccent}
       />
 
       <main
@@ -1281,12 +1359,41 @@ function WorkbenchPageInner({
                 onChangeVisibility={(next) =>
                   setVisibility(next as TaskVisibilityFilter)
                 }
+                filterQuery={filter}
+                onChangeFilterQuery={setFilter}
+                filterFields={TASK_FILTER_FIELDS as any}
+                filterParticipants={participants.map((p) => ({
+                  id: p.id,
+                  name: p.name,
+                }))}
+                filterContexts={Array.from(contextById.values()).map((c) => ({
+                  id: c.id,
+                  name: c.name,
+                }))}
                 showClosed={showClosed}
                 onToggleShowClosed={() => setShowClosed((prev) => !prev)}
                 showArchived={showArchived}
                 onToggleShowArchived={() => setShowArchived((prev) => !prev)}
                 dimUnavailable={dimUnavailable}
                 onToggleDimUnavailable={toggleDimUnavailable}
+                dimFinalized={dimFinalized}
+                onToggleDimFinalized={() =>
+                  setDimFinalized((prev: boolean) => !prev)
+                }
+                suspendedGroupMode={suspendedGroupMode}
+                onToggleSuspendedGroupMode={() =>
+                  setSuspendedGroupMode((prev: SuspendedGroupMode) =>
+                    prev === "combined" ? "with_source" : "combined",
+                  )
+                }
+                ownerDisplayMode={ownerDisplayMode}
+                onToggleOwnerDisplayMode={() =>
+                  setOwnerDisplayMode((prev: OwnerDisplayMode) =>
+                    prev === "avatar_only" ? "avatar_name" : "avatar_only",
+                  )
+                }
+                globalFilter={globalFilter}
+                onGlobalFilterChange={setGlobalFilter}
                 showNotes={showNotes}
                 onToggleShowNotes={toggleShowNotes}
                 showContextBadge={showContextBadge}
@@ -1394,6 +1501,10 @@ function WorkbenchPageInner({
                 groupBy={groupBy}
                 subtasksDisplayMode={subtasksDisplayMode}
                 dimUnavailable={dimUnavailable}
+                dimFinalized={dimFinalized}
+                ownerDisplayMode={ownerDisplayMode}
+                globalFilter={globalFilter}
+                onGlobalFilterChange={setGlobalFilter}
                 showNotes={showNotes}
                 showDescriptions={showNotes}
                 showContextBadge={showContextBadge}
@@ -1531,6 +1642,9 @@ function WorkbenchPageInner({
         entity={resolvedSelectedEntity}
         client={client}
         auth={auth}
+        dimFinalized={dimFinalized}
+        ownerDisplayMode={ownerDisplayMode}
+        showActionTooltips={showTaskOperationTooltips}
         defaultContextId={
           resolvedSelectedEntity?.entityKind === "task"
             ? (resolvedSelectedEntity as Task).contextId

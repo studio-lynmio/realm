@@ -1,10 +1,19 @@
 import {
   type ColumnDef,
+  type ColumnOrderState,
+  type ColumnPinningState,
+  type ColumnSizingState,
   type ExpandedState,
   getCoreRowModel,
   getExpandedRowModel,
+  getFilteredRowModel,
+  getSortedRowModel,
+  type OnChangeFn,
   type Row,
+  type RowSelectionState,
+  type SortingState,
   useReactTable,
+  type VisibilityState,
 } from "@tanstack/react-table";
 import { App as AntdApp, Dropdown } from "antd";
 import { useMemo, useState } from "react";
@@ -22,6 +31,10 @@ import {
   SchedulePopover,
 } from "../SchedulePopover";
 import { PriorityTag, StatusTag } from "../StatusTag";
+import type {
+  ActionsColumnConfig,
+  StatusColumnConfig,
+} from "../topbar/ColumnConfigPopover";
 import {
   buildPriorityMenuItems,
   buildStatusMenuItems,
@@ -39,10 +52,19 @@ import {
 } from "./outlinerTypes";
 import { TaskOwnerActionDropdown } from "./TaskOwnerActionDropdown";
 import { TaskStatusActionPopover } from "./TaskStatusActionPopover";
+import {
+  compareDates,
+  compareEstimate,
+  compareOwner,
+  comparePriority,
+  compareTaskStatus,
+} from "./useOutlinerTableState";
 
 export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
   nodes,
   compact,
+  actionsColumnConfig,
+  statusColumnConfig,
   colWidths: propColWidths,
   insetGutter = false,
   dndEnabled,
@@ -82,6 +104,8 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
   onConvertTaskToContext,
   subtasksDisplayMode = "expanded",
   dimUnavailable = true,
+  dimFinalized,
+  ownerDisplayMode,
   showNotes = true,
   showDescriptions,
   showContextBadge = true,
@@ -100,6 +124,16 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
   resolveCandidateExternalLink,
   onSaveTaskExternalLinks,
   showActionTooltips,
+  columnVisibility,
+  columnOrder,
+  columnSizing,
+  columnPinning,
+  sorting,
+  globalFilter,
+  rowSelection,
+  onRowSelectionChange,
+  onSortingChange,
+  onSelectRow,
 }: {
   nodes: readonly OutlinerTreeNode<TTask>[];
   compact: boolean;
@@ -165,6 +199,8 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
     | undefined;
   subtasksDisplayMode?: "expanded" | "collapsed" | undefined;
   dimUnavailable?: boolean | undefined;
+  dimFinalized?: boolean | undefined;
+  ownerDisplayMode?: "avatar_only" | "avatar_name" | undefined;
   showNotes?: boolean | undefined;
   showDescriptions?: boolean | undefined;
   showContextBadge?: boolean | undefined;
@@ -195,15 +231,37 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
     | ((task: TTask, nextLinks: ExternalLinkItemView[]) => Promise<void> | void)
     | undefined;
   showActionTooltips?: boolean | undefined;
+  actionsColumnConfig?: ActionsColumnConfig | undefined;
+  statusColumnConfig?: StatusColumnConfig | undefined;
   colWidths?: OutlinerColumnWidths | undefined;
+  columnVisibility?: VisibilityState | undefined;
+  columnOrder?: ColumnOrderState | undefined;
+  columnSizing?: ColumnSizingState | undefined;
+  columnPinning?: ColumnPinningState | undefined;
+  sorting?: SortingState | undefined;
+  globalFilter?: string | undefined;
+  rowSelection?: RowSelectionState | undefined;
+  onRowSelectionChange?: OnChangeFn<RowSelectionState> | undefined;
+  onSortingChange?: OnChangeFn<SortingState> | undefined;
+  onSelectRow?: ((task: TTask, shiftKey?: boolean) => void) | undefined;
 }) {
   const { modal, message } = AntdApp.useApp();
-  const isColVisible = (colId: string) => {
-    if (!visibleColumns) return true;
-    return visibleColumns.includes(colId);
-  };
+  const isOwnerHidden = columnVisibility
+    ? columnVisibility.owner === false
+    : visibleColumns
+      ? !visibleColumns.includes("owner")
+      : false;
+
+  const isStatusHidden = columnVisibility
+    ? columnVisibility.status === false
+    : visibleColumns
+      ? !visibleColumns.includes("status")
+      : false;
 
   const expanded = useMemo<ExpandedState>(() => {
+    if (globalFilter && globalFilter.trim().length > 0) {
+      return true;
+    }
     if (!collapsedTaskIds) {
       return subtasksDisplayMode === "collapsed" ? {} : true;
     }
@@ -219,7 +277,7 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
     }
     walk(nodes);
     return exp;
-  }, [collapsedTaskIds, subtasksDisplayMode, nodes]);
+  }, [collapsedTaskIds, subtasksDisplayMode, nodes, globalFilter]);
   const [editingRowId, setEditingRowId] = useState<string | null>(null);
   const [editingName, setEditingName] = useState("");
   const [editingNoteRowId, setEditingNoteRowId] = useState<string | null>(null);
@@ -309,6 +367,7 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
         getTaskContextLabel,
         getTaskContextLabels,
         dimUnavailable,
+        dimFinalized,
         showContextBadge,
         showDependencyBadges,
         showSubtaskBadge,
@@ -320,49 +379,157 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
         onFocusTask,
         onCopyLink,
         onRenameTask,
+        ownerDisplayMode,
+        isOwnerHidden,
+        isStatusHidden,
+        isRowSelected: rowSelection
+          ? (id) => Boolean(rowSelection[id])
+          : undefined,
+        onSelectRow,
+        getTaskActions,
+        onTaskAction,
+        showActionTooltips,
       }),
+      {
+        id: "actions",
+        header: "Actions",
+        cell: ({ row }) => {
+          const task = row.original.task;
+          const actions = getTaskActions ? getTaskActions(task) : [];
+          const ownerScope = actionsColumnConfig?.ownerOpsScope ?? "auto";
+          const includeOwner =
+            ownerScope === "always" || (ownerScope === "auto" && isOwnerHidden);
+          const allowedScopes = includeOwner
+            ? (["status", "owner"] as const)
+            : (["status"] as const);
+
+          return (
+            <div
+              style={{
+                minHeight: compact ? 36 : 42,
+                display: "flex",
+                alignItems: "center",
+                maxWidth: "100%",
+                minWidth: 0,
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                whiteSpace: "nowrap",
+              }}
+            >
+              <TaskStatusActionPopover
+                status={task.status}
+                actions={actions}
+                onActionSelect={(actionKey) => onTaskAction?.(task, actionKey)}
+                hideProtocolError={true}
+                allowedScopes={
+                  allowedScopes as unknown as ("status" | "owner")[]
+                }
+                triggerMode="operation"
+                faultName={task.faultName}
+                faultData={task.faultData}
+                showActionTooltips={showActionTooltips}
+                compact={compact}
+                displayStyle={actionsColumnConfig?.displayStyle ?? "split"}
+              />
+            </div>
+          );
+        },
+      },
       {
         id: "owner",
         header: "Owner",
+        sortingFn: (rowA, rowB) =>
+          compareOwner(
+            getTaskOwnerLabel?.(rowA.original.task),
+            getTaskOwnerLabel?.(rowB.original.task),
+          ),
         cell: ({ row }) => {
           const task = row.original.task;
           const actions = getTaskActions ? getTaskActions(task) : [];
           const ownerLabel = getTaskOwnerLabel ? getTaskOwnerLabel(task) : null;
           return (
-            <TaskOwnerActionDropdown
-              ownerLabel={ownerLabel}
-              actions={actions}
-              onActionSelect={(actionKey) => onTaskAction?.(task, actionKey)}
-              showActionTooltips={showActionTooltips}
-            />
+            <div
+              style={{
+                maxWidth: "100%",
+                minWidth: 0,
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                whiteSpace: "nowrap",
+              }}
+            >
+              <TaskOwnerActionDropdown
+                ownerLabel={ownerLabel}
+                actions={actions}
+                onActionSelect={(actionKey) => onTaskAction?.(task, actionKey)}
+                showActionTooltips={showActionTooltips}
+                displayMode={ownerDisplayMode ?? "avatar_only"}
+              />
+            </div>
           );
         },
       },
       {
         id: "status",
         header: "Status",
+        sortingFn: (rowA, rowB) =>
+          compareTaskStatus(
+            rowA.original.task.status,
+            rowB.original.task.status,
+          ),
         cell: ({ row }) => {
           const task = row.original.task;
+          const ownerScope = statusColumnConfig?.ownerOpsScope ?? "auto";
+          const includeOwner =
+            ownerScope === "always" || (ownerScope === "auto" && isOwnerHidden);
+          const allowedScopes = includeOwner
+            ? (["status", "owner"] as const)
+            : (["status"] as const);
+
           if (getTaskActions && onTaskAction) {
             const actions = getTaskActions(task);
             return (
-              <TaskStatusActionPopover
-                status={task.status}
-                actions={actions}
-                onActionSelect={(actionKey) => onTaskAction(task, actionKey)}
-                hideProtocolError={true}
-                allowedScopes={["status"]}
-                faultName={task.faultName}
-                faultData={task.faultData}
-                showActionTooltips={showActionTooltips}
-              />
+              <div
+                style={{
+                  maxWidth: "100%",
+                  minWidth: 0,
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  whiteSpace: "nowrap",
+                }}
+              >
+                <TaskStatusActionPopover
+                  status={task.status}
+                  actions={actions}
+                  onActionSelect={(actionKey) => onTaskAction(task, actionKey)}
+                  hideProtocolError={true}
+                  allowedScopes={
+                    allowedScopes as unknown as ("status" | "owner")[]
+                  }
+                  triggerMode="status"
+                  faultName={task.faultName}
+                  faultData={task.faultData}
+                  showActionTooltips={showActionTooltips}
+                />
+              </div>
             );
           }
           const nextStatuses = getAllowedNextStatuses
             ? getAllowedNextStatuses(task)
             : [];
           if (nextStatuses.length === 0) {
-            return <StatusTag status={task.status} />;
+            return (
+              <div
+                style={{
+                  maxWidth: "100%",
+                  minWidth: 0,
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  whiteSpace: "nowrap",
+                }}
+              >
+                <StatusTag status={task.status} />
+              </div>
+            );
           }
           const menuItems = buildStatusMenuItems(
             task.status,
@@ -370,51 +537,89 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
             getStatusStage,
           );
           return (
-            <Dropdown
-              trigger={["click"]}
-              menu={{
-                items: menuItems,
-                onClick: ({ key }) => {
-                  if (key !== task.status) {
-                    void onTransitionStatus(task, key);
-                  }
-                },
+            <div
+              style={{
+                maxWidth: "100%",
+                minWidth: 0,
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                whiteSpace: "nowrap",
               }}
             >
-              <button type="button" className="realm-cell-trigger">
-                <StatusTag status={task.status} />
-              </button>
-            </Dropdown>
+              <Dropdown
+                trigger={["click"]}
+                menu={{
+                  items: menuItems,
+                  onClick: ({ key }) => {
+                    if (key !== task.status) {
+                      void onTransitionStatus(task, key);
+                    }
+                  },
+                }}
+              >
+                <button type="button" className="realm-cell-trigger">
+                  <StatusTag status={task.status} />
+                </button>
+              </Dropdown>
+            </div>
           );
         },
       },
       {
         id: "priority",
         header: "Priority",
+        sortingFn: (rowA, rowB) =>
+          comparePriority(
+            rowA.original.task.priority,
+            rowB.original.task.priority,
+          ),
         cell: ({ row }) => {
           const task = row.original.task;
           return (
-            <Dropdown
-              trigger={["click"]}
-              menu={{
-                items: buildPriorityMenuItems(task.priority),
-                onClick: ({ key }) => {
-                  if (key !== task.priority) {
-                    void onChangePriority(task, key);
-                  }
-                },
+            <div
+              style={{
+                maxWidth: "100%",
+                minWidth: 0,
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                whiteSpace: "nowrap",
               }}
             >
-              <button type="button" className="realm-cell-trigger">
-                <PriorityTag priority={task.priority} />
-              </button>
-            </Dropdown>
+              <Dropdown
+                trigger={["click"]}
+                menu={{
+                  items: buildPriorityMenuItems(task.priority),
+                  onClick: ({ key }) => {
+                    if (key !== task.priority) {
+                      void onChangePriority(task, key);
+                    }
+                  },
+                }}
+              >
+                <button type="button" className="realm-cell-trigger">
+                  <PriorityTag priority={task.priority} />
+                </button>
+              </Dropdown>
+            </div>
           );
         },
       },
       {
         id: "dates",
         header: "Dates",
+        sortingFn: (rowA, rowB) => {
+          const dateA =
+            rowA.original.task.dueAt ??
+            rowA.original.task.plannedAt ??
+            rowA.original.task.deferUntil ??
+            null;
+          const dateB =
+            rowB.original.task.dueAt ??
+            rowB.original.task.plannedAt ??
+            rowB.original.task.deferUntil ??
+            null;
+          return compareDates(dateA, dateB);
+        },
         cell: ({ row }) => {
           const task = row.original.task;
           const scheduleVal = {
@@ -430,6 +635,13 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
               aria-label={`Schedule ${task.code}`}
               className="realm-cell-trigger"
               onClick={(e) => e.stopPropagation()}
+              style={{
+                maxWidth: "100%",
+                minWidth: 0,
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                whiteSpace: "nowrap",
+              }}
             >
               {summary.text ? (
                 <span
@@ -448,55 +660,102 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
               )}
             </button>
           );
-          if (!onUpdateSchedule) {
-            return trigger;
-          }
           return (
-            <SchedulePopover
-              value={scheduleVal}
-              placement="bottomRight"
-              onChange={(patch) => onUpdateSchedule(task, patch)}
+            <div
+              style={{
+                maxWidth: "100%",
+                minWidth: 0,
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                whiteSpace: "nowrap",
+              }}
             >
-              {trigger}
-            </SchedulePopover>
+              {!onUpdateSchedule ? (
+                trigger
+              ) : (
+                <SchedulePopover
+                  value={scheduleVal}
+                  placement="bottomRight"
+                  onChange={(patch) => onUpdateSchedule(task, patch)}
+                >
+                  {trigger}
+                </SchedulePopover>
+              )}
+            </div>
           );
         },
       },
-      ...(!compact
-        ? ([
-            {
-              id: "source",
-              header: "Source",
-              cell: ({ row }) => {
-                const task = row.original.task;
-                const resolved = resolveTaskExternalLinks
-                  ? resolveTaskExternalLinks(task)
-                  : [];
-                return (
-                  <ExternalLinksControl
-                    variant="cell"
-                    rawLinks={task.externalLinks ?? []}
-                    resolvedLinks={resolved}
-                    rules={externalLinkRules}
-                    editable={Boolean(onSaveTaskExternalLinks)}
-                    onSaveLinks={(nextLinks) =>
-                      onSaveTaskExternalLinks
-                        ? onSaveTaskExternalLinks(task, nextLinks)
-                        : undefined
-                    }
-                    {...(onSaveExternalLinkRules
-                      ? { onSaveRules: onSaveExternalLinkRules }
-                      : {})}
-                    {...(resolveCandidateExternalLink
-                      ? { resolveCandidateLink: resolveCandidateExternalLink }
-                      : {})}
-                    onNotifySuccess={(msg) => void message.success(msg)}
-                  />
-                );
-              },
-            },
-          ] satisfies ColumnDef<OutlinerTreeNode<TTask>>[])
-        : []),
+      {
+        id: "estimate",
+        header: "Estimate",
+        sortingFn: (rowA, rowB) =>
+          compareEstimate(
+            rowA.original.task.estimatedHours,
+            rowB.original.task.estimatedHours,
+          ),
+        cell: ({ row }) => {
+          const est = row.original.task.estimatedHours;
+          return (
+            <div
+              style={{
+                minHeight: compact ? 36 : 42,
+                display: "flex",
+                alignItems: "center",
+                maxWidth: "100%",
+                minWidth: 0,
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                whiteSpace: "nowrap",
+                fontSize: "var(--fs-control)",
+                color: est ? "var(--text-2)" : "var(--text-5)",
+              }}
+            >
+              {est !== null && est !== undefined ? `${est}h` : "—"}
+            </div>
+          );
+        },
+      },
+      {
+        id: "source",
+        header: "Source",
+        cell: ({ row }) => {
+          const task = row.original.task;
+          const resolved = resolveTaskExternalLinks
+            ? resolveTaskExternalLinks(task)
+            : [];
+          return (
+            <div
+              style={{
+                maxWidth: "100%",
+                minWidth: 0,
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                whiteSpace: "nowrap",
+              }}
+            >
+              <ExternalLinksControl
+                variant="cell"
+                rawLinks={task.externalLinks ?? []}
+                resolvedLinks={resolved}
+                rules={externalLinkRules}
+                editable={Boolean(onSaveTaskExternalLinks)}
+                onSaveLinks={(nextLinks) =>
+                  onSaveTaskExternalLinks
+                    ? onSaveTaskExternalLinks(task, nextLinks)
+                    : undefined
+                }
+                {...(onSaveExternalLinkRules
+                  ? { onSaveRules: onSaveExternalLinkRules }
+                  : {})}
+                {...(resolveCandidateExternalLink
+                  ? { resolveCandidateLink: resolveCandidateExternalLink }
+                  : {})}
+                onNotifySuccess={(msg) => void message.success(msg)}
+              />
+            </div>
+          );
+        },
+      },
     ],
     [
       compact,
@@ -519,6 +778,10 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
       getTaskContextLabel,
       getTaskContextLabels,
       dimUnavailable,
+      dimFinalized,
+      ownerDisplayMode,
+      rowSelection,
+      onSelectRow,
       showContextBadge,
       showDependencyBadges,
       showSubtaskBadge,
@@ -544,24 +807,59 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
       onTaskAction,
       getTaskOwnerLabel,
       showActionTooltips,
+      isOwnerHidden,
+      isStatusHidden,
+      actionsColumnConfig,
+      statusColumnConfig,
     ],
   );
 
-  const filteredColumns = useMemo(() => {
-    if (!visibleColumns) return columns;
-    return columns.filter(
-      (col) => col.id === "name" || (col.id && visibleColumns.includes(col.id)),
-    );
-  }, [columns, visibleColumns]);
-
   const table = useReactTable({
     data,
-    columns: filteredColumns,
-    state: { expanded },
+    columns,
+    state: {
+      expanded,
+      ...(columnVisibility ? { columnVisibility } : {}),
+      ...(columnOrder ? { columnOrder } : {}),
+      ...(columnSizing ? { columnSizing } : {}),
+      ...(columnPinning ? { columnPinning } : {}),
+      ...(sorting ? { sorting } : {}),
+      ...(globalFilter !== undefined ? { globalFilter } : {}),
+      ...(rowSelection ? { rowSelection } : {}),
+    },
+    ...(onRowSelectionChange ? { onRowSelectionChange } : {}),
+    ...(onSortingChange ? { onSortingChange } : {}),
+    enableRowSelection: true,
+    enableSubRowSelection: false,
     getRowId: (row) => row.task.id,
     getSubRows: (row) => row.subRows,
     getCoreRowModel: getCoreRowModel(),
     getExpandedRowModel: getExpandedRowModel(),
+    getSortedRowModel: getSortedRowModel(),
+    getFilteredRowModel: getFilteredRowModel(),
+    filterFromLeafRows: true,
+    globalFilterFn: (row, _columnId, filterValue: string) => {
+      if (!filterValue) return true;
+      const q = filterValue.toLowerCase().trim();
+      if (!q) return true;
+      const task = row.original.task;
+      const ownerLabel = getTaskOwnerLabel ? getTaskOwnerLabel(task) : null;
+      const ctxLabel = getTaskContextLabel ? getTaskContextLabel(task) : null;
+      const ctxLabels = getTaskContextLabels ? getTaskContextLabels(task) : [];
+
+      if (task.code && task.code.toLowerCase().includes(q)) return true;
+      if (task.name && task.name.toLowerCase().includes(q)) return true;
+      if (task.description && task.description.toLowerCase().includes(q))
+        return true;
+      if (task.faultName && task.faultName.toLowerCase().includes(q))
+        return true;
+      if (ownerLabel && ownerLabel.toLowerCase().includes(q)) return true;
+      if (ctxLabel && ctxLabel.toLowerCase().includes(q)) return true;
+      for (const cl of ctxLabels) {
+        if (cl.toLowerCase().includes(q)) return true;
+      }
+      return false;
+    },
   });
 
   const submitQuickSubtask = async (
@@ -576,6 +874,7 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
   };
 
   const colWidths = propColWidths ?? getOutlinerColumnWidths(compact);
+  const visibleLeafColumns = table.getVisibleLeafColumns();
 
   return (
     <table
@@ -586,16 +885,22 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
       }}
     >
       <colgroup>
-        <col />
-        {isColVisible("status") && <col style={{ width: colWidths.status }} />}
-        {isColVisible("owner") && <col style={{ width: colWidths.owner }} />}
-        {isColVisible("priority") && (
-          <col style={{ width: colWidths.priority }} />
-        )}
-        {isColVisible("dates") && <col style={{ width: colWidths.dates }} />}
-        {!compact && isColVisible("source") && (
-          <col style={{ width: colWidths.source }} />
-        )}
+        {visibleLeafColumns.map((col) => {
+          const sizingWidth = columnSizing?.[col.id];
+          const defaultWidth = (colWidths as unknown as Record<string, number>)[
+            col.id
+          ];
+          const width = sizingWidth ?? defaultWidth;
+          return (
+            <col
+              key={col.id}
+              style={{
+                width: col.id === "name" ? undefined : (width ?? 100),
+                minWidth: col.id === "name" ? (compact ? 320 : 360) : undefined,
+              }}
+            />
+          );
+        })}
       </colgroup>
       <tbody>
         {table.getRowModel().rows.map((row) => {
@@ -607,6 +912,7 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
               key={row.id}
               row={row}
               compact={compact}
+              insetGutter={insetGutter}
               dropZone={dropZone}
               addingUnderId={addingUnderId}
               isEditing={

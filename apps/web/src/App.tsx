@@ -7,6 +7,10 @@ import {
   type RealmDataClient,
 } from "./domain/client";
 import type { RoleTier } from "./domain/types";
+import {
+  type AccentColorPreset,
+  loadAccentColor,
+} from "./domain/userPreferences";
 import { useOidcAuth } from "./features/auth/oidcAuth";
 import {
   loadRuntimeConfig,
@@ -14,7 +18,7 @@ import {
   resolveCollabWsUrl,
 } from "./features/auth/runtimeConfig";
 import { WorkbenchPage } from "./pages/WorkbenchPage";
-import { REALM_ANTD_THEME } from "./ui/theme";
+import { buildRealmAntdTheme } from "./ui/theme";
 
 const DEV_AUTH_PRESETS: Record<RoleTier, AuthSessionContext> = {
   studio_admin: {
@@ -202,6 +206,32 @@ function RuntimeApp() {
 
 export function App({ client, auth }: AppProps) {
   const [devRole, setDevRole] = useState<RoleTier>("studio_director");
+  const [accent, setAccent] = useState<AccentColorPreset>(() =>
+    loadAccentColor(),
+  );
+
+  useEffect(() => {
+    const root = document.documentElement;
+    root.style.setProperty("--accent", accent.hex);
+    root.style.setProperty("--accent-text-on", accent.textOn);
+    root.style.setProperty("--accent-subtle", accent.subtle);
+    root.style.setProperty("--accent-border", accent.border);
+
+    const onAccentChange = () => {
+      setAccent(loadAccentColor());
+    };
+    window.addEventListener("realm:accent-color-change", onAccentChange);
+    window.addEventListener("storage", onAccentChange);
+    return () => {
+      window.removeEventListener("realm:accent-color-change", onAccentChange);
+      window.removeEventListener("storage", onAccentChange);
+    };
+  }, [accent]);
+
+  const antdTheme = useMemo(
+    () => buildRealmAntdTheme(accent.hex, accent.textOn),
+    [accent.hex, accent.textOn],
+  );
 
   const queryClient = useMemo(
     () =>
@@ -222,7 +252,7 @@ export function App({ client, auth }: AppProps) {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <ConfigProvider theme={REALM_ANTD_THEME}>
+      <ConfigProvider theme={antdTheme}>
         <AntdApp>
           {hasInjectedHarness ? (
             <WorkbenchPage

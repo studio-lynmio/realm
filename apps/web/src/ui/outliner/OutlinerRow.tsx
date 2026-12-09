@@ -11,6 +11,7 @@ import { REALM_PALETTE } from "../theme";
 import {
   type DropZone,
   OUTLINER_CARET_WIDTH,
+  OUTLINER_GUTTER_WIDTH,
   type OutlinerTaskItem,
   type OutlinerTreeNode,
 } from "./outlinerTypes";
@@ -54,6 +55,7 @@ export function OutlinerRow<TTask extends OutlinerTaskItem>({
   contextOptions,
   contextMenu,
   contextTopActions,
+  insetGutter,
   onOpenDetail,
   onSubmitQuickSubtask,
   onCancelQuickSubtask,
@@ -74,6 +76,7 @@ export function OutlinerRow<TTask extends OutlinerTaskItem>({
     label: string;
     onClick: () => void;
   }>;
+  insetGutter?: boolean;
   onOpenDetail: (task: TTask) => void;
   onSubmitQuickSubtask: (task: TTask, draft: InlineTaskDraft) => Promise<void>;
   onCancelQuickSubtask: () => void;
@@ -136,6 +139,7 @@ export function OutlinerRow<TTask extends OutlinerTaskItem>({
           }}
           className={[
             "realm-outliner-row",
+            compact ? "realm-outliner-row--compact" : "",
             isEditing ? "realm-outliner-row--editing" : "",
             dropZone === "inside" ? "realm-outliner-row--drop-inside" : "",
           ]
@@ -144,23 +148,16 @@ export function OutlinerRow<TTask extends OutlinerTaskItem>({
           style={dropBoxShadow ? { boxShadow: dropBoxShadow } : undefined}
         >
           {row.getVisibleCells().map((cell) => {
-            const isCompactCell =
-              cell.column.id === "status" ||
-              cell.column.id === "owner" ||
-              cell.column.id === "dates" ||
-              cell.column.id === "priority" ||
-              cell.column.id === "source";
             const isNameCell = cell.column.id === "name";
-            const tdPadding = isCompactCell
-              ? compact
-                ? "2px 0"
-                : "3px 0"
-              : cellPadding;
             return (
               <td
                 key={cell.id}
                 className={
-                  isNameCell && !isEditing ? "realm-name-cell" : undefined
+                  isNameCell
+                    ? !isEditing
+                      ? "realm-name-cell"
+                      : undefined
+                    : "realm-outliner-cell"
                 }
                 onClick={
                   isNameCell && !isEditing
@@ -189,12 +186,20 @@ export function OutlinerRow<TTask extends OutlinerTaskItem>({
                     : undefined
                 }
                 style={{
-                  padding: tdPadding,
-                  ...(isNameCell ? { paddingLeft: 0 } : {}),
+                  padding: isNameCell ? cellPadding : 0,
+                  ...(isNameCell
+                    ? {
+                        paddingLeft: 0,
+                        position: "sticky" as const,
+                        left: insetGutter ? 0 : OUTLINER_GUTTER_WIDTH,
+                        zIndex: 2,
+                        backgroundColor: compact ? "#111111" : "#0c0c0c",
+                      }
+                    : {}),
                   verticalAlign: "top",
                   ...(isNameCell
                     ? { cursor: isEditing ? "default" : "pointer" }
-                    : { paddingTop: compact ? 5 : 6 }),
+                    : {}),
                 }}
               >
                 {flexRender(cell.column.columnDef.cell, cell.getContext())}

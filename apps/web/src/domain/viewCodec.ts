@@ -47,6 +47,10 @@ export function encodeViewStateToParams(
     params.set("sortDir", state.sortDir === "desc" ? "desc" : "asc");
   }
 
+  if (state.filter) {
+    params.set("filter", JSON.stringify(state.filter));
+  }
+
   if (state.visibleColumns && state.visibleColumns.length > 0) {
     params.set("cols", state.visibleColumns.join(","));
   }
@@ -93,6 +97,18 @@ export function decodeViewStateFromParams(
   if (rawSortBy && rawSortBy.trim().length > 0) {
     next.sortBy = rawSortBy.trim();
     next.sortDir = rawSortDir === "desc" ? "desc" : "asc";
+  }
+
+  const rawFilter = params.get("filter");
+  if (rawFilter) {
+    try {
+      const parsed = JSON.parse(rawFilter);
+      if (parsed && typeof parsed === "object" && Array.isArray(parsed.rules)) {
+        next.filter = parsed;
+      }
+    } catch {
+      // ignore invalid json
+    }
   }
 
   if (rawCols && rawCols.trim().length > 0) {

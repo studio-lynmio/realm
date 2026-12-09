@@ -27,75 +27,80 @@ export const REALM_PALETTE = {
   purple: "#a371f7",
 } as const;
 
-export const REALM_ANTD_THEME: ThemeConfig = {
-  algorithm: [theme.darkAlgorithm],
-  token: {
-    fontSize: 14,
-    colorBgBase: "#0c0c0c",
-    colorBgContainer: "#181818",
-    colorBgElevated: "#222222",
-    colorBorder: "rgba(255, 255, 255, 0.08)",
-    colorBorderSecondary: "rgba(255, 255, 255, 0.06)",
-    colorPrimary: "#ffef75",
-    colorTextLightSolid: "#f5f5f5",
-    colorText: "#F5F5F5",
-    colorTextSecondary: "#bebebe",
-    colorTextTertiary: "#9f9f9f",
-    colorTextQuaternary: "#808080",
-    borderRadius: 4,
-    borderRadiusLG: 8,
-    borderRadiusSM: 4,
-    fontFamily:
-      '"IBM Plex Sans", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-    fontFamilyCode:
-      '"JetBrains Mono", "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
-  },
-  components: {
-    Layout: {
-      headerBg: "#151515",
-      bodyBg: "#0c0c0c",
-      siderBg: "#151515",
-    },
-    Table: {
-      headerBg: "#181818",
-    },
-    Drawer: {
-      colorBgElevated: "#181818",
-    },
-    Modal: {
-      contentBg: "#181818",
-      headerBg: "#181818",
-    },
-    Button: {
-      primaryColor: "#1c1c1c",
-      colorPrimaryHover: "#fff49c",
-      colorPrimaryActive: "#e6d65c",
-    },
-    Tooltip: {
-      colorBgSpotlight: "#1b1b1b",
+export function buildRealmAntdTheme(
+  accentHex = "#ffef75",
+  accentTextOn = "#121212",
+): ThemeConfig {
+  return {
+    algorithm: [theme.darkAlgorithm],
+    token: {
+      fontSize: 14,
+      colorBgBase: "#0c0c0c",
+      colorBgContainer: "#181818",
+      colorBgElevated: "#222222",
+      colorBorder: "rgba(255, 255, 255, 0.08)",
+      colorBorderSecondary: "rgba(255, 255, 255, 0.06)",
+      colorPrimary: accentHex,
       colorTextLightSolid: "#f5f5f5",
+      colorText: "#F5F5F5",
+      colorTextSecondary: "#bebebe",
+      colorTextTertiary: "#9f9f9f",
+      colorTextQuaternary: "#808080",
       borderRadius: 4,
-    },
-    Dropdown: {
-      colorBgElevated: "#181818",
-      borderRadiusLG: 6,
+      borderRadiusLG: 8,
       borderRadiusSM: 4,
-      fontSize: 14,
+      fontFamily:
+        '"IBM Plex Sans", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+      fontFamilyCode:
+        '"JetBrains Mono", "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
     },
-    Menu: {
-      colorBgElevated: "#181818",
-      borderRadiusLG: 6,
-      borderRadiusSM: 4,
-      fontSize: 14,
+    components: {
+      Layout: {
+        headerBg: "#151515",
+        bodyBg: "#0c0c0c",
+        siderBg: "#151515",
+      },
+      Table: {
+        headerBg: "#181818",
+      },
+      Drawer: {
+        colorBgElevated: "#181818",
+      },
+      Modal: {
+        contentBg: "#181818",
+        headerBg: "#181818",
+      },
+      Button: {
+        primaryColor: accentTextOn,
+      },
+      Tooltip: {
+        colorBgSpotlight: "#1b1b1b",
+        colorTextLightSolid: "#f5f5f5",
+        borderRadius: 4,
+      },
+      Dropdown: {
+        colorBgElevated: "#181818",
+        borderRadiusLG: 6,
+        borderRadiusSM: 4,
+        fontSize: 14,
+      },
+      Menu: {
+        colorBgElevated: "#181818",
+        borderRadiusLG: 6,
+        borderRadiusSM: 4,
+        fontSize: 14,
+      },
+      Select: {
+        colorBgElevated: "#181818",
+        borderRadiusLG: 6,
+        borderRadiusSM: 4,
+        fontSize: 14,
+      },
     },
-    Select: {
-      colorBgElevated: "#181818",
-      borderRadiusLG: 6,
-      borderRadiusSM: 4,
-      fontSize: 14,
-    },
-  },
-};
+  };
+}
+
+export const REALM_ANTD_THEME: ThemeConfig = buildRealmAntdTheme();
 
 export const STATUS_COLOR_MAP: Record<string, string> = {
   created: "default",
@@ -135,9 +140,9 @@ export const STATUS_LABELS: Record<string, string> = {
   created: "Created",
   ready: "Ready",
   reserved: "Reserved",
-  suspended_ready: "Suspended (Ready)",
-  suspended_reserved: "Suspended (Reserved)",
-  suspended_in_progress: "Suspended (In Progress)",
+  suspended_ready: "Suspended",
+  suspended_reserved: "Suspended",
+  suspended_in_progress: "Suspended",
   failed: "Failed",
   error: "Error",
   exited: "Exited",

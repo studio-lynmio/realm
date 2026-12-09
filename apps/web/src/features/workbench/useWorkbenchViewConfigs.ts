@@ -1,7 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { RuleGroupType } from "react-querybuilder";
 import type { AuthSessionContext, RealmDataClient } from "../../domain/client";
 import type { TaskVisibilityFilter } from "../../domain/taskAvailability";
+import { legacyVisibilityToRuleGroup } from "../../domain/taskFilterEngine";
 import type { TaskGroupBy } from "../../domain/taskTree";
 import type {
   SavedViewConfig,
@@ -19,14 +21,17 @@ import {
   saveActivePresetId,
 } from "../../domain/viewPresets";
 import {
+  areRuleGroupsEqual,
   buildGlobalColumnPresetsScopeKey,
   buildLegacyViewScopeKey,
   buildViewScopeKey,
   copyViewOptionsToClipboard,
   type GlobalColumnPreset,
   normalizeViewSettings,
+  type OwnerDisplayMode,
   readViewOptionsClipboard,
   resolveGlobalColumnPresets,
+  type SuspendedGroupMode,
   type ViewOptions,
 } from "../../domain/viewSettings";
 import {
@@ -48,10 +53,22 @@ function normalizeConfig(
         ? Boolean(raw.showNotes)
         : defaults.showDescriptions;
 
+  const filter = (raw?.filter ??
+    (raw?.visibility
+      ? legacyVisibilityToRuleGroup(
+          raw.visibility as TaskVisibilityFilter,
+          raw.showClosed,
+        )
+      : defaults.filter)) as RuleGroupType;
+
   return {
     viewMode: raw?.viewMode ?? defaults.viewMode,
     groupBy: raw?.groupBy ?? defaults.groupBy,
     visibility: raw?.visibility ?? defaults.visibility,
+    filter,
+    dimFinalized: raw?.dimFinalized ?? defaults.dimFinalized,
+    suspendedGroupMode: raw?.suspendedGroupMode ?? defaults.suspendedGroupMode,
+    ownerDisplayMode: raw?.ownerDisplayMode ?? defaults.ownerDisplayMode,
     subtasksDisplayMode:
       raw?.subtasksDisplayMode ?? defaults.subtasksDisplayMode,
     showArchived: raw?.showArchived ?? defaults.showArchived,
@@ -77,9 +94,10 @@ function configsEqual(
 ): boolean {
   return (
     a.groupBy === b.groupBy &&
-    a.visibility === b.visibility &&
-    a.showArchived === b.showArchived &&
-    a.showClosed === b.showClosed &&
+    areRuleGroupsEqual(a.filter, b.filter) &&
+    a.dimFinalized === b.dimFinalized &&
+    a.suspendedGroupMode === b.suspendedGroupMode &&
+    a.ownerDisplayMode === b.ownerDisplayMode &&
     a.dimUnavailable === b.dimUnavailable &&
     a.showDescriptions === b.showDescriptions &&
     a.showContextBadge === b.showContextBadge &&
@@ -103,14 +121,22 @@ export function useWorkbenchViewConfigs(params: {
   setViewMode: (mode: ViewMode) => void;
   groupBy: TaskGroupBy;
   setGroupBy: (groupBy: TaskGroupBy) => void;
-  visibility: TaskVisibilityFilter;
-  setVisibility: (visibility: TaskVisibilityFilter) => void;
+  filter: RuleGroupType;
+  setFilter: (filter: RuleGroupType) => void;
+  dimFinalized: boolean;
+  setDimFinalized: (dim: boolean) => void;
+  suspendedGroupMode: SuspendedGroupMode;
+  setSuspendedGroupMode: (mode: SuspendedGroupMode) => void;
+  ownerDisplayMode: OwnerDisplayMode;
+  setOwnerDisplayMode: (mode: OwnerDisplayMode) => void;
+  visibility?: TaskVisibilityFilter;
+  setVisibility?: (visibility: TaskVisibilityFilter) => void;
   subtasksDisplayMode: SubtasksDisplayMode;
   setSubtasksDisplayMode: (mode: SubtasksDisplayMode) => void;
-  showArchived: boolean;
-  setShowArchived: (show: boolean) => void;
-  showClosed: boolean;
-  setShowClosed: (show: boolean) => void;
+  showArchived?: boolean;
+  setShowArchived?: (show: boolean) => void;
+  showClosed?: boolean;
+  setShowClosed?: (show: boolean) => void;
   dimUnavailable: boolean;
   setDimUnavailable: (dim: boolean) => void;
   showNotes: boolean;
@@ -140,6 +166,14 @@ export function useWorkbenchViewConfigs(params: {
     viewMode,
     groupBy,
     setGroupBy,
+    filter,
+    setFilter,
+    dimFinalized,
+    setDimFinalized,
+    suspendedGroupMode,
+    setSuspendedGroupMode,
+    ownerDisplayMode,
+    setOwnerDisplayMode,
     visibility,
     setVisibility,
     subtasksDisplayMode,
@@ -217,6 +251,13 @@ export function useWorkbenchViewConfigs(params: {
       viewMode: defaultViewMode,
       groupBy: "status",
       visibility: "remaining",
+      filter: {
+        combinator: "and",
+        rules: [{ field: "availability", operator: "=", value: "remaining" }],
+      },
+      dimFinalized: true,
+      suspendedGroupMode: "combined",
+      ownerDisplayMode: "avatar_only",
       subtasksDisplayMode: "expanded",
       showArchived: false,
       showClosed: false,
@@ -246,10 +287,14 @@ export function useWorkbenchViewConfigs(params: {
     () => ({
       viewMode,
       groupBy,
-      visibility,
+      visibility: visibility ?? "remaining",
+      filter,
+      dimFinalized,
+      suspendedGroupMode,
+      ownerDisplayMode,
       subtasksDisplayMode,
-      showArchived,
-      showClosed,
+      showArchived: showArchived ?? false,
+      showClosed: showClosed ?? false,
       dimUnavailable,
       showNotes,
       showDescriptions: showNotes,
@@ -266,6 +311,10 @@ export function useWorkbenchViewConfigs(params: {
       viewMode,
       groupBy,
       visibility,
+      filter,
+      dimFinalized,
+      suspendedGroupMode,
+      ownerDisplayMode,
       subtasksDisplayMode,
       showArchived,
       showClosed,
@@ -285,28 +334,30 @@ export function useWorkbenchViewConfigs(params: {
   const currentViewOptions = useMemo<ViewOptions>(
     () => ({
       groupBy,
-      visibility,
-      showArchived,
-      showClosed,
+      filter,
       showDescriptions: showNotes,
       showContextBadge,
       showDependencyBadges,
       showSubtaskBadge,
       dimUnavailable,
+      dimFinalized,
+      suspendedGroupMode,
+      ownerDisplayMode,
       sortBy,
       sortDir,
       monochromeBullets,
     }),
     [
       groupBy,
-      visibility,
-      showArchived,
-      showClosed,
+      filter,
       showNotes,
       showContextBadge,
       showDependencyBadges,
       showSubtaskBadge,
       dimUnavailable,
+      dimFinalized,
+      suspendedGroupMode,
+      ownerDisplayMode,
       sortBy,
       sortDir,
       monochromeBullets,
@@ -380,14 +431,26 @@ export function useWorkbenchViewConfigs(params: {
       if (!search?.has("groupBy")) {
         setGroupBy(cfg.groupBy as TaskGroupBy);
       }
-      if (!search?.has("visibility")) {
+      if (cfg.filter) {
+        setFilter(cfg.filter as RuleGroupType);
+      }
+      if (cfg.dimFinalized !== undefined) {
+        setDimFinalized(cfg.dimFinalized);
+      }
+      if (cfg.suspendedGroupMode !== undefined) {
+        setSuspendedGroupMode(cfg.suspendedGroupMode);
+      }
+      if (cfg.ownerDisplayMode !== undefined) {
+        setOwnerDisplayMode(cfg.ownerDisplayMode);
+      }
+      if (setVisibility && !search?.has("visibility")) {
         setVisibility(cfg.visibility as TaskVisibilityFilter);
       }
       setSubtasksDisplayMode(cfg.subtasksDisplayMode as SubtasksDisplayMode);
-      if (!search?.has("showArchived")) {
+      if (setShowArchived && !search?.has("showArchived")) {
         setShowArchived(cfg.showArchived);
       }
-      if (!search?.has("showClosed")) {
+      if (setShowClosed && !search?.has("showClosed")) {
         setShowClosed(cfg.showClosed);
       }
       setDimUnavailable(cfg.dimUnavailable);
@@ -408,9 +471,12 @@ export function useWorkbenchViewConfigs(params: {
     },
     [
       setColumnPresetId,
+      setDimFinalized,
       setDimUnavailable,
+      setFilter,
       setGroupBy,
       setMonochromeBullets,
+      setOwnerDisplayMode,
       setShowArchived,
       setShowClosed,
       setShowContextBadge,
@@ -420,6 +486,7 @@ export function useWorkbenchViewConfigs(params: {
       setSortBy,
       setSortDir,
       setSubtasksDisplayMode,
+      setSuspendedGroupMode,
       setVisibility,
     ],
   );
@@ -455,17 +522,22 @@ export function useWorkbenchViewConfigs(params: {
         const base = savedRecord
           ? normalizeConfig(savedRecord.config, defaults)
           : defaults;
+        const nextColumnPresetId =
+          targetPreset.columnPresetId ?? columnPresetId;
         applyConfig(
           {
             ...base,
             ...targetPreset.options,
             viewMode,
             subtasksDisplayMode,
-            columnPresetId,
+            columnPresetId: nextColumnPresetId,
             showNotes: targetPreset.options.showDescriptions,
           },
           isInitial,
         );
+        if (targetPreset.columnPresetId) {
+          setCustomVisibleColumns(null);
+        }
       } else if (savedRecord) {
         applyConfig(normalizeConfig(savedRecord.config, defaults), isInitial);
       } else if (!isInitial) {
@@ -585,17 +657,21 @@ export function useWorkbenchViewConfigs(params: {
       } else {
         const target = allViewPresets.find((p) => p.id === presetId);
         if (target) {
+          const nextColumnPresetId = target.columnPresetId ?? columnPresetId;
           applyConfig(
             {
               ...baseline,
               ...target.options,
               viewMode,
               subtasksDisplayMode,
-              columnPresetId,
+              columnPresetId: nextColumnPresetId,
               showNotes: target.options.showDescriptions,
             },
             false,
           );
+          if (target.columnPresetId) {
+            setCustomVisibleColumns(null);
+          }
         }
       }
     },
@@ -613,17 +689,21 @@ export function useWorkbenchViewConfigs(params: {
     if (activePresetId === "custom" || !activePreset) {
       applyConfig(baseline, false);
     } else {
+      const nextColumnPresetId = activePreset.columnPresetId ?? columnPresetId;
       applyConfig(
         {
           ...baseline,
           ...activePreset.options,
           viewMode,
           subtasksDisplayMode,
-          columnPresetId,
+          columnPresetId: nextColumnPresetId,
           showNotes: activePreset.options.showDescriptions,
         },
         false,
       );
+      if (activePreset.columnPresetId) {
+        setCustomVisibleColumns(null);
+      }
     }
   }, [
     activePreset,
@@ -892,9 +972,10 @@ export function useWorkbenchViewConfigs(params: {
         const nextCfg: SavedViewConfig = {
           ...existingCfg,
           groupBy: currentViewOptions.groupBy,
-          visibility: currentViewOptions.visibility,
-          showArchived: currentViewOptions.showArchived,
-          showClosed: currentViewOptions.showClosed,
+          filter: currentViewOptions.filter,
+          dimFinalized: currentViewOptions.dimFinalized,
+          suspendedGroupMode: currentViewOptions.suspendedGroupMode,
+          ownerDisplayMode: currentViewOptions.ownerDisplayMode,
           showDescriptions: currentViewOptions.showDescriptions,
           showNotes: currentViewOptions.showDescriptions,
           showContextBadge: currentViewOptions.showContextBadge,

@@ -431,4 +431,232 @@ describe("MockRealmClient WS-HumanTask 1.1 Operation Execution", () => {
       expect(reworkRel).toBeDefined();
     });
   });
+
+  describe("WS-HumanTask 1.1 §7.1.1 Authorization Matrix & §4.10.4 Subtask Cascades", () => {
+    it("rejects non-owner admin on execution operations (start, stop, complete, fail)", async () => {
+      const client = new MockRealmClient();
+      const task = await client.createTask(
+        { name: "Rigging Hero", code: "TSK-RIG-01", taskType: "rigging" },
+        ARTIST_AUTH,
+      );
+
+      // Claim as artist
+      await client.executeTaskOperation(
+        task.id,
+        { operation: "claim" },
+        ARTIST_AUTH,
+      );
+
+      // Admin tries to start artist's reserved task -> REJECTED
+      await expect(
+        client.executeTaskOperation(
+          task.id,
+          { operation: "start" },
+          ADMIN_AUTH,
+        ),
+      ).rejects.toThrow(/only Actual Owner can start reserved task/);
+
+      // Artist starts task
+      await client.executeTaskOperation(
+        task.id,
+        { operation: "start" },
+        ARTIST_AUTH,
+      );
+
+      // Admin tries to stop artist's in_progress task -> REJECTED
+      await expect(
+        client.executeTaskOperation(task.id, { operation: "stop" }, ADMIN_AUTH),
+      ).rejects.toThrow(/only Actual Owner can stop in_progress task/);
+
+      // Admin tries to complete artist's in_progress task -> REJECTED
+      await expect(
+        client.executeTaskOperation(
+          task.id,
+          { operation: "complete" },
+          ADMIN_AUTH,
+        ),
+      ).rejects.toThrow(/only Actual Owner can complete task/);
+
+      // Admin tries to fail artist's in_progress task -> REJECTED
+      await expect(
+        client.executeTaskOperation(
+          task.id,
+          { operation: "fail", faultName: "BAD_RIG" },
+          ADMIN_AUTH,
+        ),
+      ).rejects.toThrow(/only Actual Owner can fail task/);
+
+      // Admin CAN perform coordination operations (e.g. suspend, delegate, release, forward)
+      const suspended = await client.executeTaskOperation(
+        task.id,
+        { operation: "suspend" },
+        ADMIN_AUTH,
+      );
+      expect(suspended.status).toBe("suspended_in_progress");
+
+      const resumed = await client.executeTaskOperation(
+        task.id,
+        { operation: "resume" },
+        ADMIN_AUTH,
+      );
+      expect(resumed.status).toBe("in_progress");
+
+      const released = await client.executeTaskOperation(
+        task.id,
+        { operation: "release" },
+        ADMIN_AUTH,
+      );
+      expect(released.status).toBe("ready");
+    });
+
+    it("cascades non-final PART_OF descendants to exited on complete, fail, skip, and protocol_exit while preserving final descendants", async () => {
+      const client = new MockRealmClient();
+      // Parent task
+      const parent = await client.createTask(
+        { name: "Parent Epic", code: "TSK-PAR-01", taskType: "modeling" },
+        ARTIST_AUTH,
+      );
+      await client.executeTaskOperation(
+        parent.id,
+        { operation: "start" },
+        ARTIST_AUTH,
+      );
+
+      // Child 1: ready (non-final)
+      const child1 = await client.createTask(
+        { name: "Child Subtask 1", code: "TSK-CH1-01", taskType: "modeling" },
+        ARTIST_AUTH,
+      );
+      await client.executeTaskOperation(
+        child1.id,
+        { operation: "activate" },
+        ADMIN_AUTH,
+      );
+
+      // Child 2: completed (already final)
+      const child2 = await client.createTask(
+        { name: "Child Subtask 2", code: "TSK-CH2-01", taskType: "modeling" },
+        ARTIST_AUTH,
+      );
+      await client.executeTaskOperation(
+        child2.id,
+        { operation: "start" },
+        ARTIST_AUTH,
+      );
+      await client.executeTaskOperation(
+        child2.id,
+        { operation: "complete" },
+        ARTIST_AUTH,
+      );
+
+      // Grandchild under child 1: in_progress (non-final)
+      const grandChild = await client.createTask(
+        { name: "Grandchild Subtask", code: "TSK-GC-01", taskType: "modeling" },
+        ARTIST_AUTH,
+      );
+      await client.executeTaskOperation(
+        grandChild.id,
+        { operation: "start" },
+        ARTIST_AUTH,
+      );
+
+      // Link child1 -> parent, child2 -> parent, grandChild -> child1 via PART_OF
+      await client.linkEntities(child1.id, parent.id, "PART_OF", ADMIN_AUTH);
+      await client.linkEntities(child2.id, parent.id, "PART_OF", ADMIN_AUTH);
+      await client.linkEntities(
+        grandChild.id,
+        child1.id,
+        "PART_OF",
+        ADMIN_AUTH,
+      );
+
+      // Complete parent
+      await client.executeTaskOperation(
+        parent.id,
+        { operation: "complete" },
+        ARTIST_AUTH,
+      );
+
+      const allTasks = (await client.listEntities(
+        "task",
+        ARTIST_AUTH,
+      )) as Task[];
+      const p = allTasks.find((t) => t.id === parent.id);
+      const c1 = allTasks.find((t) => t.id === child1.id);
+      const c2 = allTasks.find((t) => t.id === child2.id);
+      const gc = allTasks.find((t) => t.id === grandChild.id);
+
+      expect(p?.status).toBe("completed");
+      expect(c1?.status).toBe("exited");
+      expect(gc?.status).toBe("exited");
+      // c2 was already completed, MUST stay completed
+      expect(c2?.status).toBe("completed");
+    });
+
+    it("cascades parent suspend to active non-final PART_OF descendants", async () => {
+      const client = new MockRealmClient();
+      const parent = await client.createTask(
+        { name: "Parent Suspend", code: "TSK-PS-01", taskType: "modeling" },
+        ARTIST_AUTH,
+      );
+      await client.executeTaskOperation(
+        parent.id,
+        { operation: "start" },
+        ARTIST_AUTH,
+      );
+
+      const childReady = await client.createTask(
+        { name: "Child Ready", code: "TSK-CR-01", taskType: "modeling" },
+        ARTIST_AUTH,
+      );
+      await client.executeTaskOperation(
+        childReady.id,
+        { operation: "activate" },
+        ADMIN_AUTH,
+      );
+
+      const childInProgress = await client.createTask(
+        { name: "Child InProgress", code: "TSK-CIP-01", taskType: "modeling" },
+        ARTIST_AUTH,
+      );
+      await client.executeTaskOperation(
+        childInProgress.id,
+        { operation: "start" },
+        ARTIST_AUTH,
+      );
+
+      await client.linkEntities(
+        childReady.id,
+        parent.id,
+        "PART_OF",
+        ADMIN_AUTH,
+      );
+      await client.linkEntities(
+        childInProgress.id,
+        parent.id,
+        "PART_OF",
+        ADMIN_AUTH,
+      );
+
+      // Suspend parent with until timestamp
+      const untilDate = "2026-12-15T12:00:00Z";
+      await client.executeTaskOperation(
+        parent.id,
+        { operation: "suspend", until: untilDate },
+        ARTIST_AUTH,
+      );
+
+      const allTasks = (await client.listEntities(
+        "task",
+        ARTIST_AUTH,
+      )) as Task[];
+      const cr = allTasks.find((t) => t.id === childReady.id);
+      const cip = allTasks.find((t) => t.id === childInProgress.id);
+
+      expect(cr?.status).toBe("suspended_ready");
+      expect(cr?.suspendUntil).toBe(untilDate);
+      expect(cip?.status).toBe("suspended_in_progress");
+      expect(cip?.suspendUntil).toBe(untilDate);
+    });
+  });
 });

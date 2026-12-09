@@ -224,4 +224,179 @@ describe("TaskStatusActionPopover AntD Dropdown Unification", () => {
     fireEvent.click(screen.getByText("Until"));
     expect(onSelect).toHaveBeenCalledWith("suspend_until");
   });
+
+  it("renders owner actions row when allowedScopes includes 'owner'", () => {
+    const actionsWithOwner: TaskActionDescriptor[] = [
+      ...mockActions,
+      {
+        key: "claim",
+        operation: "claim",
+        label: "Claim",
+        group: "secondary",
+        actionScope: "owner",
+        requiresInput: false,
+      },
+      {
+        key: "release",
+        operation: "release",
+        label: "Release",
+        group: "secondary",
+        actionScope: "owner",
+        requiresInput: false,
+      },
+    ];
+
+    render(
+      <TaskStatusActionPopover
+        status="ready"
+        actions={actionsWithOwner}
+        allowedScopes={["status", "owner"]}
+        onActionSelect={vi.fn()}
+      />,
+    );
+
+    const button = screen.getByRole("button", { name: "Task status actions" });
+    fireEvent.click(button);
+
+    expect(screen.getByText("Claim")).toBeDefined();
+    expect(screen.getByText("Release")).toBeDefined();
+  });
+
+  describe("triggerMode='operation'", () => {
+    it("renders split button with primary forward action and fires action on click", () => {
+      const onSelect = vi.fn();
+      const actions: TaskActionDescriptor[] = [
+        {
+          key: "complete",
+          operation: "complete",
+          label: "Complete",
+          group: "lifecycle",
+          requiresInput: false,
+        },
+        {
+          key: "suspend",
+          operation: "suspend",
+          label: "Suspend",
+          group: "lifecycle",
+          requiresInput: false,
+        },
+      ];
+
+      const { container } = render(
+        <TaskStatusActionPopover
+          status="in_progress"
+          actions={actions}
+          triggerMode="operation"
+          onActionSelect={onSelect}
+        />,
+      );
+
+      const splitButton = container.querySelector(
+        "[data-testid='status-operation-split-button']",
+      );
+      expect(splitButton).not.toBeNull();
+
+      const completeBtn = screen.getByRole("button", { name: "Complete" });
+      fireEvent.click(completeBtn);
+      expect(onSelect).toHaveBeenCalledWith("complete");
+
+      const moreBtn = screen.getByRole("button", {
+        name: "More task status actions",
+      });
+      fireEvent.click(moreBtn);
+      expect(screen.getByText("Suspend")).toBeDefined();
+    });
+
+    it("renders quiet Actions button when no primary forward op is available", () => {
+      const actions: TaskActionDescriptor[] = [
+        {
+          key: "protocol_exit",
+          operation: "protocol_exit",
+          label: "Protocol Exit",
+          group: "coordination",
+          requiresInput: false,
+        },
+      ];
+
+      render(
+        <TaskStatusActionPopover
+          status="in_progress"
+          actions={actions}
+          triggerMode="operation"
+          onActionSelect={vi.fn()}
+        />,
+      );
+
+      const actionsBtn = screen.getByRole("button", {
+        name: "Task status actions",
+      });
+      expect(actionsBtn.textContent).toContain("Actions");
+    });
+
+    it("renders quiet Fault trigger for failed or error status", () => {
+      render(
+        <TaskStatusActionPopover
+          status="failed"
+          actions={mockActions}
+          triggerMode="operation"
+          faultName="TaskExecutionError"
+          onActionSelect={vi.fn()}
+        />,
+      );
+
+      const faultBtn = screen.getByRole("button", {
+        name: "Task failed fault",
+      });
+      expect(faultBtn.textContent).toContain("Fault");
+    });
+
+    it("renders null for terminal states or empty actions in operation mode", () => {
+      const { container: terminalContainer } = render(
+        <TaskStatusActionPopover
+          status="completed"
+          isTerminal={true}
+          actions={mockActions}
+          triggerMode="operation"
+          onActionSelect={vi.fn()}
+        />,
+      );
+      expect(terminalContainer.firstChild).toBeNull();
+
+      const { container: emptyContainer } = render(
+        <TaskStatusActionPopover
+          status="ready"
+          actions={[]}
+          triggerMode="operation"
+          onActionSelect={vi.fn()}
+        />,
+      );
+      expect(emptyContainer.firstChild).toBeNull();
+    });
+
+    it("respects ActionSplitButton operation with primary forward op", () => {
+      const handleActionSelect = vi.fn();
+      const actions: TaskActionDescriptor[] = [
+        {
+          key: "complete",
+          operation: "complete",
+          label: "Complete",
+          group: "lifecycle",
+          requiresInput: false,
+        },
+      ];
+      render(
+        <TaskStatusActionPopover
+          status="in_progress"
+          actions={actions}
+          triggerMode="operation"
+          onActionSelect={handleActionSelect}
+        />,
+      );
+
+      const completeBtn = screen.getByRole("button", { name: "Complete" });
+      expect(completeBtn).toBeInTheDocument();
+      fireEvent.click(completeBtn);
+      expect(handleActionSelect).toHaveBeenCalledWith("complete");
+    });
+  });
 });

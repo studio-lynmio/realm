@@ -23,7 +23,9 @@ import {
   OUTLINER_GUTTER_WIDTH,
   type OutlinerTaskItem,
   type OutlinerTreeNode,
+  type TaskActionDescriptor,
 } from "./outlinerTypes";
+import { TaskStatusActionPopover } from "./TaskStatusActionPopover";
 
 interface CaretPositionLike {
   offsetNode: Node;
@@ -126,6 +128,17 @@ export interface BuildOutlinerNameColumnParams<TTask extends OutlinerTaskItem> {
   getTaskContextLabel?: ((task: TTask) => string | null) | undefined;
   getTaskContextLabels?: ((task: TTask) => readonly string[]) | undefined;
   dimUnavailable: boolean;
+  dimFinalized?: boolean | undefined;
+  ownerDisplayMode?: "avatar_only" | "avatar_name" | undefined;
+  isOwnerHidden?: boolean | undefined;
+  isStatusHidden?: boolean | undefined;
+  isRowSelected?: ((id: string) => boolean) | undefined;
+  onSelectRow?: ((task: TTask, shiftKey?: boolean) => void) | undefined;
+  getTaskActions?:
+    | ((task: TTask) => readonly TaskActionDescriptor[])
+    | undefined;
+  onTaskAction?: ((task: TTask, actionKey: string) => void) | undefined;
+  showActionTooltips?: boolean | undefined;
   showContextBadge?: boolean | undefined;
   showDependencyBadges?: boolean | undefined;
   showSubtaskBadge?: boolean | undefined;
@@ -169,6 +182,15 @@ export function buildOutlinerNameColumn<TTask extends OutlinerTaskItem>(
     getTaskContextLabel,
     getTaskContextLabels,
     dimUnavailable,
+    dimFinalized = true,
+    ownerDisplayMode: _ownerDisplayMode,
+    isOwnerHidden = false,
+    isStatusHidden = false,
+    isRowSelected,
+    onSelectRow,
+    getTaskActions,
+    onTaskAction,
+    showActionTooltips = true,
     showContextBadge = true,
     showDependencyBadges = true,
     showSubtaskBadge = true,
@@ -192,10 +214,16 @@ export function buildOutlinerNameColumn<TTask extends OutlinerTaskItem>(
       const isEditingNote = editingNoteRowId === task.id;
       const trimmedNote = task.description?.trim() ?? "";
       const hasNote = trimmedNote.length > 0;
-      const isSelected = selectedTaskIds?.has(task.id) ?? false;
-      const hasAnySelection = (selectedTaskIds?.size ?? 0) > 0;
+      const isSelected = isRowSelected
+        ? isRowSelected(task.id)
+        : (selectedTaskIds?.has(task.id) ?? false);
+      const hasAnySelection =
+        (selectedTaskIds?.size ?? 0) > 0 ||
+        (isRowSelected ? isSelected : false);
       const gutterWidth =
-        dndEnabled || onToggleSelectTask ? OUTLINER_GUTTER_WIDTH : 0;
+        dndEnabled || onToggleSelectTask || onSelectRow
+          ? OUTLINER_GUTTER_WIDTH
+          : 0;
       const inlineGutterWidth =
         insetGutter && gutterWidth > 0 ? OUTLINER_GUTTER_WIDTH : 0;
 
@@ -257,7 +285,7 @@ export function buildOutlinerNameColumn<TTask extends OutlinerTaskItem>(
                 ) : (
                   <span style={{ width: 16, flexShrink: 0 }} />
                 )}
-                {onToggleSelectTask && (
+                {(onToggleSelectTask || onSelectRow) && (
                   <input
                     type="checkbox"
                     checked={isSelected}
@@ -267,8 +295,22 @@ export function buildOutlinerNameColumn<TTask extends OutlinerTaskItem>(
                         ? "realm-row-checkbox realm-row-checkbox--visible"
                         : "realm-row-checkbox"
                     }
-                    onChange={() => onToggleSelectTask(task)}
-                    onClick={(e) => e.stopPropagation()}
+                    onChange={() => {
+                      if (!onSelectRow && onToggleSelectTask) {
+                        onToggleSelectTask(task);
+                      }
+                    }}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (onSelectRow) {
+                        onSelectRow(
+                          task,
+                          (e.nativeEvent as MouseEvent).shiftKey,
+                        );
+                      } else if (onToggleSelectTask) {
+                        onToggleSelectTask(task);
+                      }
+                    }}
                   />
                 )}
               </div>
@@ -365,23 +407,77 @@ export function buildOutlinerNameColumn<TTask extends OutlinerTaskItem>(
                 />
               </button>
 
-              <Tooltip title="Zoom in">
-                <button
-                  type="button"
-                  aria-label={`Zoom in to ${task.code}`}
-                  className="realm-bullet-focus"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onFocusTask(task);
+              {isOwnerHidden &&
+              isStatusHidden &&
+              getTaskActions &&
+              onTaskAction ? (
+                <div
+                  style={{
+                    position: "relative",
+                    display: "inline-flex",
+                    alignItems: "center",
                   }}
                 >
-                  <StatusGlyph
-                    status={task.status}
-                    size={17}
-                    monochrome={monochromeBullets}
-                  />
-                </button>
-              </Tooltip>
+                  <button
+                    type="button"
+                    aria-label={`Actions for ${task.code}`}
+                    className="realm-bullet-focus"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <StatusGlyph
+                      status={task.status}
+                      size={17}
+                      monochrome={monochromeBullets}
+                    />
+                  </button>
+                  <button
+                    type="button"
+                    tabIndex={-1}
+                    aria-label="Task status action menu"
+                    style={{
+                      position: "absolute",
+                      inset: 0,
+                      opacity: 0,
+                      overflow: "hidden",
+                      cursor: "pointer",
+                      border: "none",
+                      padding: 0,
+                      background: "transparent",
+                    }}
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <TaskStatusActionPopover
+                      status={task.status}
+                      actions={getTaskActions(task)}
+                      onActionSelect={(actionKey) =>
+                        onTaskAction(task, actionKey)
+                      }
+                      allowedScopes={["status", "owner"]}
+                      faultName={task.faultName}
+                      faultData={task.faultData}
+                      showActionTooltips={showActionTooltips}
+                    />
+                  </button>
+                </div>
+              ) : (
+                <Tooltip title="Zoom in">
+                  <button
+                    type="button"
+                    aria-label={`Zoom in to ${task.code}`}
+                    className="realm-bullet-focus"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onFocusTask(task);
+                    }}
+                  >
+                    <StatusGlyph
+                      status={task.status}
+                      size={17}
+                      monochrome={monochromeBullets}
+                    />
+                  </button>
+                </Tooltip>
+              )}
 
               {isEditing ? (
                 <Input
@@ -420,12 +516,23 @@ export function buildOutlinerNameColumn<TTask extends OutlinerTaskItem>(
                     availability === "blocked" ||
                     availability === "paused";
                   const isClosed = availability === "closed";
+                  const isFinalStatus =
+                    task.status === "completed" ||
+                    task.status === "failed" ||
+                    task.status === "error" ||
+                    task.status === "obsolete" ||
+                    task.status === "exited";
+                  const shouldDim =
+                    (dimUnavailable && isUnavailable) ||
+                    (dimFinalized && isFinalStatus);
+                  const shouldStrike =
+                    isClosed || (dimFinalized && isFinalStatus);
                   return (
                     <button
                       type="button"
                       title={`${task.code} · ${task.name}`}
                       className={
-                        (dimUnavailable && isUnavailable) || isClosed
+                        shouldDim
                           ? "realm-task-title realm-task-title--dim"
                           : "realm-task-title"
                       }
@@ -436,7 +543,9 @@ export function buildOutlinerNameColumn<TTask extends OutlinerTaskItem>(
                       style={{
                         border: "none",
                         background: "transparent",
-                        textDecoration: isClosed ? "line-through" : undefined,
+                        textDecoration: shouldStrike
+                          ? "line-through"
+                          : undefined,
                         cursor: "pointer",
                         padding: 0,
                         textAlign: "left",
@@ -503,7 +612,9 @@ export function buildOutlinerNameColumn<TTask extends OutlinerTaskItem>(
                             style={{
                               display: "inline-flex",
                               alignItems: "center",
-                              color: "rgba(239, 68, 68, 0.78)",
+                              color: monochromeBullets
+                                ? "var(--text-4)"
+                                : "rgba(239, 68, 68, 0.78)",
                               flexShrink: 0,
                             }}
                           >
