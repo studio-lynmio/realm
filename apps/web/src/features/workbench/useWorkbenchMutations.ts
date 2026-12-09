@@ -8,6 +8,7 @@ import type { AuthSessionContext, RealmDataClient } from "../../domain/client";
 import type {
   RealmEntity,
   Relationship,
+  TaskOperationPayload,
   TaskPriority,
 } from "../../domain/types";
 import type { SchedulePatch } from "../../ui/SchedulePopover";
@@ -500,9 +501,36 @@ export function useWorkbenchMutations(params: {
     [deleteEntityMutation],
   );
 
+  const executeTaskOperationMutation = useMutation({
+    mutationFn: (vars: { taskId: string; payload: TaskOperationPayload }) =>
+      client.executeTaskOperation(vars.taskId, vars.payload, auth),
+    onSuccess: () => {
+      onBoardChanged();
+    },
+    onError: (err) => {
+      setErrorMsg(
+        `Task operation failed: ${err instanceof Error ? err.message : String(err)}`,
+      );
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: ["entities"] });
+      void queryClient.invalidateQueries({ queryKey: ["relationships"] });
+      void queryClient.invalidateQueries({ queryKey: ["status-transitions"] });
+    },
+  });
+
+  const handleExecuteTaskOperation = useCallback(
+    async (taskId: string, payload: TaskOperationPayload) => {
+      return executeTaskOperationMutation.mutateAsync({ taskId, payload });
+    },
+    [executeTaskOperationMutation],
+  );
+
   return {
     updateEntityMutation,
     transitionMutation,
+    executeTaskOperationMutation,
+    handleExecuteTaskOperation,
     archiveMutation,
     deleteEntityMutation,
     handleCellUpdate,

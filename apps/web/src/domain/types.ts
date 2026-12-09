@@ -250,7 +250,9 @@ export type RelationshipType =
   | "IN_CONTEXT"
   | "DELIVERED_TO"
   | "DOCUMENTS"
-  | "REFERENCES";
+  | "REFERENCES"
+  | "POTENTIAL_OWNER"
+  | "EXCLUDED_OWNER";
 
 export const RELATIONSHIP_TYPES: readonly RelationshipType[] = [
   "DEPENDS_ON",
@@ -264,6 +266,8 @@ export const RELATIONSHIP_TYPES: readonly RelationshipType[] = [
   "DELIVERED_TO",
   "DOCUMENTS",
   "REFERENCES",
+  "POTENTIAL_OWNER",
+  "EXCLUDED_OWNER",
 ] as const;
 
 export type ProvActivityType =
@@ -294,14 +298,18 @@ export const TASK_KINDS: readonly TaskKind[] = [
 ] as const;
 
 export type TaskStatus =
-  | "inbox"
-  | "planned"
-  | "next"
+  | "created"
+  | "ready"
+  | "reserved"
   | "in_progress"
-  | "paused"
-  | "in_review"
+  | "suspended_ready"
+  | "suspended_reserved"
+  | "suspended_in_progress"
   | "completed"
-  | "cancelled";
+  | "failed"
+  | "error"
+  | "exited"
+  | "obsolete";
 
 export type ContextStatus =
   | "planned"
@@ -422,7 +430,67 @@ export interface Task extends BaseEntity {
   frameRange: string | null;
   sortOrder: number;
   taskKind: TaskKind;
+  isSkipable: boolean;
+  suspendUntil: string | null;
+  outputData: Record<string, unknown> | null;
+  faultName: string | null;
+  faultData: Record<string, unknown> | null;
 }
+
+export type TaskOperationName =
+  | "activate"
+  | "nominate"
+  | "claim"
+  | "start"
+  | "stop"
+  | "release"
+  | "suspend"
+  | "resume"
+  | "complete"
+  | "fail"
+  | "skip"
+  | "delegate"
+  | "forward"
+  | "protocol_exit"
+  | "protocol_error"
+  | "complete_and_request_review"
+  | "complete_review";
+
+export type TaskOperationPayload =
+  | { operation: "activate" }
+  | { operation: "nominate"; targetParticipantId: string }
+  | { operation: "claim" }
+  | { operation: "start" }
+  | { operation: "stop" }
+  | { operation: "release" }
+  | { operation: "suspend"; until?: string | null }
+  | { operation: "resume" }
+  | { operation: "complete"; outputData?: Record<string, unknown> | null }
+  | {
+      operation: "fail";
+      faultName: string;
+      faultData?: Record<string, unknown> | null;
+    }
+  | { operation: "skip"; reason?: string }
+  | { operation: "delegate"; targetParticipantId: string }
+  | { operation: "forward"; targetParticipantIds: string[] }
+  | { operation: "protocol_exit"; reason?: string }
+  | {
+      operation: "protocol_error";
+      faultName: string;
+      faultData?: Record<string, unknown> | null;
+    }
+  | {
+      operation: "complete_and_request_review";
+      outputData?: Record<string, unknown> | null;
+      reviewerId?: string | null;
+      excludeMaker?: boolean;
+    }
+  | {
+      operation: "complete_review";
+      decision: "approved" | "rejected";
+      comment?: string;
+    };
 
 export interface Context extends BaseEntity {
   entityKind: "context";

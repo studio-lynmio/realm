@@ -24,6 +24,7 @@ import {
 import {
   type Context,
   getEntitySubtype,
+  type Participant,
   type ProvActivity,
   type RealmEntity,
   type Relationship,
@@ -261,6 +262,19 @@ export function useWorkbenchData(params: {
     queryFn: () => client.listStatusTransitions(auth),
     enabled: activeKind === "task" && viewMode === "calendar",
   });
+
+  const { data: participantEntitiesRaw = [] } = useQuery<RealmEntity[]>({
+    queryKey: ["entities", "participant", auth.role, auth.sub],
+    queryFn: () => client.listEntities("participant", auth),
+  });
+
+  const participants = useMemo<Participant[]>(
+    () =>
+      participantEntitiesRaw.filter(
+        (e): e is Participant => e.entityKind === "participant" && !e.deletedAt,
+      ),
+    [participantEntitiesRaw],
+  );
 
   const contextEntities = useMemo<Context[]>(
     () =>
@@ -769,6 +783,7 @@ export function useWorkbenchData(params: {
     taskCountsByContextId,
     sidebarTaskTree,
     sidebarContextTree,
+    participants,
     gridRows,
     kanbanColumns,
     kanbanCards,

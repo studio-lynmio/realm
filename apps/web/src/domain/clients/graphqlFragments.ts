@@ -53,6 +53,11 @@ export const TASK_FIELDS = `
   frameRange
   sortOrder
   taskKind
+  isSkipable
+  suspendUntil
+  outputData
+  faultName
+  faultData
   externalLinks
   notes
 `;

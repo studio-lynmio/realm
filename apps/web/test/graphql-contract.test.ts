@@ -1,6 +1,12 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { buildSchema, parse, validate } from "graphql";
+import {
+  buildSchema,
+  isInputObjectType,
+  isObjectType,
+  parse,
+  validate,
+} from "graphql";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   type AuthSessionContext,
@@ -102,6 +108,23 @@ describe("GraphqlRealmClient <-> PostGraphile schema.graphql contract", () => {
               transitionEntityStatus: { result: {} },
               linkEntities: { result: {} },
               unlinkEntities: { result: true },
+              taskActivate: { result: {} },
+              taskNominate: { result: {} },
+              taskClaim: { result: {} },
+              taskStart: { result: {} },
+              taskStop: { result: {} },
+              taskRelease: { result: {} },
+              taskSuspend: { result: {} },
+              taskResume: { result: {} },
+              taskComplete: { result: {} },
+              taskFail: { result: {} },
+              taskSkip: { result: {} },
+              taskDelegate: { result: {} },
+              taskForward: { result: {} },
+              taskProtocolExit: { result: {} },
+              taskProtocolError: { result: {} },
+              taskCompleteAndRequestReview: { result: {} },
+              taskCompleteReview: { result: {} },
             },
           }),
           { status: 200, headers: { "content-type": "application/json" } },
@@ -221,7 +244,107 @@ describe("GraphqlRealmClient <-> PostGraphile schema.graphql contract", () => {
     await client.listProvActivities(dummyId, TEST_AUTH);
     await client.listStatusTransitions(TEST_AUTH);
 
-    expect(capturedDocs.length).toBeGreaterThanOrEqual(18);
+    // WS-HumanTask 1.1 operations
+    await client.executeTaskOperation(
+      dummyId,
+      { operation: "activate" },
+      TEST_AUTH,
+    );
+    await client.executeTaskOperation(
+      dummyId,
+      { operation: "nominate", targetParticipantId: dummyId },
+      TEST_AUTH,
+    );
+    await client.executeTaskOperation(
+      dummyId,
+      { operation: "claim" },
+      TEST_AUTH,
+    );
+    await client.executeTaskOperation(
+      dummyId,
+      { operation: "start" },
+      TEST_AUTH,
+    );
+    await client.executeTaskOperation(
+      dummyId,
+      { operation: "stop" },
+      TEST_AUTH,
+    );
+    await client.executeTaskOperation(
+      dummyId,
+      { operation: "release" },
+      TEST_AUTH,
+    );
+    await client.executeTaskOperation(
+      dummyId,
+      { operation: "suspend", until: "2026-12-10T12:00:00Z" },
+      TEST_AUTH,
+    );
+    await client.executeTaskOperation(
+      dummyId,
+      { operation: "resume" },
+      TEST_AUTH,
+    );
+    await client.executeTaskOperation(
+      dummyId,
+      { operation: "complete", outputData: { ok: true } },
+      TEST_AUTH,
+    );
+    await client.executeTaskOperation(
+      dummyId,
+      {
+        operation: "fail",
+        faultName: "RenderCrash",
+        faultData: { exitCode: 1 },
+      },
+      TEST_AUTH,
+    );
+    await client.executeTaskOperation(
+      dummyId,
+      { operation: "skip", reason: "redundant" },
+      TEST_AUTH,
+    );
+    await client.executeTaskOperation(
+      dummyId,
+      { operation: "delegate", targetParticipantId: dummyId },
+      TEST_AUTH,
+    );
+    await client.executeTaskOperation(
+      dummyId,
+      { operation: "forward", targetParticipantIds: [dummyId] },
+      TEST_AUTH,
+    );
+    await client.executeTaskOperation(
+      dummyId,
+      { operation: "protocol_exit", reason: "cancelled by orchestrator" },
+      TEST_AUTH,
+    );
+    await client.executeTaskOperation(
+      dummyId,
+      {
+        operation: "protocol_error",
+        faultName: "InternalErr",
+        faultData: {},
+      },
+      TEST_AUTH,
+    );
+    await client.executeTaskOperation(
+      dummyId,
+      {
+        operation: "complete_and_request_review",
+        outputData: {},
+        reviewerId: dummyId,
+        excludeMaker: false,
+      },
+      TEST_AUTH,
+    );
+    await client.executeTaskOperation(
+      dummyId,
+      { operation: "complete_review", decision: "approved", comment: "LGTM" },
+      TEST_AUTH,
+    );
+
+    expect(capturedDocs.length).toBeGreaterThanOrEqual(35);
 
     for (const doc of capturedDocs) {
       const errors = validate(schema, parse(doc.query));
@@ -229,6 +352,88 @@ describe("GraphqlRealmClient <-> PostGraphile schema.graphql contract", () => {
         errors,
         `GraphQL validation failed for ${doc.name}: ${errors.map((e) => e.message).join("; ")}`,
       ).toEqual([]);
+    }
+  });
+
+  it("exposes all 17 WS-HumanTask 1.1 mutations, input types, and V1Task fields in schema.graphql", () => {
+    const schemaSdl = readFileSync(SCHEMA_PATH, "utf8");
+    const schema = buildSchema(schemaSdl);
+
+    // Verify V1Task fields (5 WS-HT fields)
+    const v1Task = schema.getType("V1Task");
+    expect(v1Task).toBeDefined();
+    if (isObjectType(v1Task)) {
+      const taskFields = v1Task.getFields();
+      expect(taskFields.isSkipable).toBeDefined();
+      expect(taskFields.suspendUntil).toBeDefined();
+      expect(taskFields.outputData).toBeDefined();
+      expect(taskFields.faultName).toBeDefined();
+      expect(taskFields.faultData).toBeDefined();
+    }
+
+    // Verify all 17 WS-HumanTask mutations
+    const mutationType = schema.getMutationType();
+    expect(mutationType).toBeDefined();
+    if (isObjectType(mutationType)) {
+      const mutFields = mutationType.getFields();
+      const requiredMutations = [
+        "taskActivate",
+        "taskNominate",
+        "taskClaim",
+        "taskStart",
+        "taskStop",
+        "taskRelease",
+        "taskSuspend",
+        "taskResume",
+        "taskComplete",
+        "taskFail",
+        "taskSkip",
+        "taskDelegate",
+        "taskForward",
+        "taskProtocolExit",
+        "taskProtocolError",
+        "taskCompleteAndRequestReview",
+        "taskCompleteReview",
+      ];
+      for (const m of requiredMutations) {
+        expect(mutFields[m], `Missing mutation: ${m}`).toBeDefined();
+      }
+    }
+
+    // Verify key input types and fields
+    const reviewReqInput = schema.getType("TaskCompleteAndRequestReviewInput");
+    expect(reviewReqInput).toBeDefined();
+    if (isInputObjectType(reviewReqInput)) {
+      const inFields = reviewReqInput.getFields();
+      expect(inFields.pTaskId).toBeDefined();
+      expect(inFields.pReviewerId).toBeDefined();
+      expect(inFields.pExcludeMaker).toBeDefined();
+      expect(inFields.pOutputData).toBeDefined();
+    }
+
+    const reviewCompleteInput = schema.getType("TaskCompleteReviewInput");
+    expect(reviewCompleteInput).toBeDefined();
+    if (isInputObjectType(reviewCompleteInput)) {
+      const inFields = reviewCompleteInput.getFields();
+      expect(inFields.pReviewTaskId).toBeDefined();
+      expect(inFields.pDecision).toBeDefined();
+      expect(inFields.pComment).toBeDefined();
+    }
+
+    const delegateInput = schema.getType("TaskDelegateInput");
+    expect(delegateInput).toBeDefined();
+    if (isInputObjectType(delegateInput)) {
+      const inFields = delegateInput.getFields();
+      expect(inFields.pTaskId).toBeDefined();
+      expect(inFields.pTargetParticipantId).toBeDefined();
+    }
+
+    const forwardInput = schema.getType("TaskForwardInput");
+    expect(forwardInput).toBeDefined();
+    if (isInputObjectType(forwardInput)) {
+      const inFields = forwardInput.getFields();
+      expect(inFields.pTaskId).toBeDefined();
+      expect(inFields.pTargetParticipantIds).toBeDefined();
     }
   });
 });

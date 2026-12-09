@@ -12,7 +12,7 @@ function makeTask(id: string, overrides: Partial<Task> = {}): Task {
     code: `TSK-${id}`,
     name: `Task ${id}`,
     description: "",
-    status: "inbox",
+    status: "ready",
     taskType: "animation",
     priority: "medium",
     assigneeId: null,
@@ -27,6 +27,11 @@ function makeTask(id: string, overrides: Partial<Task> = {}): Task {
     frameRange: null,
     sortOrder: 1000,
     taskKind: "task",
+    isSkipable: false,
+    suspendUntil: null,
+    outputData: null,
+    faultName: null,
+    faultData: null,
     customAttrs: {},
     createdBy: "dev:director",
     createdAt: "2026-12-01T00:00:00Z",
@@ -61,10 +66,10 @@ describe("taskAvailability OmniFocus engine", () => {
       status: "completed",
       completedAt: "2026-12-07T00:00:00Z",
     });
-    const cancelledTask = makeTask("cancelled", { status: "cancelled" });
-    const pausedTask = makeTask("paused", { status: "paused" });
-    const depBlockedTask = makeTask("dep-blocked", { status: "inbox" });
-    const depUnblockedTask = makeTask("dep-unblocked", { status: "inbox" });
+    const cancelledTask = makeTask("cancelled", { status: "exited" });
+    const pausedTask = makeTask("paused", { status: "suspended_in_progress" });
+    const depBlockedTask = makeTask("dep-blocked", { status: "ready" });
+    const depUnblockedTask = makeTask("dep-unblocked", { status: "ready" });
     const prereqTodo = makeTask("prereq-todo", { status: "in_progress" });
     const prereqDone = makeTask("prereq-done", { status: "completed" });
 
@@ -118,11 +123,11 @@ describe("taskAvailability OmniFocus engine", () => {
   });
 
   it("filters tasks by available, remaining, and all visibility modes", () => {
-    const avail = makeTask("a", { status: "inbox" });
+    const avail = makeTask("a", { status: "ready" });
     const deferred = makeTask("d", { deferUntil: "2026-12-20T00:00:00Z" });
-    const paused = makeTask("p", { status: "paused" });
+    const paused = makeTask("p", { status: "suspended_in_progress" });
     const done = makeTask("x", { status: "completed" });
-    const cancelled = makeTask("c", { status: "cancelled" });
+    const cancelled = makeTask("c", { status: "exited" });
 
     const tasks = [avail, deferred, paused, done, cancelled];
 

@@ -1,4 +1,5 @@
 import { Dropdown, Spin } from "antd";
+import { useCallback, useState } from "react";
 import type { WorkCalendarConfig } from "../../domain/calendarProjection";
 import type { AuthSessionContext } from "../../domain/client";
 import type { RealmDataClient } from "../../domain/clients/clientTypes";
@@ -8,8 +9,10 @@ import {
 } from "../../domain/externalLinks";
 import {
   getAllowedNextStatuses,
+  getAvailableTaskOperations,
   getStatusCategory,
   STATUS_CATEGORY_LABELS,
+  type TaskOperationDescriptor,
 } from "../../domain/stateMachine";
 import {
   getTaskAvailability,
@@ -20,10 +23,12 @@ import { isDescendantTask, type TaskGroupBy } from "../../domain/taskTree";
 import {
   type Context,
   type EntityExternalLink,
+  type Participant,
   type RealmEntity,
   type Relationship,
   TASK_TYPES,
   type Task,
+  type TaskOperationPayload,
   type TaskPriority,
 } from "../../domain/types";
 import { type CalendarScheduleItem, CalendarView } from "../../ui/CalendarView";
@@ -47,6 +52,7 @@ import {
 import type { SubtasksDisplayMode } from "../../ui/ViewTopBar";
 import type { CoreKind } from "../CreateEntityModal";
 import { DocsView } from "../docs/DocsView";
+import { TaskActionModal } from "./TaskActionModal";
 import type { ViewMode } from "./useWorkbenchUrlState";
 
 const GRID_COLUMNS: readonly GridColumnDef[] = [
@@ -132,6 +138,11 @@ export interface WorkbenchContentProps {
     contextLabel?: string,
   ) => void;
   onConvertTaskToContext?: (task: Task, contextType: string) => void;
+  onExecuteTaskOperation?: (
+    taskId: string,
+    payload: TaskOperationPayload,
+  ) => Promise<Task | undefined> | void;
+  participants?: readonly Participant[];
   externalLinkRules: readonly ExternalLinkRule[];
   onSaveExternalLinkRules: (nextRules: ExternalLinkRule[]) => void;
   onSaveTaskExternalLinks: (
@@ -255,7 +266,68 @@ export function WorkbenchContent({
   onTransitionContextStatus,
   onMoveContext,
   onSaveContextExternalLinks,
+  onExecuteTaskOperation,
+  participants,
 }: WorkbenchContentProps) {
+  const [actionModalState, setActionModalState] = useState<{
+    task: Task;
+    action: TaskOperationDescriptor;
+  } | null>(null);
+
+  const handleTaskAction = useCallback(
+    async (task: Task, actionKey: string) => {
+      const ops = getAvailableTaskOperations({
+        task,
+        role: auth.role,
+        sub: auth.sub,
+        actorId: auth.actorId,
+        relationships,
+      });
+      const desc = ops.find((o) => o.key === actionKey);
+      if (!desc || desc.disabled) return;
+
+      if (desc.requiresInput) {
+        setActionModalState({ task, action: desc });
+        return;
+      }
+
+      let payload: TaskOperationPayload | null = null;
+      switch (desc.operation) {
+        case "activate":
+          payload = { operation: "activate" };
+          break;
+        case "claim":
+          payload = { operation: "claim" };
+          break;
+        case "start":
+          payload = { operation: "start" };
+          break;
+        case "stop":
+          payload = { operation: "stop" };
+          break;
+        case "release":
+          payload = { operation: "release" };
+          break;
+        case "resume":
+          payload = { operation: "resume" };
+          break;
+        case "complete":
+          payload = { operation: "complete" };
+          break;
+        case "complete_review":
+          payload = { operation: "complete_review", decision: "approved" };
+          break;
+        default:
+          break;
+      }
+
+      if (payload && onExecuteTaskOperation) {
+        await onExecuteTaskOperation(task.id, payload);
+      }
+    },
+    [auth, relationships, onExecuteTaskOperation],
+  );
+
   return (
     <Spin
       spinning={spinning}
@@ -307,6 +379,16 @@ export function WorkbenchContent({
               onCollapseSubtasks={onCollapseSubtasks}
               onUpdateDescription={onUpdateDescription}
               rootTaskId={focusedTaskId}
+              getTaskActions={(task) =>
+                getAvailableTaskOperations({
+                  task,
+                  role: auth.role,
+                  sub: auth.sub,
+                  actorId: auth.actorId,
+                  relationships,
+                })
+              }
+              onTaskAction={handleTaskAction}
               getAllowedNextStatuses={(task) =>
                 getAllowedNextStatuses({
                   role: auth.role,
@@ -448,6 +530,19 @@ export function WorkbenchContent({
           onSelectCard={onSelectEntityId}
         />
       )}
+      <TaskActionModal
+        open={actionModalState !== null}
+        task={actionModalState?.task ?? null}
+        actionDescriptor={actionModalState?.action ?? null}
+        participants={participants}
+        onCancel={() => setActionModalState(null)}
+        onSubmit={async (payload) => {
+          if (actionModalState && onExecuteTaskOperation) {
+            await onExecuteTaskOperation(actionModalState.task.id, payload);
+            setActionModalState(null);
+          }
+        }}
+      />
     </Spin>
   );
 }

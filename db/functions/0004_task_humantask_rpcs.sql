@@ -1487,7 +1487,7 @@ BEGIN
   -- 2. Recursively cascade to all non-final descendant tasks linked via PART_OF (source is child, target is parent)
   FOR v_descendant_id, v_desc_status IN
     WITH RECURSIVE task_tree AS (
-      SELECT r.source_id AS id
+      SELECT r.source_id AS id, ARRAY[p_task_id, r.source_id] AS path
       FROM omc_core.relationships r
       JOIN omc_core.entities child ON child.id = r.source_id
       WHERE r.target_id = p_task_id
@@ -1497,13 +1497,14 @@ BEGIN
 
       UNION ALL
 
-      SELECT r.source_id AS id
+      SELECT r.source_id AS id, tt.path || r.source_id
       FROM omc_core.relationships r
       JOIN task_tree tt ON tt.id = r.target_id
       JOIN omc_core.entities child ON child.id = r.source_id
       WHERE r.relationship_type = 'PART_OF'
         AND child.entity_kind = 'task'
         AND child.deleted_at IS NULL
+        AND NOT (r.source_id = ANY(tt.path))
     )
     SELECT e.id, e.status
     FROM omc_core.entities e
@@ -1660,6 +1661,8 @@ DECLARE
   v_rev_name text;
   v_rev_status text;
   v_rev_attrs jsonb;
+  v_root_code text;
+  v_root_name text;
   v_row api.v1_tasks;
 BEGIN
   IF NOT pg_has_role(v_role, 'studio_artist', 'MEMBER') THEN
@@ -1710,6 +1713,14 @@ BEGIN
   END IF;
 
   v_maker_id := v_t.assignee_id;
+
+  IF COALESCE(p_exclude_maker, false)
+     AND p_reviewer_id IS NOT NULL
+     AND p_reviewer_id = v_maker_id THEN
+    RAISE EXCEPTION 'Cannot assign maker % as reviewer when p_exclude_maker is true', p_reviewer_id
+      USING ERRCODE = '42501';
+  END IF;
+
   v_round := COALESCE((v_e.custom_attrs->>'review_round')::int, 1);
 
   -- 1. Complete original task
@@ -1752,8 +1763,11 @@ BEGIN
   LIMIT 1;
 
   -- 3. Determine Review task code, name, status, attrs
-  v_rev_code := v_e.code || '-REV-' || v_round || '-' || substr(md5(random()::text), 1, 4);
-  v_rev_name := v_e.name || ' [Review #' || v_round || ']';
+  v_root_code := COALESCE(NULLIF(v_e.custom_attrs->>'root_code', ''), v_e.code);
+  v_root_name := COALESCE(NULLIF(v_e.custom_attrs->>'root_name', ''), v_e.name);
+
+  v_rev_code := v_root_code || '-REV-' || v_round || '-' || substr(md5(random()::text), 1, 4);
+  v_rev_name := v_root_name || ' [Review #' || v_round || ']';
 
   IF p_reviewer_id IS NOT NULL THEN
     v_rev_status := 'reserved';
@@ -1764,7 +1778,9 @@ BEGIN
   v_rev_attrs := jsonb_build_object(
     'review_round', v_round,
     'source_task_id', p_task_id,
-    'maker_id', v_maker_id
+    'maker_id', v_maker_id,
+    'root_code', v_root_code,
+    'root_name', v_root_name
   );
 
   -- 4. Insert Review entity & task
@@ -1870,6 +1886,8 @@ DECLARE
   v_rework_name text;
   v_rework_status text;
   v_rework_attrs jsonb;
+  v_root_code text;
+  v_root_name text;
   v_row api.v1_tasks;
 BEGIN
   IF NOT pg_has_role(v_role, 'studio_artist', 'MEMBER') THEN
@@ -2001,14 +2019,19 @@ BEGIN
     v_rework_status := 'ready';
   END IF;
 
-  v_rework_code := COALESCE(v_src_e.code, v_rev_e.code) || '-RWK-' || v_next_round || '-' || substr(md5(random()::text), 1, 4);
-  v_rework_name := COALESCE(v_src_e.name, v_rev_e.name) || ' [Rework #' || v_next_round || ']';
+  v_root_code := COALESCE(NULLIF(v_rev_e.custom_attrs->>'root_code', ''), v_src_e.code, v_rev_e.code);
+  v_root_name := COALESCE(NULLIF(v_rev_e.custom_attrs->>'root_name', ''), v_src_e.name, v_rev_e.name);
+
+  v_rework_code := v_root_code || '-RWK-' || v_next_round || '-' || substr(md5(random()::text), 1, 4);
+  v_rework_name := v_root_name || ' [Rework #' || v_next_round || ']';
 
   v_rework_attrs := jsonb_build_object(
     'review_round', v_next_round,
     'source_review_id', p_review_task_id,
     'source_task_id', v_source_task_id,
-    'maker_id', v_maker_id
+    'maker_id', v_maker_id,
+    'root_code', v_root_code,
+    'root_name', v_root_name
   );
 
   INSERT INTO omc_core.entities (

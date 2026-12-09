@@ -290,6 +290,7 @@ export function WorkbenchPage({
     contextTreeNodes,
     taskCountsByContextId,
     sidebarContextTree,
+    participants,
     gridRows,
     kanbanColumns,
     kanbanCards,
@@ -347,6 +348,7 @@ export function WorkbenchPage({
     handleMoveContext,
     handleToggleArchive,
     handleDeleteEntity,
+    handleExecuteTaskOperation,
   } = useWorkbenchMutations({
     client,
     auth,
@@ -1293,6 +1295,8 @@ export function WorkbenchPage({
                     contextType as ContextType,
                   )
                 }
+                onExecuteTaskOperation={handleExecuteTaskOperation}
+                participants={participants}
                 onAssignTaskContext={(task, contextId, contextLabel) => {
                   updateEntityMutation.mutate({ entity: task, contextId });
                   if (contextLabel) {

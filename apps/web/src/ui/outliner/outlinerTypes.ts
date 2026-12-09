@@ -42,6 +42,25 @@ export interface OutlinerGroup<
   nodes: OutlinerTreeNode<TTask>[];
 }
 
+export interface TaskActionDescriptor {
+  key: string;
+  operation: string;
+  label: string;
+  group:
+    | "primary"
+    | "secondary"
+    | "danger"
+    | "lifecycle"
+    | "coordination"
+    | "exception"
+    | "review";
+  color?: string;
+  iconName?: string;
+  requiresInput: boolean;
+  disabled?: boolean;
+  disabledReason?: string;
+}
+
 export interface TaskOutlinerTableProps<
   TTask extends OutlinerTaskItem = OutlinerTaskItem,
 > {
@@ -51,6 +70,8 @@ export interface TaskOutlinerTableProps<
   compact?: boolean;
   rootTaskId?: string | null;
   getAllowedNextStatuses?: (task: TTask) => readonly string[];
+  getTaskActions?: (task: TTask) => readonly TaskActionDescriptor[];
+  onTaskAction?: (task: TTask, actionKey: string) => void;
   getStatusStage?: (status: string) => { key: string; label: string };
   getTaskAvailability?: (
     task: TTask,

@@ -1,3 +1,4 @@
+import { isTerminalTaskStatus } from "./stateMachine";
 import type { ProvActivity, Task } from "./types";
 
 export interface ScheduleOverride {
@@ -504,7 +505,7 @@ export function projectTaskToCalendarEvents(
   };
 
   const nowMs = now.getTime();
-  const isClosed = task.status === "completed" || task.status === "cancelled";
+  const isClosed = isTerminalTaskStatus(task.status);
   const workingSet = new Set(config.workingStates);
   const sortedTransitions = taskTransitions
     .filter(

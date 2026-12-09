@@ -1,3 +1,4 @@
+import { isTerminalTaskStatus } from "./stateMachine";
 import type { Relationship, Task } from "./types";
 
 export type TaskAvailability =
@@ -19,7 +20,7 @@ export function getTaskAvailability(
   relationships: readonly Relationship[],
   now: Date = new Date(),
 ): TaskAvailability {
-  if (task.status === "completed" || task.status === "cancelled") {
+  if (isTerminalTaskStatus(task.status)) {
     return "closed";
   }
 
@@ -37,7 +38,11 @@ export function getTaskAvailability(
     }
   }
 
-  if (task.status === "paused") {
+  if (
+    task.status === "suspended_ready" ||
+    task.status === "suspended_reserved" ||
+    task.status === "suspended_in_progress"
+  ) {
     return "paused";
   }
 
@@ -107,11 +112,7 @@ export function getTaskDependencySummary(
     }
     if (task.status !== "completed" && rel.targetId === task.id) {
       const downstream = taskById.get(rel.sourceId);
-      if (
-        downstream &&
-        downstream.status !== "completed" &&
-        downstream.status !== "cancelled"
-      ) {
+      if (downstream && !isTerminalTaskStatus(downstream.status)) {
         blocking.push(downstream.name);
       }
     }
@@ -131,13 +132,19 @@ export function filterTasksByVisibility(
     return tasks.filter(
       (task) =>
         task.status === "completed" ||
-        (showClosed && task.status === "cancelled"),
+        (showClosed && isTerminalTaskStatus(task.status)),
     );
   }
   if (filter === "all") {
     return showClosed
       ? [...tasks]
-      : tasks.filter((task) => task.status !== "cancelled");
+      : tasks.filter(
+          (task) =>
+            task.status !== "exited" &&
+            task.status !== "failed" &&
+            task.status !== "error" &&
+            task.status !== "obsolete",
+        );
   }
   return tasks.filter((task) => {
     const availability = getTaskAvailability(task, tasks, relationships, now);

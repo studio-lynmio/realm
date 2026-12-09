@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(44);
+SELECT plan(50);
 
 -- Seed test participants
 INSERT INTO omc_core.entities (id, entity_kind, code, name, status, created_by)
@@ -280,6 +280,26 @@ SELECT lives_ok(
 
 SELECT api.task_start((SELECT id FROM api.v1_tasks WHERE code = 'TSK-REV-SRC'));
 
+-- Test: p_exclude_maker = true with p_reviewer_id = maker_id must throw 42501
+SELECT throws_ok(
+  $$SELECT api.task_complete_and_request_review(
+    (SELECT id FROM api.v1_tasks WHERE code = 'TSK-REV-SRC'),
+    '{"asset_v": 1}'::jsonb,
+    '33333333-3333-4333-8333-333333333301'::uuid,
+    true
+  )$$,
+  '42501',
+  NULL,
+  'cannot assign maker as reviewer when p_exclude_maker is true'
+);
+
+-- Verify task is still in_progress
+SELECT is(
+  (SELECT status FROM api.v1_tasks WHERE code = 'TSK-REV-SRC'),
+  'in_progress',
+  'task remains in_progress after rejected request_review'
+);
+
 -- Complete and request review (default p_exclude_maker = false)
 SELECT lives_ok(
   $$SELECT api.task_complete_and_request_review(
@@ -344,6 +364,19 @@ SELECT is(
   'rework task has status reserved'
 );
 
+-- Check Round 2 rework task naming (no suffix stacking)
+SELECT is(
+  (SELECT name FROM api.v1_tasks WHERE description = 'Fix topology on nose'),
+  'Execution Task [Rework #2]',
+  'round 2 rework task has clean name without stacking'
+);
+
+SELECT is(
+  (SELECT (code LIKE 'TSK-REV-SRC-RWK-2-%') FROM api.v1_tasks WHERE description = 'Fix topology on nose'),
+  true,
+  'round 2 rework task code matches TSK-REV-SRC-RWK-2-%'
+);
+
 -- Maker works on rework task and requests review 2
 SET LOCAL ROLE studio_artist;
 SELECT set_config('jwt.claims.sub', 'ws-art1', true);
@@ -358,6 +391,19 @@ SELECT lives_ok(
     false
   )$$,
   'maker completes rework task and requests round 2 review'
+);
+
+-- Check Round 2 review task naming (no suffix stacking)
+SELECT is(
+  (SELECT name FROM api.v1_tasks WHERE task_type = 'review' AND custom_attrs->>'review_round' = '2'),
+  'Execution Task [Review #2]',
+  'round 2 review task has clean name without stacking'
+);
+
+SELECT is(
+  (SELECT (code LIKE 'TSK-REV-SRC-REV-2-%') FROM api.v1_tasks WHERE task_type = 'review' AND custom_attrs->>'review_round' = '2'),
+  true,
+  'round 2 review task code matches TSK-REV-SRC-REV-2-%'
 );
 
 -- Reviewer approves round 2
