@@ -97,7 +97,7 @@ describe("TaskStatusActionPopover AntD Dropdown Unification", () => {
     ).toBeNull();
   });
 
-  it("opens Dropdown and groups into Participant Operations and Coordination Protocol", () => {
+  it("opens Dropdown and renders action pills separated by dividers", () => {
     render(
       <TaskStatusActionPopover
         status="ready"
@@ -109,21 +109,16 @@ describe("TaskStatusActionPopover AntD Dropdown Unification", () => {
     const button = screen.getByRole("button", { name: "Task status actions" });
     fireEvent.click(button);
 
-    // Group titles
-    expect(screen.getByText("Participant Operations")).toBeDefined();
-    expect(screen.getByText("Coordination Protocol")).toBeDefined();
-
     // Items
     expect(screen.getByText("Start")).toBeDefined();
     expect(screen.getByText("Delegate")).toBeDefined();
     expect(screen.getByText("Protocol Exit")).toBeDefined();
     expect(screen.getByText("Protocol Error")).toBeDefined();
 
-    // Target status hints
-    expect(screen.getByText("→ In Progress")).toBeDefined();
-    expect(screen.getByText("→ Ready")).toBeDefined();
-    expect(screen.getByText("→ Exited")).toBeDefined();
-    expect(screen.getByText("→ Error")).toBeDefined();
+    // Divider check
+    expect(
+      document.querySelectorAll(".ant-dropdown-menu-item-divider").length,
+    ).toBeGreaterThan(0);
   });
 
   it("hides protocol_error when hideProtocolError is true", () => {

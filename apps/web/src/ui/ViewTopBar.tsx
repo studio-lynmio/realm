@@ -41,6 +41,7 @@ export const TOP_BAR_COLUMN_OPTIONS: readonly TopBarColumnOption[] = [
   { id: "code", label: "Code", pinned: true },
   { id: "name", label: "Task", pinned: true },
   { id: "status", label: "Status" },
+  { id: "owner", label: "Owner" },
   { id: "priority", label: "Priority" },
   { id: "dates", label: "Dates" },
   { id: "estimate", label: "Estimate" },
@@ -92,6 +93,8 @@ export interface ViewTopBarProps {
   onToggleSortDir?: () => void;
   monochromeBullets?: boolean;
   onToggleMonochromeBullets?: () => void;
+  statusGroupOrder?: "desc" | "asc";
+  onToggleStatusGroupOrder?: () => void;
   isViewDirty?: boolean;
   autosaveView?: boolean;
   onSaveView?: () => void;
@@ -170,6 +173,8 @@ export function ViewTopBar({
   onToggleSortDir,
   monochromeBullets = false,
   onToggleMonochromeBullets,
+  statusGroupOrder = "desc",
+  onToggleStatusGroupOrder,
   isViewDirty = false,
   autosaveView = false,
   onSaveView,
@@ -1111,6 +1116,21 @@ export function ViewTopBar({
                 <IconSearch size={14} />
               </button>
             </Tooltip>
+
+            {showOutlinerControls &&
+              groupBy === "status" &&
+              onToggleStatusGroupOrder && (
+                <button
+                  type="button"
+                  aria-label="Toggle status group order"
+                  className="realm-control-pill"
+                  onClick={onToggleStatusGroupOrder}
+                >
+                  <span>
+                    {statusGroupOrder === "asc" ? "↑ Workflow" : "↓ Progress"}
+                  </span>
+                </button>
+              )}
 
             {/* ▥ Columns button */}
             <Dropdown

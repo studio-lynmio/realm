@@ -316,11 +316,19 @@ export function EntityDetailView({
       }
       if (rel.sourceId === entity.id) {
         const target = taskById.get(rel.targetId);
-        if (target && target.status !== "completed") {
+        if (
+          target &&
+          target.status !== "completed" &&
+          target.status !== "obsolete"
+        ) {
           waitingOn.push(target);
         }
       }
-      if (entity.status !== "completed" && rel.targetId === entity.id) {
+      if (
+        entity.status !== "completed" &&
+        entity.status !== "obsolete" &&
+        rel.targetId === entity.id
+      ) {
         const source = taskById.get(rel.sourceId);
         if (source && !isTerminalTaskStatus(source.status)) {
           blocking.push(source);
@@ -819,6 +827,17 @@ export function EntityDetailView({
           externalLinkRules={externalLinkRules}
           onChangeTaskKind={handleTaskKindChange}
           onChangeTaskType={handleTaskTypeChange}
+          {...(entity.entityKind === "task"
+            ? {
+                onToggleSkipable: (next: boolean) =>
+                  runEntityUpdate(() =>
+                    client.updateEntity(
+                      { id: entity.id, entityKind: "task", isSkipable: next },
+                      auth,
+                    ),
+                  ),
+              }
+            : {})}
           onCopyId={handleCopyId}
           onSaveExternalLinks={(nextLinks) =>
             runEntityUpdate(() =>

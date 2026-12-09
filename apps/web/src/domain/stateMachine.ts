@@ -339,6 +339,8 @@ export interface TaskOperationDescriptor {
   operation: TaskOperationName;
   label: string;
   group: "lifecycle" | "coordination" | "exception" | "review";
+  actionScope: "status" | "owner" | "protocol";
+  targetStatus?: TaskStatus | undefined;
   color:
     | "magenta"
     | "orange"
@@ -379,6 +381,8 @@ export interface TaskOperationDescriptor {
 export interface TaskOperationSpecMeta {
   iconName: TaskOperationDescriptor["iconName"];
   color: TaskOperationDescriptor["color"];
+  actionScope: "status" | "owner" | "protocol";
+  defaultTargetStatus?: TaskStatus;
   defaultTargetStatusLabel?: string;
   specSection: string;
   specDescription: string;
@@ -388,6 +392,8 @@ export const TASK_OPERATION_SPEC_META: Record<string, TaskOperationSpecMeta> = {
   activate: {
     iconName: "Lightning",
     color: "magenta",
+    actionScope: "status",
+    defaultTargetStatus: "ready",
     defaultTargetStatusLabel: "Ready",
     specSection: "WS-HumanTask 1.1 · §7.1.1",
     specDescription: "Activate the task, i.e. set the task to status Ready.",
@@ -395,6 +401,8 @@ export const TASK_OPERATION_SPEC_META: Record<string, TaskOperationSpecMeta> = {
   nominate: {
     iconName: "UserPlus",
     color: "orange",
+    actionScope: "owner",
+    defaultTargetStatus: "reserved",
     defaultTargetStatusLabel: "Reserved / Ready",
     specSection: "WS-HumanTask 1.1 · §7.1.1",
     specDescription:
@@ -403,6 +411,8 @@ export const TASK_OPERATION_SPEC_META: Record<string, TaskOperationSpecMeta> = {
   claim: {
     iconName: "HandGrabbing",
     color: "orange",
+    actionScope: "owner",
+    defaultTargetStatus: "reserved",
     defaultTargetStatusLabel: "Reserved",
     specSection: "WS-HumanTask 1.1 · §7.1.1",
     specDescription:
@@ -411,6 +421,8 @@ export const TASK_OPERATION_SPEC_META: Record<string, TaskOperationSpecMeta> = {
   start: {
     iconName: "Play",
     color: "yellow",
+    actionScope: "status",
+    defaultTargetStatus: "in_progress",
     defaultTargetStatusLabel: "In Progress",
     specSection: "WS-HumanTask 1.1 · §7.1.1",
     specDescription:
@@ -419,6 +431,8 @@ export const TASK_OPERATION_SPEC_META: Record<string, TaskOperationSpecMeta> = {
   stop: {
     iconName: "Stop",
     color: "orange",
+    actionScope: "status",
+    defaultTargetStatus: "reserved",
     defaultTargetStatusLabel: "Reserved",
     specSection: "WS-HumanTask 1.1 · §7.1.1",
     specDescription:
@@ -427,6 +441,8 @@ export const TASK_OPERATION_SPEC_META: Record<string, TaskOperationSpecMeta> = {
   release: {
     iconName: "UserMinus",
     color: "magenta",
+    actionScope: "owner",
+    defaultTargetStatus: "ready",
     defaultTargetStatusLabel: "Ready",
     specSection: "WS-HumanTask 1.1 · §7.1.1",
     specDescription:
@@ -435,6 +451,7 @@ export const TASK_OPERATION_SPEC_META: Record<string, TaskOperationSpecMeta> = {
   suspend: {
     iconName: "Pause",
     color: "brown",
+    actionScope: "status",
     defaultTargetStatusLabel: "Suspended",
     specSection: "WS-HumanTask 1.1 · §7.1.1",
     specDescription:
@@ -443,6 +460,7 @@ export const TASK_OPERATION_SPEC_META: Record<string, TaskOperationSpecMeta> = {
   resume: {
     iconName: "PlayCircle",
     color: "yellow",
+    actionScope: "status",
     defaultTargetStatusLabel: "In Progress",
     specSection: "WS-HumanTask 1.1 · §7.1.1",
     specDescription: "Resume a suspended task.",
@@ -450,6 +468,8 @@ export const TASK_OPERATION_SPEC_META: Record<string, TaskOperationSpecMeta> = {
   complete: {
     iconName: "CheckCircle",
     color: "green",
+    actionScope: "status",
+    defaultTargetStatus: "completed",
     defaultTargetStatusLabel: "Completed",
     specSection: "WS-HumanTask 1.1 · §7.1.1",
     specDescription: "Execution of the task finished successfully.",
@@ -457,6 +477,8 @@ export const TASK_OPERATION_SPEC_META: Record<string, TaskOperationSpecMeta> = {
   complete_and_request_review: {
     iconName: "PaperPlaneTilt",
     color: "cyan",
+    actionScope: "status",
+    defaultTargetStatus: "completed",
     defaultTargetStatusLabel: "Completed + Review",
     specSection: "Realm Review Loop · §7.1.1 complete",
     specDescription:
@@ -465,6 +487,8 @@ export const TASK_OPERATION_SPEC_META: Record<string, TaskOperationSpecMeta> = {
   complete_review_approve: {
     iconName: "SealCheck",
     color: "blue",
+    actionScope: "status",
+    defaultTargetStatus: "completed",
     defaultTargetStatusLabel: "Completed",
     specSection: "Realm Review Loop · §7.1.1 complete",
     specDescription:
@@ -473,6 +497,8 @@ export const TASK_OPERATION_SPEC_META: Record<string, TaskOperationSpecMeta> = {
   complete_review_reject: {
     iconName: "ArrowCounterClockwise",
     color: "red",
+    actionScope: "status",
+    defaultTargetStatus: "completed",
     defaultTargetStatusLabel: "Completed + Rework",
     specSection: "Realm Review Loop · §7.1.1 complete",
     specDescription:
@@ -481,6 +507,8 @@ export const TASK_OPERATION_SPEC_META: Record<string, TaskOperationSpecMeta> = {
   delegate: {
     iconName: "UserSwitch",
     color: "orange",
+    actionScope: "owner",
+    defaultTargetStatus: "reserved",
     defaultTargetStatusLabel: "Reserved",
     specSection: "WS-HumanTask 1.1 · §4.10.2 / §7.1.1",
     specDescription:
@@ -489,6 +517,8 @@ export const TASK_OPERATION_SPEC_META: Record<string, TaskOperationSpecMeta> = {
   forward: {
     iconName: "ShareFat",
     color: "magenta",
+    actionScope: "owner",
+    defaultTargetStatus: "ready",
     defaultTargetStatusLabel: "Ready",
     specSection: "WS-HumanTask 1.1 · §7.1.1",
     specDescription:
@@ -497,6 +527,8 @@ export const TASK_OPERATION_SPEC_META: Record<string, TaskOperationSpecMeta> = {
   fail: {
     iconName: "WarningCircle",
     color: "red",
+    actionScope: "status",
+    defaultTargetStatus: "failed",
     defaultTargetStatusLabel: "Failed",
     specSection: "WS-HumanTask 1.1 · §7.1.1",
     specDescription: "Execution of the task fails and a fault is returned.",
@@ -504,6 +536,8 @@ export const TASK_OPERATION_SPEC_META: Record<string, TaskOperationSpecMeta> = {
   skip: {
     iconName: "SkipForward",
     color: "default",
+    actionScope: "status",
+    defaultTargetStatus: "obsolete",
     defaultTargetStatusLabel: "Obsolete",
     specSection: "WS-HumanTask 1.1 · §7.1.1",
     specDescription:
@@ -512,6 +546,8 @@ export const TASK_OPERATION_SPEC_META: Record<string, TaskOperationSpecMeta> = {
   protocol_exit: {
     iconName: "Prohibit",
     color: "red",
+    actionScope: "protocol",
+    defaultTargetStatus: "exited",
     defaultTargetStatusLabel: "Exited",
     specSection: "WS-HumanTask 1.1 · §8",
     specDescription:
@@ -520,6 +556,8 @@ export const TASK_OPERATION_SPEC_META: Record<string, TaskOperationSpecMeta> = {
   protocol_error: {
     iconName: "WarningOctagon",
     color: "red",
+    actionScope: "protocol",
+    defaultTargetStatus: "error",
     defaultTargetStatusLabel: "Error",
     specSection: "WS-HumanTask 1.1 · §8",
     specDescription:
@@ -577,9 +615,16 @@ export function getAvailableTaskOperations(
   const addOp = (
     op: Omit<
       TaskOperationDescriptor,
-      "key" | "specSection" | "specDescription" | "iconName" | "color"
+      | "key"
+      | "specSection"
+      | "specDescription"
+      | "iconName"
+      | "color"
+      | "actionScope"
     > & {
       key?: string;
+      actionScope?: TaskOperationDescriptor["actionScope"];
+      targetStatus?: TaskStatus;
       color?: TaskOperationDescriptor["color"];
       iconName?: TaskOperationDescriptor["iconName"];
       targetStatusLabel?: string;
@@ -589,26 +634,45 @@ export function getAvailableTaskOperations(
   ) => {
     const key = op.key ?? op.operation;
     const meta = TASK_OPERATION_SPEC_META[key];
+    let targetStatus: TaskStatus | undefined =
+      op.targetStatus ?? meta?.defaultTargetStatus;
     let targetStatusLabel =
       op.targetStatusLabel ?? meta?.defaultTargetStatusLabel;
-    if (op.operation === "resume") {
+
+    if (op.operation === "suspend") {
+      if (status === "ready") {
+        targetStatus = "suspended_ready";
+        targetStatusLabel = "Suspended";
+      } else if (status === "reserved") {
+        targetStatus = "suspended_reserved";
+        targetStatusLabel = "Suspended";
+      } else if (status === "in_progress") {
+        targetStatus = "suspended_in_progress";
+        targetStatusLabel = "Suspended";
+      }
+    } else if (op.operation === "resume") {
       if (status === "suspended_ready") {
+        targetStatus = "ready";
         targetStatusLabel = "Ready";
       } else if (status === "suspended_reserved") {
+        targetStatus = "reserved";
         targetStatusLabel = "Reserved";
       } else if (status === "suspended_in_progress") {
+        targetStatus = "in_progress";
         targetStatusLabel = "In Progress";
       }
     }
 
-    const targetStatus = targetStatusLabel;
+    const actionScope = op.actionScope ?? meta?.actionScope ?? "status";
 
     ops.push({
       ...op,
       key,
+      actionScope,
+      ...(targetStatus !== undefined ? { targetStatus } : {}),
       color: op.color ?? meta?.color ?? "default",
       iconName: op.iconName ?? meta?.iconName ?? "Play",
-      ...(targetStatus ? { targetStatusLabel: targetStatus } : {}),
+      ...(targetStatusLabel ? { targetStatusLabel } : {}),
       specSection: op.specSection ?? meta?.specSection ?? "WS-HumanTask 1.1",
       specDescription: op.specDescription ?? meta?.specDescription ?? "",
     });

@@ -22,6 +22,9 @@ export interface OutlinerTaskItem {
   dueAt?: string | null;
   estimatedHours?: number | null;
   externalLinks?: readonly ExternalLinkItemView[];
+  assigneeId?: string | null | undefined;
+  faultName?: string | null | undefined;
+  faultData?: Record<string, unknown> | null | undefined;
 }
 
 export interface OutlinerTreeNode<
@@ -56,6 +59,8 @@ export interface TaskActionDescriptor {
     | "review";
   color?: string;
   iconName?: string;
+  actionScope?: "status" | "owner" | "protocol" | undefined;
+  targetStatus?: string | undefined;
   targetStatusLabel?: string | undefined;
   specSection?: string | undefined;
   specDescription?: string | undefined;
@@ -85,6 +90,7 @@ export interface TaskOutlinerTableProps<
   };
   getTaskContextLabel?: (task: TTask) => string | null;
   getTaskContextLabels?: (task: TTask) => readonly string[];
+  getTaskOwnerLabel?: (task: TTask) => string | null;
   isDescendant?: (ancestorId: string, candidateId: string) => boolean;
   composerVisibleFields?: readonly string[];
   composerFieldOptions?: ReadonlyArray<{ key: string; label: string }>;
@@ -170,6 +176,7 @@ export interface TaskOutlinerTableProps<
 
 export interface OutlinerColumnWidths {
   status: number;
+  owner: number;
   priority: number;
   dates: number;
   source: number;
@@ -180,6 +187,7 @@ export function getOutlinerColumnWidths(
 ): OutlinerColumnWidths {
   return {
     status: compact ? 125 : 160,
+    owner: compact ? 105 : 128,
     priority: compact ? 90 : 115,
     dates: compact ? 140 : 195,
     source: 175,
@@ -204,12 +212,20 @@ export function computeOutlinerColumnWidths<
   groups: readonly OutlinerGroup<TTask>[];
   compact: boolean;
   formatDatesText: (task: TTask) => string;
+  getTaskOwnerLabel?: (task: TTask) => string | null;
   resolveTaskExternalLinks?: (
     task: TTask,
   ) => readonly ResolvedExternalLinkView[];
 }): OutlinerColumnWidths {
-  const { groups, compact, formatDatesText, resolveTaskExternalLinks } = params;
+  const {
+    groups,
+    compact,
+    formatDatesText,
+    getTaskOwnerLabel,
+    resolveTaskExternalLinks,
+  } = params;
   let maxStatusLabelPx = 0;
+  let maxOwnerLabelPx = 0;
   let maxPriorityLabelPx = 0;
   let maxDatesTextPx = 0;
   let maxSourceLabelPx = 0;
@@ -222,6 +238,16 @@ export function computeOutlinerColumnWidths<
         maxStatusLabelPx,
         estimateTextWidthPx(statusLabel),
       );
+
+      if (getTaskOwnerLabel) {
+        const ownerLabel = getTaskOwnerLabel(task);
+        if (ownerLabel) {
+          maxOwnerLabelPx = Math.max(
+            maxOwnerLabelPx,
+            estimateTextWidthPx(ownerLabel),
+          );
+        }
+      }
 
       if (task.priority.toLowerCase() !== "none") {
         const priorityLabel = formatPriorityLabel(task.priority);
@@ -270,6 +296,11 @@ export function computeOutlinerColumnWidths<
       maxStatusLabelPx + 48,
       compact ? 96 : 104,
       compact ? 124 : 138,
+    ),
+    owner: clampWidth(
+      maxOwnerLabelPx + 36,
+      compact ? 90 : 105,
+      compact ? 128 : 160,
     ),
     priority: clampWidth(maxPriorityLabelPx + 42, 64, compact ? 92 : 104),
     dates: clampWidth(maxDatesTextPx + 28, 72, compact ? 145 : 185),

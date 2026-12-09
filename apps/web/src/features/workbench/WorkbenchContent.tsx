@@ -287,6 +287,16 @@ export function WorkbenchContent({
     void undo?.redoLatest();
   }, [undo]);
 
+  const participantNameById = useMemo(() => {
+    const map = new Map<string, string>();
+    if (participants) {
+      for (const p of participants) {
+        map.set(p.id, p.name || p.code || p.id);
+      }
+    }
+    return map;
+  }, [participants]);
+
   const [actionModalState, setActionModalState] = useState<{
     task: Task;
     action: TaskOperationDescriptor;
@@ -701,6 +711,12 @@ export function WorkbenchContent({
               }
               {...(getTaskContextLabel ? { getTaskContextLabel } : {})}
               {...(getTaskContextLabels ? { getTaskContextLabels } : {})}
+              getTaskOwnerLabel={(task) =>
+                task.assigneeId
+                  ? (participantNameById.get(task.assigneeId) ??
+                    task.assigneeId.slice(0, 8))
+                  : null
+              }
               composerVisibleFields={composerFields}
               composerFieldOptions={QUICK_TASK_FIELD_REGISTRY}
               onChangeComposerFields={onChangeComposerFields}

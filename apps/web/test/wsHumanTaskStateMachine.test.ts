@@ -153,6 +153,40 @@ describe("WS-HumanTask 1.1 State Machine & Capabilities", () => {
       }
     });
 
+    it("decorates operations with correct actionScope and targetStatus", () => {
+      const inProgTask = createMockTask({
+        status: "in_progress",
+        assigneeId: "usr-artist",
+      });
+      const ops = getAvailableTaskOperations({
+        role: "studio_artist",
+        sub: "usr-artist",
+        actorId: "usr-artist",
+        task: inProgTask,
+        relationships: [],
+      });
+
+      const completeOp = ops.find((o) => o.operation === "complete");
+      expect(completeOp).toBeDefined();
+      expect(completeOp?.actionScope).toBe("status");
+      expect(completeOp?.targetStatus).toBe("completed");
+
+      const suspendOp = ops.find((o) => o.operation === "suspend");
+      expect(suspendOp).toBeDefined();
+      expect(suspendOp?.actionScope).toBe("status");
+      expect(suspendOp?.targetStatus).toBe("suspended_in_progress");
+
+      const releaseOp = ops.find((o) => o.operation === "release");
+      expect(releaseOp).toBeDefined();
+      expect(releaseOp?.actionScope).toBe("owner");
+      expect(releaseOp?.targetStatus).toBe("ready");
+
+      const failOp = ops.find((o) => o.operation === "fail");
+      expect(failOp).toBeDefined();
+      expect(failOp?.actionScope).toBe("status");
+      expect(failOp?.targetStatus).toBe("failed");
+    });
+
     describe("Created state", () => {
       it("allows admin to activate and nominate, but not regular artist", () => {
         const task = createMockTask({ status: "created" });

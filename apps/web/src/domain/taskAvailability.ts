@@ -32,7 +32,11 @@ export function getTaskAvailability(
   for (const rel of relationships) {
     if (rel.sourceId === task.id && rel.relationshipType === "DEPENDS_ON") {
       const target = taskById.get(rel.targetId);
-      if (target && target.status !== "completed") {
+      if (
+        target &&
+        target.status !== "completed" &&
+        target.status !== "obsolete"
+      ) {
         return "blocked";
       }
     }
@@ -106,11 +110,19 @@ export function getTaskDependencySummary(
     }
     if (rel.sourceId === task.id) {
       const upstream = taskById.get(rel.targetId);
-      if (upstream && upstream.status !== "completed") {
+      if (
+        upstream &&
+        upstream.status !== "completed" &&
+        upstream.status !== "obsolete"
+      ) {
         waitingOn.push(upstream.name);
       }
     }
-    if (task.status !== "completed" && rel.targetId === task.id) {
+    if (
+      task.status !== "completed" &&
+      task.status !== "obsolete" &&
+      rel.targetId === task.id
+    ) {
       const downstream = taskById.get(rel.sourceId);
       if (downstream && !isTerminalTaskStatus(downstream.status)) {
         blocking.push(downstream.name);

@@ -57,6 +57,7 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
   getTaskDependencies,
   getTaskContextLabel,
   getTaskContextLabels,
+  getTaskOwnerLabel,
   isDescendant,
   composerVisibleFields = ["dates", "priority"],
   composerFieldOptions = [
@@ -233,6 +234,11 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
       }),
     [groups, compact, resolveTaskExternalLinks],
   );
+
+  const isColVisible = (colId: string) => {
+    if (!visibleColumns) return true;
+    return visibleColumns.includes(colId);
+  };
 
   const activeTask = activeTaskId
     ? (placementMap.get(activeTaskId)?.task ?? null)
@@ -502,10 +508,21 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
           >
             <colgroup>
               <col />
-              <col style={{ width: colWidths.status }} />
-              <col style={{ width: colWidths.priority }} />
-              <col style={{ width: colWidths.dates }} />
-              {!compact && <col style={{ width: colWidths.source }} />}
+              {isColVisible("status") && (
+                <col style={{ width: colWidths.status }} />
+              )}
+              {isColVisible("owner") && (
+                <col style={{ width: colWidths.owner }} />
+              )}
+              {isColVisible("priority") && (
+                <col style={{ width: colWidths.priority }} />
+              )}
+              {isColVisible("dates") && (
+                <col style={{ width: colWidths.dates }} />
+              )}
+              {!compact && isColVisible("source") && (
+                <col style={{ width: colWidths.source }} />
+              )}
             </colgroup>
             <thead>
               <tr
@@ -525,31 +542,47 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
                 >
                   Task
                 </th>
-                <th
-                  style={{
-                    padding: compact ? "4px 8px" : "5px 8px",
-                    fontWeight: 500,
-                  }}
-                >
-                  Status
-                </th>
-                <th
-                  style={{
-                    padding: compact ? "4px 8px" : "5px 8px",
-                    fontWeight: 500,
-                  }}
-                >
-                  Priority
-                </th>
-                <th
-                  style={{
-                    padding: compact ? "4px 8px" : "5px 8px",
-                    fontWeight: 500,
-                  }}
-                >
-                  Dates
-                </th>
-                {!compact && (
+                {isColVisible("status") && (
+                  <th
+                    style={{
+                      padding: compact ? "4px 8px" : "5px 8px",
+                      fontWeight: 500,
+                    }}
+                  >
+                    Status
+                  </th>
+                )}
+                {isColVisible("owner") && (
+                  <th
+                    style={{
+                      padding: compact ? "4px 8px" : "5px 8px",
+                      fontWeight: 500,
+                    }}
+                  >
+                    Owner
+                  </th>
+                )}
+                {isColVisible("priority") && (
+                  <th
+                    style={{
+                      padding: compact ? "4px 8px" : "5px 8px",
+                      fontWeight: 500,
+                    }}
+                  >
+                    Priority
+                  </th>
+                )}
+                {isColVisible("dates") && (
+                  <th
+                    style={{
+                      padding: compact ? "4px 8px" : "5px 8px",
+                      fontWeight: 500,
+                    }}
+                  >
+                    Dates
+                  </th>
+                )}
+                {!compact && isColVisible("source") && (
                   <th
                     style={{
                       padding: "5px 8px",
@@ -641,6 +674,7 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
                       groupByMode={groupByMode}
                       getTaskContextLabel={getTaskContextLabel}
                       getTaskContextLabels={getTaskContextLabels}
+                      getTaskOwnerLabel={getTaskOwnerLabel}
                       composerVisibleFields={composerVisibleFields}
                       composerFieldOptions={composerFieldOptions}
                       onChangeComposerFields={onChangeComposerFields}

@@ -2,7 +2,6 @@ import {
   getStatusCategory,
   STATUS_CATEGORY_LABELS,
   STATUS_CATEGORY_ORDER,
-  STATUS_OPTIONS_BY_KIND,
 } from "./stateMachine";
 import {
   type Context,
@@ -263,11 +262,42 @@ export function getSubtreeForTask(
   return buildNodeRecursive(taskId, 0, graph, new Set());
 }
 
+export const TASK_STATUS_ORDER_ASC = [
+  "created",
+  "ready",
+  "suspended_ready",
+  "reserved",
+  "suspended_reserved",
+  "in_progress",
+  "suspended_in_progress",
+  "completed",
+  "failed",
+  "error",
+  "obsolete",
+  "exited",
+] as const;
+
+export const TASK_STATUS_ORDER_DESC = [
+  "completed",
+  "failed",
+  "error",
+  "in_progress",
+  "suspended_in_progress",
+  "reserved",
+  "suspended_reserved",
+  "ready",
+  "suspended_ready",
+  "created",
+  "obsolete",
+  "exited",
+] as const;
+
 export function groupTaskTreeNodes(
   nodes: readonly TaskTreeNode[],
   groupBy: TaskGroupBy,
   contextNameById?: ReadonlyMap<string, string>,
   relationships?: readonly Relationship[],
+  statusGroupOrder: SortDirection = "desc",
 ): TaskTreeGroup[] {
   if (groupBy === "none") {
     return [{ key: "all", label: "All Tasks", nodes: [...nodes] }];
@@ -312,7 +342,11 @@ export function groupTaskTreeNodes(
       list.push(node);
       buckets.set(node.task.status, list);
     }
-    return STATUS_OPTIONS_BY_KIND.task
+    const order =
+      statusGroupOrder === "desc"
+        ? TASK_STATUS_ORDER_DESC
+        : TASK_STATUS_ORDER_ASC;
+    return order
       .map((status) => ({
         key: status,
         label: status,

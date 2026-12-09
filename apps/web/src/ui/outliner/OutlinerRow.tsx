@@ -146,6 +146,7 @@ export function OutlinerRow<TTask extends OutlinerTaskItem>({
           {row.getVisibleCells().map((cell) => {
             const isCompactCell =
               cell.column.id === "status" ||
+              cell.column.id === "owner" ||
               cell.column.id === "dates" ||
               cell.column.id === "priority" ||
               cell.column.id === "source";
@@ -217,14 +218,13 @@ export function OutlinerRow<TTask extends OutlinerTaskItem>({
               }}
             >
               <td
-                colSpan={compact ? 4 : 5}
+                colSpan={row.getVisibleCells().length}
                 style={{
                   padding: compact ? "4px 6px" : "6px 10px",
                   paddingLeft: subtaskComposerPadLeft,
                 }}
               >
                 <InlineTaskComposer
-                  keepOpenOnSubmit
                   defaultContextId={task.contextId}
                   contextOptions={contextOptions}
                   visibleFields={composerVisibleFields}

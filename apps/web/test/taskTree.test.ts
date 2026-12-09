@@ -131,9 +131,18 @@ describe("taskTree pure helpers", () => {
     const forest = buildTaskTree([...tasks, extraRoot], rels);
 
     const byStatus = groupTaskTreeNodes(forest, "status");
-    expect(byStatus.map((g) => g.key)).toEqual(["ready", "in_progress"]);
-    expect(byStatus[0]?.nodes[0]?.task.id).toBe("t5");
-    expect(byStatus[1]?.nodes[0]?.task.id).toBe("t1");
+    expect(byStatus.map((g) => g.key)).toEqual(["in_progress", "ready"]);
+    expect(byStatus[0]?.nodes[0]?.task.id).toBe("t1");
+    expect(byStatus[1]?.nodes[0]?.task.id).toBe("t5");
+
+    const byStatusAsc = groupTaskTreeNodes(
+      forest,
+      "status",
+      undefined,
+      undefined,
+      "asc",
+    );
+    expect(byStatusAsc.map((g) => g.key)).toEqual(["ready", "in_progress"]);
 
     const byStage = groupTaskTreeNodes(forest, "stage");
     expect(byStage.map((g) => g.key)).toEqual(["not_started", "active"]);
@@ -397,6 +406,43 @@ describe("taskTree pure helpers", () => {
         "asc",
       );
       expect(treeOldest.map((n) => n.task.id)).toEqual(["c1", "c2"]);
+    });
+
+    it("orders status groups by statusGroupOrder ('desc' progress vs 'asc' workflow)", () => {
+      const taskCreated = makeTask("s1", "TSK-S1", "created");
+      const taskReady = makeTask("s2", "TSK-S2", "ready");
+      const taskInProg = makeTask("s3", "TSK-S3", "in_progress");
+      const taskDone = makeTask("s4", "TSK-S4", "completed");
+
+      const tree = buildTaskTree(
+        [taskCreated, taskReady, taskInProg, taskDone],
+        [],
+      );
+
+      const groupsDesc = groupTaskTreeNodes(
+        tree,
+        "status",
+        undefined,
+        undefined,
+        "desc",
+      );
+      const keysDesc = groupsDesc.map((g) => g.key);
+      expect(keysDesc).toEqual([
+        "completed",
+        "in_progress",
+        "ready",
+        "created",
+      ]);
+
+      const groupsAsc = groupTaskTreeNodes(
+        tree,
+        "status",
+        undefined,
+        undefined,
+        "asc",
+      );
+      const keysAsc = groupsAsc.map((g) => g.key);
+      expect(keysAsc).toEqual(["created", "ready", "in_progress", "completed"]);
     });
   });
 });

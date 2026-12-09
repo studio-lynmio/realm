@@ -122,6 +122,15 @@ describe("taskAvailability OmniFocus engine", () => {
     );
   });
 
+  it("treats obsolete upstream tasks as satisfied dependencies (unblocked)", () => {
+    const depTask = makeTask("dep-obsolete", { status: "ready" });
+    const prereqObsolete = makeTask("prereq-obs", { status: "obsolete" });
+    const allTasks = [depTask, prereqObsolete];
+    const rels = [makeRel(depTask.id, prereqObsolete.id, "DEPENDS_ON")];
+
+    expect(getTaskAvailability(depTask, allTasks, rels, now)).toBe("available");
+  });
+
   it("filters tasks by available, remaining, and all visibility modes", () => {
     const avail = makeTask("a", { status: "ready" });
     const deferred = makeTask("d", { deferUntil: "2026-12-20T00:00:00Z" });

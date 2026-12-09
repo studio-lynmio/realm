@@ -195,6 +195,7 @@ export function useWorkbenchData(params: {
   selectedEntityId: string | null;
   sortBy?: TaskSortBy;
   sortDir?: SortDirection;
+  statusGroupOrder?: SortDirection;
 }) {
   const {
     client,
@@ -212,6 +213,7 @@ export function useWorkbenchData(params: {
     selectedEntityId,
     sortBy,
     sortDir,
+    statusGroupOrder = "desc",
   } = params;
 
   const queryKey = useMemo(
@@ -470,7 +472,13 @@ export function useWorkbenchData(params: {
       sortBy,
       sortDir,
     );
-    return groupTaskTreeNodes(tree, groupBy, contextNameById, relationships);
+    return groupTaskTreeNodes(
+      tree,
+      groupBy,
+      contextNameById,
+      relationships,
+      statusGroupOrder,
+    );
   }, [
     activeKind,
     taskEntities,
@@ -480,6 +488,7 @@ export function useWorkbenchData(params: {
     contextNameById,
     sortBy,
     sortDir,
+    statusGroupOrder,
   ]);
 
   const taskBreadcrumbs = useMemo<Task[]>(() => {

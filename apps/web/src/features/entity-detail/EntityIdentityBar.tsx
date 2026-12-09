@@ -36,6 +36,7 @@ export interface EntityIdentityBarProps {
   externalLinkRules: readonly ExternalLinkRule[];
   onChangeTaskKind: (nextKind: TaskKind) => Promise<void> | void;
   onChangeTaskType: (nextType: TaskType) => Promise<void> | void;
+  onToggleSkipable?: (nextSkipable: boolean) => Promise<void> | void;
   onCopyId: () => void;
   onSaveExternalLinks: (
     nextLinks: EntityExternalLink[],
@@ -50,6 +51,7 @@ export function EntityIdentityBar({
   externalLinkRules,
   onChangeTaskKind,
   onChangeTaskType,
+  onToggleSkipable,
   onCopyId,
   onSaveExternalLinks,
   onSaveExternalLinkRules,
@@ -159,38 +161,71 @@ export function EntityIdentityBar({
         <Dropdown
           trigger={["click"]}
           menu={{
-            items: TASK_TYPES.map((tt) => {
-              const isCurrent = entity.taskType === tt;
-              return {
-                key: tt,
-                disabled: isCurrent,
-                label: (
-                  <span
-                    style={{
-                      display: "inline-flex",
-                      alignItems: "center",
-                      justifyContent: "space-between",
-                      gap: 16,
-                      width: "100%",
-                    }}
-                  >
-                    <span>{formatSubtypeLabel(tt)}</span>
-                    {isCurrent && (
-                      <Check
-                        size={12}
-                        weight="bold"
-                        color={REALM_PALETTE.textTertiary}
-                      />
-                    )}
-                  </span>
-                ),
-                onClick: () => {
-                  if (!isCurrent) {
-                    void onChangeTaskType(tt);
-                  }
-                },
-              };
-            }),
+            items: [
+              ...TASK_TYPES.map((tt) => {
+                const isCurrent = entity.taskType === tt;
+                return {
+                  key: tt,
+                  disabled: isCurrent,
+                  label: (
+                    <span
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        gap: 16,
+                        width: "100%",
+                      }}
+                    >
+                      <span>{formatSubtypeLabel(tt)}</span>
+                      {isCurrent && (
+                        <Check
+                          size={12}
+                          weight="bold"
+                          color={REALM_PALETTE.textTertiary}
+                        />
+                      )}
+                    </span>
+                  ),
+                  onClick: () => {
+                    if (!isCurrent) {
+                      void onChangeTaskType(tt);
+                    }
+                  },
+                };
+              }),
+              ...(onToggleSkipable
+                ? [
+                    { type: "divider" as const },
+                    {
+                      key: "toggle-skipable",
+                      label: (
+                        <span
+                          style={{
+                            display: "inline-flex",
+                            alignItems: "center",
+                            justifyContent: "space-between",
+                            gap: 16,
+                            width: "100%",
+                          }}
+                        >
+                          <span>Skipable</span>
+                          {entity.isSkipable && (
+                            <Check
+                              size={12}
+                              weight="bold"
+                              color={REALM_PALETTE.textTertiary}
+                            />
+                          )}
+                        </span>
+                      ),
+                      onClick: () => {
+                        void onToggleSkipable(!entity.isSkipable);
+                      },
+                    },
+                  ]
+                : []),
+            ],
           }}
         >
           <Tooltip title="Discipline" placement="top">

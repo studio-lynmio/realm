@@ -75,6 +75,9 @@ export function EntityPropertyGrid({
               actions={taskActions}
               onActionSelect={onTaskActionSelect}
               disabled={!editable || saving}
+              allowedScopes={["status", "protocol"]}
+              faultName={entity.faultName}
+              faultData={entity.faultData}
             />
           ) : statusMenuItems.length > 0 ? (
             <Dropdown

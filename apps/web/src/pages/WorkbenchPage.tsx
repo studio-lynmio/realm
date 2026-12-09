@@ -228,6 +228,12 @@ function WorkbenchPageInner({
   const [sortBy, setSortBy] = useState<TaskSortBy>("manual");
   const [sortDir, setSortDir] = useState<SortDirection>("desc");
   const [monochromeBullets, setMonochromeBullets] = useState<boolean>(false);
+  const [statusGroupOrder, setStatusGroupOrder] =
+    useState<SortDirection>("desc");
+
+  const handleToggleStatusGroupOrder = useCallback(() => {
+    setStatusGroupOrder((prev) => (prev === "asc" ? "desc" : "asc"));
+  }, []);
 
   const handleToggleSortDir = useCallback(() => {
     setSortDir((prev) => (prev === "asc" ? "desc" : "asc"));
@@ -410,6 +416,7 @@ function WorkbenchPageInner({
     selectedEntityId,
     sortBy,
     sortDir,
+    statusGroupOrder,
   });
 
   const {
@@ -1274,6 +1281,8 @@ function WorkbenchPageInner({
                 onToggleSortDir={handleToggleSortDir}
                 monochromeBullets={monochromeBullets}
                 onToggleMonochromeBullets={handleToggleMonochromeBullets}
+                statusGroupOrder={statusGroupOrder}
+                onToggleStatusGroupOrder={handleToggleStatusGroupOrder}
                 isViewDirty={isViewDirty}
                 autosaveView={autosaveView}
                 onSaveView={saveCurrentView}

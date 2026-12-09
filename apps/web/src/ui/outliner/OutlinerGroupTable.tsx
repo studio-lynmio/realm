@@ -37,6 +37,7 @@ import {
   type OutlinerTreeNode,
   type TaskActionDescriptor,
 } from "./outlinerTypes";
+import { TaskOwnerActionDropdown } from "./TaskOwnerActionDropdown";
 import { TaskStatusActionPopover } from "./TaskStatusActionPopover";
 
 export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
@@ -55,6 +56,7 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
   groupByMode = "status",
   getTaskContextLabel,
   getTaskContextLabels,
+  getTaskOwnerLabel,
   composerVisibleFields,
   composerFieldOptions,
   onChangeComposerFields,
@@ -120,6 +122,7 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
     | ((task: TTask) => { waitingOn: string[]; blocking: string[] })
     | undefined;
   groupByMode?: "status" | "stage" | "priority" | "context" | "none";
+  getTaskOwnerLabel?: ((task: TTask) => string | null) | undefined;
   getTaskContextLabel?: ((task: TTask) => string | null) | undefined;
   getTaskContextLabels?: ((task: TTask) => readonly string[]) | undefined;
   composerVisibleFields: readonly string[];
@@ -329,6 +332,9 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
                 actions={actions}
                 onActionSelect={(actionKey) => onTaskAction(task, actionKey)}
                 hideProtocolError={true}
+                allowedScopes={["status"]}
+                faultName={task.faultName}
+                faultData={task.faultData}
               />
             );
           }
@@ -359,6 +365,22 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
                 <StatusTag status={task.status} />
               </button>
             </Dropdown>
+          );
+        },
+      },
+      {
+        id: "owner",
+        header: "Owner",
+        cell: ({ row }) => {
+          const task = row.original.task;
+          const actions = getTaskActions ? getTaskActions(task) : [];
+          const ownerLabel = getTaskOwnerLabel ? getTaskOwnerLabel(task) : null;
+          return (
+            <TaskOwnerActionDropdown
+              ownerLabel={ownerLabel}
+              actions={actions}
+              onActionSelect={(actionKey) => onTaskAction?.(task, actionKey)}
+            />
           );
         },
       },
@@ -516,6 +538,7 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
       monochromeBullets,
       getTaskActions,
       onTaskAction,
+      getTaskOwnerLabel,
     ],
   );
 
@@ -540,7 +563,11 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
     parentTask: TTask,
     draft: InlineTaskDraft,
   ) => {
-    await onCreateSubtask(parentTask, draft.title, draft);
+    try {
+      await onCreateSubtask(parentTask, draft.title, draft);
+    } finally {
+      setAddingUnderId(null);
+    }
   };
 
   const colWidths = propColWidths ?? getOutlinerColumnWidths(compact);
@@ -556,6 +583,7 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
       <colgroup>
         <col />
         {isColVisible("status") && <col style={{ width: colWidths.status }} />}
+        {isColVisible("owner") && <col style={{ width: colWidths.owner }} />}
         {isColVisible("priority") && (
           <col style={{ width: colWidths.priority }} />
         )}
