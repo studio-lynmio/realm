@@ -15,15 +15,15 @@ export const STATUS_GLYPH_REGISTRY: Record<string, StatusGlyphMeta> = {
     color: "#8e8e8e",
   },
   ready: {
-    ring: "solid",
+    ring: "filled",
     op: "add",
     inner: { kind: "none" },
     color: "#ec4899",
   },
   reserved: {
-    ring: "solid",
+    ring: "filled",
     op: "add",
-    inner: { kind: "pie", progress: 0.25 },
+    inner: { kind: "none" },
     color: "#f97316",
   },
   suspended_ready: {
@@ -35,7 +35,7 @@ export const STATUS_GLYPH_REGISTRY: Record<string, StatusGlyphMeta> = {
   suspended_reserved: {
     ring: "dashed",
     op: "add",
-    inner: { kind: "pie", progress: 0.25 },
+    inner: { kind: "none" },
     color: "#9a6b49",
   },
   suspended_in_progress: {

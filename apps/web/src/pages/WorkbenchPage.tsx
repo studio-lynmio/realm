@@ -468,6 +468,32 @@ function WorkbenchPageInner({
     statusGroupOrder,
   });
 
+  // Resolve resilient effectiveAuth fallback:
+  // If auth.actorId is null and role !== "studio_anon", fallback to matching loaded participant (sub/email match or roleTier match)
+  const effectiveAuth = useMemo<AuthSessionContext>(() => {
+    if (auth.actorId !== null || auth.role === "studio_anon") {
+      return auth;
+    }
+    const matched =
+      (auth.sub
+        ? participants.find(
+            (p) =>
+              p.code?.toLowerCase() === auth.sub?.toLowerCase() ||
+              p.email?.toLowerCase().startsWith(auth.sub?.toLowerCase() ?? ""),
+          )
+        : undefined) ??
+      participants.find((p) => p.roleTier === auth.role) ??
+      participants[0];
+
+    if (matched?.id) {
+      return {
+        ...auth,
+        actorId: matched.id,
+      };
+    }
+    return auth;
+  }, [auth, participants]);
+
   const {
     workCalendarConfig,
     calendarRevision,
@@ -483,7 +509,7 @@ function WorkbenchPageInner({
     statusTransitions,
     entityById,
     client,
-    auth,
+    auth: effectiveAuth,
     setSelectedEntityId,
     setErrorMsg,
   });
@@ -507,7 +533,7 @@ function WorkbenchPageInner({
     handleExecuteTaskOperation: rawExecuteTaskOperation,
   } = useWorkbenchMutations({
     client,
-    auth,
+    auth: effectiveAuth,
     queryKey,
     relationshipsQueryKey,
     relationships,
@@ -565,7 +591,7 @@ function WorkbenchPageInner({
     handleConvertTaskToContext,
   } = useWorkbenchActions({
     client,
-    auth,
+    auth: effectiveAuth,
     groupBy,
     selectedContextId,
     relationships,
@@ -611,7 +637,7 @@ function WorkbenchPageInner({
     deleteCustomPreset,
   } = useWorkbenchViewConfigs({
     client,
-    auth,
+    auth: effectiveAuth,
     activeDomain,
     activePerspectiveId,
     selectedContextId,
@@ -664,7 +690,7 @@ function WorkbenchPageInner({
     expandAll,
     collapseAll,
   } = useOutlinerCollapseState({
-    auth,
+    auth: effectiveAuth,
     activeDomain,
     activePerspectiveId,
     selectedContextId,
@@ -1243,7 +1269,7 @@ function WorkbenchPageInner({
           <TrashView
             items={trashItems}
             isLoading={trashQuery.isLoading}
-            auth={auth}
+            auth={effectiveAuth}
             client={client}
             onBack={() => handleSetTrashOpen(false)}
             onRefresh={() => void trashQuery.refetch()}
@@ -1491,7 +1517,7 @@ function WorkbenchPageInner({
                 }
                 activeKind={activeKind}
                 viewMode={viewMode}
-                auth={auth}
+                auth={effectiveAuth}
                 onOpenTrash={() => handleSetTrashOpen(true)}
                 selectedContextId={selectedContextId}
                 defaultContextId={selectedContextId}
@@ -1593,7 +1619,11 @@ function WorkbenchPageInner({
                   saveExternalLinkRules(nextRules);
                 }}
                 onSaveTaskExternalLinks={async (task, nextLinks) => {
-                  await client.setEntityExternalLinks(task.id, nextLinks, auth);
+                  await client.setEntityExternalLinks(
+                    task.id,
+                    nextLinks,
+                    effectiveAuth,
+                  );
                   await queryClient.invalidateQueries({
                     queryKey: ["entities"],
                   });
@@ -1626,7 +1656,11 @@ function WorkbenchPageInner({
                 }}
                 onMoveContext={handleMoveContext}
                 onSaveContextExternalLinks={async (ctx, nextLinks) => {
-                  await client.setEntityExternalLinks(ctx.id, nextLinks, auth);
+                  await client.setEntityExternalLinks(
+                    ctx.id,
+                    nextLinks,
+                    effectiveAuth,
+                  );
                   await queryClient.invalidateQueries({
                     queryKey: ["entities"],
                   });
@@ -1641,7 +1675,7 @@ function WorkbenchPageInner({
       <EntityDetailView
         entity={resolvedSelectedEntity}
         client={client}
-        auth={auth}
+        auth={effectiveAuth}
         dimFinalized={dimFinalized}
         ownerDisplayMode={ownerDisplayMode}
         showActionTooltips={showTaskOperationTooltips}
@@ -1718,7 +1752,7 @@ function WorkbenchPageInner({
         parentTask={createParentTask}
         initialParentContextId={createParentContextId}
         client={client}
-        auth={auth}
+        auth={effectiveAuth}
         onCancel={() => {
           setCreateOpen(false);
           setCreateKindOverride(null);
@@ -1741,7 +1775,7 @@ function WorkbenchPageInner({
             selectedTaskIds={selectedTaskIds}
             entityById={entityById}
             client={client}
-            auth={auth}
+            auth={effectiveAuth}
             onTransitionStatus={(entity, toStatus) => {
               transitionMutation.mutate({ entity, toStatus });
             }}

@@ -12,6 +12,7 @@ export interface TaskOwnerActionDropdownProps {
   isTerminal?: boolean;
   showActionTooltips?: boolean | undefined;
   displayMode?: "avatar_only" | "avatar_name" | undefined;
+  compact?: boolean | undefined;
 }
 
 export function TaskOwnerActionDropdown({
@@ -23,8 +24,13 @@ export function TaskOwnerActionDropdown({
   isTerminal = false,
   showActionTooltips = true,
   displayMode = "avatar_only",
+  compact = false,
 }: TaskOwnerActionDropdownProps) {
   const ownerActions = actions.filter((a) => a.actionScope === "owner");
+
+  const avatarDiameter = compact ? 24 : 28;
+  const avatarFontSize = compact ? 11 : 12;
+  const unassignedIconSize = compact ? 18 : 20;
 
   const avatarOnlyContent = (
     <Tooltip title={ownerLabel ?? "Unassigned"}>
@@ -39,12 +45,12 @@ export function TaskOwnerActionDropdown({
         {ownerLabel ? (
           <span
             style={{
-              width: 24,
-              height: 24,
+              width: avatarDiameter,
+              height: avatarDiameter,
               borderRadius: "50%",
               backgroundColor: "rgba(255, 255, 255, 0.12)",
               color: "var(--text-1)",
-              fontSize: 11,
+              fontSize: avatarFontSize,
               fontWeight: 600,
               display: "inline-flex",
               alignItems: "center",
@@ -57,11 +63,15 @@ export function TaskOwnerActionDropdown({
             {ownerLabel.trim() ? (
               ownerLabel.trim().slice(0, 1).toUpperCase()
             ) : (
-              <User size={15} />
+              <User size={Math.round(avatarDiameter * 0.6)} />
             )}
           </span>
         ) : (
-          <User size={18} color="var(--text-5)" style={{ flexShrink: 0 }} />
+          <User
+            size={unassignedIconSize}
+            color="var(--text-5)"
+            style={{ flexShrink: 0 }}
+          />
         )}
       </span>
     </Tooltip>
@@ -98,6 +108,8 @@ export function TaskOwnerActionDropdown({
         style={{
           display: "inline-flex",
           alignItems: "center",
+          justifyContent:
+            displayMode === "avatar_only" ? "center" : "flex-start",
           gap: 8,
           padding: "0 8px",
           minHeight: 42,
@@ -136,6 +148,10 @@ export function TaskOwnerActionDropdown({
         className="realm-cell-trigger"
         onClick={(e) => e.stopPropagation()}
         style={{
+          display: "inline-flex",
+          alignItems: "center",
+          justifyContent:
+            displayMode === "avatar_only" ? "center" : "flex-start",
           gap: 8,
           maxWidth: "100%",
           minWidth: 0,

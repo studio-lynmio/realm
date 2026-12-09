@@ -1,6 +1,11 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import type { TaskActionDescriptor } from "../src/ui/outliner/outlinerTypes";
+import { ActionSplitButton } from "../src/ui/outliner/ActionSplitButton";
+import type {
+  OutlinerGroup,
+  TaskActionDescriptor,
+} from "../src/ui/outliner/outlinerTypes";
+import { TaskOutlinerTable } from "../src/ui/outliner/TaskOutlinerTable";
 import { TaskStatusActionPopover } from "../src/ui/outliner/TaskStatusActionPopover";
 
 describe("TaskStatusActionPopover AntD Dropdown Unification", () => {
@@ -397,6 +402,212 @@ describe("TaskStatusActionPopover AntD Dropdown Unification", () => {
       expect(completeBtn).toBeInTheDocument();
       fireEvent.click(completeBtn);
       expect(handleActionSelect).toHaveBeenCalledWith("complete");
+    });
+  });
+
+  describe("ActionSplitButton Padding & Column Header Alignment", () => {
+    const forwardActions: TaskActionDescriptor[] = [
+      {
+        key: "complete",
+        operation: "complete",
+        label: "Complete",
+        group: "lifecycle",
+        color: "green",
+        requiresInput: false,
+      },
+    ];
+
+    it("applies 0 8px padding in standard mode and 0 6px in compact mode for split button", () => {
+      const { container: standardContainer } = render(
+        <ActionSplitButton
+          status="in_progress"
+          actions={forwardActions}
+          displayStyle="split"
+          compact={false}
+          onActionSelect={vi.fn()}
+        />,
+      );
+      const standardWrapper = standardContainer.querySelector(
+        "[data-testid='status-operation-split-button']",
+      ) as HTMLElement;
+      expect(standardWrapper).not.toBeNull();
+      expect(standardWrapper.style.padding).toBe("0px 8px");
+      expect(standardWrapper.style.height).toBe("42px");
+
+      const { container: compactContainer } = render(
+        <ActionSplitButton
+          status="in_progress"
+          actions={forwardActions}
+          displayStyle="split"
+          compact={true}
+          onActionSelect={vi.fn()}
+        />,
+      );
+      const compactWrapper = compactContainer.querySelector(
+        "[data-testid='status-operation-split-button']",
+      ) as HTMLElement;
+      expect(compactWrapper).not.toBeNull();
+      expect(compactWrapper.style.padding).toBe("0px 6px");
+      expect(compactWrapper.style.height).toBe("36px");
+    });
+
+    it("applies 0 8px padding in standard mode and 0 6px in compact mode for menu style", () => {
+      const { container: standardContainer } = render(
+        <ActionSplitButton
+          status="in_progress"
+          actions={forwardActions}
+          displayStyle="menu"
+          compact={false}
+          onActionSelect={vi.fn()}
+        />,
+      );
+      const standardWrapper = standardContainer.firstChild as HTMLElement;
+      expect(standardWrapper).not.toBeNull();
+      expect(standardWrapper.style.padding).toBe("0px 8px");
+      expect(standardWrapper.style.height).toBe("42px");
+
+      const { container: compactContainer } = render(
+        <ActionSplitButton
+          status="in_progress"
+          actions={forwardActions}
+          displayStyle="menu"
+          compact={true}
+          onActionSelect={vi.fn()}
+        />,
+      );
+      const compactWrapper = compactContainer.firstChild as HTMLElement;
+      expect(compactWrapper).not.toBeNull();
+      expect(compactWrapper.style.padding).toBe("0px 6px");
+      expect(compactWrapper.style.height).toBe("36px");
+    });
+
+    it("applies 0 8px padding in standard mode and 0 6px in compact mode for Fault wrapper", () => {
+      const { container: standardContainer } = render(
+        <ActionSplitButton
+          status="failed"
+          compact={false}
+          onActionSelect={vi.fn()}
+        />,
+      );
+      const standardWrapper = standardContainer.firstChild as HTMLElement;
+      expect(standardWrapper).not.toBeNull();
+      expect(standardWrapper.style.padding).toBe("0px 8px");
+      expect(standardWrapper.style.height).toBe("42px");
+
+      const { container: compactContainer } = render(
+        <ActionSplitButton
+          status="failed"
+          compact={true}
+          onActionSelect={vi.fn()}
+        />,
+      );
+      const compactWrapper = compactContainer.firstChild as HTMLElement;
+      expect(compactWrapper).not.toBeNull();
+      expect(compactWrapper.style.padding).toBe("0px 6px");
+      expect(compactWrapper.style.height).toBe("36px");
+    });
+  });
+
+  describe("TaskOutlinerTable Live Search Empty State (Spec 009 §3.3)", () => {
+    const sampleGroups: OutlinerGroup[] = [
+      {
+        key: "created",
+        label: "Created",
+        nodes: [
+          {
+            task: {
+              id: "task-1",
+              code: "TSK-001",
+              name: "Design auth token flow",
+              status: "created",
+              priority: "none",
+            },
+            depth: 0,
+            totalDescendants: 0,
+            doneDescendants: 0,
+            subRows: [],
+          },
+        ],
+      },
+      {
+        key: "in_progress",
+        label: "In Progress",
+        nodes: [
+          {
+            task: {
+              id: "task-2",
+              code: "TSK-002",
+              name: "Implement database schema",
+              status: "in_progress",
+              priority: "none",
+            },
+            depth: 0,
+            totalDescendants: 0,
+            doneDescendants: 0,
+            subRows: [],
+          },
+        ],
+      },
+      {
+        key: "completed",
+        label: "Completed",
+        nodes: [],
+      },
+    ];
+
+    const defaultTableCallbacks = {
+      onOpenDetail: vi.fn(),
+      onFocusTask: vi.fn(),
+      onRenameTask: vi.fn(),
+      onCreateSubtask: vi.fn(),
+      onTransitionStatus: vi.fn(),
+      onChangePriority: vi.fn(),
+    };
+
+    it("renders 'No tasks match <query>' and 1-click Clear search button when all groups have 0 matching rows", () => {
+      const onClearGlobalFilter = vi.fn();
+      const onGlobalFilterChange = vi.fn();
+
+      render(
+        <TaskOutlinerTable
+          {...defaultTableCallbacks}
+          groups={sampleGroups}
+          globalFilter="nonexistent-query"
+          onClearGlobalFilter={onClearGlobalFilter}
+          onGlobalFilterChange={onGlobalFilterChange}
+        />,
+      );
+
+      expect(
+        screen.getByText("No tasks match 'nonexistent-query'"),
+      ).toBeInTheDocument();
+
+      const clearBtn = screen.getByRole("button", { name: "Clear search" });
+      expect(clearBtn).toBeInTheDocument();
+
+      fireEvent.click(clearBtn);
+      expect(onGlobalFilterChange).toHaveBeenCalledWith("");
+      expect(onClearGlobalFilter).toHaveBeenCalledTimes(1);
+    });
+
+    it("hides empty groups and groups with no matches while searching so only matching groups render", () => {
+      render(
+        <TaskOutlinerTable
+          {...defaultTableCallbacks}
+          groups={sampleGroups}
+          globalFilter="auth token"
+        />,
+      );
+
+      // Matches in 'created' group
+      expect(screen.getByText("Design auth token flow")).toBeInTheDocument();
+
+      // 'in_progress' and 'completed' should be hidden
+      expect(
+        screen.queryByText("Implement database schema"),
+      ).not.toBeInTheDocument();
+      expect(screen.queryByLabelText("In Progress")).not.toBeInTheDocument();
+      expect(screen.queryByLabelText("Completed")).not.toBeInTheDocument();
     });
   });
 });

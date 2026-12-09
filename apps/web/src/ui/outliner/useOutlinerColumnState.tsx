@@ -123,6 +123,7 @@ export interface OutlinerTableHeaderProps {
   gutterOffset: number;
   glyphOffset: number;
   canCustomizeColumns: boolean;
+  ownerDisplayMode?: "avatar_only" | "avatar_name" | undefined;
   getHeaderTitle: (colId: string) => string;
   reorderColumns: (sourceColId: string, targetColId: string) => void;
   setColumnWidth: (colId: string, width: number) => void;
@@ -138,6 +139,7 @@ export function OutlinerTableHeader({
   gutterOffset,
   glyphOffset,
   canCustomizeColumns,
+  ownerDisplayMode,
   getHeaderTitle,
   reorderColumns,
   setColumnWidth,
@@ -201,6 +203,9 @@ export function OutlinerTableHeader({
                   : " ↑"
                 : null;
 
+              const isCenterAligned =
+                colId === "owner" && ownerDisplayMode !== "avatar_name";
+
               return (
                 <th
                   key={colId}
@@ -253,9 +258,16 @@ export function OutlinerTableHeader({
                     fontWeight: 500,
                     cursor: isSortable ? "pointer" : "default",
                     userSelect: "none",
+                    textAlign: isCenterAligned ? "center" : "left",
                   }}
                 >
-                  <span>
+                  <span
+                    style={{
+                      display: isCenterAligned ? "inline-flex" : undefined,
+                      alignItems: isCenterAligned ? "center" : undefined,
+                      justifyContent: isCenterAligned ? "center" : undefined,
+                    }}
+                  >
                     {getHeaderTitle(colId)}
                     {sortIndicator && (
                       <span

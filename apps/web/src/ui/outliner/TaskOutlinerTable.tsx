@@ -1,4 +1,5 @@
 import { DndContext, pointerWithin } from "@dnd-kit/core";
+import { Button } from "antd";
 import { useCallback, useMemo, useRef, useState } from "react";
 import type { InlineTaskDraft } from "../InlineTaskComposer";
 import { formatScheduleSummary } from "../SchedulePopover";
@@ -21,7 +22,6 @@ import {
 import {
   collectTaskIdsFromNodes,
   filterOutlinerGroups,
-  OutlinerFilterEmptyState,
   OutlinerGroupAddRow,
   OutlinerTableHeader,
   useOutlinerColumnState,
@@ -36,7 +36,9 @@ export type {
 };
 
 export function TaskOutlinerTable<TTask extends OutlinerTaskItem>(
-  props: TaskOutlinerTableProps<TTask>,
+  props: TaskOutlinerTableProps<TTask> & {
+    onClearGlobalFilter?: (() => void) | undefined;
+  },
 ) {
   const {
     groups,
@@ -44,12 +46,8 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>(
     groupByMode = "status",
     compact = false,
     rootTaskId = null,
-    getAllowedNextStatuses,
     getTaskActions,
     onTaskAction,
-    getStatusStage,
-    getTaskAvailability,
-    getTaskDependencies,
     getTaskContextLabel,
     getTaskContextLabels,
     getTaskOwnerLabel,
@@ -60,55 +58,25 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>(
     taskTypeOptions,
     defaultContextId,
     contextOptions,
-    onOpenDetail,
-    onFocusTask,
-    onCopyLink,
-    onCopyMarkdownLink,
-    onCopyCode,
-    onOpenInNewTab,
-    onOpenInDrawer,
     onToggleArchive,
     onDeleteTask,
-    selectedTaskIds,
     onToggleSelectTask,
-    onRenameTask,
-    onCreateSubtask,
     onCreateTaskInGroup,
     onTransitionStatus,
     onChangePriority,
     onUpdateSchedule,
     onMoveTask,
     onAssignTaskContext,
-    onConvertTaskToContext,
-    subtasksDisplayMode = "expanded",
-    dimUnavailable = true,
-    dimFinalized,
     ownerDisplayMode,
     globalFilter,
     onGlobalFilterChange,
+    onClearGlobalFilter,
     onBatchAction,
-    showNotes = true,
-    showDescriptions,
-    showContextBadge,
-    showDependencyBadges,
-    showSubtaskBadge,
     monochromeBullets,
     visibleColumns,
-    collapsedTaskIds,
-    onToggleCollapseTask,
-    onExpandSubtasks,
-    onCollapseSubtasks,
-    onUpdateDescription,
     alignGlyphToCss,
-    externalLinkRules,
-    onSaveExternalLinkRules,
     resolveTaskExternalLinks,
-    resolveCandidateExternalLink,
-    onSaveTaskExternalLinks,
-    showActionTooltips,
     enableColumnCustomization = false,
-    actionsColumnConfig,
-    statusColumnConfig,
   } = props;
 
   const [collapsedGroups, setCollapsedGroups] = useState<
@@ -220,25 +188,34 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>(
     [tableState, allVisibleIds, onToggleSelectTask],
   );
 
+  const effectiveGlobalFilter =
+    (globalFilter !== undefined ? globalFilter : tableState.globalFilter) ?? "";
+
+  const handleClearFilter = () => {
+    tableState.setGlobalFilter("");
+    onGlobalFilterChange?.("");
+    onClearGlobalFilter?.();
+  };
+
   const matchingGroups = useMemo(
     () =>
       filterOutlinerGroups(
         groups,
-        tableState.globalFilter,
+        effectiveGlobalFilter,
         getTaskOwnerLabel,
         getTaskContextLabel,
         getTaskContextLabels,
       ),
     [
       groups,
-      tableState.globalFilter,
+      effectiveGlobalFilter,
       getTaskOwnerLabel,
       getTaskContextLabel,
       getTaskContextLabels,
     ],
   );
 
-  if (groups.length === 0) {
+  if (groups.length === 0 && !effectiveGlobalFilter.trim()) {
     return (
       <div
         data-testid="task-outliner-table"
@@ -280,6 +257,7 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>(
           gutterOffset={gutterOffset}
           glyphOffset={glyphOffset}
           canCustomizeColumns={canCustomizeColumns}
+          ownerDisplayMode={ownerDisplayMode}
           getHeaderTitle={getHeaderTitle}
           reorderColumns={reorderColumns}
           setColumnWidth={setColumnWidth}
@@ -293,15 +271,28 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>(
             marginTop: compact ? 6 : 10,
           }}
         >
-          {tableState.globalFilter?.trim() && matchingGroups.length === 0 ? (
-            <OutlinerFilterEmptyState
-              filter={tableState.globalFilter}
-              compact={compact}
-              onClear={() => {
-                tableState.setGlobalFilter("");
-                onGlobalFilterChange?.("");
+          {effectiveGlobalFilter.trim() && matchingGroups.length === 0 ? (
+            <div
+              data-testid="outliner-search-empty-state"
+              style={{
+                padding: compact ? 24 : 48,
+                textAlign: "center",
+                color: "var(--text-3)",
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "center",
+                gap: 12,
               }}
-            />
+            >
+              <div
+                style={{ fontSize: "var(--fs-body)", color: "var(--text-2)" }}
+              >
+                No tasks match &apos;{effectiveGlobalFilter.trim()}&apos;
+              </div>
+              <Button size="small" onClick={handleClearFilter}>
+                Clear search
+              </Button>
+            </div>
           ) : (
             matchingGroups.map((group) => {
               const isCollapsed = Boolean(collapsedGroups[group.key]);
@@ -358,101 +349,47 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>(
                   {!isCollapsed && (
                     <>
                       <OutlinerGroupTable
+                        {...props}
                         nodes={group.nodes}
                         compact={compact}
                         colWidths={colWidths}
                         insetGutter={insetGutter}
+                        composerVisibleFields={composerVisibleFields}
+                        composerFieldOptions={composerFieldOptions}
                         columnVisibility={tableState.columnVisibility}
                         columnOrder={tableState.columnOrder}
                         columnSizing={tableState.columnSizing}
                         columnPinning={tableState.columnPinning}
                         sorting={tableState.sorting}
-                        globalFilter={tableState.globalFilter}
+                        globalFilter={effectiveGlobalFilter}
                         rowSelection={tableState.rowSelection}
                         onRowSelectionChange={tableState.setRowSelection}
                         onSortingChange={tableState.setSorting}
                         onSelectRow={handleSelectRow}
-                        dimFinalized={dimFinalized}
-                        ownerDisplayMode={ownerDisplayMode}
-                        subtasksDisplayMode={subtasksDisplayMode}
-                        dimUnavailable={dimUnavailable}
-                        showNotes={showNotes}
-                        showDescriptions={showDescriptions}
-                        showContextBadge={showContextBadge}
-                        showDependencyBadges={showDependencyBadges}
-                        showSubtaskBadge={showSubtaskBadge}
-                        monochromeBullets={monochromeBullets}
-                        visibleColumns={visibleColumns}
-                        collapsedTaskIds={collapsedTaskIds}
-                        onToggleCollapseTask={onToggleCollapseTask}
-                        onExpandSubtasks={onExpandSubtasks}
-                        onCollapseSubtasks={onCollapseSubtasks}
-                        onUpdateDescription={onUpdateDescription}
                         dndEnabled={Boolean(onMoveTask)}
                         dropIndicator={dropIndicator}
-                        getAllowedNextStatuses={getAllowedNextStatuses}
-                        getStatusStage={getStatusStage}
-                        getTaskAvailability={getTaskAvailability}
-                        getTaskDependencies={getTaskDependencies}
-                        groupByMode={groupByMode}
-                        getTaskContextLabel={getTaskContextLabel}
-                        getTaskContextLabels={getTaskContextLabels}
-                        getTaskOwnerLabel={getTaskOwnerLabel}
-                        composerVisibleFields={composerVisibleFields}
-                        composerFieldOptions={composerFieldOptions}
-                        onChangeComposerFields={onChangeComposerFields}
-                        taskTypeOptions={taskTypeOptions}
-                        contextOptions={contextOptions}
-                        onOpenDetail={onOpenDetail}
-                        onFocusTask={onFocusTask}
-                        onCopyLink={onCopyLink}
-                        onCopyMarkdownLink={onCopyMarkdownLink}
-                        onCopyCode={onCopyCode}
-                        onOpenInNewTab={onOpenInNewTab}
-                        onOpenInDrawer={onOpenInDrawer}
-                        onToggleArchive={onToggleArchive}
-                        onDeleteTask={onDeleteTask}
-                        selectedTaskIds={selectedTaskIds}
-                        onToggleSelectTask={onToggleSelectTask}
-                        onRenameTask={onRenameTask}
-                        onCreateSubtask={onCreateSubtask}
-                        getTaskActions={getTaskActions}
-                        onTaskAction={onTaskAction}
-                        showActionTooltips={showActionTooltips}
-                        actionsColumnConfig={actionsColumnConfig}
-                        statusColumnConfig={statusColumnConfig}
-                        onTransitionStatus={onTransitionStatus}
-                        onChangePriority={onChangePriority}
-                        onUpdateSchedule={onUpdateSchedule}
-                        onMoveTask={onMoveTask}
-                        onConvertTaskToContext={onConvertTaskToContext}
-                        externalLinkRules={externalLinkRules}
-                        onSaveExternalLinkRules={onSaveExternalLinkRules}
-                        resolveTaskExternalLinks={resolveTaskExternalLinks}
-                        resolveCandidateExternalLink={
-                          resolveCandidateExternalLink
-                        }
-                        onSaveTaskExternalLinks={onSaveTaskExternalLinks}
                       />
-                      {onCreateTaskInGroup && showGroupHeaders && (
-                        <OutlinerGroupAddRow
-                          isAdding={addingGroupKey === group.key}
-                          groupKey={group.key}
-                          groupByMode={groupByMode}
-                          gutterOffset={gutterOffset}
-                          glyphOffset={glyphOffset}
-                          defaultContextId={defaultContextId}
-                          contextOptions={contextOptions}
-                          composerVisibleFields={composerVisibleFields}
-                          composerFieldOptions={composerFieldOptions}
-                          onChangeComposerFields={onChangeComposerFields}
-                          taskTypeOptions={taskTypeOptions}
-                          monochromeBullets={monochromeBullets}
-                          onStartAdd={() => setAddingGroupKey(group.key)}
-                          onCancel={() => setAddingGroupKey(null)}
-                          onSubmit={submitGroupTask}
-                        />
-                      )}
+                      {onCreateTaskInGroup &&
+                        showGroupHeaders &&
+                        !effectiveGlobalFilter.trim() && (
+                          <OutlinerGroupAddRow
+                            isAdding={addingGroupKey === group.key}
+                            groupKey={group.key}
+                            groupByMode={groupByMode}
+                            gutterOffset={gutterOffset}
+                            glyphOffset={glyphOffset}
+                            defaultContextId={defaultContextId}
+                            contextOptions={contextOptions}
+                            composerVisibleFields={composerVisibleFields}
+                            composerFieldOptions={composerFieldOptions}
+                            onChangeComposerFields={onChangeComposerFields}
+                            taskTypeOptions={taskTypeOptions}
+                            monochromeBullets={monochromeBullets}
+                            onStartAdd={() => setAddingGroupKey(group.key)}
+                            onCancel={() => setAddingGroupKey(null)}
+                            onSubmit={submitGroupTask}
+                          />
+                        )}
                     </>
                   )}
                 </div>

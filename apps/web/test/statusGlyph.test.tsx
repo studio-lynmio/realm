@@ -151,17 +151,17 @@ describe("StatusGlyph algorithmic boolean-composed engine", () => {
       color: "#8e8e8e",
     });
 
-    // Active: ring="solid", op="add"
+    // Active: ready & reserved are filled dots (inner: none, op: "add"); in_progress is solid ring + pie sector
     expect(STATUS_GLYPH_REGISTRY.ready).toEqual({
-      ring: "solid",
+      ring: "filled",
       op: "add",
       inner: { kind: "none" },
       color: "#ec4899",
     });
     expect(STATUS_GLYPH_REGISTRY.reserved).toEqual({
-      ring: "solid",
+      ring: "filled",
       op: "add",
-      inner: { kind: "pie", progress: 0.25 },
+      inner: { kind: "none" },
       color: "#f97316",
     });
     expect(STATUS_GLYPH_REGISTRY.in_progress).toEqual({

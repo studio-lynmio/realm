@@ -24,19 +24,19 @@ const DEV_AUTH_PRESETS: Record<RoleTier, AuthSessionContext> = {
   studio_admin: {
     role: "studio_admin",
     sub: "dev-admin",
-    actorId: null,
+    actorId: "10000000-0000-4000-8000-000000000001",
     accessToken: null,
   },
   studio_director: {
     role: "studio_director",
     sub: "dev-director",
-    actorId: null,
+    actorId: "10000000-0000-4000-8000-000000000002",
     accessToken: null,
   },
   studio_artist: {
     role: "studio_artist",
     sub: "dev-artist-1",
-    actorId: null,
+    actorId: "10000000-0000-4000-8000-000000000003",
     accessToken: null,
   },
   studio_anon: {

@@ -20,15 +20,9 @@ import {
   WarningOctagon,
 } from "@phosphor-icons/react";
 import { createElement, type ReactNode } from "react";
+import { type ActionColorToken, DEFAULT_ACTION_COLORS } from "../colorTokens";
 import { StatusTag } from "../StatusTag";
 import type { TaskActionDescriptor } from "./outlinerTypes";
-
-export interface ActionColorToken {
-  bg: string;
-  fg: string;
-  border?: string;
-  hoverBg?: string;
-}
 
 export const DEFAULT_ACTION_PILL_STYLE: ActionColorToken = {
   bg: "#2b2b30",
@@ -44,52 +38,52 @@ export const DEFAULT_ACTION_PILL_STYLE: ActionColorToken = {
  */
 export const ACTION_COLOR_MAP: Record<string, ActionColorToken> = {
   magenta: {
-    bg: "#831843",
-    fg: "#fce7f3",
-    border: "1px solid rgba(244, 114, 182, 0.3)",
-    hoverBg: "#9d174d",
+    bg: `var(--action-magenta-bg, ${DEFAULT_ACTION_COLORS.magenta.bg})`,
+    fg: `var(--action-magenta-fg, ${DEFAULT_ACTION_COLORS.magenta.fg})`,
+    border: `var(--action-magenta-border, ${DEFAULT_ACTION_COLORS.magenta.border})`,
+    hoverBg: `var(--action-magenta-hover-bg, ${DEFAULT_ACTION_COLORS.magenta.hoverBg})`,
   },
   orange: {
-    bg: "#7c2d12",
-    fg: "#ffedd5",
-    border: "1px solid rgba(251, 146, 60, 0.3)",
-    hoverBg: "#9a3412",
+    bg: `var(--action-orange-bg, ${DEFAULT_ACTION_COLORS.orange.bg})`,
+    fg: `var(--action-orange-fg, ${DEFAULT_ACTION_COLORS.orange.fg})`,
+    border: `var(--action-orange-border, ${DEFAULT_ACTION_COLORS.orange.border})`,
+    hoverBg: `var(--action-orange-hover-bg, ${DEFAULT_ACTION_COLORS.orange.hoverBg})`,
   },
   yellow: {
-    bg: "#713f12",
-    fg: "#fef9c3",
-    border: "1px solid rgba(250, 204, 21, 0.3)",
-    hoverBg: "#854d0e",
+    bg: `var(--action-yellow-bg, ${DEFAULT_ACTION_COLORS.yellow.bg})`,
+    fg: `var(--action-yellow-fg, ${DEFAULT_ACTION_COLORS.yellow.fg})`,
+    border: `var(--action-yellow-border, ${DEFAULT_ACTION_COLORS.yellow.border})`,
+    hoverBg: `var(--action-yellow-hover-bg, ${DEFAULT_ACTION_COLORS.yellow.hoverBg})`,
   },
   brown: {
-    bg: "#451a03",
-    fg: "#fef3c7",
-    border: "1px solid rgba(217, 119, 6, 0.3)",
-    hoverBg: "#572104",
+    bg: `var(--action-brown-bg, ${DEFAULT_ACTION_COLORS.brown.bg})`,
+    fg: `var(--action-brown-fg, ${DEFAULT_ACTION_COLORS.brown.fg})`,
+    border: `var(--action-brown-border, ${DEFAULT_ACTION_COLORS.brown.border})`,
+    hoverBg: `var(--action-brown-hover-bg, ${DEFAULT_ACTION_COLORS.brown.hoverBg})`,
   },
   cyan: {
-    bg: "#155e75",
-    fg: "#cffafe",
-    border: "1px solid rgba(34, 211, 238, 0.3)",
-    hoverBg: "#164e63",
+    bg: `var(--action-cyan-bg, ${DEFAULT_ACTION_COLORS.cyan.bg})`,
+    fg: `var(--action-cyan-fg, ${DEFAULT_ACTION_COLORS.cyan.fg})`,
+    border: `var(--action-cyan-border, ${DEFAULT_ACTION_COLORS.cyan.border})`,
+    hoverBg: `var(--action-cyan-hover-bg, ${DEFAULT_ACTION_COLORS.cyan.hoverBg})`,
   },
   green: {
-    bg: "#14532d",
-    fg: "#dcfce7",
-    border: "1px solid rgba(74, 222, 128, 0.3)",
-    hoverBg: "#166534",
+    bg: `var(--action-green-bg, ${DEFAULT_ACTION_COLORS.green.bg})`,
+    fg: `var(--action-green-fg, ${DEFAULT_ACTION_COLORS.green.fg})`,
+    border: `var(--action-green-border, ${DEFAULT_ACTION_COLORS.green.border})`,
+    hoverBg: `var(--action-green-hover-bg, ${DEFAULT_ACTION_COLORS.green.hoverBg})`,
   },
   blue: {
-    bg: "#1e3a8a",
-    fg: "#dbeafe",
-    border: "1px solid rgba(96, 165, 250, 0.3)",
-    hoverBg: "#1e40af",
+    bg: `var(--action-blue-bg, ${DEFAULT_ACTION_COLORS.blue.bg})`,
+    fg: `var(--action-blue-fg, ${DEFAULT_ACTION_COLORS.blue.fg})`,
+    border: `var(--action-blue-border, ${DEFAULT_ACTION_COLORS.blue.border})`,
+    hoverBg: `var(--action-blue-hover-bg, ${DEFAULT_ACTION_COLORS.blue.hoverBg})`,
   },
   red: {
-    bg: "#7f1d1d",
-    fg: "#fee2e2",
-    border: "1px solid rgba(248, 113, 113, 0.3)",
-    hoverBg: "#991b1b",
+    bg: `var(--action-red-bg, ${DEFAULT_ACTION_COLORS.red.bg})`,
+    fg: `var(--action-red-fg, ${DEFAULT_ACTION_COLORS.red.fg})`,
+    border: `var(--action-red-border, ${DEFAULT_ACTION_COLORS.red.border})`,
+    hoverBg: `var(--action-red-hover-bg, ${DEFAULT_ACTION_COLORS.red.hoverBg})`,
   },
   default: DEFAULT_ACTION_PILL_STYLE,
 };

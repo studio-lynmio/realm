@@ -63,6 +63,7 @@ export function ActionSplitButton({
           alignItems: "center",
           height: containerHeight,
           minHeight: containerHeight,
+          padding: compact ? "0 6px" : "0 8px",
         }}
       >
         <Popover
@@ -203,6 +204,7 @@ export function ActionSplitButton({
           alignItems: "center",
           height: containerHeight,
           minHeight: containerHeight,
+          padding: compact ? "0 6px" : "0 8px",
         }}
       >
         <Space.Compact size="small">
@@ -277,6 +279,7 @@ export function ActionSplitButton({
         alignItems: "center",
         height: containerHeight,
         minHeight: containerHeight,
+        padding: compact ? "0 6px" : "0 8px",
       }}
     >
       <Popover

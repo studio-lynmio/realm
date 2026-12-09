@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { type AuthSessionContext, MockRealmClient } from "../src/domain/client";
+import { getAvailableTaskOperations } from "../src/domain/stateMachine";
 import type { Task } from "../src/domain/types";
 
 const ARTIST_AUTH: AuthSessionContext = {
@@ -657,6 +658,122 @@ describe("MockRealmClient WS-HumanTask 1.1 Operation Execution", () => {
       expect(cr?.suspendUntil).toBe(untilDate);
       expect(cip?.status).toBe("suspended_in_progress");
       expect(cip?.suspendUntil).toBe(untilDate);
+    });
+  });
+
+  describe("Pack 3B-2: actorId binding and actual owner operations", () => {
+    it("allows start, complete, stop, fail when actorId matches assigneeId, and rejects on other participant's task", async () => {
+      const client = new MockRealmClient();
+      const directorAuth: AuthSessionContext = {
+        role: "studio_director",
+        sub: "dev-director",
+        actorId: "10000000-0000-4000-8000-000000000002",
+        accessToken: null,
+      };
+      const artistAuth: AuthSessionContext = {
+        role: "studio_artist",
+        sub: "dev-artist-1",
+        actorId: "10000000-0000-4000-8000-000000000003",
+        accessToken: null,
+      };
+
+      // Create ready task
+      const task = await client.createTask(
+        {
+          name: "Director Directed Task",
+          code: "TSK-DIR-01",
+          taskType: "modeling",
+        },
+        directorAuth,
+      );
+      await client.executeTaskOperation(
+        task.id,
+        { operation: "activate" },
+        directorAuth,
+      );
+
+      // Director claims task -> reserved with assigneeId = director's actorId
+      const reservedTask = await client.executeTaskOperation(
+        task.id,
+        { operation: "claim" },
+        directorAuth,
+      );
+      expect(reservedTask.status).toBe("reserved");
+      expect(reservedTask.assigneeId).toBe(directorAuth.actorId);
+
+      // Director can start their own reserved task
+      const directorOps = getAvailableTaskOperations({
+        task: reservedTask,
+        relationships: [],
+        role: directorAuth.role,
+        sub: directorAuth.sub,
+        actorId: directorAuth.actorId,
+      });
+      expect(directorOps.some((op) => op.operation === "start")).toBe(true);
+
+      // Artist CANNOT start director's reserved task
+      const artistOpsOnReserved = getAvailableTaskOperations({
+        task: reservedTask,
+        relationships: [],
+        role: artistAuth.role,
+        sub: artistAuth.sub,
+        actorId: artistAuth.actorId,
+      });
+      expect(artistOpsOnReserved.some((op) => op.operation === "start")).toBe(
+        false,
+      );
+
+      // Director starts the task -> in_progress
+      const inProgressTask = await client.executeTaskOperation(
+        task.id,
+        { operation: "start" },
+        directorAuth,
+      );
+      expect(inProgressTask.status).toBe("in_progress");
+
+      // Director has complete, stop, fail available on their own in_progress task
+      const directorProgressOps = getAvailableTaskOperations({
+        task: inProgressTask,
+        relationships: [],
+        role: directorAuth.role,
+        sub: directorAuth.sub,
+        actorId: directorAuth.actorId,
+      });
+      expect(
+        directorProgressOps.some((op) => op.operation === "complete"),
+      ).toBe(true);
+      expect(directorProgressOps.some((op) => op.operation === "stop")).toBe(
+        true,
+      );
+      expect(directorProgressOps.some((op) => op.operation === "fail")).toBe(
+        true,
+      );
+
+      // Artist DOES NOT have complete, stop, fail on director's in_progress task
+      const artistProgressOps = getAvailableTaskOperations({
+        task: inProgressTask,
+        relationships: [],
+        role: artistAuth.role,
+        sub: artistAuth.sub,
+        actorId: artistAuth.actorId,
+      });
+      expect(artistProgressOps.some((op) => op.operation === "complete")).toBe(
+        false,
+      );
+      expect(artistProgressOps.some((op) => op.operation === "stop")).toBe(
+        false,
+      );
+      expect(artistProgressOps.some((op) => op.operation === "fail")).toBe(
+        false,
+      );
+
+      // Director can complete their task successfully
+      const completedTask = await client.executeTaskOperation(
+        task.id,
+        { operation: "complete" },
+        directorAuth,
+      );
+      expect(completedTask.status).toBe("completed");
     });
   });
 });

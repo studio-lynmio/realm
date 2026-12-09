@@ -1,4 +1,5 @@
 import { type ThemeConfig, theme } from "antd";
+import { DEFAULT_STATUS_COLORS } from "./colorTokens";
 
 export const REALM_PALETTE = {
   bgBase: "#0c0c0c",
@@ -218,19 +219,19 @@ export const PRIORITY_FLAG_COLORS: Record<string, string> = {
 };
 
 export const STATUS_ICON_COLORS: Record<string, string> = {
-  created: "#8e8e8e",
-  ready: "#ec4899",
-  reserved: "#f97316",
-  in_progress: "#eab308",
-  suspended_ready: "#9d6381",
-  suspended_reserved: "#9a6b49",
-  suspended_in_progress: "#9c853f",
+  created: `var(--status-created-icon, ${DEFAULT_STATUS_COLORS.created.icon})`,
+  ready: `var(--status-ready-icon, ${DEFAULT_STATUS_COLORS.ready.icon})`,
+  reserved: `var(--status-reserved-icon, ${DEFAULT_STATUS_COLORS.reserved.icon})`,
+  in_progress: `var(--status-in_progress-icon, ${DEFAULT_STATUS_COLORS.in_progress.icon})`,
+  suspended_ready: `var(--status-suspended_ready-icon, ${DEFAULT_STATUS_COLORS.suspended_ready.icon})`,
+  suspended_reserved: `var(--status-suspended_reserved-icon, ${DEFAULT_STATUS_COLORS.suspended_reserved.icon})`,
+  suspended_in_progress: `var(--status-suspended_in_progress-icon, ${DEFAULT_STATUS_COLORS.suspended_in_progress.icon})`,
   in_review: "#06b6d4",
-  completed: "#22c55e",
-  failed: "#ef4444",
-  error: "#dc2626",
-  exited: "#71717a",
-  obsolete: "#71717a",
+  completed: `var(--status-completed-icon, ${DEFAULT_STATUS_COLORS.completed.icon})`,
+  failed: `var(--status-failed-icon, ${DEFAULT_STATUS_COLORS.failed.icon})`,
+  error: `var(--status-error-icon, ${DEFAULT_STATUS_COLORS.error.icon})`,
+  exited: `var(--status-exited-icon, ${DEFAULT_STATUS_COLORS.exited.icon})`,
+  obsolete: `var(--status-obsolete-icon, ${DEFAULT_STATUS_COLORS.obsolete.icon})`,
   todo: "#8e8e8e",
   draft: "#8e8e8e",
   planned: "#8e8e8e",
@@ -250,19 +251,55 @@ export const STATUS_ICON_COLORS: Record<string, string> = {
 };
 
 export const STATUS_SOLID_STYLES: Record<string, { bg: string; fg: string }> = {
-  created: { bg: "#52525b", fg: "#ffffff" },
-  ready: { bg: "#db2777", fg: "#ffffff" },
-  reserved: { bg: "#ea580c", fg: "#ffffff" },
-  in_progress: { bg: "#eab308", fg: "#1c1c1c" },
-  suspended_ready: { bg: "#6f4259", fg: "#f8e9f1" },
-  suspended_reserved: { bg: "#704b31", fg: "#f9ede4" },
-  suspended_in_progress: { bg: "#6e5c29", fg: "#fbf5e0" },
+  created: {
+    bg: `var(--status-created-bg, ${DEFAULT_STATUS_COLORS.created.pillBg})`,
+    fg: `var(--status-created-fg, ${DEFAULT_STATUS_COLORS.created.pillFg})`,
+  },
+  ready: {
+    bg: `var(--status-ready-bg, ${DEFAULT_STATUS_COLORS.ready.pillBg})`,
+    fg: `var(--status-ready-fg, ${DEFAULT_STATUS_COLORS.ready.pillFg})`,
+  },
+  reserved: {
+    bg: `var(--status-reserved-bg, ${DEFAULT_STATUS_COLORS.reserved.pillBg})`,
+    fg: `var(--status-reserved-fg, ${DEFAULT_STATUS_COLORS.reserved.pillFg})`,
+  },
+  in_progress: {
+    bg: `var(--status-in_progress-bg, ${DEFAULT_STATUS_COLORS.in_progress.pillBg})`,
+    fg: `var(--status-in_progress-fg, ${DEFAULT_STATUS_COLORS.in_progress.pillFg})`,
+  },
+  suspended_ready: {
+    bg: `var(--status-suspended_ready-bg, ${DEFAULT_STATUS_COLORS.suspended_ready.pillBg})`,
+    fg: `var(--status-suspended_ready-fg, ${DEFAULT_STATUS_COLORS.suspended_ready.pillFg})`,
+  },
+  suspended_reserved: {
+    bg: `var(--status-suspended_reserved-bg, ${DEFAULT_STATUS_COLORS.suspended_reserved.pillBg})`,
+    fg: `var(--status-suspended_reserved-fg, ${DEFAULT_STATUS_COLORS.suspended_reserved.pillFg})`,
+  },
+  suspended_in_progress: {
+    bg: `var(--status-suspended_in_progress-bg, ${DEFAULT_STATUS_COLORS.suspended_in_progress.pillBg})`,
+    fg: `var(--status-suspended_in_progress-fg, ${DEFAULT_STATUS_COLORS.suspended_in_progress.pillFg})`,
+  },
   in_review: { bg: "#0891b2", fg: "#ffffff" },
-  completed: { bg: "#16a34a", fg: "#ffffff" },
-  failed: { bg: "#dc2626", fg: "#ffffff" },
-  error: { bg: "#b91c1c", fg: "#ffffff" },
-  exited: { bg: "#3f3f46", fg: "#d4d4d8" },
-  obsolete: { bg: "#3f3f46", fg: "#d4d4d8" },
+  completed: {
+    bg: `var(--status-completed-bg, ${DEFAULT_STATUS_COLORS.completed.pillBg})`,
+    fg: `var(--status-completed-fg, ${DEFAULT_STATUS_COLORS.completed.pillFg})`,
+  },
+  failed: {
+    bg: `var(--status-failed-bg, ${DEFAULT_STATUS_COLORS.failed.pillBg})`,
+    fg: `var(--status-failed-fg, ${DEFAULT_STATUS_COLORS.failed.pillFg})`,
+  },
+  error: {
+    bg: `var(--status-error-bg, ${DEFAULT_STATUS_COLORS.error.pillBg})`,
+    fg: `var(--status-error-fg, ${DEFAULT_STATUS_COLORS.error.pillFg})`,
+  },
+  exited: {
+    bg: `var(--status-exited-bg, ${DEFAULT_STATUS_COLORS.exited.pillBg})`,
+    fg: `var(--status-exited-fg, ${DEFAULT_STATUS_COLORS.exited.pillFg})`,
+  },
+  obsolete: {
+    bg: `var(--status-obsolete-bg, ${DEFAULT_STATUS_COLORS.obsolete.pillBg})`,
+    fg: `var(--status-obsolete-fg, ${DEFAULT_STATUS_COLORS.obsolete.pillFg})`,
+  },
   todo: { bg: "#52525b", fg: "#ffffff" },
   draft: { bg: "#52525b", fg: "#ffffff" },
   planned: { bg: "#52525b", fg: "#ffffff" },

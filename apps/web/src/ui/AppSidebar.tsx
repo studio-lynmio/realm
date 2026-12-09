@@ -1,6 +1,7 @@
-import { Check, Trash } from "@phosphor-icons/react";
+import { Check, Palette, Trash } from "@phosphor-icons/react";
 import { Dropdown, type MenuProps, Tooltip } from "antd";
 import { useState } from "react";
+import { ColorCustomizerModal } from "./ColorCustomizerModal";
 import {
   getDomainIcon,
   IconAdd,
@@ -132,6 +133,7 @@ export function AppSidebar({
   activeAccentId,
   onSelectAccent,
 }: AppSidebarProps) {
+  const [isColorModalOpen, setIsColorModalOpen] = useState(false);
   const [collapsed, setCollapsed] = useState<boolean>(() =>
     readStoredSidebarCollapsed(),
   );
@@ -318,6 +320,22 @@ export function AppSidebar({
       key: "pref-accent-swatches",
       label: accentSwatches,
     },
+    {
+      key: "pref-customize-colors",
+      label: (
+        <span
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 8,
+            minWidth: 150,
+          }}
+        >
+          <Palette size={14} />
+          <span>Customize Colors…</span>
+        </span>
+      ),
+    },
   ];
 
   const signOutMenuItems: MenuProps["items"] = [
@@ -361,6 +379,22 @@ export function AppSidebar({
     {
       key: "pref-accent-swatches-signout",
       label: accentSwatches,
+    },
+    {
+      key: "pref-customize-colors-signout",
+      label: (
+        <span
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 8,
+            minWidth: 150,
+          }}
+        >
+          <Palette size={14} />
+          <span>Customize Colors…</span>
+        </span>
+      ),
     },
     ...(onSignOut
       ? [
@@ -605,7 +639,14 @@ export function AppSidebar({
                     onToggleShowTaskOperationTooltips?.(
                       !showTaskOperationTooltips,
                     );
-                  } else {
+                  } else if (
+                    key === "pref-customize-colors" ||
+                    key === "pref-customize-colors-signout"
+                  ) {
+                    domEvent.stopPropagation();
+                    setRoleMenuOpen(false);
+                    setIsColorModalOpen(true);
+                  } else if (key !== "pref-accent-swatches") {
                     onChangeRole(key);
                   }
                 },
@@ -633,6 +674,13 @@ export function AppSidebar({
                     onToggleShowTaskOperationTooltips?.(
                       !showTaskOperationTooltips,
                     );
+                  } else if (
+                    key === "pref-customize-colors" ||
+                    key === "pref-customize-colors-signout"
+                  ) {
+                    domEvent.stopPropagation();
+                    setRoleMenuOpen(false);
+                    setIsColorModalOpen(true);
                   } else if (key === "sign-out") {
                     onSignOut?.();
                   }
@@ -657,6 +705,11 @@ export function AppSidebar({
           )}
         </div>
       </div>
+
+      <ColorCustomizerModal
+        open={isColorModalOpen}
+        onClose={() => setIsColorModalOpen(false)}
+      />
 
       {/* Sidebar 2: 240px collapsible perspective panel */}
       {!collapsed && currentDomain && (

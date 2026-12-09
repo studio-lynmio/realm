@@ -87,10 +87,14 @@ export function StatusGlyph({
   const ring = ringProp ?? meta?.ring ?? "solid";
   const op = opProp ?? meta?.op ?? "add";
   const inner = innerProp ?? meta?.inner ?? { kind: "none" };
-  const rawColor = colorProp ?? meta?.color ?? "currentColor";
+  const baseColor =
+    colorProp ??
+    (status && meta?.color
+      ? `var(--status-${status}-icon, ${meta.color})`
+      : (meta?.color ?? "currentColor"));
   const color = monochrome
     ? "var(--text-4, rgba(255, 255, 255, 0.42))"
-    : rawColor;
+    : baseColor;
 
   const hasInner = inner.kind !== "none";
 
