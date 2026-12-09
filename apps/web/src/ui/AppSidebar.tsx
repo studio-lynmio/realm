@@ -2,7 +2,6 @@ import { Check, Trash } from "@phosphor-icons/react";
 import { Dropdown, type MenuProps, Tooltip } from "antd";
 import { useState } from "react";
 import {
-  DOMAIN_ICONS,
   getDomainIcon,
   IconAdd,
   IconMore,
@@ -89,6 +88,8 @@ export interface AppSidebarProps {
   trashCount?: number | undefined;
   trashActive?: boolean | undefined;
   onOpenTrash?: (() => void) | undefined;
+  showTaskOperationTooltips?: boolean | undefined;
+  onToggleShowTaskOperationTooltips?: ((show: boolean) => void) | undefined;
 }
 
 export function AppSidebar({
@@ -107,6 +108,8 @@ export function AppSidebar({
   trashCount,
   trashActive,
   onOpenTrash,
+  showTaskOperationTooltips,
+  onToggleShowTaskOperationTooltips,
 }: AppSidebarProps) {
   const [collapsed, setCollapsed] = useState<boolean>(() =>
     readStoredSidebarCollapsed(),
@@ -179,36 +182,62 @@ export function AppSidebar({
     userLabel && userLabel.trim().length > 0
       ? userLabel.trim().slice(0, 1).toUpperCase()
       : roleInfo.initial;
-  const hasUserMenu = Boolean(onChangeRole || onSignOut);
+  const hasUserMenu = Boolean(
+    onChangeRole || onSignOut || onToggleShowTaskOperationTooltips,
+  );
 
-  const roleMenuItems: MenuProps["items"] = roleOptions.map((opt) => ({
-    key: opt.value,
-    label: (
-      <span
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          gap: 16,
-          minWidth: 150,
-        }}
-      >
-        <span>{opt.shortLabel}</span>
+  const roleMenuItems: MenuProps["items"] = [
+    ...roleOptions.map((opt) => ({
+      key: opt.value,
+      label: (
         <span
           style={{
-            display: "inline-flex",
+            display: "flex",
             alignItems: "center",
-            gap: 6,
-            color: "var(--text-4)",
-            fontSize: "var(--fs-meta)",
+            justifyContent: "space-between",
+            gap: 16,
+            minWidth: 150,
           }}
         >
-          <span>{opt.value}</span>
-          {opt.value === role && <Check size={12} weight="bold" />}
+          <span>{opt.shortLabel}</span>
+          <span
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 6,
+              color: "var(--text-4)",
+              fontSize: "var(--fs-meta)",
+            }}
+          >
+            <span>{opt.value}</span>
+            {opt.value === role && <Check size={12} weight="bold" />}
+          </span>
         </span>
-      </span>
-    ),
-  }));
+      ),
+    })),
+    ...(onToggleShowTaskOperationTooltips
+      ? [
+          { type: "divider" as const },
+          {
+            key: "pref-toggle-tooltips",
+            label: (
+              <span
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: 16,
+                  minWidth: 150,
+                }}
+              >
+                <span>Show Task Operation Tooltips</span>
+                {showTaskOperationTooltips && <Check size={12} weight="bold" />}
+              </span>
+            ),
+          },
+        ]
+      : []),
+  ];
 
   const signOutMenuItems: MenuProps["items"] = [
     {
@@ -225,11 +254,37 @@ export function AppSidebar({
         </div>
       ),
     },
-    { type: "divider" as const },
-    {
-      key: "sign-out",
-      label: "Sign out",
-    },
+    ...(onToggleShowTaskOperationTooltips
+      ? [
+          { type: "divider" as const },
+          {
+            key: "pref-toggle-tooltips",
+            label: (
+              <span
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: 16,
+                  minWidth: 150,
+                }}
+              >
+                <span>Show Task Operation Tooltips</span>
+                {showTaskOperationTooltips && <Check size={12} weight="bold" />}
+              </span>
+            ),
+          },
+        ]
+      : []),
+    ...(onSignOut
+      ? [
+          { type: "divider" as const },
+          {
+            key: "sign-out",
+            label: "Sign out",
+          },
+        ]
+      : []),
   ];
 
   const userTrigger = (
@@ -240,7 +295,9 @@ export function AppSidebar({
           ? "Switch role"
           : onSignOut
             ? "Account menu"
-            : `Current role ${role}`
+            : onToggleShowTaskOperationTooltips
+              ? "Preferences menu"
+              : `Current role ${role}`
       }
       disabled={!hasUserMenu}
       style={{
@@ -478,7 +535,16 @@ export function AppSidebar({
               onOpenChange={setRoleMenuOpen}
               menu={{
                 items: roleMenuItems,
-                onClick: ({ key }) => onChangeRole(key),
+                onClick: ({ key, domEvent }) => {
+                  if (key === "pref-toggle-tooltips") {
+                    domEvent.stopPropagation();
+                    onToggleShowTaskOperationTooltips?.(
+                      !showTaskOperationTooltips,
+                    );
+                  } else {
+                    onChangeRole(key);
+                  }
+                },
               }}
             >
               <Tooltip
@@ -489,7 +555,7 @@ export function AppSidebar({
                 {userTrigger}
               </Tooltip>
             </Dropdown>
-          ) : onSignOut ? (
+          ) : onSignOut || onToggleShowTaskOperationTooltips ? (
             <Dropdown
               placement="topLeft"
               trigger={["click"]}
@@ -497,9 +563,14 @@ export function AppSidebar({
               onOpenChange={setRoleMenuOpen}
               menu={{
                 items: signOutMenuItems,
-                onClick: ({ key }) => {
-                  if (key === "sign-out") {
-                    onSignOut();
+                onClick: ({ key, domEvent }) => {
+                  if (key === "pref-toggle-tooltips") {
+                    domEvent.stopPropagation();
+                    onToggleShowTaskOperationTooltips?.(
+                      !showTaskOperationTooltips,
+                    );
+                  } else if (key === "sign-out") {
+                    onSignOut?.();
                   }
                 },
               }}

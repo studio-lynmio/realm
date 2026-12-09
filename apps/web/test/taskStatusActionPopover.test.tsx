@@ -97,7 +97,7 @@ describe("TaskStatusActionPopover AntD Dropdown Unification", () => {
     ).toBeNull();
   });
 
-  it("opens Dropdown and renders action pills separated by dividers", () => {
+  it("opens Popover and renders action pills in horizontal rows with zero dividers", () => {
     render(
       <TaskStatusActionPopover
         status="ready"
@@ -115,10 +115,10 @@ describe("TaskStatusActionPopover AntD Dropdown Unification", () => {
     expect(screen.getByText("Protocol Exit")).toBeDefined();
     expect(screen.getByText("Protocol Error")).toBeDefined();
 
-    // Divider check
+    // Zero divider check
     expect(
       document.querySelectorAll(".ant-dropdown-menu-item-divider").length,
-    ).toBeGreaterThan(0);
+    ).toBe(0);
   });
 
   it("hides protocol_error when hideProtocolError is true", () => {

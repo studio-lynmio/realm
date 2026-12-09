@@ -377,6 +377,7 @@ export interface TaskOperationDescriptor {
   requiresInput: boolean;
   disabled?: boolean;
   disabledReason?: string;
+  authorizedBy?: string | undefined;
 }
 
 export interface TaskOperationSpecMeta {
@@ -620,6 +621,37 @@ export function getAvailableTaskOperations(
     }
   }
 
+  const adminRoleLabel =
+    role === "studio_admin"
+      ? "Business Administrator (studio_admin)"
+      : "Business Administrator (studio_director)";
+  const potentialOwnerLabel =
+    potentialOwnerEdges.length === 0
+      ? "Potential Owner (Open Pool)"
+      : "Potential Owner";
+
+  const getReadyCoordRoles = () => {
+    const matched: string[] = [];
+    if (isPotentialOwner) matched.push(potentialOwnerLabel);
+    if (isAdmin) matched.push(adminRoleLabel);
+    return matched.join(" · ");
+  };
+
+  const getOwnerAdminRoles = () => {
+    const matched: string[] = [];
+    if (isActualOwner) matched.push("Actual Owner");
+    if (isAdmin) matched.push(adminRoleLabel);
+    return matched.join(" · ");
+  };
+
+  const getSkipRoles = () => {
+    const matched: string[] = [];
+    if (isInitiator) matched.push("Task Initiator");
+    if (isActualOwner) matched.push("Actual Owner");
+    if (isAdmin) matched.push(adminRoleLabel);
+    return matched.join(" · ");
+  };
+
   const ops: TaskOperationDescriptor[] = [];
   const addOp = (
     op: Omit<
@@ -684,6 +716,7 @@ export function getAvailableTaskOperations(
       ...(targetStatusLabel ? { targetStatusLabel } : {}),
       specSection: op.specSection ?? meta?.specSection ?? "WS-HumanTask 1.1",
       specDescription: op.specDescription ?? meta?.specDescription ?? "",
+      ...(op.authorizedBy ? { authorizedBy: op.authorizedBy } : {}),
     });
   };
 
@@ -697,6 +730,7 @@ export function getAvailableTaskOperations(
           color: "magenta",
           iconName: "Lightning",
           requiresInput: false,
+          authorizedBy: adminRoleLabel,
         });
         addOp({
           operation: "nominate",
@@ -705,6 +739,7 @@ export function getAvailableTaskOperations(
           color: "orange",
           iconName: "UserPlus",
           requiresInput: true,
+          authorizedBy: adminRoleLabel,
         });
       }
       if (task.isSkipable && (isInitiator || isAdmin)) {
@@ -715,6 +750,7 @@ export function getAvailableTaskOperations(
           color: "default",
           iconName: "SkipForward",
           requiresInput: true,
+          authorizedBy: getSkipRoles(),
         });
       }
       break;
@@ -729,6 +765,7 @@ export function getAvailableTaskOperations(
           color: "orange",
           iconName: "HandGrabbing",
           requiresInput: false,
+          authorizedBy: potentialOwnerLabel,
         });
         addOp({
           operation: "start",
@@ -737,6 +774,7 @@ export function getAvailableTaskOperations(
           color: "yellow",
           iconName: "Play",
           requiresInput: false,
+          authorizedBy: potentialOwnerLabel,
         });
       }
       if (isPotentialOwner || isAdmin) {
@@ -750,6 +788,7 @@ export function getAvailableTaskOperations(
           targetStatusLabel: "Suspended",
           specDescription: "Suspend the task.",
           requiresInput: false,
+          authorizedBy: getReadyCoordRoles(),
         });
         addOp({
           key: "suspend_until",
@@ -762,6 +801,7 @@ export function getAvailableTaskOperations(
           targetStatus: "suspended_ready",
           targetStatusLabel: "Suspended",
           requiresInput: true,
+          authorizedBy: getReadyCoordRoles(),
         });
         addOp({
           operation: "delegate",
@@ -770,6 +810,7 @@ export function getAvailableTaskOperations(
           color: "orange",
           iconName: "UserSwitch",
           requiresInput: true,
+          authorizedBy: getReadyCoordRoles(),
         });
         addOp({
           operation: "forward",
@@ -778,6 +819,7 @@ export function getAvailableTaskOperations(
           color: "magenta",
           iconName: "ShareFat",
           requiresInput: true,
+          authorizedBy: getReadyCoordRoles(),
         });
       }
       if (task.isSkipable && (isInitiator || isAdmin)) {
@@ -788,6 +830,7 @@ export function getAvailableTaskOperations(
           color: "default",
           iconName: "SkipForward",
           requiresInput: true,
+          authorizedBy: getSkipRoles(),
         });
       }
       break;
@@ -802,6 +845,7 @@ export function getAvailableTaskOperations(
           color: "yellow",
           iconName: "Play",
           requiresInput: false,
+          authorizedBy: getOwnerAdminRoles(),
         });
       }
       if (isActualOwner || isAdmin) {
@@ -812,6 +856,7 @@ export function getAvailableTaskOperations(
           color: "magenta",
           iconName: "UserMinus",
           requiresInput: false,
+          authorizedBy: getOwnerAdminRoles(),
         });
         addOp({
           operation: "suspend",
@@ -823,6 +868,7 @@ export function getAvailableTaskOperations(
           targetStatusLabel: "Suspended",
           specDescription: "Suspend the task.",
           requiresInput: false,
+          authorizedBy: getOwnerAdminRoles(),
         });
         addOp({
           key: "suspend_until",
@@ -835,6 +881,7 @@ export function getAvailableTaskOperations(
           targetStatus: "suspended_reserved",
           targetStatusLabel: "Suspended",
           requiresInput: true,
+          authorizedBy: getOwnerAdminRoles(),
         });
         addOp({
           operation: "delegate",
@@ -843,6 +890,7 @@ export function getAvailableTaskOperations(
           color: "orange",
           iconName: "UserSwitch",
           requiresInput: true,
+          authorizedBy: getOwnerAdminRoles(),
         });
         addOp({
           operation: "forward",
@@ -851,6 +899,7 @@ export function getAvailableTaskOperations(
           color: "magenta",
           iconName: "ShareFat",
           requiresInput: true,
+          authorizedBy: getOwnerAdminRoles(),
         });
       }
       if (task.isSkipable && (isInitiator || isActualOwner || isAdmin)) {
@@ -861,6 +910,7 @@ export function getAvailableTaskOperations(
           color: "default",
           iconName: "SkipForward",
           requiresInput: true,
+          authorizedBy: getSkipRoles(),
         });
       }
       break;
@@ -877,6 +927,7 @@ export function getAvailableTaskOperations(
             color: "blue",
             iconName: "SealCheck",
             requiresInput: false,
+            authorizedBy: getOwnerAdminRoles(),
           });
           addOp({
             key: "complete_review_reject",
@@ -886,6 +937,7 @@ export function getAvailableTaskOperations(
             color: "red",
             iconName: "ArrowCounterClockwise",
             requiresInput: true,
+            authorizedBy: getOwnerAdminRoles(),
           });
         }
       } else {
@@ -897,6 +949,7 @@ export function getAvailableTaskOperations(
             color: "green",
             iconName: "CheckCircle",
             requiresInput: false,
+            authorizedBy: getOwnerAdminRoles(),
           });
           addOp({
             operation: "complete_and_request_review",
@@ -905,6 +958,7 @@ export function getAvailableTaskOperations(
             color: "cyan",
             iconName: "PaperPlaneTilt",
             requiresInput: true,
+            authorizedBy: getOwnerAdminRoles(),
           });
         }
       }
@@ -917,6 +971,7 @@ export function getAvailableTaskOperations(
           color: "orange",
           iconName: "Stop",
           requiresInput: false,
+          authorizedBy: getOwnerAdminRoles(),
         });
         addOp({
           operation: "release",
@@ -925,6 +980,7 @@ export function getAvailableTaskOperations(
           color: "magenta",
           iconName: "UserMinus",
           requiresInput: false,
+          authorizedBy: getOwnerAdminRoles(),
         });
         addOp({
           operation: "suspend",
@@ -936,6 +992,7 @@ export function getAvailableTaskOperations(
           targetStatusLabel: "Suspended",
           specDescription: "Suspend the task.",
           requiresInput: false,
+          authorizedBy: getOwnerAdminRoles(),
         });
         addOp({
           key: "suspend_until",
@@ -948,6 +1005,7 @@ export function getAvailableTaskOperations(
           targetStatus: "suspended_in_progress",
           targetStatusLabel: "Suspended",
           requiresInput: true,
+          authorizedBy: getOwnerAdminRoles(),
         });
       }
 
@@ -959,6 +1017,7 @@ export function getAvailableTaskOperations(
           color: "red",
           iconName: "WarningCircle",
           requiresInput: true,
+          authorizedBy: getOwnerAdminRoles(),
         });
       }
 
@@ -970,6 +1029,7 @@ export function getAvailableTaskOperations(
           color: "orange",
           iconName: "UserSwitch",
           requiresInput: true,
+          authorizedBy: getOwnerAdminRoles(),
         });
         addOp({
           operation: "forward",
@@ -978,6 +1038,7 @@ export function getAvailableTaskOperations(
           color: "magenta",
           iconName: "ShareFat",
           requiresInput: true,
+          authorizedBy: getOwnerAdminRoles(),
         });
       }
 
@@ -989,6 +1050,7 @@ export function getAvailableTaskOperations(
           color: "default",
           iconName: "SkipForward",
           requiresInput: true,
+          authorizedBy: getSkipRoles(),
         });
       }
       break;
@@ -1003,6 +1065,7 @@ export function getAvailableTaskOperations(
           color: "yellow",
           iconName: "PlayCircle",
           requiresInput: false,
+          authorizedBy: getReadyCoordRoles(),
         });
       }
       break;
@@ -1017,6 +1080,7 @@ export function getAvailableTaskOperations(
           color: "yellow",
           iconName: "PlayCircle",
           requiresInput: false,
+          authorizedBy: getOwnerAdminRoles(),
         });
       }
       break;
@@ -1031,6 +1095,7 @@ export function getAvailableTaskOperations(
           color: "yellow",
           iconName: "PlayCircle",
           requiresInput: false,
+          authorizedBy: getOwnerAdminRoles(),
         });
       }
       break;
@@ -1045,6 +1110,7 @@ export function getAvailableTaskOperations(
       color: "red",
       iconName: "Prohibit",
       requiresInput: true,
+      authorizedBy: adminRoleLabel,
     });
     addOp({
       operation: "protocol_error",
@@ -1053,6 +1119,7 @@ export function getAvailableTaskOperations(
       color: "red",
       iconName: "WarningOctagon",
       requiresInput: true,
+      authorizedBy: adminRoleLabel,
     });
   }
 

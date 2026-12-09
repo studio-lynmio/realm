@@ -572,6 +572,7 @@ export function useWorkbenchViewConfigs(params: {
 
   const revertCurrentView = useCallback(() => {
     applyConfig(baseline, false);
+    setCustomVisibleColumns(null);
   }, [applyConfig, baseline]);
 
   // Cognitive View Presets Handlers
@@ -732,6 +733,10 @@ export function useWorkbenchViewConfigs(params: {
   );
 
   // Global Column Presets (Track 2)
+  const [customVisibleColumns, setCustomVisibleColumns] = useState<
+    string[] | null
+  >(null);
+
   const globalColumnPresets = useMemo(
     () => resolveGlobalColumnPresets(viewConfigs, viewMode),
     [viewConfigs, viewMode],
@@ -743,36 +748,75 @@ export function useWorkbenchViewConfigs(params: {
       globalColumnPresets[0] ?? {
         id: "default",
         name: "Default",
-        visibleColumns: ["status", "priority", "dates", "source"],
+        visibleColumns: ["owner", "status", "priority", "dates", "source"],
       }
     );
   }, [globalColumnPresets, columnPresetId]);
 
   const visibleColumns = useMemo(
-    () => activeColumnPreset.visibleColumns,
-    [activeColumnPreset.visibleColumns],
+    () => customVisibleColumns ?? activeColumnPreset.visibleColumns,
+    [customVisibleColumns, activeColumnPreset.visibleColumns],
   );
 
   const toggleColumnOnActivePreset = useCallback(
-    async (columnId: string) => {
+    (columnId: string) => {
+      const base = customVisibleColumns ?? activeColumnPreset.visibleColumns;
+      const exists = base.includes(columnId);
+      const nextVisible = exists
+        ? base.filter((c) => c !== columnId)
+        : [...base, columnId];
+      setCustomVisibleColumns(nextVisible);
+    },
+    [customVisibleColumns, activeColumnPreset.visibleColumns],
+  );
+
+  const updateColumnPreset = useCallback(
+    async (presetId: string) => {
       if (auth.role === "studio_anon") return;
+      const targetColumns =
+        customVisibleColumns ?? activeColumnPreset.visibleColumns;
       const nextPresets = globalColumnPresets.map((preset) => {
-        if (preset.id !== activeColumnPreset.id) return preset;
-        const exists = preset.visibleColumns.includes(columnId);
-        const nextVisible = exists
-          ? preset.visibleColumns.filter((c) => c !== columnId)
-          : [...preset.visibleColumns, columnId];
-        return { ...preset, visibleColumns: nextVisible };
+        if (preset.id !== presetId) return preset;
+        return { ...preset, visibleColumns: targetColumns };
       });
       await upsertMutation.mutateAsync({
         key: buildGlobalColumnPresetsScopeKey(viewMode),
         config: { presets: nextPresets } as unknown as SavedViewConfig,
       });
+      setCustomVisibleColumns(null);
     },
     [
-      activeColumnPreset.id,
+      activeColumnPreset.visibleColumns,
       auth.role,
+      customVisibleColumns,
       globalColumnPresets,
+      upsertMutation,
+      viewMode,
+    ],
+  );
+
+  const resetColumnPreset = useCallback((_presetId?: string) => {
+    setCustomVisibleColumns(null);
+  }, []);
+
+  const deleteColumnPreset = useCallback(
+    async (presetId: string) => {
+      if (auth.role === "studio_anon") return;
+      const nextPresets = globalColumnPresets.filter((p) => p.id !== presetId);
+      await upsertMutation.mutateAsync({
+        key: buildGlobalColumnPresetsScopeKey(viewMode),
+        config: { presets: nextPresets } as unknown as SavedViewConfig,
+      });
+      if (columnPresetId === presetId) {
+        setColumnPresetId(nextPresets[0]?.id ?? "default");
+      }
+      setCustomVisibleColumns(null);
+    },
+    [
+      auth.role,
+      columnPresetId,
+      globalColumnPresets,
+      setColumnPresetId,
       upsertMutation,
       viewMode,
     ],
@@ -785,7 +829,7 @@ export function useWorkbenchViewConfigs(params: {
       const newPreset: GlobalColumnPreset = {
         id,
         name,
-        visibleColumns: visible ?? [...activeColumnPreset.visibleColumns],
+        visibleColumns: visible ?? [...visibleColumns],
       };
       const nextPresets = [...globalColumnPresets, newPreset];
       await upsertMutation.mutateAsync({
@@ -793,21 +837,23 @@ export function useWorkbenchViewConfigs(params: {
         config: { presets: nextPresets } as unknown as SavedViewConfig,
       });
       setColumnPresetId(id);
+      setCustomVisibleColumns(null);
       return id;
     },
     [
-      activeColumnPreset.visibleColumns,
       auth.role,
       globalColumnPresets,
       setColumnPresetId,
       upsertMutation,
       viewMode,
+      visibleColumns,
     ],
   );
 
   const selectColumnPreset = useCallback(
     (presetId: string) => {
       setColumnPresetId(presetId);
+      setCustomVisibleColumns(null);
     },
     [setColumnPresetId],
   );
@@ -922,6 +968,9 @@ export function useWorkbenchViewConfigs(params: {
     toggleColumnOnActivePreset,
     createColumnPreset,
     selectColumnPreset,
+    updateColumnPreset,
+    resetColumnPreset,
+    deleteColumnPreset,
     copyViewOptions,
     pasteViewOptions,
     pushViewOptionsToTargets,

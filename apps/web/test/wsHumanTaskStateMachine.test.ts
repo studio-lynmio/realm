@@ -717,5 +717,58 @@ describe("WS-HumanTask 1.1 State Machine & Capabilities", () => {
         expect(TASK_LIFECYCLE_PHASE_LABELS.final).toBe("Final");
       });
     });
+
+    describe("TaskOperationDescriptor.authorizedBy attribution", () => {
+      it("attributes Potential Owner (Open Pool) when ready task has no explicit potential owners", () => {
+        const task = createMockTask({ status: "ready", assigneeId: null });
+        const ops = getAvailableTaskOperations({
+          role: "studio_artist",
+          sub: "usr-artist",
+          actorId: "act-artist",
+          task,
+          relationships: [],
+        });
+        const claimOp = ops.find((o) => o.operation === "claim");
+        const startOp = ops.find((o) => o.operation === "start");
+        expect(claimOp?.authorizedBy).toBe("Potential Owner (Open Pool)");
+        expect(startOp?.authorizedBy).toBe("Potential Owner (Open Pool)");
+      });
+
+      it("attributes Actual Owner for assigned in_progress tasks", () => {
+        const task = createMockTask({
+          status: "in_progress",
+          assigneeId: "act-owner",
+        });
+        const ops = getAvailableTaskOperations({
+          role: "studio_artist",
+          sub: "usr-owner",
+          actorId: "act-owner",
+          task,
+          relationships: [],
+        });
+        const completeOp = ops.find((o) => o.key === "complete");
+        const stopOp = ops.find((o) => o.operation === "stop");
+        expect(completeOp?.authorizedBy).toBe("Actual Owner");
+        expect(stopOp?.authorizedBy).toBe("Actual Owner");
+      });
+
+      it("attributes Business Administrator for studio_admin and studio_director", () => {
+        const task = createMockTask({
+          status: "in_progress",
+          assigneeId: "act-someone-else",
+        });
+        const ops = getAvailableTaskOperations({
+          role: "studio_admin",
+          sub: "usr-admin",
+          actorId: "act-admin",
+          task,
+          relationships: [],
+        });
+        const stopOp = ops.find((o) => o.operation === "stop");
+        expect(stopOp?.authorizedBy).toContain(
+          "Business Administrator (studio_admin)",
+        );
+      });
+    });
   });
 });

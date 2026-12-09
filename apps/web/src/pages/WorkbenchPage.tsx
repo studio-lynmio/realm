@@ -27,6 +27,10 @@ import {
   type TaskSortBy,
 } from "../domain/types";
 import {
+  loadShowTaskOperationTooltips,
+  saveShowTaskOperationTooltips,
+} from "../domain/userPreferences";
+import {
   buildViewScopeKey,
   readViewOptionsClipboard,
 } from "../domain/viewSettings";
@@ -230,6 +234,19 @@ function WorkbenchPageInner({
   const [monochromeBullets, setMonochromeBullets] = useState<boolean>(false);
   const [statusGroupOrder, setStatusGroupOrder] =
     useState<SortDirection>("desc");
+
+  const [showTaskOperationTooltips, setShowTaskOperationTooltips] = useState(
+    () => loadShowTaskOperationTooltips(auth.role),
+  );
+
+  const handleToggleShowTaskOperationTooltips = useCallback((show: boolean) => {
+    setShowTaskOperationTooltips(show);
+    saveShowTaskOperationTooltips(show);
+  }, []);
+
+  useEffect(() => {
+    setShowTaskOperationTooltips(loadShowTaskOperationTooltips(auth.role));
+  }, [auth.role]);
 
   const handleToggleStatusGroupOrder = useCallback(() => {
     setStatusGroupOrder((prev) => (prev === "asc" ? "desc" : "asc"));
@@ -506,6 +523,9 @@ function WorkbenchPageInner({
     toggleColumnOnActivePreset,
     createColumnPreset,
     selectColumnPreset,
+    updateColumnPreset,
+    resetColumnPreset,
+    deleteColumnPreset,
     copyViewOptions,
     pasteViewOptions,
     pushViewOptionsToTargets,
@@ -1117,6 +1137,10 @@ function WorkbenchPageInner({
         trashCount={trashItems.length}
         trashActive={trashOpen}
         onOpenTrash={() => handleSetTrashOpen(true)}
+        showTaskOperationTooltips={showTaskOperationTooltips}
+        onToggleShowTaskOperationTooltips={
+          handleToggleShowTaskOperationTooltips
+        }
       />
 
       <main
@@ -1303,6 +1327,9 @@ function WorkbenchPageInner({
                 onSelectColumnPreset={selectColumnPreset}
                 visibleColumns={visibleColumns}
                 onToggleColumn={toggleColumnOnActivePreset}
+                onUpdateColumnPreset={updateColumnPreset}
+                onResetColumnPreset={resetColumnPreset}
+                onDeleteColumnPreset={deleteColumnPreset}
                 onCreateColumnPreset={handleCreateColumnPreset}
                 onCopyViewOptions={handleCopyViewOptions}
                 onPasteViewOptions={() => setPasteModalOpen(true)}
@@ -1376,6 +1403,7 @@ function WorkbenchPageInner({
                 onExpandAll={expandAll}
                 onCollapseAll={() => collapseAll(allParentTaskIds)}
                 visibleColumns={visibleColumns}
+                showActionTooltips={showTaskOperationTooltips}
                 collapsedTaskIds={collapsedTaskIds}
                 onToggleCollapseTask={handleToggleCollapseTask}
                 onExpandSubtasks={handleExpandSubtasks}

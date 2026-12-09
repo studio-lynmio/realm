@@ -21,7 +21,7 @@ import {
   WarningCircle,
   WarningOctagon,
 } from "@phosphor-icons/react";
-import { Dropdown, type MenuProps, Popover, Tooltip } from "antd";
+import { Popover, Tooltip } from "antd";
 import { useState } from "react";
 import { StatusTag } from "../StatusTag";
 import type { TaskActionDescriptor } from "./outlinerTypes";
@@ -142,6 +142,18 @@ function renderActionTooltipContent(act: TaskActionDescriptor) {
           }}
         >
           {act.specDescription}
+        </div>
+      )}
+      {(act.specSection || act.authorizedBy) && (
+        <div
+          style={{
+            fontSize: 11,
+            color: "var(--text-4)",
+            marginTop: 2,
+          }}
+        >
+          {act.specSection}
+          {act.authorizedBy ? ` · Allowed as ${act.authorizedBy}` : ""}
         </div>
       )}
       {act.disabled && act.disabledReason && (
@@ -286,15 +298,39 @@ export function buildSplitPillMenuItem(
 export function buildTaskActionMenuItem(
   act: TaskActionDescriptor,
   loading: boolean,
+  showTooltip = true,
 ) {
   const pillStyle =
     (act.color ? ACTION_PILL_STYLES[act.color] : undefined) ??
     DEFAULT_ACTION_PILL_STYLE;
 
+  const content = (
+    <span style={{ display: "flex", alignItems: "center", width: "100%" }}>
+      <span
+        style={{
+          display: "inline-flex",
+          alignItems: "center",
+          gap: 6,
+          padding: "2px 8px",
+          borderRadius: "var(--radius-badge, 4px)",
+          backgroundColor: pillStyle.bg,
+          color: pillStyle.fg,
+          fontSize: "var(--fs-pill)",
+          fontWeight: 500,
+          lineHeight: "20px",
+          whiteSpace: "nowrap",
+        }}
+      >
+        {renderActionIcon(act.iconName, pillStyle.fg)}
+        <span>{act.label}</span>
+      </span>
+    </span>
+  );
+
   return {
     key: act.key,
     disabled: Boolean(act.disabled || loading),
-    label: (
+    label: showTooltip ? (
       <Tooltip
         placement="right"
         arrow={false}
@@ -303,27 +339,10 @@ export function buildTaskActionMenuItem(
         styles={TOOLTIP_STYLES}
         title={renderActionTooltipContent(act)}
       >
-        <span style={{ display: "flex", alignItems: "center", width: "100%" }}>
-          <span
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: 6,
-              padding: "2px 8px",
-              borderRadius: "var(--radius-badge, 4px)",
-              backgroundColor: pillStyle.bg,
-              color: pillStyle.fg,
-              fontSize: "var(--fs-pill)",
-              fontWeight: 500,
-              lineHeight: "20px",
-              whiteSpace: "nowrap",
-            }}
-          >
-            {renderActionIcon(act.iconName, pillStyle.fg)}
-            <span>{act.label}</span>
-          </span>
-        </span>
+        {content}
       </Tooltip>
+    ) : (
+      content
     ),
   };
 }
@@ -472,15 +491,16 @@ function FaultPopoverContent({
 
 export interface TaskStatusActionPopoverProps {
   status: string;
-  isTerminal?: boolean;
-  actions?: readonly TaskActionDescriptor[];
+  isTerminal?: boolean | undefined;
+  actions?: readonly TaskActionDescriptor[] | undefined;
   onActionSelect: (actionKey: string) => void;
-  loading?: boolean;
-  disabled?: boolean;
-  hideProtocolError?: boolean;
-  allowedScopes?: readonly ("status" | "owner" | "protocol")[];
+  loading?: boolean | undefined;
+  disabled?: boolean | undefined;
+  hideProtocolError?: boolean | undefined;
+  allowedScopes?: readonly ("status" | "owner" | "protocol")[] | undefined;
   faultName?: string | null | undefined;
   faultData?: Record<string, unknown> | null | undefined;
+  showActionTooltips?: boolean | undefined;
 }
 
 const DEFAULT_ALLOWED_SCOPES: readonly ("status" | "owner" | "protocol")[] = [
@@ -498,90 +518,225 @@ const FORWARD_OPS = new Set([
   "resume",
 ]);
 
-const PAUSE_OPS = new Set(["stop", "suspend"]);
+interface ActionPillProps {
+  act: TaskActionDescriptor;
+  loading: boolean;
+  onSelect: (key: string) => void;
+  showTooltip: boolean;
+}
 
-const EXCEPTION_OPS = new Set([
-  "fail",
-  "skip",
-  "protocol_exit",
-  "protocol_error",
-]);
+function ActionPill({ act, loading, onSelect, showTooltip }: ActionPillProps) {
+  const pillStyle =
+    (act.color ? ACTION_PILL_STYLES[act.color] : undefined) ??
+    DEFAULT_ACTION_PILL_STYLE;
+  const isDisabled = Boolean(act.disabled || loading);
 
-function buildSectionMenuItems(
-  sec: readonly TaskActionDescriptor[],
-  loading: boolean,
-  onSelect: (key: string) => void,
-): NonNullable<MenuProps["items"]> {
-  const items: NonNullable<MenuProps["items"]> = [];
-  const consumedKeys = new Set<string>();
-
-  const completeAct = sec.find(
-    (a) => a.key === "complete" || a.operation === "complete",
+  const button = (
+    <button
+      type="button"
+      disabled={isDisabled}
+      onClick={(e) => {
+        e.stopPropagation();
+        if (!isDisabled) {
+          onSelect(act.key);
+        }
+      }}
+      style={{
+        display: "inline-flex",
+        alignItems: "center",
+        gap: 6,
+        padding: "2px 8px",
+        border: "none",
+        borderRadius: "var(--radius-badge, 4px)",
+        backgroundColor: pillStyle.bg,
+        color: pillStyle.fg,
+        fontSize: "var(--fs-pill)",
+        fontWeight: 500,
+        lineHeight: "20px",
+        whiteSpace: "nowrap",
+        cursor: isDisabled ? "not-allowed" : "pointer",
+        opacity: isDisabled ? 0.5 : 1,
+        transition: "filter 0.15s ease",
+      }}
+      onMouseEnter={(e) => {
+        if (!isDisabled) {
+          e.currentTarget.style.filter = "brightness(1.12)";
+        }
+      }}
+      onMouseLeave={(e) => {
+        e.currentTarget.style.filter = "none";
+      }}
+    >
+      {renderActionIcon(act.iconName, pillStyle.fg)}
+      <span>{act.label}</span>
+    </button>
   );
-  const reviewAct = sec.find(
-    (a) =>
-      a.key === "complete_and_request_review" ||
-      a.operation === "complete_and_request_review",
-  );
-  const hasCompletePair = Boolean(completeAct && reviewAct);
 
-  const suspendAct = sec.find((a) => a.key === "suspend");
-  const untilAct = sec.find((a) => a.key === "suspend_until");
-  const hasSuspendPair = Boolean(suspendAct && untilAct);
-
-  for (const act of sec) {
-    if (consumedKeys.has(act.key)) {
-      continue;
-    }
-
-    if (
-      hasCompletePair &&
-      completeAct &&
-      reviewAct &&
-      (act.key === completeAct.key || act.operation === "complete")
-    ) {
-      items.push(
-        buildSplitPillMenuItem(
-          completeAct,
-          reviewAct,
-          "Review",
-          "#0891b2",
-          "#ffffff",
-          loading,
-          onSelect,
-        ),
-      );
-      consumedKeys.add(completeAct.key);
-      consumedKeys.add(reviewAct.key);
-      continue;
-    }
-
-    if (
-      hasSuspendPair &&
-      suspendAct &&
-      untilAct &&
-      act.key === suspendAct.key
-    ) {
-      items.push(
-        buildSplitPillMenuItem(
-          suspendAct,
-          untilAct,
-          "Until",
-          "#92400e",
-          "#fef3c7",
-          loading,
-          onSelect,
-        ),
-      );
-      consumedKeys.add(suspendAct.key);
-      consumedKeys.add(untilAct.key);
-      continue;
-    }
-
-    items.push(buildTaskActionMenuItem(act, loading));
+  if (!showTooltip) {
+    return button;
   }
 
-  return items;
+  return (
+    <Tooltip
+      placement="bottom"
+      arrow={false}
+      mouseEnterDelay={0.18}
+      styles={TOOLTIP_STYLES}
+      title={renderActionTooltipContent(act)}
+    >
+      {button}
+    </Tooltip>
+  );
+}
+
+interface ActionSplitPillProps {
+  primary: TaskActionDescriptor;
+  secondary: TaskActionDescriptor;
+  secondaryLabelOverride?: string;
+  secondaryBg: string;
+  secondaryFg: string;
+  loading: boolean;
+  onSelect: (key: string) => void;
+  showTooltip: boolean;
+}
+
+function ActionSplitPill({
+  primary,
+  secondary,
+  secondaryLabelOverride,
+  secondaryBg,
+  secondaryFg,
+  loading,
+  onSelect,
+  showTooltip,
+}: ActionSplitPillProps) {
+  const primaryPillStyle =
+    (primary.color ? ACTION_PILL_STYLES[primary.color] : undefined) ??
+    DEFAULT_ACTION_PILL_STYLE;
+
+  const isPrimaryDisabled = Boolean(primary.disabled || loading);
+  const isSecondaryDisabled = Boolean(secondary.disabled || loading);
+
+  const primaryBtn = (
+    <button
+      type="button"
+      disabled={isPrimaryDisabled}
+      onClick={(e) => {
+        e.stopPropagation();
+        if (!isPrimaryDisabled) {
+          onSelect(primary.key);
+        }
+      }}
+      style={{
+        display: "inline-flex",
+        alignItems: "center",
+        gap: 6,
+        padding: "2px 8px",
+        border: "none",
+        borderRadius: "4px 0 0 4px",
+        backgroundColor: primaryPillStyle.bg,
+        color: primaryPillStyle.fg,
+        fontSize: "var(--fs-pill)",
+        fontWeight: 500,
+        lineHeight: "20px",
+        whiteSpace: "nowrap",
+        cursor: isPrimaryDisabled ? "not-allowed" : "pointer",
+        opacity: isPrimaryDisabled ? 0.5 : 1,
+        transition: "filter 0.15s ease",
+      }}
+      onMouseEnter={(e) => {
+        if (!isPrimaryDisabled) {
+          e.currentTarget.style.filter = "brightness(1.12)";
+        }
+      }}
+      onMouseLeave={(e) => {
+        e.currentTarget.style.filter = "none";
+      }}
+    >
+      {renderActionIcon(primary.iconName, primaryPillStyle.fg)}
+      <span>{primary.label}</span>
+    </button>
+  );
+
+  const secondaryBtn = (
+    <button
+      type="button"
+      disabled={isSecondaryDisabled}
+      onClick={(e) => {
+        e.stopPropagation();
+        if (!isSecondaryDisabled) {
+          onSelect(secondary.key);
+        }
+      }}
+      style={{
+        display: "inline-flex",
+        alignItems: "center",
+        gap: 6,
+        padding: "2px 8px",
+        border: "none",
+        borderLeft: "1px solid rgba(0, 0, 0, 0.28)",
+        borderRadius: "0 4px 4px 0",
+        backgroundColor: secondaryBg,
+        color: secondaryFg,
+        fontSize: "var(--fs-pill)",
+        fontWeight: 500,
+        lineHeight: "20px",
+        whiteSpace: "nowrap",
+        cursor: isSecondaryDisabled ? "not-allowed" : "pointer",
+        opacity: isSecondaryDisabled ? 0.5 : 1,
+        transition: "filter 0.15s ease",
+      }}
+      onMouseEnter={(e) => {
+        if (!isSecondaryDisabled) {
+          e.currentTarget.style.filter = "brightness(1.12)";
+        }
+      }}
+      onMouseLeave={(e) => {
+        e.currentTarget.style.filter = "none";
+      }}
+    >
+      {renderActionIcon(secondary.iconName, secondaryFg)}
+      <span>{secondaryLabelOverride || secondary.label}</span>
+    </button>
+  );
+
+  return (
+    <span
+      style={{
+        display: "inline-flex",
+        alignItems: "center",
+        borderRadius: 4,
+        overflow: "hidden",
+      }}
+    >
+      {showTooltip ? (
+        <Tooltip
+          placement="bottom"
+          arrow={false}
+          mouseEnterDelay={0.18}
+          styles={TOOLTIP_STYLES}
+          title={renderActionTooltipContent(primary)}
+        >
+          {primaryBtn}
+        </Tooltip>
+      ) : (
+        primaryBtn
+      )}
+      {showTooltip ? (
+        <Tooltip
+          placement="bottom"
+          arrow={false}
+          mouseEnterDelay={0.18}
+          styles={TOOLTIP_STYLES}
+          title={renderActionTooltipContent(secondary)}
+        >
+          {secondaryBtn}
+        </Tooltip>
+      ) : (
+        secondaryBtn
+      )}
+    </span>
+  );
 }
 
 export function TaskStatusActionPopover({
@@ -595,6 +750,7 @@ export function TaskStatusActionPopover({
   allowedScopes = DEFAULT_ALLOWED_SCOPES,
   faultName,
   faultData,
+  showActionTooltips = true,
 }: TaskStatusActionPopoverProps) {
   const [open, setOpen] = useState(false);
 
@@ -602,6 +758,7 @@ export function TaskStatusActionPopover({
     setOpen(false);
     onActionSelect(key);
   };
+
   if (status === "failed" || status === "error") {
     return (
       <Popover
@@ -664,41 +821,264 @@ export function TaskStatusActionPopover({
     );
   }
 
-  const section1 = filteredActions.filter((a) => FORWARD_OPS.has(a.operation));
-  const section2 = filteredActions.filter((a) => PAUSE_OPS.has(a.operation));
-  const section3 = filteredActions.filter(
+  const row1Elements: React.ReactNode[] = [];
+  const row2Elements: React.ReactNode[] = [];
+  const row3Elements: React.ReactNode[] = [];
+
+  const consumedKeys = new Set<string>();
+
+  // Row 1: Forward actions first
+  const completeAct = filteredActions.find(
+    (a) => a.key === "complete" || a.operation === "complete",
+  );
+  const reviewAct = filteredActions.find(
     (a) =>
-      EXCEPTION_OPS.has(a.operation) ||
-      (!FORWARD_OPS.has(a.operation) && !PAUSE_OPS.has(a.operation)),
+      a.key === "complete_and_request_review" ||
+      a.operation === "complete_and_request_review",
   );
 
-  const sections = [section1, section2, section3].filter(
-    (sec) => sec.length > 0,
-  );
-  const menuItems: MenuProps["items"] = [];
-  sections.forEach((sec, idx) => {
-    if (idx > 0) {
-      menuItems.push({ type: "divider" });
+  if (completeAct && reviewAct) {
+    row1Elements.push(
+      <ActionSplitPill
+        key="complete_pair"
+        primary={completeAct}
+        secondary={reviewAct}
+        secondaryLabelOverride="Review"
+        secondaryBg="#0891b2"
+        secondaryFg="#ffffff"
+        loading={loading}
+        onSelect={handleSelectAction}
+        showTooltip={showActionTooltips}
+      />,
+    );
+    consumedKeys.add(completeAct.key);
+    consumedKeys.add(reviewAct.key);
+  }
+
+  // Other forward actions
+  for (const act of filteredActions) {
+    if (consumedKeys.has(act.key)) continue;
+    if (FORWARD_OPS.has(act.operation)) {
+      row1Elements.push(
+        <ActionPill
+          key={act.key}
+          act={act}
+          loading={loading}
+          onSelect={handleSelectAction}
+          showTooltip={showActionTooltips}
+        />,
+      );
+      consumedKeys.add(act.key);
     }
-    menuItems.push(...buildSectionMenuItems(sec, loading, handleSelectAction));
-  });
+  }
 
-  const handleMenuClick: MenuProps["onClick"] = ({ key, domEvent }) => {
-    domEvent.stopPropagation();
-    handleSelectAction(key);
-  };
+  // Followed directly on Row 1 by fail and skip
+  const failAct = filteredActions.find((a) => a.operation === "fail");
+  if (failAct && !consumedKeys.has(failAct.key)) {
+    row1Elements.push(
+      <ActionPill
+        key={failAct.key}
+        act={failAct}
+        loading={loading}
+        onSelect={handleSelectAction}
+        showTooltip={showActionTooltips}
+      />,
+    );
+    consumedKeys.add(failAct.key);
+  }
+
+  const skipAct = filteredActions.find((a) => a.operation === "skip");
+  if (skipAct && !consumedKeys.has(skipAct.key)) {
+    row1Elements.push(
+      <ActionPill
+        key={skipAct.key}
+        act={skipAct}
+        loading={loading}
+        onSelect={handleSelectAction}
+        showTooltip={showActionTooltips}
+      />,
+    );
+    consumedKeys.add(skipAct.key);
+  }
+
+  // Row 2: Suspend & Stop (Suspend before Stop!)
+  const suspendAct = filteredActions.find((a) => a.key === "suspend");
+  const untilAct = filteredActions.find((a) => a.key === "suspend_until");
+
+  if (
+    suspendAct &&
+    untilAct &&
+    !consumedKeys.has(suspendAct.key) &&
+    !consumedKeys.has(untilAct.key)
+  ) {
+    row2Elements.push(
+      <ActionSplitPill
+        key="suspend_pair"
+        primary={suspendAct}
+        secondary={untilAct}
+        secondaryLabelOverride="Until"
+        secondaryBg="#92400e"
+        secondaryFg="#fef3c7"
+        loading={loading}
+        onSelect={handleSelectAction}
+        showTooltip={showActionTooltips}
+      />,
+    );
+    consumedKeys.add(suspendAct.key);
+    consumedKeys.add(untilAct.key);
+  } else if (suspendAct && !consumedKeys.has(suspendAct.key)) {
+    row2Elements.push(
+      <ActionPill
+        key={suspendAct.key}
+        act={suspendAct}
+        loading={loading}
+        onSelect={handleSelectAction}
+        showTooltip={showActionTooltips}
+      />,
+    );
+    consumedKeys.add(suspendAct.key);
+  }
+
+  const stopAct = filteredActions.find((a) => a.operation === "stop");
+  if (stopAct && !consumedKeys.has(stopAct.key)) {
+    row2Elements.push(
+      <ActionPill
+        key={stopAct.key}
+        act={stopAct}
+        loading={loading}
+        onSelect={handleSelectAction}
+        showTooltip={showActionTooltips}
+      />,
+    );
+    consumedKeys.add(stopAct.key);
+  }
+
+  // Row 3: Protocol actions
+  const protocolExitAct = filteredActions.find(
+    (a) => a.operation === "protocol_exit",
+  );
+  if (protocolExitAct && !consumedKeys.has(protocolExitAct.key)) {
+    row3Elements.push(
+      <ActionPill
+        key={protocolExitAct.key}
+        act={protocolExitAct}
+        loading={loading}
+        onSelect={handleSelectAction}
+        showTooltip={showActionTooltips}
+      />,
+    );
+    consumedKeys.add(protocolExitAct.key);
+  }
+
+  const protocolErrorAct = filteredActions.find(
+    (a) => a.operation === "protocol_error",
+  );
+  if (protocolErrorAct && !consumedKeys.has(protocolErrorAct.key)) {
+    row3Elements.push(
+      <ActionPill
+        key={protocolErrorAct.key}
+        act={protocolErrorAct}
+        loading={loading}
+        onSelect={handleSelectAction}
+        showTooltip={showActionTooltips}
+      />,
+    );
+    consumedKeys.add(protocolErrorAct.key);
+  }
+
+  // Fallback for any unconsumed actions
+  for (const act of filteredActions) {
+    if (!consumedKeys.has(act.key)) {
+      row1Elements.push(
+        <ActionPill
+          key={act.key}
+          act={act}
+          loading={loading}
+          onSelect={handleSelectAction}
+          showTooltip={showActionTooltips}
+        />,
+      );
+      consumedKeys.add(act.key);
+    }
+  }
+
+  const rows: React.ReactNode[] = [];
+  if (row1Elements.length > 0) {
+    rows.push(
+      <div
+        key="row1"
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: 6,
+          flexWrap: "nowrap",
+        }}
+      >
+        {row1Elements}
+      </div>,
+    );
+  }
+  if (row2Elements.length > 0) {
+    rows.push(
+      <div
+        key="row2"
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: 6,
+          flexWrap: "nowrap",
+        }}
+      >
+        {row2Elements}
+      </div>,
+    );
+  }
+  if (row3Elements.length > 0) {
+    rows.push(
+      <div
+        key="row3"
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: 6,
+          flexWrap: "nowrap",
+        }}
+      >
+        {row3Elements}
+      </div>,
+    );
+  }
+
+  const popoverContent = (
+    <div
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        gap: 6,
+      }}
+    >
+      {rows}
+    </div>
+  );
 
   return (
-    <Dropdown
+    <Popover
       trigger={["click"]}
       placement="bottomLeft"
-      open={open}
+      open={loading ? false : open}
       onOpenChange={setOpen}
-      disabled={loading || disabled}
-      menu={{
-        items: menuItems,
-        onClick: handleMenuClick,
+      arrow={false}
+      styles={{
+        root: { maxWidth: 440 },
+        container: {
+          backgroundColor: "#181818",
+          border: "1px solid rgba(255, 255, 255, 0.1)",
+          borderRadius: "var(--radius-md, 6px)",
+          padding: 8,
+          boxShadow: "0 12px 32px rgba(0, 0, 0, 0.65)",
+        },
       }}
+      content={popoverContent}
     >
       <button
         type="button"
@@ -708,6 +1088,6 @@ export function TaskStatusActionPopover({
       >
         <StatusTag status={status} />
       </button>
-    </Dropdown>
+    </Popover>
   );
 }

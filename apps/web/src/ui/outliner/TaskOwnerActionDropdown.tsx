@@ -10,6 +10,7 @@ export interface TaskOwnerActionDropdownProps {
   loading?: boolean;
   disabled?: boolean;
   isTerminal?: boolean;
+  showActionTooltips?: boolean | undefined;
 }
 
 export function TaskOwnerActionDropdown({
@@ -19,6 +20,7 @@ export function TaskOwnerActionDropdown({
   loading = false,
   disabled = false,
   isTerminal = false,
+  showActionTooltips = true,
 }: TaskOwnerActionDropdownProps) {
   const ownerActions = actions.filter((a) => a.actionScope === "owner");
 
@@ -28,14 +30,14 @@ export function TaskOwnerActionDropdown({
         style={{
           display: "inline-flex",
           alignItems: "center",
-          gap: 6,
+          gap: 8,
           padding: "4px 8px",
           minHeight: 32,
         }}
       >
         {ownerLabel ? (
           <>
-            <User size={14} color="var(--text-3)" style={{ flexShrink: 0 }} />
+            <User size={17} color="var(--text-3)" style={{ flexShrink: 0 }} />
             <span
               style={{
                 fontSize: "var(--fs-control)",
@@ -49,14 +51,14 @@ export function TaskOwnerActionDropdown({
             </span>
           </>
         ) : (
-          <User size={14} color="var(--text-5)" style={{ flexShrink: 0 }} />
+          <User size={17} color="var(--text-5)" style={{ flexShrink: 0 }} />
         )}
       </span>
     );
   }
 
   const menuItems: MenuProps["items"] = ownerActions.map((a) =>
-    buildTaskActionMenuItem(a, loading),
+    buildTaskActionMenuItem(a, loading, showActionTooltips),
   );
 
   const handleMenuClick: MenuProps["onClick"] = ({ key, domEvent }) => {
@@ -79,10 +81,11 @@ export function TaskOwnerActionDropdown({
         aria-label="Task owner actions"
         className="realm-cell-trigger"
         onClick={(e) => e.stopPropagation()}
+        style={{ gap: 8 }}
       >
         {ownerLabel ? (
           <>
-            <User size={14} color="var(--text-3)" style={{ flexShrink: 0 }} />
+            <User size={17} color="var(--text-3)" style={{ flexShrink: 0 }} />
             <span
               style={{
                 fontSize: "var(--fs-control)",
@@ -96,7 +99,7 @@ export function TaskOwnerActionDropdown({
             </span>
           </>
         ) : (
-          <User size={14} color="var(--text-5)" style={{ flexShrink: 0 }} />
+          <User size={17} color="var(--text-5)" style={{ flexShrink: 0 }} />
         )}
       </button>
     </Dropdown>

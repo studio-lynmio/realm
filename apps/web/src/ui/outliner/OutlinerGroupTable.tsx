@@ -99,6 +99,7 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
   resolveTaskExternalLinks,
   resolveCandidateExternalLink,
   onSaveTaskExternalLinks,
+  showActionTooltips,
 }: {
   nodes: readonly OutlinerTreeNode<TTask>[];
   compact: boolean;
@@ -193,6 +194,7 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
   onSaveTaskExternalLinks?:
     | ((task: TTask, nextLinks: ExternalLinkItemView[]) => Promise<void> | void)
     | undefined;
+  showActionTooltips?: boolean | undefined;
   colWidths?: OutlinerColumnWidths | undefined;
 }) {
   const { modal, message } = AntdApp.useApp();
@@ -320,6 +322,23 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
         onRenameTask,
       }),
       {
+        id: "owner",
+        header: "Owner",
+        cell: ({ row }) => {
+          const task = row.original.task;
+          const actions = getTaskActions ? getTaskActions(task) : [];
+          const ownerLabel = getTaskOwnerLabel ? getTaskOwnerLabel(task) : null;
+          return (
+            <TaskOwnerActionDropdown
+              ownerLabel={ownerLabel}
+              actions={actions}
+              onActionSelect={(actionKey) => onTaskAction?.(task, actionKey)}
+              showActionTooltips={showActionTooltips}
+            />
+          );
+        },
+      },
+      {
         id: "status",
         header: "Status",
         cell: ({ row }) => {
@@ -335,6 +354,7 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
                 allowedScopes={["status"]}
                 faultName={task.faultName}
                 faultData={task.faultData}
+                showActionTooltips={showActionTooltips}
               />
             );
           }
@@ -365,22 +385,6 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
                 <StatusTag status={task.status} />
               </button>
             </Dropdown>
-          );
-        },
-      },
-      {
-        id: "owner",
-        header: "Owner",
-        cell: ({ row }) => {
-          const task = row.original.task;
-          const actions = getTaskActions ? getTaskActions(task) : [];
-          const ownerLabel = getTaskOwnerLabel ? getTaskOwnerLabel(task) : null;
-          return (
-            <TaskOwnerActionDropdown
-              ownerLabel={ownerLabel}
-              actions={actions}
-              onActionSelect={(actionKey) => onTaskAction?.(task, actionKey)}
-            />
           );
         },
       },
@@ -539,6 +543,7 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
       getTaskActions,
       onTaskAction,
       getTaskOwnerLabel,
+      showActionTooltips,
     ],
   );
 

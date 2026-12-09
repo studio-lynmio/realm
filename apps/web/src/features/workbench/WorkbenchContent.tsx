@@ -146,6 +146,7 @@ export interface WorkbenchContentProps {
   externalLinkRules: readonly ExternalLinkRule[];
   onSaveExternalLinkRules: (nextRules: ExternalLinkRule[]) => void;
   onOpenTrash?: () => void;
+  showActionTooltips?: boolean | undefined;
   entityById?: ReadonlyMap<string, RealmEntity>;
   onSelectionChange?: (selectedIds: string[]) => void;
   onSaveTaskExternalLinks: (
@@ -275,6 +276,7 @@ export function WorkbenchContent({
   onOpenTrash,
   onExecuteTaskOperation,
   participants,
+  showActionTooltips,
 }: WorkbenchContentProps) {
   const { modal } = AntdApp.useApp();
   const undo = useUndoOptional();
@@ -678,6 +680,7 @@ export function WorkbenchContent({
               showSubtaskBadge={showSubtaskBadge}
               monochromeBullets={monochromeBullets}
               visibleColumns={visibleColumns}
+              showActionTooltips={showActionTooltips}
               collapsedTaskIds={collapsedTaskIds}
               onToggleCollapseTask={onToggleCollapseTask}
               onExpandSubtasks={onExpandSubtasks}

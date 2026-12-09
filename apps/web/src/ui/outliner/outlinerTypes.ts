@@ -67,6 +67,7 @@ export interface TaskActionDescriptor {
   requiresInput: boolean;
   disabled?: boolean;
   disabledReason?: string;
+  authorizedBy?: string | undefined;
 }
 
 export interface TaskOutlinerTableProps<
@@ -172,6 +173,7 @@ export interface TaskOutlinerTableProps<
     task: TTask,
     nextLinks: ExternalLinkItemView[],
   ) => Promise<void> | void;
+  showActionTooltips?: boolean | undefined;
 }
 
 export interface OutlinerColumnWidths {
@@ -187,7 +189,7 @@ export function getOutlinerColumnWidths(
 ): OutlinerColumnWidths {
   return {
     status: compact ? 125 : 160,
-    owner: compact ? 105 : 128,
+    owner: compact ? 114 : 138,
     priority: compact ? 90 : 115,
     dates: compact ? 140 : 195,
     source: 175,
@@ -298,9 +300,9 @@ export function computeOutlinerColumnWidths<
       compact ? 124 : 138,
     ),
     owner: clampWidth(
-      maxOwnerLabelPx + 36,
-      compact ? 90 : 105,
-      compact ? 128 : 160,
+      maxOwnerLabelPx + 46,
+      compact ? 114 : 138,
+      compact ? 148 : 180,
     ),
     priority: clampWidth(maxPriorityLabelPx + 42, 64, compact ? 92 : 104),
     dates: clampWidth(maxDatesTextPx + 28, 72, compact ? 145 : 185),

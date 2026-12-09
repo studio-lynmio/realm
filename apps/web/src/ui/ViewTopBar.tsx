@@ -40,8 +40,8 @@ export interface TopBarViewPresetItem {
 export const TOP_BAR_COLUMN_OPTIONS: readonly TopBarColumnOption[] = [
   { id: "code", label: "Code", pinned: true },
   { id: "name", label: "Task", pinned: true },
-  { id: "status", label: "Status" },
   { id: "owner", label: "Owner" },
+  { id: "status", label: "Status" },
   { id: "priority", label: "Priority" },
   { id: "dates", label: "Dates" },
   { id: "estimate", label: "Estimate" },
@@ -108,6 +108,9 @@ export interface ViewTopBarProps {
   onSelectColumnPreset?: (id: string) => void;
   visibleColumns?: string[];
   onToggleColumn?: (columnId: string) => void;
+  onUpdateColumnPreset?: (id: string) => void;
+  onResetColumnPreset?: (id: string) => void;
+  onDeleteColumnPreset?: (id: string) => void;
   onCreateColumnPreset?: () => void;
   onCopyViewOptions?: () => void;
   onPasteViewOptions?: () => void;
@@ -141,6 +144,12 @@ function renderViewIcon(mode: TopBarViewMode) {
     case "pages":
       return <IconPage size={15} />;
   }
+}
+
+function areSetsEqual(a: readonly string[], b: readonly string[]): boolean {
+  if (a.length !== b.length) return false;
+  const setB = new Set(b);
+  return a.every((item) => setB.has(item));
 }
 
 export function ViewTopBar({
@@ -188,6 +197,9 @@ export function ViewTopBar({
   onSelectColumnPreset,
   visibleColumns = ["status", "priority", "dates", "source"],
   onToggleColumn,
+  onUpdateColumnPreset,
+  onResetColumnPreset,
+  onDeleteColumnPreset,
   onCreateColumnPreset,
   onCopyViewOptions,
   onPasteViewOptions,
@@ -456,10 +468,21 @@ export function ViewTopBar({
 
   const isCustomMode = activePresetId === "custom";
 
+  const activeColumnPresetItem = useMemo(
+    () => globalColumnPresets.find((p) => p.id === activeColumnPresetId),
+    [globalColumnPresets, activeColumnPresetId],
+  );
+
+  const isColumnPresetModified = useMemo(() => {
+    if (!activeColumnPresetItem) return false;
+    return !areSetsEqual(visibleColumns, activeColumnPresetItem.visibleColumns);
+  }, [visibleColumns, activeColumnPresetItem]);
+
   const columnsMenuItems = useMemo<NonNullable<MenuProps["items"]>>(() => {
     const items: NonNullable<MenuProps["items"]> = [];
 
     for (const preset of globalColumnPresets) {
+      const isMatch = areSetsEqual(visibleColumns, preset.visibleColumns);
       items.push({
         key: `preset:${preset.id}`,
         label: (
@@ -474,10 +497,61 @@ export function ViewTopBar({
             }}
           >
             <span>{preset.name}</span>
-            {preset.id === activeColumnPresetId && <IconCheck size={12} />}
+            <span
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 8,
+              }}
+            >
+              {isMatch && <IconCheck size={12} />}
+              {onDeleteColumnPreset &&
+                !preset.isDefault &&
+                preset.id !== "default" && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onDeleteColumnPreset(preset.id);
+                    }}
+                    style={{
+                      border: "none",
+                      background: "transparent",
+                      color: "var(--text-4)",
+                      cursor: "pointer",
+                      fontSize: 14,
+                      padding: "0 2px",
+                      lineHeight: 1,
+                    }}
+                    title="Delete preset"
+                  >
+                    ×
+                  </button>
+                )}
+            </span>
           </span>
         ),
       });
+    }
+
+    if (isColumnPresetModified && activeColumnPresetItem) {
+      items.push({ type: "divider" as const });
+      if (onUpdateColumnPreset) {
+        items.push({
+          key: "update-column-preset",
+          label: (
+            <span style={{ color: "var(--accent-yellow)" }}>
+              Update "{activeColumnPresetItem.name}"
+            </span>
+          ),
+        });
+      }
+      if (onResetColumnPreset) {
+        items.push({
+          key: "reset-column-preset",
+          label: `Reset to "${activeColumnPresetItem.name}"`,
+        });
+      }
     }
 
     items.push({ type: "divider" as const });
@@ -519,9 +593,13 @@ export function ViewTopBar({
     return items;
   }, [
     globalColumnPresets,
-    activeColumnPresetId,
-    columnOptions,
     visibleColumns,
+    onDeleteColumnPreset,
+    isColumnPresetModified,
+    activeColumnPresetItem,
+    onUpdateColumnPreset,
+    onResetColumnPreset,
+    columnOptions,
     onCreateColumnPreset,
   ]);
 
@@ -620,6 +698,21 @@ export function ViewTopBar({
                 </button>
               </Dropdown>
             )}
+
+            {showOutlinerControls &&
+              (groupBy === "status" || groupBy === "stage") &&
+              onToggleStatusGroupOrder && (
+                <button
+                  type="button"
+                  aria-label="Toggle status group ordering"
+                  className="realm-control-pill"
+                  onClick={onToggleStatusGroupOrder}
+                >
+                  <span>
+                    {statusGroupOrder === "asc" ? "↑ Workflow" : "↓ Progress"}
+                  </span>
+                </button>
+              )}
 
             {activePresetId === "reflect" && onToggleSortDir && (
               <button
@@ -1117,21 +1210,6 @@ export function ViewTopBar({
               </button>
             </Tooltip>
 
-            {showOutlinerControls &&
-              groupBy === "status" &&
-              onToggleStatusGroupOrder && (
-                <button
-                  type="button"
-                  aria-label="Toggle status group order"
-                  className="realm-control-pill"
-                  onClick={onToggleStatusGroupOrder}
-                >
-                  <span>
-                    {statusGroupOrder === "asc" ? "↑ Workflow" : "↓ Progress"}
-                  </span>
-                </button>
-              )}
-
             {/* ▥ Columns button */}
             <Dropdown
               trigger={["click"]}
@@ -1142,6 +1220,14 @@ export function ViewTopBar({
                     onSelectColumnPreset?.(key.slice("preset:".length));
                   } else if (key.startsWith("column:")) {
                     onToggleColumn?.(key.slice("column:".length));
+                  } else if (key === "update-column-preset") {
+                    if (activeColumnPresetId) {
+                      onUpdateColumnPreset?.(activeColumnPresetId);
+                    }
+                  } else if (key === "reset-column-preset") {
+                    if (activeColumnPresetId) {
+                      onResetColumnPreset?.(activeColumnPresetId);
+                    }
                   } else if (key === "create-preset") {
                     onCreateColumnPreset?.();
                   }

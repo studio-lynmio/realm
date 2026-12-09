@@ -7,7 +7,6 @@ import {
   CaretDown,
   CaretRight,
   Check,
-  Columns,
   Compass,
   CopySimple,
   CrosshairSimple,
@@ -176,4 +175,4 @@ export const IconWaitingOn = makeBoldIcon(Warning, 13);
 export const IconBlocking = makeBoldIcon(MinusCircle, 13);
 export const IconPin = makeBoldIcon(PushPin, 14);
 export const IconPinSlash = makeBoldIcon(PushPinSlash, 14);
-export const IconColumns = makeBoldIcon(Columns, 14);
+export const IconColumns = makeBoldIcon(Table, 14);

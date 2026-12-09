@@ -60,6 +60,9 @@ Adopt `react-querybuilder`'s `RuleGroupType` as the canonical filter AST inside 
 ```ts
 import type { RuleGroupType } from "react-querybuilder";
 
+export type SuspendedGroupMode = "combined" | "with_source";
+export type OwnerDisplayMode = "avatar_name" | "avatar_only";
+
 export interface ViewOptions {
   groupBy: string;
   filter: RuleGroupType;
@@ -68,6 +71,9 @@ export interface ViewOptions {
   showDependencyBadges: boolean;
   showSubtaskBadge: boolean;
   dimUnavailable: boolean;
+  dimFinalized: boolean;
+  suspendedGroupMode: SuspendedGroupMode;
+  ownerDisplayMode: OwnerDisplayMode;
   sortBy: TaskSortBy;
   sortDir: SortDirection;
   monochromeBullets: boolean;
@@ -142,24 +148,28 @@ All fields are defined in `apps/web/src/domain/taskFilterFields.ts` as `react-qu
 
 ## 5. Built-in View Presets & Legacy Config Migration
 
-### 5.1 Built-in View Presets (`apps/web/src/domain/viewPresets.ts`)
+### 5.1 Built-in View Presets & Linked Column Presets (`apps/web/src/domain/viewPresets.ts` & `viewSettings.ts`)
 
-Preserve the exact 5 built-in presets, replacing `visibility` + `showClosed` + `showArchived` with clean, orthogonal `RuleGroupType` queries (no forced `archived = false` wrapper):
+Preserve the exact 5 built-in presets, replacing `visibility` + `showClosed` + `showArchived` with clean `RuleGroupType` queries (no forced `archived = false` wrapper) and linking each preset to a purpose-built Outliner Column Preset via `ViewPresetItem.columnPresetId?: string`:
 
-| Preset       | `filter` (`RuleGroupType`)           | Included WS-HumanTask States                                                                                        | `groupBy` | `sortBy` / `sortDir`    | Key Visual Flags                                                                                            |
-| :----------- | :----------------------------------- | :------------------------------------------------------------------------------------------------------------------ | :-------- | :---------------------- | :---------------------------------------------------------------------------------------------------------- |
-| **Focus**    | `AND [ availability = "available" ]` | `initial` / `active` that are unblocked, not `deferUntil > now`, and not `suspended` / `suspendUntil > now`         | `status`  | `priority` / `desc`     | `showDescriptions: true`, `dimUnavailable: true`, `showDependencyBadges: false`                             |
-| **Engage**   | `AND [ availability = "remaining" ]` | All non-`final` (`initial` + `active` + `suspended`); excludes `completed`, `failed`, `error`, `exited`, `obsolete` | `status`  | `manual` / `desc`       | `showDescriptions: true`, `dimUnavailable: true`, `showDependencyBadges: false`                             |
-| **Organize** | `AND []` (Show All)                  | All 12 states (`initial` + `active` + `suspended` + `final`)                                                        | `context` | `manual` / `desc`       | `showDescriptions: true`, `dimUnavailable: false`, `monochromeBullets: true`, `showDependencyBadges: true`  |
-| **Triage**   | `AND [ availability = "remaining" ]` | All non-`final` (`initial` + `active` + `suspended`)                                                                | `status`  | `manual` / `desc`       | `showDescriptions: false`, `dimUnavailable: true`, `showDependencyBadges: true`                             |
-| **Reflect**  | `AND [ stateGroup = "final" ]`       | All 5 `final` states (`completed`, `failed`, `error`, `exited`, `obsolete`)                                         | `context` | `completed_at` / `desc` | `showDescriptions: false`, `dimUnavailable: false`, `showContextBadge: false`, `showDependencyBadges: true` |
+| Preset       | `filter` (`RuleGroupType`)                                | Included WS-HumanTask States                                                                                          | `groupBy` | `sortBy` / `sortDir`    | Linked Column Preset (`visibleColumns`)                                 | Key Visual Flags                                                                                                                        |
+| :----------- | :-------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------- | :-------- | :---------------------- | :---------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------- |
+| **Focus**    | `AND [ availability = "available", actualOwner = "$me" ]` | Current actor's own unblocked `active` tasks (`reserved` / `in_progress`), excluding `deferUntil > now` & `suspended` | `status`  | `priority` / `desc`     | `focus` (`["status", "priority", "dates"]` — hides `owner`, `source`)   | `showDescriptions: true`, `dimUnavailable: true`, `dimFinalized: true`, `suspendedGroupMode: "combined"`, `showDependencyBadges: false` |
+| **Engage**   | `AND [ availability = "remaining" ]`                      | All non-`final` (`initial` + `active` + `suspended`); excludes `completed`, `failed`, `error`, `exited`, `obsolete`   | `status`  | `manual` / `desc`       | `default` (`["owner", "status", "priority", "dates", "source"]`)        | `showDescriptions: true`, `dimUnavailable: true`, `dimFinalized: true`, `suspendedGroupMode: "combined"`, `showDependencyBadges: false` |
+| **Organize** | `AND []` (Show All)                                       | All 12 states (`initial` + `active` + `suspended` + `final`)                                                          | `context` | `manual` / `desc`       | `outline` (`[]` — all metadata columns hidden, pure text outliner)      | `showDescriptions: true`, `dimUnavailable: false`, `dimFinalized: true`, `monochromeBullets: true`, `showDependencyBadges: true`        |
+| **Triage**   | `AND [ availability = "remaining" ]`                      | All non-`final` (`initial` + `active` + `suspended`)                                                                  | `status`  | `manual` / `desc`       | `default` (`["owner", "status", "priority", "dates", "source"]`)        | `showDescriptions: false`, `dimUnavailable: true`, `dimFinalized: true`, `suspendedGroupMode: "combined"`, `showDependencyBadges: true` |
+| **Reflect**  | `AND [ stateGroup = "final" ]`                            | All 5 `final` states (`completed`, `failed`, `error`, `exited`, `obsolete`)                                           | `context` | `completed_at` / `desc` | `reflect` (`["owner", "status", "dates"]` — hides `priority`, `source`) | `showDescriptions: false`, `dimUnavailable: false`, `dimFinalized: false`, `showContextBadge: false`, `showDependencyBadges: true`      |
 
-Notes on preset semantics:
+Notes on preset semantics & column linkage:
 
-- **Focus**: Pure actionable queue (`availability = "available"`). Suspended tasks (including pending `suspendUntil > now`), deferred tasks (`deferUntil > now`), dependency-blocked tasks, and `final` tasks are excluded.
-- **Engage & Triage**: Pure `availability = "remaining"` (`stateGroup != "final"`). `failed` and `error` are terminal states with their own fault/recovery actions and do not pollute `Engage`.
-- **Organize**: Unfiltered (`rules: []`), displaying all non-deleted tasks across every state group for full structural organization by Context.
-- **Reflect**: `stateGroup = "final"`, capturing all 5 WS-HumanTask terminal states chronologically by `completed_at`.
+- **Focus**: Personal actionable execution queue (`availability = "available"` AND `actualOwner = "$me"`). Because every visible task is owned by the current actor, `owner` (and `source`) are hidden by default. When `owner` is hidden, `TaskStatusActionPopover` automatically surfaces ownership actions (`Release` / `Delegate` / `Forward`) as a dedicated horizontal pill row below lifecycle actions (see §6.4 #6).
+- **Engage & Triage**: Pure `availability = "remaining"` (`stateGroup != "final"`) with the full `default` column set. `failed` and `error` are terminal states with their own fault/recovery actions and do not pollute `Engage`.
+- **Organize**: Unfiltered (`rules: []`) with `outline` column preset (`visibleColumns: []`) — hides all metadata columns (`owner`, `status`, `priority`, `dates`, `source`) so the Outliner behaves as a pure distraction-free text outline editor with monochrome bullets and dimmed/struck-through finalized items.
+- **Reflect**: `stateGroup = "final"`, capturing all 5 WS-HumanTask terminal states chronologically by `completed_at` with `reflect` columns (`owner`, `status`, `dates`).
+- **Column Preset Linkage Behavior**:
+  - Add built-in Outliner column presets `default`, `focus`, `outline`, and `reflect` to `DEFAULT_GLOBAL_COLUMN_PRESETS.outliner` in `viewSettings.ts`.
+  - Selecting a View Preset with a defined `columnPresetId` applies both its `ViewOptions` and its linked column preset (`columnPresetId` + `visibleColumns`) atomically. Custom View Presets can optionally save the active `columnPresetId` as well.
+  - Manually toggling columns afterward updates the active view's `visibleColumns` / Column Preset state without flipping the active View Preset to `Custom`.
 - **No Forced `archived` Rule**: Built-in presets do not inject `archived = false`; users can add an explicit `archived` rule via the Filter Builder whenever needed.
 - `doesViewOptionsMatchPreset()` compares `filter` via deterministic structural equality (`areRuleGroupsEqual`, ignoring volatile rule `id` UUIDs) and continues to ignore `sortDir` on `Reflect` so toggling Newest/Oldest does not flip the preset to `custom`.
 
@@ -230,10 +240,37 @@ Add a lightweight personal preference store (`apps/web/src/domain/userPreference
    - Add full column preset management inside the Columns dropdown (mirroring the View Preset menu pattern):
      - When `visibleColumns` diverges from the selected preset, show **`Update "<Preset Name>"`** (persists current `visibleColumns` to that preset) and **`Reset to "<Preset Name>"`**.
      - Support deleting (and optionally renaming) custom column presets inline (`×`), while keeping **`+ New column preset…`** to create a new named preset from the current selection.
-3. **Column Order — `Owner` Before `Status`**:
-   - Reorder default outliner columns to **`Task (name)` → `Owner` → `Status` → `Priority` → `Dates` → `Source`** across `viewSettings.ts` (`OUTLINER_COLUMN_OPTIONS`, `DEFAULT_GLOBAL_COLUMN_PRESETS`), `ViewTopBar.tsx` (`TOP_BAR_COLUMN_OPTIONS`), `TaskOutlinerTable.tsx` (`<col>` & `<th>`), and `OutlinerGroupTable.tsx` (`columns` & `<col>`).
+3. **TanStack React Table Controlled Column State (`columnVisibility` & `columnOrder`) + `Owner` Before `Status`**:
+   - Replace manual `columns.filter(...)` and hardcoded `<col>` / `<th>` visibility branches in `OutlinerGroupTable.tsx` and `TaskOutlinerTable.tsx` with TanStack Table's built-in controlled `state: { columnVisibility, columnOrder }` (`VisibilityState` + `ColumnOrderState`), marking pinned columns (`name`) with `enableHiding: false` and deriving `<col>` / `<th>` rendering directly from the ordered visible column list (`table.getVisibleLeafColumns()`).
+   - Keep `ViewTopBar.tsx` + `view_configs` (`global:column_presets:<viewType>`) as the Preset management layer above the tables, feeding `columnVisibility` and `columnOrder` down to each `OutlinerGroupTable` instance (paving the way for per-preset column order and drag-to-reorder).
+   - Set default column order to **`Task (name)` → `Owner` → `Status` → `Priority` → `Dates` → `Source`** across `viewSettings.ts` (`OUTLINER_COLUMN_OPTIONS`, `DEFAULT_GLOBAL_COLUMN_PRESETS`) and `ViewTopBar.tsx` (`TOP_BAR_COLUMN_OPTIONS`).
 4. **Owner Cell Avatar Size & Spacing (`apps/web/src/ui/outliner/TaskOwnerActionDropdown.tsx` & `outlinerTypes.ts`)**:
    - Increase the Owner avatar/user icon size (e.g., `17px`–`18px` or a `20px` circular avatar badge) and widen the gap between the avatar and the participant name to `8px` (`gap: 8`), updating the `owner` column width padding in `outlinerTypes.ts` (`maxOwnerLabelPx + 44` / min width bump) so names don't crowd or truncate prematurely.
+5. **Status Label, Glyph & Display Option Polish (`theme.ts`, `status-glyph/registry.ts`, `taskTree.ts`, `outlinerColumns.tsx`)**:
+   - **`Suspended` Display Label (`theme.ts`)**: Display all three suspended substates (`suspended_ready`, `suspended_reserved`, `suspended_in_progress`) simply as **`Suspended`** (no parenthetical suffix — `Owner` column and glyph already distinguish Ready / Reserved / In Progress).
+   - **`ready` & `reserved` Status Glyphs (`status-glyph/registry.ts`)**: Switch `ready` (`#ec4899`) and `reserved` (`#f97316`) from `ring: "solid"` to **`ring: "filled", inner: { kind: "none" }`** (pure filled dot with no outer ring or inner icon/pie), matching the agreed convention that states without an inner symbol use a direct filled glyph.
+   - **`dimFinalized` ViewOption (`outlinerColumns.tsx` & `ViewTopBar.tsx`)**: Decouple final-task dimming + strikethrough (`line-through`) from `dimUnavailable` into its own `ViewOptions.dimFinalized` toggle (`Organize: true`, `Reflect: false`).
+   - **`suspendedGroupMode` ViewOption (`taskTree.ts` & `ViewTopBar.tsx`)**: When `groupBy === "status"`, allow toggling between `"combined"` (default: merge all 3 `suspended_*` substates into one `Suspended` group) and `"with_source"` (group each suspended task alongside its prior active state: `suspended_ready` → `Ready`, `suspended_reserved` → `Reserved`, `suspended_in_progress` → `In Progress`).
+   - **`monochromeBullets` Full Visual Consistency (`outlinerColumns.tsx`, `InlineTaskComposer.tsx`)**: When `monochromeBullets === true` (e.g. `Organize` preset), also render dependency badges (`IconBlocking`, `IconWaitingOn`) in muted monochrome (`var(--text-4)`) rather than hardcoded red/yellow accents, and thread `monochrome={monochromeBullets}` into `InlineTaskComposer`'s leading `StatusGlyph` (both per-group `+ Add Task` and inline `Add subtask...` composers).
+6. **Smart Owner-Hidden Fallback in `TaskStatusActionPopover` (`outlinerColumns.tsx` & `TaskStatusActionPopover.tsx`)**:
+   - When the `owner` column is visible (`visibleColumns.includes("owner")`), `TaskStatusActionPopover` keeps `allowedScopes={["status"]}` so ownership actions (`Claim`, `Release`, `Delegate`, `Forward`, `Nominate`) live exclusively in the `Owner` column dropdown.
+   - Whenever the `owner` column is **hidden** (`!visibleColumns.includes("owner")`, e.g., in `Focus` preset or after manual column hiding), automatically pass `allowedScopes={["status", "owner"]}` to `TaskStatusActionPopover`.
+   - Inside `TaskStatusActionPopover.tsx`, render `actionScope === "owner"` operations as their own dedicated horizontal pill row (`flexWrap: "nowrap"`, `gap: 6`, no dividers) positioned **immediately below Row 2 (`Suspend | Until · Stop`)** (and above Protocol actions if present), so `Release` / `Claim` / `Delegate` / `Forward` remain one-click accessible without cluttering Row 1.
+   - When **both** `owner` and `status` columns are hidden (e.g., `Organize` pure text outliner with `visibleColumns: []`), allow clicking the row's leading `StatusGlyph` to open `TaskStatusActionPopover` with `allowedScopes={["status", "owner"]}` so lifecycle and ownership actions remain reachable without leaving outline mode.
+7. **No-Tone Primary Operation Split-Button When Grouped by Status (`outlinerColumns.tsx` & `TaskStatusActionPopover.tsx`)**:
+   - When `groupBy === "status"`, the group header already identifies the task status; repeating bright solid-colored `StatusTag` pills down every row creates visual clutter.
+   - In `groupBy === "status"` mode, adapt the `status` column header label to **`Actions`** and replace the colored `StatusTag` trigger with a **no-tone (monochrome neutral ghost) split button** (`rgba(255,255,255,0.05)` subtle surface on hover, `var(--text-3)`/`var(--text-2)` text, zero bright fill):
+     - Left half directly fires the primary forward operation available to the current actor (`created` → `Activate`, `ready` → `Claim` if allowed, `reserved` → `Start`, `in_progress` → `Complete`, `suspended_*` → `Resume` — which also makes suspended items immediately recognizable under `suspendedGroupMode: "with_source"`).
+     - Right `▾` caret opens the full `TaskStatusActionPopover` (respecting `allowedScopes`, including the hidden-`owner` fallback row).
+     - If no primary forward operation is available to the current actor, fall back to a single quiet no-tone `Actions ▾` trigger; for `failed` / `error`, render a quiet no-tone `Fault` trigger opening `FaultPopoverContent`; for terminal states with no actions (`completed` / `obsolete` / `exited`), render empty.
+   - When `groupBy !== "status"` (`context`, `stage`, `none`, etc.), continue rendering the full colored `StatusTag` trigger as before.
+8. **Entity Relations Row Icon Fix (`apps/web/src/features/entity-detail/EntityRelationsSection.tsx`)**:
+   - `EntityRelationsSection.tsx` currently renders `<StatusGlyph status={other?.status ?? "inbox"} size={14} />` unconditionally for every related item, causing Pages (`document`) and other non-task entities (`asset`, `context`, `participant`, `distribution_channel`) to display a task status pie glyph.
+   - Fix: Only render `<StatusGlyph>` when `other?.entityKind === "task"`; for non-task entities, render the matching entity-kind icon (e.g., Page/Document icon for `document`, Asset/Context/Participant icons matching `KindBadge`).
+9. **`ownerDisplayMode` ViewOption (`"avatar_name"` vs `"avatar_only"`) & Modal Subtasks ViewOptions (`EntitySubtasksSection.tsx`, `TaskOwnerActionDropdown.tsx`, `outlinerTypes.ts`)**:
+   - Add `ownerDisplayMode: "avatar_name" | "avatar_only"` to `ViewOptions` (default `"avatar_name"` in the main workbench, `"avatar_only"` in compact Modal / Detail Subtasks).
+   - In `"avatar_only"` mode, `TaskOwnerActionDropdown` renders only the circular `20px` participant avatar (or unassigned dashed user icon) wrapped in a `<Tooltip>` displaying the full participant name on hover, and `computeOutlinerColumnWidths` shrinks the `owner` column width to compact `~52px`–`64px` (saving substantial horizontal width in narrow modals and tables).
+   - Wire explicit `SUBTASKS_DEFAULT_VIEW_OPTIONS` (`ownerDisplayMode: "avatar_only"`, `dimUnavailable: true`, `dimFinalized: true`, `showDescriptions: false`, `monochromeBullets: false`, `visibleColumns: ["owner", "status", "priority"]`) into `EntitySubtasksSection.tsx` alongside a compact `Sort` / `Collapse all` / `Display` header bar, and replace `EntitySubtasksSection.tsx`'s legacy `getStatusCategory("task", status)` with `getTaskLifecyclePhase(status)`.
 
 ---
 
@@ -246,9 +283,9 @@ Add a lightweight personal preference store (`apps/web/src/domain/userPreference
 - `apps/web/src/domain/taskTree.ts`: Switch `groupBy === "stage"` to `getTaskLifecyclePhase` + `TASK_LIFECYCLE_PHASE_ORDER_ASC/DESC` driven by `statusGroupOrder`.
 - `apps/web/src/domain/taskFilterFields.ts`: Define `TASK_FILTER_FIELDS` registry.
 - `apps/web/src/domain/taskFilterEngine.ts`: Implement `evaluateTaskFilterGroup`, `filterTasksByQuery`, `areRuleGroupsEqual`, and `legacyVisibilityToRuleGroup`.
-- `apps/web/src/domain/viewSettings.ts`, `viewPresets.ts`, `types.ts`, `viewCodec.ts`: Migrate `ViewOptions` & 5 built-in presets to `RuleGroupType` with legacy config hydration; reorder default columns (`owner` before `status`).
+- `apps/web/src/domain/viewSettings.ts`, `viewPresets.ts`, `types.ts`, `viewCodec.ts`: Migrate `ViewOptions` & 5 built-in presets to `RuleGroupType` with legacy config hydration; add built-in Outliner column presets (`default`, `focus`, `outline`, `reflect`) and `ViewPresetItem.columnPresetId` linkage; reorder default columns (`owner` before `status`).
 - `apps/web/src/features/workbench/useWorkbenchData.ts`: Wire `filterTasksByQuery` and remove remaining `getStatusCategory("task", ...)` calls.
-- **Tests**: Unit tests in `apps/web/src/domain/__tests__/taskFilterEngine.test.ts` covering all 4 `TaskLifecyclePhase` groups, `availability` (`available`/`remaining`, including `suspended_*` and future `suspendUntil > now` as unavailable), `deferUntil` vs `suspendUntil` separation, `actualOwner` (`$me`, `null`, `notNull`), nested `AND`/`OR`, all 5 presets, legacy `visibility`/`showClosed` migration, `authorizedBy` role attribution, and `userPreferences` role defaults.
+- **Tests**: Unit tests in `apps/web/src/domain/__tests__/taskFilterEngine.test.ts` covering all 4 `TaskLifecyclePhase` groups, `availability` (`available`/`remaining`, including `suspended_*` and future `suspendUntil > now` as unavailable), `deferUntil` vs `suspendUntil` separation, `actualOwner` (`$me`, `null`, `notNull`), nested `AND`/`OR`, all 5 presets (including `Focus` `actualOwner = "$me"` and `columnPresetId` linkage), legacy `visibility`/`showClosed` migration, `authorizedBy` role attribution, and `userPreferences` role defaults.
 
 ### Wave 2 — `react-querybuilder` UI, `ViewTopBar.tsx`, Outliner Polish & Personal Preferences (`apps/web/src/ui` & `pages/WorkbenchPage.tsx`)
 
@@ -259,13 +296,18 @@ Add a lightweight personal preference store (`apps/web/src/domain/userPreference
 - `apps/web/src/ui/ViewTopBar.tsx` & `apps/web/src/pages/WorkbenchPage.tsx`:
   - Move `statusGroupOrder` (`↓ Progress` / `↑ Workflow`) directly to the right of `[ Preset ▾ ]` (matching `Reflect`'s `↑ Oldest` / `↓ Newest`) and show it for both `groupBy === "status"` and `groupBy === "stage"`.
   - Replace legacy `Filter` dropdown (`visibility` / `Show Closed` / `Show Archived`) with `TaskFilterPopover`, and update `Grouping` label for `stage` → `State Group`.
-  - Fix column preset checkmark matching (`visibleColumns` set equality instead of blind `activeColumnPresetId === "default"`).
-- `apps/web/src/ui/outliner/TaskOutlinerTable.tsx`, `OutlinerGroupTable.tsx`, `TaskOwnerActionDropdown.tsx`, `outlinerTypes.ts`:
+  - Apply linked `columnPresetId` atomically when switching View Presets, and fix column preset checkmark matching (`visibleColumns` set equality instead of blind `activeColumnPresetId === "default"`).
+- `apps/web/src/ui/outliner/TaskOutlinerTable.tsx`, `OutlinerGroupTable.tsx`, `TaskOwnerActionDropdown.tsx`, `outlinerColumns.tsx`, `outlinerTypes.ts`:
   - Place `Owner` column before `Status`.
   - Enlarge Owner avatar/icon (`17px–20px`), increase avatar-to-name `gap` to `8px`, and adjust `owner` column width padding.
+  - Pass `allowedScopes={["status", "owner"]}` to `TaskStatusActionPopover` whenever the `owner` column is hidden, and allow clicking the leading `StatusGlyph` to open the popover when both `owner` and `status` are hidden (`Organize` outline mode).
 - `apps/web/src/ui/AppSidebar.tsx` & `apps/web/src/ui/outliner/TaskStatusActionPopover.tsx`:
   - Add `Show Task Operation Tooltips` toggle to the bottom-left account/role menu.
   - Respect `showTaskOperationTooltips` in `buildTaskActionMenuItem` and display `specSection` + `authorizedBy` in the tooltip footer.
+  - Render `actionScope === "owner"` operations as a dedicated horizontal pill row below `Suspend | Until · Stop` whenever `owner` is included in `allowedScopes`.
+  - Support `triggerMode="operation"` (used when `groupBy === "status"`) rendering the no-tone primary forward operation + `▾` split button (`Activate` / `Claim` / `Start` / `Complete` / `Resume`, with `Actions ▾` / `Fault` fallbacks).
+- `apps/web/src/features/entity-detail/EntityRelationsSection.tsx`:
+  - Only render `<StatusGlyph>` for `entityKind === "task"`; render the corresponding entity-kind icon for `document` (Page), `asset`, `context`, `participant`, and `distribution_channel`.
 - **Verification**:
   - `pnpm --filter @realm/web check:layers`
   - `pnpm --filter @realm/web test`

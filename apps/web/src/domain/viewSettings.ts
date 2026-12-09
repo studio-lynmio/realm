@@ -71,8 +71,8 @@ export interface ColumnDefinitionOption {
 
 export const OUTLINER_COLUMN_OPTIONS: ColumnDefinitionOption[] = [
   { id: "name", label: "Task", defaultVisible: true, pinned: true },
-  { id: "status", label: "Status", defaultVisible: true },
   { id: "owner", label: "Owner", defaultVisible: true },
+  { id: "status", label: "Status", defaultVisible: true },
   { id: "priority", label: "Priority", defaultVisible: true },
   { id: "dates", label: "Dates", defaultVisible: true },
   { id: "source", label: "Source", defaultVisible: true },
@@ -86,14 +86,14 @@ export const DEFAULT_GLOBAL_COLUMN_PRESETS: Record<
     {
       id: "default",
       name: "Default",
-      visibleColumns: ["status", "owner", "priority", "dates", "source"],
+      visibleColumns: ["owner", "status", "priority", "dates", "source"],
     },
   ],
   grid: [
     {
       id: "default",
       name: "Default",
-      visibleColumns: ["status", "owner", "priority", "dates", "source"],
+      visibleColumns: ["owner", "status", "priority", "dates", "source"],
     },
   ],
 };

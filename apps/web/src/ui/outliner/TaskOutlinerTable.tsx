@@ -111,6 +111,7 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
   resolveTaskExternalLinks,
   resolveCandidateExternalLink,
   onSaveTaskExternalLinks,
+  showActionTooltips,
 }: TaskOutlinerTableProps<TTask>) {
   const [collapsedGroups, setCollapsedGroups] = useState<
     Record<string, boolean>
@@ -508,11 +509,11 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
           >
             <colgroup>
               <col />
-              {isColVisible("status") && (
-                <col style={{ width: colWidths.status }} />
-              )}
               {isColVisible("owner") && (
                 <col style={{ width: colWidths.owner }} />
+              )}
+              {isColVisible("status") && (
+                <col style={{ width: colWidths.status }} />
               )}
               {isColVisible("priority") && (
                 <col style={{ width: colWidths.priority }} />
@@ -542,16 +543,6 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
                 >
                   Task
                 </th>
-                {isColVisible("status") && (
-                  <th
-                    style={{
-                      padding: compact ? "4px 8px" : "5px 8px",
-                      fontWeight: 500,
-                    }}
-                  >
-                    Status
-                  </th>
-                )}
                 {isColVisible("owner") && (
                   <th
                     style={{
@@ -560,6 +551,16 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
                     }}
                   >
                     Owner
+                  </th>
+                )}
+                {isColVisible("status") && (
+                  <th
+                    style={{
+                      padding: compact ? "4px 8px" : "5px 8px",
+                      fontWeight: 500,
+                    }}
+                  >
+                    Status
                   </th>
                 )}
                 {isColVisible("priority") && (
@@ -695,6 +696,7 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>({
                       onCreateSubtask={onCreateSubtask}
                       getTaskActions={getTaskActions}
                       onTaskAction={onTaskAction}
+                      showActionTooltips={showActionTooltips}
                       onTransitionStatus={onTransitionStatus}
                       onChangePriority={onChangePriority}
                       onUpdateSchedule={onUpdateSchedule}
