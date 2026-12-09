@@ -1,25 +1,32 @@
 import {
-  ArrowBendUpRight,
-  ArrowUUpLeft,
-  CaretDown,
-  Check,
+  ArrowCounterClockwise,
+  CheckCircle,
+  HandGrabbing,
+  Lightning,
+  PaperPlaneTilt,
   Pause,
   Play,
-  UserCheck,
-  Warning,
-  X,
+  PlayCircle,
+  Prohibit,
+  SealCheck,
+  ShareFat,
+  SkipForward,
+  Stop,
+  UserMinus,
+  UserPlus,
+  UserSwitch,
+  WarningCircle,
+  WarningOctagon,
 } from "@phosphor-icons/react";
-import { Popover, Tooltip } from "antd";
-import { useState } from "react";
+import { Dropdown, type MenuProps, Tooltip } from "antd";
 import { StatusTag } from "../StatusTag";
-import { REALM_PALETTE } from "../theme";
 import type { TaskActionDescriptor } from "./outlinerTypes";
 
 const ACTION_COLOR_HEX: Record<string, string> = {
   magenta: "#ec4899",
   orange: "#f97316",
   yellow: "#eab308",
-  brown: "#b45309",
+  brown: "#a16207",
   cyan: "#06b6d4",
   green: "#22c55e",
   blue: "#3b82f6",
@@ -28,106 +35,160 @@ const ACTION_COLOR_HEX: Record<string, string> = {
 };
 
 function renderActionIcon(iconName?: string, colorHex?: string) {
-  const size = 14;
+  const size = 15;
   const style = colorHex
     ? { color: colorHex, flexShrink: 0 }
     : { flexShrink: 0 };
   switch (iconName) {
+    case "Lightning":
+      return <Lightning size={size} weight="regular" style={style} />;
+    case "UserPlus":
+      return <UserPlus size={size} weight="regular" style={style} />;
+    case "HandGrabbing":
+      return <HandGrabbing size={size} weight="regular" style={style} />;
     case "Play":
-      return <Play size={size} weight="bold" style={style} />;
-    case "Check":
-      return <Check size={size} weight="bold" style={style} />;
+      return <Play size={size} weight="regular" style={style} />;
+    case "Stop":
+      return <Stop size={size} weight="regular" style={style} />;
+    case "UserMinus":
+      return <UserMinus size={size} weight="regular" style={style} />;
     case "Pause":
-      return <Pause size={size} weight="bold" style={style} />;
-    case "UserCheck":
-      return <UserCheck size={size} weight="bold" style={style} />;
-    case "ArrowBendUpRight":
-    case "Forward":
-      return <ArrowBendUpRight size={size} weight="bold" style={style} />;
-    case "X":
-      return <X size={size} weight="bold" style={style} />;
-    case "Warning":
-    case "AlertTriangle":
-      return <Warning size={size} weight="bold" style={style} />;
-    case "ArrowUUpLeft":
-    case "CornerUpLeft":
-      return <ArrowUUpLeft size={size} weight="bold" style={style} />;
+      return <Pause size={size} weight="regular" style={style} />;
+    case "PlayCircle":
+      return <PlayCircle size={size} weight="regular" style={style} />;
+    case "CheckCircle":
+      return <CheckCircle size={size} weight="regular" style={style} />;
+    case "PaperPlaneTilt":
+      return <PaperPlaneTilt size={size} weight="regular" style={style} />;
+    case "SealCheck":
+      return <SealCheck size={size} weight="regular" style={style} />;
+    case "ArrowCounterClockwise":
+      return (
+        <ArrowCounterClockwise size={size} weight="regular" style={style} />
+      );
+    case "UserSwitch":
+      return <UserSwitch size={size} weight="regular" style={style} />;
+    case "ShareFat":
+      return <ShareFat size={size} weight="regular" style={style} />;
+    case "WarningCircle":
+      return <WarningCircle size={size} weight="regular" style={style} />;
+    case "SkipForward":
+      return <SkipForward size={size} weight="regular" style={style} />;
+    case "Prohibit":
+      return <Prohibit size={size} weight="regular" style={style} />;
+    case "WarningOctagon":
+      return <WarningOctagon size={size} weight="regular" style={style} />;
     default:
       return null;
   }
 }
 
-function ActionMenuItem({
-  act,
-  loading,
-  onSelect,
-}: {
-  act: TaskActionDescriptor;
-  loading: boolean;
-  onSelect: (key: string) => void;
-}) {
-  const [hovered, setHovered] = useState(false);
-  const isDanger = act.group === "danger" || act.group === "exception";
+function buildMenuItem(act: TaskActionDescriptor, loading: boolean) {
   const colorHex = act.color
     ? (ACTION_COLOR_HEX[act.color] ?? act.color)
     : undefined;
-  const isDisabled = act.disabled || loading;
+  const isDanger =
+    act.operation === "fail" ||
+    act.operation === "protocol_exit" ||
+    act.operation === "protocol_error" ||
+    act.key === "complete_review_reject";
 
-  const btn = (
-    <button
-      type="button"
-      disabled={isDisabled}
-      onClick={(e) => {
-        e.stopPropagation();
-        if (!isDisabled) {
-          onSelect(act.key);
-        }
-      }}
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
-      style={{
-        display: "flex",
-        alignItems: "center",
-        gap: 8,
-        width: "100%",
-        padding: "6px 8px",
-        borderRadius: 5,
-        background: isDisabled
-          ? "transparent"
-          : hovered
-            ? "rgba(255, 255, 255, 0.08)"
-            : "transparent",
-        border: "none",
-        cursor: isDisabled ? "not-allowed" : "pointer",
-        textAlign: "left",
-        opacity: isDisabled ? 0.45 : 1,
-        transition: "background 0.15s ease",
-      }}
-    >
-      {renderActionIcon(act.iconName, colorHex)}
-      <span
-        style={{
-          fontSize: "var(--fs-pill)",
-          color: isDanger ? "#f87171" : "var(--text-1)",
-          fontWeight: 500,
-          whiteSpace: "nowrap",
-          overflow: "hidden",
-          textOverflow: "ellipsis",
+  return {
+    key: act.key,
+    danger: isDanger,
+    disabled: Boolean(act.disabled || loading),
+    label: (
+      <Tooltip
+        placement="right"
+        arrow={false}
+        mouseEnterDelay={0.2}
+        styles={{
+          root: { maxWidth: 320 },
+          container: {
+            backgroundColor: "#181818",
+            border: "1px solid rgba(255, 255, 255, 0.12)",
+            borderRadius: 6,
+            padding: "8px 10px",
+            boxShadow: "0 12px 32px rgba(0, 0, 0, 0.55)",
+          },
         }}
+        title={
+          <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+            {act.specSection && (
+              <div
+                style={{
+                  fontSize: 11,
+                  color: "var(--text-4)",
+                  fontWeight: 500,
+                  display: "flex",
+                  justifyContent: "space-between",
+                  gap: 12,
+                }}
+              >
+                <span>{act.specSection}</span>
+                {act.targetStatusLabel && (
+                  <span>→ {act.targetStatusLabel}</span>
+                )}
+              </div>
+            )}
+            {act.specDescription && (
+              <div
+                style={{
+                  fontSize: "var(--fs-meta)",
+                  lineHeight: 1.45,
+                  color: "var(--text-2)",
+                  fontWeight: 400,
+                }}
+              >
+                {act.specDescription}
+              </div>
+            )}
+            {act.disabled && act.disabledReason && (
+              <div
+                style={{
+                  fontSize: 11,
+                  color: "#f87171",
+                  marginTop: 2,
+                }}
+              >
+                {act.disabledReason}
+              </div>
+            )}
+          </div>
+        }
       >
-        {act.label}
-      </span>
-    </button>
-  );
-
-  if (act.disabled && act.disabledReason) {
-    return (
-      <Tooltip title={act.disabledReason} placement="right">
-        <div style={{ width: "100%" }}>{btn}</div>
+        <span
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 16,
+            width: "100%",
+            minWidth: 196,
+          }}
+        >
+          <span
+            style={{ display: "inline-flex", alignItems: "center", gap: 8 }}
+          >
+            {renderActionIcon(act.iconName, colorHex)}
+            <span>{act.label}</span>
+          </span>
+          {act.targetStatusLabel && (
+            <span
+              style={{
+                fontSize: 11,
+                color: "var(--text-5)",
+                fontWeight: 400,
+                whiteSpace: "nowrap",
+              }}
+            >
+              → {act.targetStatusLabel}
+            </span>
+          )}
+        </span>
       </Tooltip>
-    );
-  }
-  return btn;
+    ),
+  };
 }
 
 export interface TaskStatusActionPopoverProps {
@@ -137,6 +198,7 @@ export interface TaskStatusActionPopoverProps {
   onActionSelect: (actionKey: string) => void;
   loading?: boolean;
   disabled?: boolean;
+  hideProtocolError?: boolean;
 }
 
 export function TaskStatusActionPopover({
@@ -146,175 +208,94 @@ export function TaskStatusActionPopover({
   onActionSelect,
   loading = false,
   disabled = false,
+  hideProtocolError = false,
 }: TaskStatusActionPopoverProps) {
-  const [open, setOpen] = useState(false);
+  const filteredActions = hideProtocolError
+    ? actions.filter((a) => a.operation !== "protocol_error")
+    : actions;
 
-  if (isTerminal || actions.length === 0 || disabled) {
-    return <StatusTag status={status} />;
+  if (isTerminal || filteredActions.length === 0 || disabled) {
+    return (
+      <span
+        style={{
+          display: "inline-flex",
+          alignItems: "center",
+          padding: "4px 8px",
+          minHeight: 32,
+        }}
+      >
+        <StatusTag status={status} />
+      </span>
+    );
   }
 
-  const isPrimary = (g: TaskActionDescriptor["group"]) =>
-    g === "primary" || g === "lifecycle" || g === "review";
-  const isSecondary = (g: TaskActionDescriptor["group"]) =>
-    g === "secondary" || g === "coordination";
-  const isDanger = (g: TaskActionDescriptor["group"]) =>
-    g === "danger" || g === "exception";
+  const isProtocol = (act: TaskActionDescriptor) =>
+    act.operation === "protocol_exit" || act.operation === "protocol_error";
 
-  const primaryActions = actions.filter((a) => isPrimary(a.group));
-  const secondaryActions = actions.filter((a) => isSecondary(a.group));
-  const dangerActions = actions.filter((a) => isDanger(a.group));
+  const isLifecycleOrReview = (act: TaskActionDescriptor) =>
+    !isProtocol(act) &&
+    (act.group === "lifecycle" ||
+      act.group === "review" ||
+      act.group === "primary");
 
-  const handleSelect = (key: string) => {
-    setOpen(false);
+  const isOtherParticipant = (act: TaskActionDescriptor) =>
+    !isProtocol(act) && !isLifecycleOrReview(act);
+
+  const lifecycleActions = filteredActions.filter(isLifecycleOrReview);
+  const otherParticipantActions = filteredActions.filter(isOtherParticipant);
+  const protocolActions = filteredActions.filter(isProtocol);
+
+  const participantChildren: MenuProps["items"] = [
+    ...lifecycleActions.map((a) => buildMenuItem(a, loading)),
+    ...(lifecycleActions.length > 0 && otherParticipantActions.length > 0
+      ? [{ type: "divider" as const }]
+      : []),
+    ...otherParticipantActions.map((a) => buildMenuItem(a, loading)),
+  ];
+
+  const menuItems: MenuProps["items"] = [];
+
+  if (participantChildren.length > 0) {
+    menuItems.push({
+      type: "group",
+      key: "participant-operations",
+      label: "Participant Operations",
+      children: participantChildren,
+    });
+  }
+
+  if (protocolActions.length > 0) {
+    menuItems.push({
+      type: "group",
+      key: "coordination-protocol",
+      label: "Coordination Protocol",
+      children: protocolActions.map((a) => buildMenuItem(a, loading)),
+    });
+  }
+
+  const handleMenuClick: MenuProps["onClick"] = ({ key, domEvent }) => {
+    domEvent.stopPropagation();
     onActionSelect(key);
   };
 
-  const content = (
-    <div
-      style={{
-        display: "flex",
-        flexDirection: "column",
-        gap: 6,
-        minWidth: 180,
-        maxWidth: 240,
-        padding: "2px 0",
-      }}
-    >
-      {primaryActions.length > 0 && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-          <div
-            style={{
-              fontSize: "var(--fs-meta)",
-              color: "var(--text-4)",
-              fontWeight: 600,
-              textTransform: "uppercase",
-              letterSpacing: "0.05em",
-              padding: "2px 8px 4px",
-            }}
-          >
-            Lifecycle Actions
-          </div>
-          {primaryActions.map((act) => (
-            <ActionMenuItem
-              key={act.key}
-              act={act}
-              loading={loading}
-              onSelect={handleSelect}
-            />
-          ))}
-        </div>
-      )}
-
-      {secondaryActions.length > 0 && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-          {primaryActions.length > 0 && (
-            <div
-              style={{
-                height: 1,
-                background: "var(--border-subtle, rgba(255,255,255,0.08))",
-                margin: "4px 0",
-              }}
-            />
-          )}
-          <div
-            style={{
-              fontSize: "var(--fs-meta)",
-              color: "var(--text-4)",
-              fontWeight: 600,
-              textTransform: "uppercase",
-              letterSpacing: "0.05em",
-              padding: "2px 8px 4px",
-            }}
-          >
-            Operations
-          </div>
-          {secondaryActions.map((act) => (
-            <ActionMenuItem
-              key={act.key}
-              act={act}
-              loading={loading}
-              onSelect={handleSelect}
-            />
-          ))}
-        </div>
-      )}
-
-      {dangerActions.length > 0 && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-          {(primaryActions.length > 0 || secondaryActions.length > 0) && (
-            <div
-              style={{
-                height: 1,
-                background: "var(--border-subtle, rgba(255,255,255,0.08))",
-                margin: "4px 0",
-              }}
-            />
-          )}
-          <div
-            style={{
-              fontSize: "var(--fs-meta)",
-              color: "var(--text-4)",
-              fontWeight: 600,
-              textTransform: "uppercase",
-              letterSpacing: "0.05em",
-              padding: "2px 8px 4px",
-            }}
-          >
-            Coordinator / Force
-          </div>
-          {dangerActions.map((act) => (
-            <ActionMenuItem
-              key={act.key}
-              act={act}
-              loading={loading}
-              onSelect={handleSelect}
-            />
-          ))}
-        </div>
-      )}
-    </div>
-  );
-
   return (
-    <Popover
-      open={open}
-      onOpenChange={setOpen}
-      content={content}
+    <Dropdown
       trigger={["click"]}
       placement="bottomLeft"
-      overlayInnerStyle={{
-        backgroundColor: REALM_PALETTE.bgElevated,
-        border: "1px solid rgba(255, 255, 255, 0.12)",
-        borderRadius: 6,
-        padding: 6,
+      disabled={loading || disabled}
+      menu={{
+        items: menuItems,
+        onClick: handleMenuClick,
       }}
     >
       <button
         type="button"
+        aria-label="Task status actions"
         className="realm-cell-trigger"
-        onClick={(e) => {
-          e.stopPropagation();
-        }}
-        style={{
-          display: "inline-flex",
-          alignItems: "center",
-          gap: 4,
-          cursor: "pointer",
-          background: "transparent",
-          border: "none",
-          padding: 0,
-        }}
+        onClick={(e) => e.stopPropagation()}
       >
         <StatusTag status={status} />
-        <CaretDown
-          size={11}
-          style={{
-            color: "var(--text-3)",
-            transition: "transform 0.15s ease",
-            transform: open ? "rotate(180deg)" : "rotate(0deg)",
-          }}
-        />
       </button>
-    </Popover>
+    </Dropdown>
   );
 }

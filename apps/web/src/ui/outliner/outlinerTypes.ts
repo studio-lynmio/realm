@@ -56,6 +56,9 @@ export interface TaskActionDescriptor {
     | "review";
   color?: string;
   iconName?: string;
+  targetStatusLabel?: string | undefined;
+  specSection?: string | undefined;
+  specDescription?: string | undefined;
   requiresInput: boolean;
   disabled?: boolean;
   disabledReason?: string;

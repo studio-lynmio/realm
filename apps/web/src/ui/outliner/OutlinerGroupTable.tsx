@@ -328,6 +328,7 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
                 status={task.status}
                 actions={actions}
                 onActionSelect={(actionKey) => onTaskAction(task, actionKey)}
+                hideProtocolError={true}
               />
             );
           }
