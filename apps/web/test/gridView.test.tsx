@@ -304,6 +304,48 @@ describe("GridView (SVAR Grid Deep Overhaul)", () => {
     expect(onOpenRowDetail).toHaveBeenCalledWith(mockRows[0]);
   });
 
+  it("triggers onOpenRowDetail when double-clicking read-only column with editorType configured (e.g. status with editable: false)", () => {
+    const onOpenRowDetail = vi.fn();
+    const columnsWithReadOnlyStatus: readonly GridColumnDef[] = [
+      { id: "code", header: "Code", width: 120 },
+      {
+        id: "status",
+        header: "Status",
+        width: 120,
+        editable: false,
+        editorType: "richselect",
+        options: [
+          { id: "ready", label: "Ready" },
+          { id: "in_progress", label: "In Progress" },
+        ],
+      },
+    ];
+
+    render(
+      <GridView
+        rows={mockRows}
+        columns={columnsWithReadOnlyStatus}
+        onOpenRowDetail={onOpenRowDetail}
+      />,
+    );
+
+    const container = screen.getByTestId("grid-container");
+    const rowEl = document.createElement("div");
+    rowEl.setAttribute("data-id", "row-1");
+    rowEl.className = "wx-row";
+
+    const statusCell = document.createElement("div");
+    statusCell.className = "wx-cell";
+    statusCell.setAttribute("data-col-id", "status");
+    rowEl.appendChild(statusCell);
+
+    container.appendChild(rowEl);
+
+    fireEvent.doubleClick(statusCell);
+    expect(onOpenRowDetail).toHaveBeenCalledTimes(1);
+    expect(onOpenRowDetail).toHaveBeenCalledWith(mockRows[0]);
+  });
+
   it("UndoContext provides monotonically increasing revision on undo and redo", async () => {
     let capturedRevision = 0;
     let controls: RevisionTestControls | undefined;

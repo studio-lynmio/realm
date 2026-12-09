@@ -208,7 +208,7 @@ export function GridView<TRow extends Record<string, unknown>>({
   const editableColumnIds = useMemo(() => {
     const set = new Set<string>();
     for (const col of columns) {
-      if (col.editable || col.editorType) {
+      if (Boolean(col.editable)) {
         set.add(col.id);
       }
     }
@@ -239,7 +239,7 @@ export function GridView<TRow extends Record<string, unknown>>({
         const cellIndex = cells.indexOf(cellEl);
         if (cellIndex >= 0 && cellIndex < columns.length) {
           const col = columns[cellIndex];
-          if (col && (col.editable || col.editorType)) {
+          if (col && Boolean(col.editable)) {
             return;
           }
         }
