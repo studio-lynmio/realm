@@ -181,7 +181,7 @@ export function createJwtVerifier(options: JwtVerifierOptions): JwtVerifier {
 
     if (authHeader !== undefined) {
       const match = /^Bearer\s+(.+)$/i.exec(authHeader.trim());
-      if (!match || !match[1]) {
+      if (!match?.[1]) {
         throw new InvalidTokenError("Malformed Authorization header");
       }
       return verifyBearerToken(match[1].trim());
