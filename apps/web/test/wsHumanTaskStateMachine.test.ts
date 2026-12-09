@@ -308,10 +308,63 @@ describe("WS-HumanTask 1.1 State Machine & Capabilities", () => {
           relationships: [],
         });
         expect(bystanderOps).toEqual([]);
+
+        // studio_director sees admin/owner actions even on another artist's reserved task
+        const directorOps = getAvailableTaskOperations({
+          role: "studio_director",
+          sub: "usr-director",
+          actorId: "act-director",
+          task,
+          relationships: [],
+        });
+        const directorOpNames = directorOps.map((o) => o.operation);
+        expect(directorOpNames).toContain("start");
+        expect(directorOpNames).toContain("release");
+        expect(directorOpNames).toContain("suspend");
+        expect(directorOpNames).toContain("delegate");
+        expect(directorOpNames).toContain("forward");
+        expect(directorOpNames).toContain("protocol_exit");
+        expect(directorOpNames).toContain("protocol_error");
       });
     });
 
     describe("In Progress state & review loop branching", () => {
+      it("allows studio_director to manage another artist's in_progress execution task", () => {
+        const task = createMockTask({
+          status: "in_progress",
+          assigneeId: "act-worker",
+          taskType: "animation",
+        });
+
+        const bystanderOps = getAvailableTaskOperations({
+          role: "studio_artist",
+          sub: "usr-other",
+          actorId: "act-other",
+          task,
+          relationships: [],
+        });
+        expect(bystanderOps).toEqual([]);
+
+        const directorOps = getAvailableTaskOperations({
+          role: "studio_director",
+          sub: "usr-director",
+          actorId: "act-director",
+          task,
+          relationships: [],
+        });
+        const directorOpNames = directorOps.map((o) => o.operation);
+        expect(directorOpNames).toContain("complete");
+        expect(directorOpNames).toContain("complete_and_request_review");
+        expect(directorOpNames).toContain("stop");
+        expect(directorOpNames).toContain("release");
+        expect(directorOpNames).toContain("suspend");
+        expect(directorOpNames).toContain("fail");
+        expect(directorOpNames).toContain("delegate");
+        expect(directorOpNames).toContain("forward");
+        expect(directorOpNames).toContain("protocol_exit");
+        expect(directorOpNames).toContain("protocol_error");
+      });
+
       it("standard execution task exposes complete and complete_and_request_review", () => {
         const task = createMockTask({
           status: "in_progress",
@@ -361,6 +414,38 @@ describe("WS-HumanTask 1.1 State Machine & Capabilities", () => {
 
         const rejectOp = ops.find((o) => o.key === "complete_review_reject");
         expect(rejectOp?.requiresInput).toBe(true);
+      });
+
+      it("allows studio_director to approve or reject another artist's review task", () => {
+        const reviewTask = createMockTask({
+          status: "in_progress",
+          assigneeId: "act-reviewer",
+          taskType: "review",
+        });
+
+        const directorOps = getAvailableTaskOperations({
+          role: "studio_director",
+          sub: "usr-director",
+          actorId: "act-director",
+          task: reviewTask,
+          relationships: [],
+        });
+
+        const opKeys = directorOps.map((o) => o.key);
+        expect(opKeys).toContain("complete_review_approve");
+        expect(opKeys).toContain("complete_review_reject");
+        expect(opKeys).not.toContain("complete");
+        expect(opKeys).not.toContain("complete_and_request_review");
+
+        const approveOp = directorOps.find(
+          (o) => o.key === "complete_review_approve",
+        );
+        expect(approveOp?.color).toBe("blue");
+
+        const rejectOp = directorOps.find(
+          (o) => o.key === "complete_review_reject",
+        );
+        expect(rejectOp?.color).toBe("red");
       });
     });
 

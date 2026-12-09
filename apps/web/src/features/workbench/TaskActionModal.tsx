@@ -64,7 +64,7 @@ export function TaskActionModal({
     if (open) {
       form.resetFields();
       if (actionDescriptor?.key === "complete_and_request_review") {
-        form.setFieldsValue({ excludeMaker: true });
+        form.setFieldsValue({ excludeMaker: false });
       }
     }
   }, [open, actionDescriptor, form]);

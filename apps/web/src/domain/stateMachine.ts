@@ -309,16 +309,25 @@ export interface TaskOperationDescriptor {
   operation: TaskOperationName;
   label: string;
   group: "lifecycle" | "coordination" | "exception" | "review";
-  color: "blue" | "green" | "gold" | "red" | "purple" | "default";
+  color:
+    | "magenta"
+    | "orange"
+    | "yellow"
+    | "brown"
+    | "cyan"
+    | "green"
+    | "blue"
+    | "red"
+    | "default";
   iconName:
     | "Play"
     | "Check"
     | "Pause"
     | "UserCheck"
-    | "Forward"
+    | "ArrowBendUpRight"
     | "X"
-    | "AlertTriangle"
-    | "CornerUpLeft";
+    | "Warning"
+    | "ArrowUUpLeft";
   requiresInput: boolean;
   disabled?: boolean;
   disabledReason?: string;
@@ -387,7 +396,7 @@ export function getAvailableTaskOperations(
           operation: "activate",
           label: "Activate",
           group: "coordination",
-          color: "blue",
+          color: "magenta",
           iconName: "Play",
           requiresInput: false,
         });
@@ -395,7 +404,7 @@ export function getAvailableTaskOperations(
           operation: "nominate",
           label: "Nominate",
           group: "coordination",
-          color: "purple",
+          color: "orange",
           iconName: "UserCheck",
           requiresInput: true,
         });
@@ -406,7 +415,7 @@ export function getAvailableTaskOperations(
           label: "Skip",
           group: "exception",
           color: "default",
-          iconName: "Forward",
+          iconName: "ArrowBendUpRight",
           requiresInput: true,
         });
       }
@@ -419,7 +428,7 @@ export function getAvailableTaskOperations(
           operation: "claim",
           label: "Claim",
           group: "lifecycle",
-          color: "blue",
+          color: "orange",
           iconName: "UserCheck",
           requiresInput: false,
         });
@@ -427,7 +436,7 @@ export function getAvailableTaskOperations(
           operation: "start",
           label: "Start",
           group: "lifecycle",
-          color: "green",
+          color: "yellow",
           iconName: "Play",
           requiresInput: false,
         });
@@ -437,7 +446,7 @@ export function getAvailableTaskOperations(
           operation: "suspend",
           label: "Suspend",
           group: "lifecycle",
-          color: "gold",
+          color: "brown",
           iconName: "Pause",
           requiresInput: true,
         });
@@ -445,16 +454,16 @@ export function getAvailableTaskOperations(
           operation: "delegate",
           label: "Delegate",
           group: "coordination",
-          color: "purple",
-          iconName: "Forward",
+          color: "orange",
+          iconName: "ArrowBendUpRight",
           requiresInput: true,
         });
         addOp({
           operation: "forward",
           label: "Forward",
           group: "coordination",
-          color: "purple",
-          iconName: "Forward",
+          color: "magenta",
+          iconName: "ArrowBendUpRight",
           requiresInput: true,
         });
       }
@@ -464,7 +473,7 @@ export function getAvailableTaskOperations(
           label: "Skip",
           group: "exception",
           color: "default",
-          iconName: "Forward",
+          iconName: "ArrowBendUpRight",
           requiresInput: true,
         });
       }
@@ -472,12 +481,12 @@ export function getAvailableTaskOperations(
     }
 
     case "reserved": {
-      if (isActualOwner) {
+      if (isActualOwner || isAdmin) {
         addOp({
           operation: "start",
           label: "Start",
           group: "lifecycle",
-          color: "green",
+          color: "yellow",
           iconName: "Play",
           requiresInput: false,
         });
@@ -487,7 +496,7 @@ export function getAvailableTaskOperations(
           operation: "release",
           label: "Release",
           group: "lifecycle",
-          color: "default",
+          color: "magenta",
           iconName: "UserCheck",
           requiresInput: false,
         });
@@ -495,7 +504,7 @@ export function getAvailableTaskOperations(
           operation: "suspend",
           label: "Suspend",
           group: "lifecycle",
-          color: "gold",
+          color: "brown",
           iconName: "Pause",
           requiresInput: true,
         });
@@ -503,16 +512,16 @@ export function getAvailableTaskOperations(
           operation: "delegate",
           label: "Delegate",
           group: "coordination",
-          color: "purple",
-          iconName: "Forward",
+          color: "orange",
+          iconName: "ArrowBendUpRight",
           requiresInput: true,
         });
         addOp({
           operation: "forward",
           label: "Forward",
           group: "coordination",
-          color: "purple",
-          iconName: "Forward",
+          color: "magenta",
+          iconName: "ArrowBendUpRight",
           requiresInput: true,
         });
       }
@@ -522,7 +531,7 @@ export function getAvailableTaskOperations(
           label: "Skip",
           group: "exception",
           color: "default",
-          iconName: "Forward",
+          iconName: "ArrowBendUpRight",
           requiresInput: true,
         });
       }
@@ -531,13 +540,13 @@ export function getAvailableTaskOperations(
 
     case "in_progress": {
       if (task.taskType === "review") {
-        if (isActualOwner) {
+        if (isActualOwner || isAdmin) {
           addOp({
             key: "complete_review_approve",
             operation: "complete_review",
             label: "Approve",
             group: "review",
-            color: "green",
+            color: "blue",
             iconName: "Check",
             requiresInput: false,
           });
@@ -547,12 +556,12 @@ export function getAvailableTaskOperations(
             label: "Reject & Rework",
             group: "review",
             color: "red",
-            iconName: "CornerUpLeft",
+            iconName: "ArrowUUpLeft",
             requiresInput: true,
           });
         }
       } else {
-        if (isActualOwner) {
+        if (isActualOwner || isAdmin) {
           addOp({
             operation: "complete",
             label: "Complete",
@@ -565,7 +574,7 @@ export function getAvailableTaskOperations(
             operation: "complete_and_request_review",
             label: "Complete & Request Review",
             group: "review",
-            color: "purple",
+            color: "cyan",
             iconName: "Check",
             requiresInput: true,
           });
@@ -577,7 +586,7 @@ export function getAvailableTaskOperations(
           operation: "stop",
           label: "Stop",
           group: "lifecycle",
-          color: "gold",
+          color: "orange",
           iconName: "Pause",
           requiresInput: false,
         });
@@ -585,7 +594,7 @@ export function getAvailableTaskOperations(
           operation: "release",
           label: "Release",
           group: "lifecycle",
-          color: "default",
+          color: "magenta",
           iconName: "UserCheck",
           requiresInput: false,
         });
@@ -593,19 +602,19 @@ export function getAvailableTaskOperations(
           operation: "suspend",
           label: "Suspend",
           group: "lifecycle",
-          color: "gold",
+          color: "brown",
           iconName: "Pause",
           requiresInput: true,
         });
       }
 
-      if (isActualOwner) {
+      if (isActualOwner || isAdmin) {
         addOp({
           operation: "fail",
           label: "Fail",
           group: "exception",
           color: "red",
-          iconName: "AlertTriangle",
+          iconName: "Warning",
           requiresInput: true,
         });
       }
@@ -615,16 +624,16 @@ export function getAvailableTaskOperations(
           operation: "delegate",
           label: "Delegate",
           group: "coordination",
-          color: "purple",
-          iconName: "Forward",
+          color: "orange",
+          iconName: "ArrowBendUpRight",
           requiresInput: true,
         });
         addOp({
           operation: "forward",
           label: "Forward",
           group: "coordination",
-          color: "purple",
-          iconName: "Forward",
+          color: "magenta",
+          iconName: "ArrowBendUpRight",
           requiresInput: true,
         });
       }
@@ -635,7 +644,7 @@ export function getAvailableTaskOperations(
           label: "Skip",
           group: "exception",
           color: "default",
-          iconName: "Forward",
+          iconName: "ArrowBendUpRight",
           requiresInput: true,
         });
       }
@@ -648,7 +657,7 @@ export function getAvailableTaskOperations(
           operation: "resume",
           label: "Resume",
           group: "lifecycle",
-          color: "green",
+          color: "yellow",
           iconName: "Play",
           requiresInput: false,
         });
@@ -662,7 +671,7 @@ export function getAvailableTaskOperations(
           operation: "resume",
           label: "Resume",
           group: "lifecycle",
-          color: "green",
+          color: "yellow",
           iconName: "Play",
           requiresInput: false,
         });
@@ -676,7 +685,7 @@ export function getAvailableTaskOperations(
           operation: "resume",
           label: "Resume",
           group: "lifecycle",
-          color: "green",
+          color: "yellow",
           iconName: "Play",
           requiresInput: false,
         });
@@ -699,7 +708,7 @@ export function getAvailableTaskOperations(
       label: "Protocol Error",
       group: "coordination",
       color: "red",
-      iconName: "AlertTriangle",
+      iconName: "Warning",
       requiresInput: true,
     });
   }
