@@ -15,9 +15,17 @@ describe("domain/viewPresets", () => {
     localStorage.clear();
   });
 
-  it("exports built-in cognitive presets conforming to SDD 005", () => {
-    expect(BUILT_IN_VIEW_PRESET_LIST).toHaveLength(4);
-    expect(BUILT_IN_VIEW_PRESETS.engage.options).toEqual({
+  it("exports built-in cognitive presets conforming to SDD 005 (5+1 Focus/Engage/Organize/Triage/Reflect)", () => {
+    expect(BUILT_IN_VIEW_PRESET_LIST).toHaveLength(5);
+    expect(BUILT_IN_VIEW_PRESET_LIST.map((p) => p.id)).toEqual([
+      "focus",
+      "engage",
+      "organize",
+      "triage",
+      "reflect",
+    ]);
+
+    expect(BUILT_IN_VIEW_PRESETS.focus.options).toEqual({
       groupBy: "status",
       visibility: "available",
       showArchived: false,
@@ -32,7 +40,7 @@ describe("domain/viewPresets", () => {
       monochromeBullets: false,
     });
 
-    expect(BUILT_IN_VIEW_PRESETS.triage.options).toEqual({
+    expect(BUILT_IN_VIEW_PRESETS.engage.options).toEqual({
       groupBy: "status",
       visibility: "remaining",
       showArchived: false,
@@ -40,7 +48,7 @@ describe("domain/viewPresets", () => {
       showDescriptions: true,
       dimUnavailable: true,
       showContextBadge: true,
-      showDependencyBadges: true,
+      showDependencyBadges: false,
       showSubtaskBadge: true,
       sortBy: "manual",
       sortDir: "desc",
@@ -62,6 +70,21 @@ describe("domain/viewPresets", () => {
       monochromeBullets: true,
     });
 
+    expect(BUILT_IN_VIEW_PRESETS.triage.options).toEqual({
+      groupBy: "status",
+      visibility: "remaining",
+      showArchived: false,
+      showClosed: false,
+      showDescriptions: false,
+      dimUnavailable: true,
+      showContextBadge: true,
+      showDependencyBadges: true,
+      showSubtaskBadge: true,
+      sortBy: "manual",
+      sortDir: "desc",
+      monochromeBullets: false,
+    });
+
     expect(BUILT_IN_VIEW_PRESETS.reflect.options).toEqual({
       groupBy: "context",
       visibility: "completed",
@@ -76,32 +99,60 @@ describe("domain/viewPresets", () => {
       sortDir: "desc",
       monochromeBullets: false,
     });
+
+    // Assert that no two built-in presets have identical options
+    const presets = Object.values(BUILT_IN_VIEW_PRESETS);
+    for (let i = 0; i < presets.length; i++) {
+      for (let j = i + 1; j < presets.length; j++) {
+        const first = presets[i];
+        const second = presets[j];
+        expect(first).toBeDefined();
+        expect(second).toBeDefined();
+        if (first && second) {
+          expect(
+            first.options,
+            `Preset ${first.id} and ${second.id} should not have identical options`,
+          ).not.toEqual(second.options);
+        }
+      }
+    }
   });
 
   it("checks whether ViewOptions matches a preset exactly", () => {
-    const engageOptions = BUILT_IN_VIEW_PRESETS.engage.options;
-    expect(
-      doesViewOptionsMatchPreset({ ...engageOptions }, engageOptions),
-    ).toBe(true);
+    const focusOptions = BUILT_IN_VIEW_PRESETS.focus.options;
+    expect(doesViewOptionsMatchPreset({ ...focusOptions }, focusOptions)).toBe(
+      true,
+    );
 
     // Any deviation results in false
     expect(
       doesViewOptionsMatchPreset(
-        { ...engageOptions, showDescriptions: false },
-        engageOptions,
+        { ...focusOptions, showDescriptions: false },
+        focusOptions,
       ),
     ).toBe(false);
 
     expect(
       doesViewOptionsMatchPreset(
-        { ...engageOptions, visibility: "remaining" },
-        engageOptions,
+        { ...focusOptions, visibility: "remaining" },
+        focusOptions,
       ),
     ).toBe(false);
 
     expect(
       doesViewOptionsMatchPreset(
-        { ...engageOptions, groupBy: "context" },
+        { ...focusOptions, groupBy: "context" },
+        focusOptions,
+      ),
+    ).toBe(false);
+
+    const engageOptions = BUILT_IN_VIEW_PRESETS.engage.options;
+    expect(
+      doesViewOptionsMatchPreset({ ...engageOptions }, engageOptions),
+    ).toBe(true);
+    expect(
+      doesViewOptionsMatchPreset(
+        { ...engageOptions, sortBy: "priority" },
         engageOptions,
       ),
     ).toBe(false);
@@ -119,6 +170,12 @@ describe("domain/viewPresets", () => {
   it("loads and saves activePresetId to localStorage with fallback", () => {
     expect(loadActivePresetId()).toBe("custom");
 
+    saveActivePresetId("focus");
+    expect(loadActivePresetId()).toBe("focus");
+
+    saveActivePresetId("engage");
+    expect(loadActivePresetId()).toBe("engage");
+
     saveActivePresetId("triage");
     expect(loadActivePresetId()).toBe("triage");
 
@@ -132,11 +189,12 @@ describe("domain/viewPresets", () => {
   it("resolves built-in and custom global presets from viewConfigs", () => {
     const emptyRecords: Array<{ scopeKey: string; config: unknown }> = [];
     const presets = resolveAllViewPresets(emptyRecords);
-    expect(presets).toHaveLength(4);
+    expect(presets).toHaveLength(5);
     expect(presets.map((p) => p.id)).toEqual([
+      "focus",
       "engage",
-      "triage",
       "organize",
+      "triage",
       "reflect",
     ]);
 
@@ -159,7 +217,7 @@ describe("domain/viewPresets", () => {
     ];
 
     const withCustom = resolveAllViewPresets(customRecords);
-    expect(withCustom).toHaveLength(5);
+    expect(withCustom).toHaveLength(6);
     const customItem = withCustom.find((p) => p.id === "preset-planning");
     expect(customItem).toBeDefined();
     expect(customItem?.name).toBe("Planning");

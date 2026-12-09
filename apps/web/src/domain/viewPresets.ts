@@ -1,6 +1,11 @@
 import type { ViewOptions } from "./viewSettings";
 
-export type BuiltInViewPresetId = "engage" | "triage" | "organize" | "reflect";
+export type BuiltInViewPresetId =
+  | "focus"
+  | "engage"
+  | "organize"
+  | "triage"
+  | "reflect";
 export type ActiveViewPresetId = BuiltInViewPresetId | "custom" | string;
 
 export interface ViewPresetItem {
@@ -15,9 +20,9 @@ export const BUILT_IN_VIEW_PRESETS: Record<
   BuiltInViewPresetId,
   ViewPresetItem
 > = {
-  engage: {
-    id: "engage",
-    name: "Engage",
+  focus: {
+    id: "focus",
+    name: "Focus",
     summary: "Status · Priority · Available",
     isBuiltIn: true,
     options: {
@@ -35,9 +40,9 @@ export const BUILT_IN_VIEW_PRESETS: Record<
       monochromeBullets: false,
     },
   },
-  triage: {
-    id: "triage",
-    name: "Triage",
+  engage: {
+    id: "engage",
+    name: "Engage",
     summary: "Status · Remaining",
     isBuiltIn: true,
     options: {
@@ -48,7 +53,7 @@ export const BUILT_IN_VIEW_PRESETS: Record<
       showDescriptions: true,
       dimUnavailable: true,
       showContextBadge: true,
-      showDependencyBadges: true,
+      showDependencyBadges: false,
       showSubtaskBadge: true,
       sortBy: "manual",
       sortDir: "desc",
@@ -75,6 +80,26 @@ export const BUILT_IN_VIEW_PRESETS: Record<
       monochromeBullets: true,
     },
   },
+  triage: {
+    id: "triage",
+    name: "Triage",
+    summary: "Status · Blockers · Compact",
+    isBuiltIn: true,
+    options: {
+      groupBy: "status",
+      visibility: "remaining",
+      showArchived: false,
+      showClosed: false,
+      showDescriptions: false,
+      dimUnavailable: true,
+      showContextBadge: true,
+      showDependencyBadges: true,
+      showSubtaskBadge: true,
+      sortBy: "manual",
+      sortDir: "desc",
+      monochromeBullets: false,
+    },
+  },
   reflect: {
     id: "reflect",
     name: "Reflect",
@@ -98,9 +123,10 @@ export const BUILT_IN_VIEW_PRESETS: Record<
 };
 
 export const BUILT_IN_VIEW_PRESET_LIST: readonly ViewPresetItem[] = [
+  BUILT_IN_VIEW_PRESETS.focus,
   BUILT_IN_VIEW_PRESETS.engage,
-  BUILT_IN_VIEW_PRESETS.triage,
   BUILT_IN_VIEW_PRESETS.organize,
+  BUILT_IN_VIEW_PRESETS.triage,
   BUILT_IN_VIEW_PRESETS.reflect,
 ];
 

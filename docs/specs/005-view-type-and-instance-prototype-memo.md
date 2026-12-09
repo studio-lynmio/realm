@@ -28,13 +28,14 @@
 
 每个认知预设按需只暴露 **1–2 个与当前心智模式强相关的快捷按钮**；仅在 `Custom` 态展开完整自定义控制组；右侧常驻区保持极简。
 
-### 2.1 四大内置认知模式 + `Custom`
+### 2.1 五大内置认知模式 + `Custom`
 
 | 模式           | 默认配置                                                                                                                                         | 顶栏左侧布局                                                     |
 | :------------- | :----------------------------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------- |
-| **`Engage`**   | `Group: Status` · `Sort: Priority` · `Filter: Available`（依赖 `deferUntil` / `DEPENDS_ON` 自动滤掉不可用项，不人工屏蔽 `planned`）              | `[ Engage ▾ ]`                                                   |
-| **`Triage`**   | `Group: Status` · `Filter: Remaining`                                                                                                            | `[ Triage ▾ ]`                                                   |
+| **`Focus`**    | `Group: Status` · `Sort: Priority` · `Filter: Available`（依赖 `deferUntil` / `DEPENDS_ON` 自动滤掉不可用项，不人工屏蔽 `planned`）              | `[ Focus ▾ ]`                                                    |
+| **`Engage`**   | `Group: Status` · `Filter: Remaining` · 通用标准大纲模式                                                                                         | `[ Engage ▾ ]`                                                   |
 | **`Organize`** | `Group: Context` · `Filter: Remaining` · **默认开启 `monochromeBullets: true`**（左侧状态 bullet 统一灰度，避免色彩干扰结构拆解）                | `[ Organize ▾ ]`                                                 |
+| **`Triage`**   | `Group: Status` · `Filter: Remaining` · **紧凑阻碍排查**（`showDescriptions: false`, `showDependencyBadges: true`）                              | `[ Triage ▾ ]`                                                   |
 | **`Reflect`**  | `Group: Context` · `Filter: Completed` + **默认开启 `showClosed: true`**（含 Cancelled） · `Sort: completedAt DESC`（默认最新在最上） · 紧凑展示 | `[ Reflect ▾ ]` `[ ↓ Newest / ↑ Oldest ]`                        |
 | **`Custom`**   | 当前 Context 独立保存的 `omc_core.view_configs`                                                                                                  | `[ Custom ▾ ]` `[ 📌 ]` `[ Group ]` `[ Filter ]` `[ ⋯ ]` `[ ⚙ ]` |
 
