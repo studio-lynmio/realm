@@ -116,22 +116,11 @@ CREATE INDEX idx_wf_async_jobs_pending ON omc_core.workflow_async_jobs (created_
 
 -- Enable RLS on all 6 tables
 ALTER TABLE omc_core.workflow_definitions ENABLE ROW LEVEL SECURITY;
-ALTER TABLE omc_core.workflow_definitions FORCE ROW LEVEL SECURITY;
-
 ALTER TABLE omc_core.workflow_instances ENABLE ROW LEVEL SECURITY;
-ALTER TABLE omc_core.workflow_instances FORCE ROW LEVEL SECURITY;
-
 ALTER TABLE omc_core.workflow_task_bindings ENABLE ROW LEVEL SECURITY;
-ALTER TABLE omc_core.workflow_task_bindings FORCE ROW LEVEL SECURITY;
-
 ALTER TABLE omc_core.workflow_timers ENABLE ROW LEVEL SECURITY;
-ALTER TABLE omc_core.workflow_timers FORCE ROW LEVEL SECURITY;
-
 ALTER TABLE omc_core.workflow_events_outbox ENABLE ROW LEVEL SECURITY;
-ALTER TABLE omc_core.workflow_events_outbox FORCE ROW LEVEL SECURITY;
-
 ALTER TABLE omc_core.workflow_async_jobs ENABLE ROW LEVEL SECURITY;
-ALTER TABLE omc_core.workflow_async_jobs FORCE ROW LEVEL SECURITY;
 
 -- Read policies for public-facing workflow tables
 CREATE POLICY wf_definitions_select_policy ON omc_core.workflow_definitions

@@ -349,6 +349,8 @@ BEGIN
 END;
 $$;
 
+REVOKE ALL ON FUNCTION omc_core.emit_workflow_task_event(uuid, text, text, jsonb) FROM PUBLIC;
+
 
 -- ----------------------------------------------------------------------------
 -- 1. Participant Operations (§7.1.1)
