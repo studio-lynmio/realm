@@ -23,5 +23,21 @@ services:
       timeout: 5s
       retries: 5
 
+  workflow-engine:
+    build:
+      context: ./apps/workflow-engine
+      dockerfile: Dockerfile
+    container_name: realm-workflow-engine-local
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8090:8090"
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-realm}:${POSTGRES_PASSWORD:-realm_local_dev_only}@postgres:5432/${POSTGRES_DB:-realm_dev}
+      WORKFLOW_TIMER_POLL_SEC: "2.0"
+      WORKFLOW_WORKER_ENABLED: "true"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
 volumes:
   realm_pg_data:

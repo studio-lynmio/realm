@@ -3,18 +3,30 @@
 from __future__ import annotations
 
 from typing import Any
+from uuid import UUID
 
 from SpiffWorkflow.bpmn.serializer.config import DEFAULT_CONFIG
-from SpiffWorkflow.bpmn.serializer.default.task_spec import BpmnTaskSpecConverter
+from SpiffWorkflow.bpmn.serializer.default.task_spec import (
+    BpmnTaskSpecConverter,
+    ScriptTaskConverter,
+)
+from SpiffWorkflow.bpmn.serializer.default.workflow import TaskConverter
 from SpiffWorkflow.bpmn.serializer.workflow import BpmnWorkflowSerializer
-from SpiffWorkflow.bpmn.specs.defaults import ServiceTask, UserTask
-from SpiffWorkflow.task import TaskState
+from SpiffWorkflow.bpmn.specs.defaults import (
+    ManualTask,
+    NoneTask,
+    ScriptTask,
+    ServiceTask,
+    UserTask,
+)
+from SpiffWorkflow.bpmn.specs.mixins.events.event_types import CatchingEvent
+from SpiffWorkflow.task import Task, TaskState
 
 from workflow_engine.parser import AsyncServiceTask
 
 
-class LynmioTaskSpecConverter(BpmnTaskSpecConverter):
-    """TaskSpecConverter that guarantees lossless round-trip of lynmio:* metadata."""
+class LynmioTaskSpecMixin:
+    """Mixin that guarantees lossless round-trip of lynmio:* metadata."""
 
     def to_dict(self, spec: Any) -> dict[str, Any]:
         dct = super().to_dict(spec)
@@ -63,14 +75,53 @@ class LynmioTaskSpecConverter(BpmnTaskSpecConverter):
         return spec
 
 
+class LynmioTaskSpecConverter(LynmioTaskSpecMixin, BpmnTaskSpecConverter):
+    pass
+
+
+class LynmioScriptTaskConverter(LynmioTaskSpecMixin, ScriptTaskConverter):
+    pass
+
+
+class RobustTaskConverter(TaskConverter):
+    """Task converter that guarantees deterministic data retention across serialization cycles.
+
+    Standard SpiffWorkflow 3.2 TaskConverter attempts delta compression against task.parent,
+    which loses variables if task dictionaries are restored in non-topographical order.
+    RobustTaskConverter serializes and deserializes the full materialized task.data directly.
+    """
+
+    def to_dict(self, task: Any) -> dict[str, Any]:
+        d = super().to_dict(task)
+        d["data"] = self.registry.convert(task.data)
+        return d
+
+    def from_dict(self, dct: dict[str, Any], workflow: Any) -> Any:
+        task_spec = workflow.spec.task_specs.get(dct["task_spec"])
+        task = self.target_class(workflow, task_spec, state=dct["state"], id=UUID(dct["id"]))
+        task._parent = UUID(dct["parent"]) if dct["parent"] is not None else None
+        task._children = [UUID(child) for child in dct["children"]]
+        task.last_state_change = dct["last_state_change"]
+        task.triggered = dct["triggered"]
+        task.internal_data = self.registry.restore(dct["internal_data"])
+        if isinstance(task_spec, CatchingEvent) and task.has_state(TaskState.WAITING):
+            task.workflow.top_workflow.event_manager.add_task(task)
+        task.data = self.registry.restore(dct.get("data", {}))
+        return task
+
+
 def configure_serializer(
     custom_config: dict[type, type] | None = None,
 ) -> BpmnWorkflowSerializer:
     """Configures a BpmnWorkflowSerializer with Lynmio custom task specs and converters."""
     config = dict(DEFAULT_CONFIG)
+    config[Task] = RobustTaskConverter
     config[AsyncServiceTask] = LynmioTaskSpecConverter
     config[ServiceTask] = LynmioTaskSpecConverter
     config[UserTask] = LynmioTaskSpecConverter
+    config[ManualTask] = LynmioTaskSpecConverter
+    config[NoneTask] = LynmioTaskSpecConverter
+    config[ScriptTask] = LynmioScriptTaskConverter
 
     if custom_config:
         config.update(custom_config)
@@ -130,11 +181,17 @@ def extract_execution_summary(workflow: Any) -> dict[str, Any]:
                 seen_errored.add(bpmn_id)
                 errored_ids.append(bpmn_id)
 
-    # Loop counts from top-level workflow variables
-    wf_data = getattr(workflow, "data", {}) or {}
-    # Also fallback to last_task.data if present
-    if not wf_data and hasattr(workflow, "last_task") and workflow.last_task:
-        wf_data = workflow.last_task.data or {}
+    # Loop counts from top-level workflow variables merged with active/latest task data
+    wf_data: dict[str, Any] = dict(getattr(workflow, "data", {}) or {})
+    for task in workflow.get_tasks():
+        if getattr(task, "data", None) and isinstance(task.data, dict):
+            for k in ("geometry_loop_count", "pose_loop_count"):
+                if k in task.data and task.data[k] is not None:
+                    wf_data[k] = task.data[k]
+    if hasattr(workflow, "last_task") and workflow.last_task and getattr(workflow.last_task, "data", None):
+        for k in ("geometry_loop_count", "pose_loop_count"):
+            if k in workflow.last_task.data and workflow.last_task.data[k] is not None:
+                wf_data[k] = workflow.last_task.data[k]
 
     geometry_loops = int(wf_data.get("geometry_loop_count", 0))
     pose_loops = int(wf_data.get("pose_loop_count", 0))
