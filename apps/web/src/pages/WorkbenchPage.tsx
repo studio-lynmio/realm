@@ -1,5 +1,6 @@
+import { UploadSimple } from "@phosphor-icons/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, App as AntdApp, Button } from "antd";
+import { Alert, App as AntdApp } from "antd";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { AuthSessionContext, RealmDataClient } from "../domain/client";
 import { getDescendantContextIds } from "../domain/docTree";
@@ -1032,171 +1033,150 @@ function WorkbenchPageInner({
                 />
               )}
 
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  gap: 8,
+              <ViewTopBar
+                viewMode={viewMode}
+                viewOptions={viewOptions}
+                onChangeViewMode={setViewMode}
+                showTaskControls={activeKind === "task" && viewMode !== "pages"}
+                showOutlinerControls={
+                  activeKind === "task" && viewMode === "outliner"
+                }
+                groupBy={groupBy}
+                groupByOptions={GROUP_BY_OPTIONS}
+                onChangeGroupBy={(next) => setGroupBy(next as TaskGroupBy)}
+                subtasksDisplayMode={subtasksDisplayMode}
+                onChangeSubtasksDisplayMode={setSubtasksDisplayMode}
+                visibility={visibility}
+                visibilityOptions={[
+                  { label: "Available", value: "available" },
+                  { label: "Remaining", value: "remaining" },
+                  { label: "Completed", value: "completed" },
+                  { label: "All", value: "all" },
+                ]}
+                onChangeVisibility={(next) =>
+                  setVisibility(next as TaskVisibilityFilter)
+                }
+                filterQuery={filter}
+                onChangeFilterQuery={setFilter}
+                filterFields={TASK_FILTER_FIELDS as any}
+                filterParticipants={participants.map((p) => ({
+                  id: p.id,
+                  name: p.name,
+                }))}
+                filterContexts={Array.from(contextById.values()).map((c) => ({
+                  id: c.id,
+                  name: c.name,
+                }))}
+                showClosed={showClosed}
+                onToggleShowClosed={() => setShowClosed((prev) => !prev)}
+                showArchived={showArchived}
+                onToggleShowArchived={() => setShowArchived((prev) => !prev)}
+                dimUnavailable={dimUnavailable}
+                onToggleDimUnavailable={toggleDimUnavailable}
+                dimFinalized={dimFinalized}
+                onToggleDimFinalized={() =>
+                  setDimFinalized((prev: boolean) => !prev)
+                }
+                suspendedGroupMode={suspendedGroupMode}
+                onToggleSuspendedGroupMode={() =>
+                  setSuspendedGroupMode((prev: SuspendedGroupMode) =>
+                    prev === "combined" ? "with_source" : "combined",
+                  )
+                }
+                ownerDisplayMode={ownerDisplayMode}
+                onToggleOwnerDisplayMode={() =>
+                  setOwnerDisplayMode((prev: OwnerDisplayMode) =>
+                    prev === "avatar_only" ? "avatar_name" : "avatar_only",
+                  )
+                }
+                globalFilter={globalFilter}
+                onGlobalFilterChange={setGlobalFilter}
+                showNotes={showNotes}
+                onToggleShowNotes={toggleShowNotes}
+                showContextBadge={showContextBadge}
+                onToggleShowContextBadge={() =>
+                  setShowContextBadge((prev) => !prev)
+                }
+                showDependencyBadges={showDependencyBadges}
+                onToggleShowDependencyBadges={() =>
+                  setShowDependencyBadges((prev) => !prev)
+                }
+                showSubtaskBadge={showSubtaskBadge}
+                onToggleShowSubtaskBadge={() =>
+                  setShowSubtaskBadge((prev) => !prev)
+                }
+                sortDir={sortDir}
+                onToggleSortDir={() =>
+                  setSortDir((prev) => (prev === "asc" ? "desc" : "asc"))
+                }
+                monochromeBullets={monochromeBullets}
+                onToggleMonochromeBullets={() =>
+                  setMonochromeBullets((prev) => !prev)
+                }
+                statusGroupOrder={statusGroupOrder}
+                onToggleStatusGroupOrder={() =>
+                  setStatusGroupOrder((prev) =>
+                    prev === "asc" ? "desc" : "asc",
+                  )
+                }
+                isViewDirty={isViewDirty}
+                autosaveView={autosaveView}
+                onSaveView={saveCurrentView}
+                onToggleAutosaveView={toggleAutosaveView}
+                onRevertView={revertCurrentView}
+                isCustomPinned={isCustomPinned}
+                onTogglePinCustom={togglePinCustom}
+                activePresetId={activePresetId}
+                isPresetModified={isPresetModified}
+                viewPresets={allViewPresets}
+                onSelectPreset={selectPreset}
+                onResetToActivePreset={resetToActivePreset}
+                onSaveCurrentToContextCustom={saveCurrentToContextCustom}
+                onSaveCurrentAsNewPreset={handleSaveCurrentAsNewPreset}
+                onDeleteCustomPreset={deleteCustomPreset}
+                globalColumnPresets={globalColumnPresets}
+                columnOptions={
+                  viewMode === "outliner" ? OUTLINER_COLUMN_OPTIONS : undefined
+                }
+                actionsColumnConfig={actionsColumnConfig}
+                onChangeActionsColumnConfig={setActionsColumnConfig}
+                statusColumnConfig={statusColumnConfig}
+                onChangeStatusColumnConfig={setStatusColumnConfig}
+                activeColumnPresetId={columnPresetId}
+                onSelectColumnPreset={selectColumnPreset}
+                visibleColumns={visibleColumns}
+                onToggleColumn={toggleColumnOnActivePreset}
+                onUpdateColumnPreset={updateColumnPreset}
+                onResetColumnPreset={resetColumnPreset}
+                onDeleteColumnPreset={deleteColumnPreset}
+                onCreateColumnPreset={handleCreateColumnPreset}
+                onCopyViewOptions={handleCopyViewOptions}
+                onPasteViewOptions={() => setPasteModalOpen(true)}
+                hasClipboardViewOptions={hasClipboardViewOptions}
+                onOpenPushModal={() => setPushModalOpen(true)}
+                canPushToChildren={childCandidates.length > 0}
+                onOpenPullModal={() => setPullModalOpen(true)}
+                canPullFromParent={ancestorCandidates.length > 0}
+                newLabel={
+                  activeKind === "task"
+                    ? "Add Task"
+                    : activeKind === "asset"
+                      ? "Add Asset"
+                      : "Add Context"
+                }
+                onClickNew={() => {
+                  setCreateParentTask(null);
+                  setCreateOpen(true);
                 }}
-              >
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <ViewTopBar
-                    viewMode={viewMode}
-                    viewOptions={viewOptions}
-                    onChangeViewMode={setViewMode}
-                    showTaskControls={
-                      activeKind === "task" && viewMode !== "pages"
-                    }
-                    showOutlinerControls={
-                      activeKind === "task" && viewMode === "outliner"
-                    }
-                    groupBy={groupBy}
-                    groupByOptions={GROUP_BY_OPTIONS}
-                    onChangeGroupBy={(next) => setGroupBy(next as TaskGroupBy)}
-                    subtasksDisplayMode={subtasksDisplayMode}
-                    onChangeSubtasksDisplayMode={setSubtasksDisplayMode}
-                    visibility={visibility}
-                    visibilityOptions={[
-                      { label: "Available", value: "available" },
-                      { label: "Remaining", value: "remaining" },
-                      { label: "Completed", value: "completed" },
-                      { label: "All", value: "all" },
-                    ]}
-                    onChangeVisibility={(next) =>
-                      setVisibility(next as TaskVisibilityFilter)
-                    }
-                    filterQuery={filter}
-                    onChangeFilterQuery={setFilter}
-                    filterFields={TASK_FILTER_FIELDS as any}
-                    filterParticipants={participants.map((p) => ({
-                      id: p.id,
-                      name: p.name,
-                    }))}
-                    filterContexts={Array.from(contextById.values()).map(
-                      (c) => ({ id: c.id, name: c.name }),
-                    )}
-                    showClosed={showClosed}
-                    onToggleShowClosed={() => setShowClosed((prev) => !prev)}
-                    showArchived={showArchived}
-                    onToggleShowArchived={() =>
-                      setShowArchived((prev) => !prev)
-                    }
-                    dimUnavailable={dimUnavailable}
-                    onToggleDimUnavailable={toggleDimUnavailable}
-                    dimFinalized={dimFinalized}
-                    onToggleDimFinalized={() =>
-                      setDimFinalized((prev: boolean) => !prev)
-                    }
-                    suspendedGroupMode={suspendedGroupMode}
-                    onToggleSuspendedGroupMode={() =>
-                      setSuspendedGroupMode((prev: SuspendedGroupMode) =>
-                        prev === "combined" ? "with_source" : "combined",
-                      )
-                    }
-                    ownerDisplayMode={ownerDisplayMode}
-                    onToggleOwnerDisplayMode={() =>
-                      setOwnerDisplayMode((prev: OwnerDisplayMode) =>
-                        prev === "avatar_only" ? "avatar_name" : "avatar_only",
-                      )
-                    }
-                    globalFilter={globalFilter}
-                    onGlobalFilterChange={setGlobalFilter}
-                    showNotes={showNotes}
-                    onToggleShowNotes={toggleShowNotes}
-                    showContextBadge={showContextBadge}
-                    onToggleShowContextBadge={() =>
-                      setShowContextBadge((prev) => !prev)
-                    }
-                    showDependencyBadges={showDependencyBadges}
-                    onToggleShowDependencyBadges={() =>
-                      setShowDependencyBadges((prev) => !prev)
-                    }
-                    showSubtaskBadge={showSubtaskBadge}
-                    onToggleShowSubtaskBadge={() =>
-                      setShowSubtaskBadge((prev) => !prev)
-                    }
-                    sortDir={sortDir}
-                    onToggleSortDir={() =>
-                      setSortDir((prev) => (prev === "asc" ? "desc" : "asc"))
-                    }
-                    monochromeBullets={monochromeBullets}
-                    onToggleMonochromeBullets={() =>
-                      setMonochromeBullets((prev) => !prev)
-                    }
-                    statusGroupOrder={statusGroupOrder}
-                    onToggleStatusGroupOrder={() =>
-                      setStatusGroupOrder((prev) =>
-                        prev === "asc" ? "desc" : "asc",
-                      )
-                    }
-                    isViewDirty={isViewDirty}
-                    autosaveView={autosaveView}
-                    onSaveView={saveCurrentView}
-                    onToggleAutosaveView={toggleAutosaveView}
-                    onRevertView={revertCurrentView}
-                    isCustomPinned={isCustomPinned}
-                    onTogglePinCustom={togglePinCustom}
-                    activePresetId={activePresetId}
-                    isPresetModified={isPresetModified}
-                    viewPresets={allViewPresets}
-                    onSelectPreset={selectPreset}
-                    onResetToActivePreset={resetToActivePreset}
-                    onSaveCurrentToContextCustom={saveCurrentToContextCustom}
-                    onSaveCurrentAsNewPreset={handleSaveCurrentAsNewPreset}
-                    onDeleteCustomPreset={deleteCustomPreset}
-                    globalColumnPresets={globalColumnPresets}
-                    columnOptions={
-                      viewMode === "outliner"
-                        ? OUTLINER_COLUMN_OPTIONS
-                        : undefined
-                    }
-                    actionsColumnConfig={actionsColumnConfig}
-                    onChangeActionsColumnConfig={setActionsColumnConfig}
-                    statusColumnConfig={statusColumnConfig}
-                    onChangeStatusColumnConfig={setStatusColumnConfig}
-                    activeColumnPresetId={columnPresetId}
-                    onSelectColumnPreset={selectColumnPreset}
-                    visibleColumns={visibleColumns}
-                    onToggleColumn={toggleColumnOnActivePreset}
-                    onUpdateColumnPreset={updateColumnPreset}
-                    onResetColumnPreset={resetColumnPreset}
-                    onDeleteColumnPreset={deleteColumnPreset}
-                    onCreateColumnPreset={handleCreateColumnPreset}
-                    onCopyViewOptions={handleCopyViewOptions}
-                    onPasteViewOptions={() => setPasteModalOpen(true)}
-                    hasClipboardViewOptions={hasClipboardViewOptions}
-                    onOpenPushModal={() => setPushModalOpen(true)}
-                    canPushToChildren={childCandidates.length > 0}
-                    onOpenPullModal={() => setPullModalOpen(true)}
-                    canPullFromParent={ancestorCandidates.length > 0}
-                    newLabel={
-                      activeKind === "task"
-                        ? "Add Task"
-                        : activeKind === "asset"
-                          ? "Add Asset"
-                          : "Add Context"
-                    }
-                    onClickNew={() => {
-                      setCreateParentTask(null);
-                      setCreateOpen(true);
-                    }}
-                  />
-                </div>
-                <Button
-                  size="small"
-                  onClick={() => setBatchImportOpen(true)}
-                  style={{
-                    backgroundColor: "transparent",
-                    color: "var(--text-3)",
-                    borderColor: "rgba(255, 255, 255, 0.12)",
-                    fontSize: 12,
-                    height: 28,
-                  }}
-                >
-                  Import
-                </Button>
-              </div>
+                newMenuItems={[
+                  {
+                    key: "import",
+                    label: "Import…",
+                    icon: <UploadSimple size={14} />,
+                    onClick: () => setBatchImportOpen(true),
+                  },
+                ]}
+              />
             </div>
 
             {displayError && (

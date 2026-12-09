@@ -1,4 +1,4 @@
-import { Button } from "antd";
+import type { MenuProps } from "antd";
 import type { Field, RuleGroupType } from "react-querybuilder";
 import {
   IconCalendar,
@@ -7,6 +7,7 @@ import {
   IconPage,
   KIND_ICONS,
 } from "./icons";
+import { SplitButton } from "./SplitButton";
 import {
   type ActionsColumnConfig,
   ColumnConfigPopover,
@@ -140,6 +141,7 @@ export interface ViewTopBarProps {
   onChangeStatusColumnConfig?: (config: StatusColumnConfig) => void;
   newLabel?: string;
   onClickNew: () => void;
+  newMenuItems?: MenuProps["items"];
   filterQuery?: RuleGroupType;
   onChangeFilterQuery?: (q: RuleGroupType) => void;
   filterFields?: readonly Field[];
@@ -240,6 +242,7 @@ export function ViewTopBar({
   onChangeStatusColumnConfig,
   newLabel = "New",
   onClickNew,
+  newMenuItems,
   filterQuery,
   onChangeFilterQuery,
   filterFields,
@@ -400,14 +403,17 @@ export function ViewTopBar({
               />
             )}
 
-            <Button
-              type="primary"
-              size="small"
-              style={{ height: 28 }}
+            <SplitButton
+              variant="primary"
+              label={newLabel}
               onClick={onClickNew}
-            >
-              {newLabel}
-            </Button>
+              menuAriaLabel={`${newLabel} options`}
+              menu={
+                newMenuItems && newMenuItems.length > 0
+                  ? { items: newMenuItems }
+                  : undefined
+              }
+            />
           </div>
         </div>
       )}

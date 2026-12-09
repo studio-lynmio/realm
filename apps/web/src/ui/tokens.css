@@ -779,6 +779,107 @@ tr.realm-outliner-row:has(+ tr.realm-outliner-note-row:hover) {
   color: var(--accent);
 }
 
+.realm-split-btn {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  font-family: var(--font-sans);
+  flex-shrink: 0;
+}
+
+.realm-split-btn__main,
+.realm-split-btn__arrow {
+  height: 100%;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition:
+    background-color 0.12s ease,
+    opacity 0.12s ease;
+}
+
+.realm-split-btn__main {
+  padding: 0 10px;
+  font-size: var(--fs-pill);
+  font-weight: 500;
+  white-space: nowrap;
+  gap: 5px;
+}
+
+.realm-split-btn__arrow {
+  width: 24px;
+  padding: 0;
+}
+
+.realm-split-btn__main:disabled,
+.realm-split-btn__arrow:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.realm-split-btn__main:focus-visible,
+.realm-split-btn__arrow:focus-visible {
+  outline: 1px solid var(--accent-yellow);
+  outline-offset: -1px;
+}
+
+.realm-split-btn--primary {
+  background-color: var(--accent);
+  color: var(--accent-text-on);
+  border: 1px solid var(--accent);
+}
+
+.realm-split-btn--primary .realm-split-btn__main {
+  font-weight: 600;
+}
+
+.realm-split-btn--primary .realm-split-btn__arrow {
+  border-left: 1px solid rgba(18, 18, 18, 0.18);
+}
+
+.realm-split-btn--primary .realm-split-btn__main:hover:not(:disabled),
+.realm-split-btn--primary .realm-split-btn__arrow:hover:not(:disabled) {
+  background-color: rgba(18, 18, 18, 0.08);
+}
+
+.realm-split-btn--accent-subtle {
+  border: 1px solid rgba(255, 239, 117, 0.32);
+  background-color: rgba(255, 239, 117, 0.08);
+  color: var(--accent-yellow);
+}
+
+.realm-split-btn--accent-subtle .realm-split-btn__arrow {
+  border-left: 1px solid rgba(255, 239, 117, 0.22);
+}
+
+.realm-split-btn--accent-subtle .realm-split-btn__main:hover:not(:disabled),
+.realm-split-btn--accent-subtle .realm-split-btn__arrow:hover:not(:disabled) {
+  background-color: rgba(255, 239, 117, 0.14);
+}
+
+.realm-split-btn--default {
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background-color: rgba(255, 255, 255, 0.03);
+  color: var(--text-2);
+}
+
+.realm-split-btn--default .realm-split-btn__arrow {
+  border-left: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.realm-split-btn--default .realm-split-btn__main:hover:not(:disabled),
+.realm-split-btn--default .realm-split-btn__arrow:hover:not(:disabled) {
+  background-color: rgba(255, 255, 255, 0.08);
+  color: var(--text-1);
+}
+
 .ant-dropdown .ant-dropdown-menu .ant-dropdown-menu-item:hover,
 .ant-dropdown .ant-dropdown-menu .ant-dropdown-menu-submenu-title:hover {
   background-color: rgba(255, 255, 255, 0.06);
