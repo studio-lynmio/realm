@@ -1,7 +1,5 @@
-import { Input } from "antd";
 import { useCallback, useEffect, useRef, useState } from "react";
-import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
+import { CompactBlockNoteEditor } from "../../ui/doc/CompactBlockNoteEditor";
 
 export interface EntityNotesSectionProps {
   entityId: string;
@@ -59,18 +57,22 @@ export function EntityNotesSection({
   onSaveNotes,
   onPromoteToPage,
 }: EntityNotesSectionProps) {
-  const [isEditing, setIsEditing] = useState(false);
-  const [draft, setDraft] = useState(notes);
+  const [initialMarkdown, setInitialMarkdown] = useState(() => {
+    const savedDraft = readLocalDraft(entityId);
+    return savedDraft !== null && savedDraft !== notes ? savedDraft : notes;
+  });
+  const [hasContent, setHasContent] = useState(
+    () => initialMarkdown.trim().length > 0,
+  );
   const [saveState, setSaveState] = useState<SaveState>("idle");
-  const [restoredDraft, setRestoredDraft] = useState(false);
+  const [restoredDraft, setRestoredDraft] = useState(() => {
+    const savedDraft = readLocalDraft(entityId);
+    return savedDraft !== null && savedDraft !== notes;
+  });
   const [isPromoting, setIsPromoting] = useState(false);
 
   const lastSavedRef = useRef(notes);
-  const draftRef = useRef(draft);
-  const isEditingRef = useRef(isEditing);
-  isEditingRef.current = isEditing;
-  const saveStateRef = useRef(saveState);
-  saveStateRef.current = saveState;
+  const draftRef = useRef(initialMarkdown);
   const notesRef = useRef(notes);
   notesRef.current = notes;
   const onSaveNotesRef = useRef(onSaveNotes);
@@ -111,18 +113,18 @@ export function EntityNotesSection({
     lastSavedRef.current = serverNotes;
     const savedDraft = readLocalDraft(entityId);
     if (savedDraft !== null && savedDraft !== serverNotes) {
-      setDraft(savedDraft);
+      setInitialMarkdown(savedDraft);
       draftRef.current = savedDraft;
-      setIsEditing(true);
+      setHasContent(savedDraft.trim().length > 0);
       setRestoredDraft(true);
       setSaveState("idle");
     } else {
       if (savedDraft === serverNotes) {
         clearLocalDraft(entityId);
       }
-      setDraft(serverNotes);
+      setInitialMarkdown(serverNotes);
       draftRef.current = serverNotes;
-      setIsEditing(false);
+      setHasContent(serverNotes.trim().length > 0);
       setRestoredDraft(false);
       setSaveState("idle");
     }
@@ -144,56 +146,41 @@ export function EntityNotesSection({
 
   useEffect(() => {
     lastSavedRef.current = notes;
-    if (
-      !isEditingRef.current &&
-      saveStateRef.current !== "saving" &&
-      saveStateRef.current !== "error"
-    ) {
-      setDraft(notes);
-      draftRef.current = notes;
-    }
   }, [notes]);
 
-  const displayNotes = draft;
-  const trimmed = displayNotes.trim();
-  if (!trimmed && !isEditing && !editable) {
-    return null;
-  }
+  const handleChangeMarkdown = useCallback(
+    (nextValue: string) => {
+      draftRef.current = nextValue;
+      setHasContent(nextValue.trim().length > 0);
+      setRestoredDraft(false);
+      writeLocalDraft(entityId, nextValue);
+      clearDebounceTimer();
+      if (nextValue === lastSavedRef.current) {
+        clearLocalDraft(entityId);
+        setSaveState("idle");
+        return;
+      }
+      setSaveState("idle");
+      if (typeof window !== "undefined") {
+        debounceTimerRef.current = window.setTimeout(() => {
+          debounceTimerRef.current = null;
+          void persistNotes(nextValue, entityId);
+        }, AUTOSAVE_DELAY_MS);
+      }
+    },
+    [entityId, clearDebounceTimer, persistNotes],
+  );
 
-  const startEditing = () => {
-    setDraft(displayNotes);
-    draftRef.current = displayNotes;
-    setSaveState("idle");
-    setIsEditing(true);
-  };
-
-  const commit = () => {
+  const handleBlur = useCallback(() => {
     clearDebounceTimer();
-    setIsEditing(false);
     if (draftRef.current !== lastSavedRef.current) {
       void persistNotes(draftRef.current, entityId);
     }
-  };
+  }, [clearDebounceTimer, entityId, persistNotes]);
 
-  const handleChange = (nextValue: string) => {
-    setDraft(nextValue);
-    draftRef.current = nextValue;
-    setRestoredDraft(false);
-    writeLocalDraft(entityId, nextValue);
-    clearDebounceTimer();
-    if (nextValue === lastSavedRef.current) {
-      clearLocalDraft(entityId);
-      setSaveState("idle");
-      return;
-    }
-    setSaveState("idle");
-    if (typeof window !== "undefined") {
-      debounceTimerRef.current = window.setTimeout(() => {
-        debounceTimerRef.current = null;
-        void persistNotes(nextValue, entityId);
-      }, AUTOSAVE_DELAY_MS);
-    }
-  };
+  if (!hasContent && !editable) {
+    return null;
+  }
 
   const statusIndicator =
     saveState === "saving" ? (
@@ -220,35 +207,40 @@ export function EntityNotesSection({
     ) : null;
 
   const showUtilityBar =
-    Boolean(statusIndicator) ||
-    Boolean(onPromoteToPage && trimmed) ||
-    isEditing;
+    Boolean(statusIndicator) || Boolean(onPromoteToPage && hasContent);
 
   return (
     <div
       style={{
+        position: "relative",
         borderTop: "1px solid rgba(255, 255, 255, 0.08)",
         marginTop: 14,
-        paddingTop: 14,
+        paddingTop: 12,
       }}
     >
       {showUtilityBar && (
         <div
           style={{
+            position: "absolute",
+            top: 10,
+            right: 0,
+            zIndex: 2,
             display: "flex",
             alignItems: "center",
-            justifyContent: "flex-end",
             gap: 10,
-            marginBottom: 6,
-            minHeight: 20,
+            pointerEvents: "none",
           }}
         >
           {statusIndicator}
-          {onPromoteToPage && trimmed && (
+          {onPromoteToPage && hasContent && (
             <button
               type="button"
               className="realm-breadcrumb-item"
-              style={{ fontSize: "var(--fs-meta)", color: "var(--text-3)" }}
+              style={{
+                fontSize: "var(--fs-meta)",
+                color: "var(--text-3)",
+                pointerEvents: "auto",
+              }}
               disabled={isPromoting}
               onClick={async () => {
                 if (isPromoting) return;
@@ -263,99 +255,16 @@ export function EntityNotesSection({
               {isPromoting ? "Promoting…" : "Promote to Page"}
             </button>
           )}
-          {editable && isEditing && (
-            <button
-              type="button"
-              className="realm-breadcrumb-item"
-              style={{ fontSize: "var(--fs-meta)", color: "var(--text-3)" }}
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={commit}
-            >
-              Done
-            </button>
-          )}
         </div>
       )}
 
-      {isEditing ? (
-        <Input.TextArea
-          autoFocus
-          variant="borderless"
-          autoSize={{ minRows: 5, maxRows: 24 }}
-          aria-label="Entity Markdown notes"
-          placeholder="Write notes… (Markdown supported)"
-          value={draft}
-          onChange={(e) => handleChange(e.target.value)}
-          onBlur={commit}
-          onKeyDown={(e) => {
-            if (e.key === "Escape") {
-              e.stopPropagation();
-              clearDebounceTimer();
-              const reverted = lastSavedRef.current;
-              setDraft(reverted);
-              draftRef.current = reverted;
-              clearLocalDraft(entityId);
-              setRestoredDraft(false);
-              setSaveState("idle");
-              setIsEditing(false);
-            } else if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
-              e.preventDefault();
-              commit();
-            }
-          }}
-          style={{
-            fontFamily: "var(--font-sans)",
-            fontSize: "var(--fs-body)",
-            lineHeight: "1.65",
-            color: "var(--text-1)",
-            padding: 0,
-          }}
-        />
-      ) : trimmed ? (
-        // biome-ignore lint/a11y/noStaticElementInteractions: click-to-edit Notion-style lightweight note canvas
-        // biome-ignore lint/a11y/useKeyWithClickEvents: keyboard editing handled via focusable placeholder / textarea
-        <div
-          className="realm-markdown"
-          style={{
-            cursor: editable ? "text" : undefined,
-            minHeight: 48,
-          }}
-          onClick={(e) => {
-            if (!editable) return;
-            const target = e.target as HTMLElement | null;
-            if (target?.closest("a, button, input")) return;
-            const selection = window.getSelection()?.toString().trim();
-            if (selection) return;
-            startEditing();
-          }}
-        >
-          <ReactMarkdown remarkPlugins={[remarkGfm]}>
-            {displayNotes}
-          </ReactMarkdown>
-        </div>
-      ) : (
-        <button
-          type="button"
-          onClick={startEditing}
-          style={{
-            width: "100%",
-            minHeight: 72,
-            padding: 0,
-            border: "none",
-            background: "transparent",
-            textAlign: "left",
-            verticalAlign: "top",
-            display: "flex",
-            alignItems: "flex-start",
-            color: "var(--text-5)",
-            fontSize: "var(--fs-body)",
-            lineHeight: "1.65",
-            cursor: "text",
-          }}
-        >
-          Write notes…
-        </button>
-      )}
+      <CompactBlockNoteEditor
+        editorKey={entityId}
+        initialMarkdown={initialMarkdown}
+        editable={editable}
+        onChangeMarkdown={handleChangeMarkdown}
+        onBlur={handleBlur}
+      />
     </div>
   );
 }

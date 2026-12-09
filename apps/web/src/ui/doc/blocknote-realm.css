@@ -79,15 +79,98 @@
 
 /* Slash menu & toolbar popup overrides */
 .bn-menu,
-.bn-toolbar,
-.bn-side-menu {
+.bn-toolbar {
   background-color: #181818 !important;
   border-color: #2a2a2a !important;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6) !important;
   color: #ffffff !important;
 }
 
+.bn-side-menu {
+  background-color: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
 .bn-menu-item:hover,
 .bn-toolbar-item:hover {
   background-color: #242424 !important;
+}
+
+/* Compact WYSIWYG notes variant inside Entity Detail Modal */
+.realm-modal-notes .bn-container {
+  background-color: transparent !important;
+  color: var(--text-body) !important;
+  font-family: var(--font-sans);
+  height: auto;
+}
+
+.realm-modal-notes .bn-editor {
+  background-color: transparent !important;
+  color: var(--text-body) !important;
+  font-size: var(--fs-body);
+  line-height: 1.6;
+  padding: 0 0 24px 0 !important;
+  min-height: 96px;
+}
+
+.realm-modal-notes .bn-side-menu {
+  height: 28px;
+  display: flex;
+  align-items: center;
+  padding-right: 4px;
+}
+
+.realm-modal-notes
+  .bn-side-menu
+  .mantine-UnstyledButton-root:not(.mantine-Menu-item)
+  svg {
+  width: 17px;
+  height: 17px;
+}
+
+.realm-modal-notes .bn-block-content {
+  padding: 2px 0;
+}
+
+.realm-modal-notes [data-content-type="heading"] {
+  --level: 1.35em;
+  padding-top: 10px !important;
+  padding-bottom: 2px !important;
+}
+
+.realm-modal-notes [data-content-type="heading"][data-level="2"] {
+  --level: 1.18em;
+  padding-top: 8px !important;
+}
+
+.realm-modal-notes [data-content-type="heading"][data-level="3"] {
+  --level: 1.05em;
+  padding-top: 6px !important;
+}
+
+.realm-modal-notes
+  .bn-block-group
+  > .bn-block-outer:first-child
+  > .bn-block
+  > .bn-block-content[data-content-type="heading"] {
+  padding-top: 0 !important;
+}
+
+.realm-modal-notes .bn-editor h1,
+.realm-modal-notes .bn-editor h2,
+.realm-modal-notes .bn-editor h3 {
+  font-size: 1em;
+  line-height: 1.35;
+  margin: 0;
+}
+
+.realm-modal-notes .bn-editor p {
+  font-size: var(--fs-body);
+  line-height: 1.6;
+  margin: 0;
+}
+
+.realm-modal-notes .bn-editor a {
+  color: var(--accent-yellow) !important;
 }
