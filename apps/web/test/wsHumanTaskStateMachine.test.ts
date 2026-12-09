@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   canTransitionStatus,
   getAvailableTaskOperations,
+  getTaskLifecyclePhase,
   isTerminalTaskStatus,
+  TASK_LIFECYCLE_PHASE_LABELS,
 } from "../src/domain/stateMachine";
 import type { Relationship, Task } from "../src/domain/types";
 
@@ -632,6 +634,39 @@ describe("WS-HumanTask 1.1 State Machine & Capabilities", () => {
           relationships: [],
         });
         expect(opsInProg.map((o) => o.operation)).toEqual(["resume"]);
+      });
+    });
+
+    describe("TaskLifecyclePhase (OASIS WS-HumanTask 1.1 §4.10)", () => {
+      it("maps all 12 WS-HumanTask statuses strictly to the 4 lifecycle phases", () => {
+        // Initial
+        expect(getTaskLifecyclePhase("created")).toBe("initial");
+
+        // Active
+        expect(getTaskLifecyclePhase("ready")).toBe("active");
+        expect(getTaskLifecyclePhase("reserved")).toBe("active");
+        expect(getTaskLifecyclePhase("in_progress")).toBe("active");
+
+        // Suspended
+        expect(getTaskLifecyclePhase("suspended_ready")).toBe("suspended");
+        expect(getTaskLifecyclePhase("suspended_reserved")).toBe("suspended");
+        expect(getTaskLifecyclePhase("suspended_in_progress")).toBe(
+          "suspended",
+        );
+
+        // Final
+        expect(getTaskLifecyclePhase("completed")).toBe("final");
+        expect(getTaskLifecyclePhase("failed")).toBe("final");
+        expect(getTaskLifecyclePhase("error")).toBe("final");
+        expect(getTaskLifecyclePhase("exited")).toBe("final");
+        expect(getTaskLifecyclePhase("obsolete")).toBe("final");
+      });
+
+      it("provides human-readable labels for all 4 lifecycle phases", () => {
+        expect(TASK_LIFECYCLE_PHASE_LABELS.initial).toBe("Initial");
+        expect(TASK_LIFECYCLE_PHASE_LABELS.active).toBe("Active");
+        expect(TASK_LIFECYCLE_PHASE_LABELS.suspended).toBe("Suspended");
+        expect(TASK_LIFECYCLE_PHASE_LABELS.final).toBe("Final");
       });
     });
   });

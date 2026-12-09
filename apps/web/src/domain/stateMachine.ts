@@ -28,6 +28,36 @@ export const STATUS_CATEGORY_LABELS: Record<StatusCategory, string> = {
   closed: "Closed",
 };
 
+export type TaskLifecyclePhase = "initial" | "active" | "suspended" | "final";
+
+export const TASK_LIFECYCLE_PHASE_LABELS: Record<TaskLifecyclePhase, string> = {
+  initial: "Initial",
+  active: "Active",
+  suspended: "Suspended",
+  final: "Final",
+};
+
+export function getTaskLifecyclePhase(status: TaskStatus): TaskLifecyclePhase {
+  switch (status) {
+    case "created":
+      return "initial";
+    case "ready":
+    case "reserved":
+    case "in_progress":
+      return "active";
+    case "suspended_ready":
+    case "suspended_reserved":
+    case "suspended_in_progress":
+      return "suspended";
+    case "completed":
+    case "failed":
+    case "error":
+    case "exited":
+    case "obsolete":
+      return "final";
+  }
+}
+
 const STATUS_CATEGORY_MAP: Record<
   EntityKind,
   Record<string, StatusCategory>
