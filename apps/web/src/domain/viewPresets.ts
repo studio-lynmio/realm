@@ -58,10 +58,10 @@ export const BUILT_IN_VIEW_PRESETS: Record<
   organize: {
     id: "organize",
     name: "Organize",
-    summary: "Outline · Monochrome",
+    summary: "Context · Monochrome",
     isBuiltIn: true,
     options: {
-      groupBy: "none",
+      groupBy: "context",
       visibility: "remaining",
       showArchived: false,
       showClosed: false,
@@ -78,10 +78,10 @@ export const BUILT_IN_VIEW_PRESETS: Record<
   reflect: {
     id: "reflect",
     name: "Reflect",
-    summary: "Completed · Chronological",
+    summary: "Context · Completed · Chronological",
     isBuiltIn: true,
     options: {
-      groupBy: "none",
+      groupBy: "context",
       visibility: "completed",
       showArchived: false,
       showClosed: true,
