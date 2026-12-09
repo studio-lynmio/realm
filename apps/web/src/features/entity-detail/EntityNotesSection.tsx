@@ -13,11 +13,11 @@ type SaveState = "idle" | "saving" | "saved" | "error";
 
 const AUTOSAVE_DELAY_MS = 1200;
 
-function draftStorageKey(entityId: string): string {
+export function draftStorageKey(entityId: string): string {
   return `realm.noteDraft.${entityId}`;
 }
 
-function readLocalDraft(entityId: string): string | null {
+export function readLocalDraft(entityId: string): string | null {
   if (typeof window === "undefined") {
     return null;
   }
@@ -28,7 +28,7 @@ function readLocalDraft(entityId: string): string | null {
   }
 }
 
-function writeLocalDraft(entityId: string, value: string): void {
+export function writeLocalDraft(entityId: string, value: string): void {
   if (typeof window === "undefined") {
     return;
   }
@@ -39,7 +39,7 @@ function writeLocalDraft(entityId: string, value: string): void {
   }
 }
 
-function clearLocalDraft(entityId: string): void {
+export function clearLocalDraft(entityId: string): void {
   if (typeof window === "undefined") {
     return;
   }
@@ -69,6 +69,7 @@ export function EntityNotesSection({
     const savedDraft = readLocalDraft(entityId);
     return savedDraft !== null && savedDraft !== notes;
   });
+
   const [isPromoting, setIsPromoting] = useState(false);
 
   const lastSavedRef = useRef(notes);
