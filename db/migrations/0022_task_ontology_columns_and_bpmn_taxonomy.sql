@@ -12,12 +12,8 @@ ALTER TABLE omc_core.tasks RENAME COLUMN task_kind TO task_structural_class;
 ALTER TABLE omc_core.tasks DROP CONSTRAINT IF EXISTS tasks_task_type_check;
 ALTER TABLE omc_core.tasks DROP CONSTRAINT IF EXISTS chk_tasks_task_kind;
 
--- Migrate legacy 'task' value to 'abstract_task'
-UPDATE omc_core.tasks
-SET task_structural_class = 'abstract_task'
-WHERE task_structural_class = 'task';
-
--- Update column default for task_structural_class
+-- Update column default and add service_connector_type BEFORE running UPDATE
+-- so ALTER TABLE does not collide with pending deferred trigger events (SQLSTATE 55006)
 ALTER TABLE omc_core.tasks ALTER COLUMN task_structural_class SET DEFAULT 'abstract_task';
 
 -- Add service_connector_type column
@@ -26,6 +22,77 @@ ALTER TABLE omc_core.tasks ADD COLUMN IF NOT EXISTS service_connector_type text 
 -- Column-level GRANT SELECT on service_connector_type
 GRANT SELECT (service_connector_type) ON omc_core.tasks
   TO studio_anon, studio_artist, studio_director, studio_admin;
+
+-- Replace trg_validate_custom_attrs() BEFORE UPDATE so deferred trigger flush
+-- references NEW.task_functional_class instead of the renamed NEW.task_type
+CREATE OR REPLACE FUNCTION omc_core.trg_validate_custom_attrs()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = omc_core, public, pg_temp
+AS $$
+DECLARE
+  v_entity_id uuid;
+  v_entity_kind text;
+  v_custom_attrs jsonb;
+  v_subtype text;
+BEGIN
+  IF TG_TABLE_NAME = 'entities' THEN
+    v_entity_id := NEW.id;
+    SELECT e.entity_kind, e.custom_attrs
+      INTO v_entity_kind, v_custom_attrs
+    FROM omc_core.entities e
+    WHERE e.id = v_entity_id;
+  ELSE
+    v_entity_id := NEW.entity_id;
+    SELECT e.entity_kind, e.custom_attrs
+      INTO v_entity_kind, v_custom_attrs
+    FROM omc_core.entities e
+    WHERE e.id = v_entity_id;
+  END IF;
+
+  IF NOT FOUND THEN
+    RETURN NULL;
+  END IF;
+
+  IF TG_TABLE_NAME = 'assets' THEN
+    v_subtype := NEW.asset_type;
+  ELSIF TG_TABLE_NAME = 'tasks' THEN
+    v_subtype := NEW.task_functional_class;
+  ELSIF TG_TABLE_NAME = 'contexts' THEN
+    v_subtype := NEW.context_type;
+  ELSIF TG_TABLE_NAME = 'participants' THEN
+    v_subtype := NEW.participant_type;
+  ELSIF TG_TABLE_NAME = 'distribution_channels' THEN
+    v_subtype := NEW.channel_type;
+  ELSE
+    IF v_entity_kind = 'asset' THEN
+      SELECT a.asset_type INTO v_subtype FROM omc_core.assets a WHERE a.entity_id = v_entity_id;
+    ELSIF v_entity_kind = 'task' THEN
+      SELECT t.task_functional_class INTO v_subtype FROM omc_core.tasks t WHERE t.entity_id = v_entity_id;
+    ELSIF v_entity_kind = 'context' THEN
+      SELECT c.context_type INTO v_subtype FROM omc_core.contexts c WHERE c.entity_id = v_entity_id;
+    ELSIF v_entity_kind = 'participant' THEN
+      SELECT p.participant_type INTO v_subtype FROM omc_core.participants p WHERE p.entity_id = v_entity_id;
+    ELSIF v_entity_kind = 'distribution_channel' THEN
+      SELECT d.channel_type INTO v_subtype FROM omc_core.distribution_channels d WHERE d.entity_id = v_entity_id;
+    END IF;
+  END IF;
+
+  IF v_subtype IS NULL THEN
+    v_subtype := '*';
+  END IF;
+
+  PERFORM omc_core.assert_valid_custom_attrs(v_entity_kind, v_subtype, v_custom_attrs);
+  RETURN NULL;
+END;
+$$;
+
+-- Migrate legacy 'task' value to 'abstract_task' and flush deferred triggers
+UPDATE omc_core.tasks
+SET task_structural_class = 'abstract_task'
+WHERE task_structural_class = 'task';
+
+SET CONSTRAINTS ALL IMMEDIATE;
 
 -- Add updated check constraints
 ALTER TABLE omc_core.tasks
@@ -189,68 +256,7 @@ SET broader_id = EXCLUDED.broader_id,
 -- 3. Replace Historical Trigger & Gate Functions Referencing task_type
 -- ----------------------------------------------------------------------------
 
--- Function from 0003_custom_attr_schemas_and_triggers.sql
-CREATE OR REPLACE FUNCTION omc_core.trg_validate_custom_attrs()
-RETURNS trigger
-LANGUAGE plpgsql
-SET search_path = omc_core, public, pg_temp
-AS $$
-DECLARE
-  v_entity_id uuid;
-  v_entity_kind text;
-  v_custom_attrs jsonb;
-  v_subtype text;
-BEGIN
-  IF TG_TABLE_NAME = 'entities' THEN
-    v_entity_id := NEW.id;
-    SELECT e.entity_kind, e.custom_attrs
-      INTO v_entity_kind, v_custom_attrs
-    FROM omc_core.entities e
-    WHERE e.id = v_entity_id;
-  ELSE
-    v_entity_id := NEW.entity_id;
-    SELECT e.entity_kind, e.custom_attrs
-      INTO v_entity_kind, v_custom_attrs
-    FROM omc_core.entities e
-    WHERE e.id = v_entity_id;
-  END IF;
-
-  IF NOT FOUND THEN
-    RETURN NULL;
-  END IF;
-
-  IF TG_TABLE_NAME = 'assets' THEN
-    v_subtype := NEW.asset_type;
-  ELSIF TG_TABLE_NAME = 'tasks' THEN
-    v_subtype := NEW.task_functional_class;
-  ELSIF TG_TABLE_NAME = 'contexts' THEN
-    v_subtype := NEW.context_type;
-  ELSIF TG_TABLE_NAME = 'participants' THEN
-    v_subtype := NEW.participant_type;
-  ELSIF TG_TABLE_NAME = 'distribution_channels' THEN
-    v_subtype := NEW.channel_type;
-  ELSE
-    IF v_entity_kind = 'asset' THEN
-      SELECT a.asset_type INTO v_subtype FROM omc_core.assets a WHERE a.entity_id = v_entity_id;
-    ELSIF v_entity_kind = 'task' THEN
-      SELECT t.task_functional_class INTO v_subtype FROM omc_core.tasks t WHERE t.entity_id = v_entity_id;
-    ELSIF v_entity_kind = 'context' THEN
-      SELECT c.context_type INTO v_subtype FROM omc_core.contexts c WHERE c.entity_id = v_entity_id;
-    ELSIF v_entity_kind = 'participant' THEN
-      SELECT p.participant_type INTO v_subtype FROM omc_core.participants p WHERE p.entity_id = v_entity_id;
-    ELSIF v_entity_kind = 'distribution_channel' THEN
-      SELECT d.channel_type INTO v_subtype FROM omc_core.distribution_channels d WHERE d.entity_id = v_entity_id;
-    END IF;
-  END IF;
-
-  IF v_subtype IS NULL THEN
-    v_subtype := '*';
-  END IF;
-
-  PERFORM omc_core.assert_valid_custom_attrs(v_entity_kind, v_subtype, v_custom_attrs);
-  RETURN NULL;
-END;
-$$;
+-- (omc_core.trg_validate_custom_attrs was already replaced in Section 1 before UPDATE)
 
 -- Function from 0020_staged_shacl_gates.sql
 CREATE OR REPLACE FUNCTION omc_core.assert_stage_gate(
@@ -407,6 +413,8 @@ ALTER TABLE omc_core.tasks DROP COLUMN IF EXISTS service_connector_type;
 UPDATE omc_core.tasks
 SET task_structural_class = 'task'
 WHERE task_structural_class = 'abstract_task';
+
+SET CONSTRAINTS ALL IMMEDIATE;
 
 ALTER TABLE omc_core.tasks ALTER COLUMN task_structural_class SET DEFAULT 'task';
 
