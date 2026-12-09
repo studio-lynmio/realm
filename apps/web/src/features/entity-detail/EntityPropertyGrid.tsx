@@ -1,11 +1,22 @@
 import { Dropdown, type MenuProps, Typography } from "antd";
 import dayjs from "dayjs";
 import {
+  type ExternalLinkRule,
+  resolveExternalLink,
+} from "../../domain/externalLinks";
+import {
+  type EntityExternalLink,
   getEntitySubtype,
   type RealmEntity,
   type Task,
 } from "../../domain/types";
-import { FIELD_ICONS, IconBlocking, IconWaitingOn } from "../../ui/icons";
+import { ExternalLinksControl } from "../../ui/ExternalLinksControl";
+import {
+  FIELD_ICONS,
+  IconBlocking,
+  IconCopyLink,
+  IconWaitingOn,
+} from "../../ui/icons";
 import type { TaskActionDescriptor } from "../../ui/outliner/outlinerTypes";
 import { TaskStatusActionPopover } from "../../ui/outliner/TaskStatusActionPopover";
 import { type SchedulePatch, SchedulePopover } from "../../ui/SchedulePopover";
@@ -25,6 +36,12 @@ export interface EntityPropertyGridProps {
   onSelectEntityId?: (id: string) => void;
   taskActions?: readonly TaskActionDescriptor[];
   onTaskActionSelect?: (actionKey: string) => void;
+  externalLinkRules?: readonly ExternalLinkRule[];
+  onSaveExternalLinks?: (
+    nextLinks: EntityExternalLink[],
+  ) => Promise<void> | void;
+  onSaveExternalLinkRules?: (nextRules: ExternalLinkRule[]) => void;
+  onNotifySuccess?: (msg: string) => void;
 }
 
 export function EntityPropertyGrid({
@@ -39,7 +56,15 @@ export function EntityPropertyGrid({
   onSelectEntityId,
   taskActions,
   onTaskActionSelect,
+  externalLinkRules = [],
+  onSaveExternalLinks,
+  onSaveExternalLinkRules,
+  onNotifySuccess,
 }: EntityPropertyGridProps) {
+  const resolvedExternalLinks = (entity.externalLinks ?? [])
+    .map((l) => resolveExternalLink(l, externalLinkRules))
+    .filter((r): r is NonNullable<typeof r> => r !== null);
+
   return (
     <>
       <div
@@ -293,6 +318,38 @@ export function EntityPropertyGrid({
                     : "Empty"}
                 </span>
               )}
+            </div>
+          </>
+        )}
+
+        {onSaveExternalLinks && (
+          <>
+            <span
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 7,
+                color: "var(--text-3)",
+              }}
+            >
+              <IconCopyLink size={15} />
+              <span>Source</span>
+            </span>
+            <div style={{ gridColumn: "2 / -1", minWidth: 0 }}>
+              <ExternalLinksControl
+                rawLinks={entity.externalLinks ?? []}
+                resolvedLinks={resolvedExternalLinks}
+                rules={externalLinkRules}
+                editable={editable}
+                onSaveLinks={onSaveExternalLinks}
+                {...(onSaveExternalLinkRules
+                  ? { onSaveRules: onSaveExternalLinkRules }
+                  : {})}
+                resolveCandidateLink={(url) =>
+                  resolveExternalLink({ id: "preview", url }, externalLinkRules)
+                }
+                {...(onNotifySuccess ? { onNotifySuccess } : {})}
+              />
             </div>
           </>
         )}

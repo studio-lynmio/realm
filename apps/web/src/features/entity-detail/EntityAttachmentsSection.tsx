@@ -1,8 +1,10 @@
-import { File, Trash, UploadSimple } from "@phosphor-icons/react";
-import { Button, Image, Modal, message, Progress, Spin } from "antd";
+import { File, Paperclip, Trash } from "@phosphor-icons/react";
+import { Button, Image, Modal, message, Progress, Spin, Tooltip } from "antd";
 import { type ChangeEvent, type DragEvent, useRef, useState } from "react";
 import type { AuthSessionContext, RealmDataClient } from "../../domain/client";
 import type { RealmEntity } from "../../domain/types";
+import { DetailActionRow, DetailSectionHeader } from "../../ui/DetailSection";
+import { IconAdd } from "../../ui/icons";
 
 export interface EntityAttachmentItem {
   id: string;
@@ -31,6 +33,7 @@ export function EntityAttachmentsSection({
   const [isUploading, setIsUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
   const [isDragging, setIsDragging] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Extract attachments from entity.customAttrs.attachments
@@ -145,7 +148,8 @@ export function EntityAttachmentsSection({
     });
   };
 
-  const handleDragOver = (e: DragEvent<HTMLButtonElement>) => {
+  const handleDragOver = (e: DragEvent<HTMLElement>) => {
+    if (!editable) return;
     e.preventDefault();
     setIsDragging(true);
   };
@@ -154,7 +158,7 @@ export function EntityAttachmentsSection({
     setIsDragging(false);
   };
 
-  const handleDrop = (e: DragEvent<HTMLButtonElement>) => {
+  const handleDrop = (e: DragEvent<HTMLElement>) => {
     e.preventDefault();
     setIsDragging(false);
     if (!editable) return;
@@ -182,94 +186,179 @@ export function EntityAttachmentsSection({
     return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
   };
 
-  return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-      {/* Upload Zone */}
-      {editable && (
-        <button
-          type="button"
+  const triggerFilePicker = () => {
+    if (!editable || isUploading) return;
+    fileInputRef.current?.click();
+  };
+
+  if (attachments.length === 0) {
+    if (!editable) {
+      return null;
+    }
+
+    return (
+      <div>
+        <input
+          ref={fileInputRef}
+          type="file"
+          style={{ display: "none" }}
+          onChange={handleFileInputChange}
+        />
+        <DetailActionRow
+          icon={
+            isUploading ? (
+              <Spin size="small" />
+            ) : (
+              <Paperclip size={15} weight="bold" />
+            )
+          }
+          label={
+            isUploading ? (
+              <span
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 10,
+                }}
+              >
+                <span>Uploading attachment…</span>
+                {uploadProgress !== null && (
+                  <span style={{ width: 96 }}>
+                    <Progress
+                      percent={uploadProgress}
+                      size="small"
+                      showInfo={false}
+                    />
+                  </span>
+                )}
+              </span>
+            ) : isDragging ? (
+              "Drop file to attach"
+            ) : (
+              "Attach file"
+            )
+          }
+          disabled={isUploading}
+          onClick={triggerFilePicker}
           onDragOver={handleDragOver}
           onDragLeave={handleDragLeave}
           onDrop={handleDrop}
-          onClick={() => fileInputRef.current?.click()}
-          style={{
-            width: "100%",
-            border: `1px dashed ${isDragging ? "var(--accent, #a78bfa)" : "rgba(255, 255, 255, 0.15)"}`,
-            borderRadius: 6,
-            padding: "16px",
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-            justifyContent: "center",
-            gap: 8,
-            backgroundColor: isDragging
-              ? "rgba(167, 139, 250, 0.05)"
-              : "rgba(255, 255, 255, 0.02)",
-            cursor: "pointer",
-            transition: "all 0.15s ease",
-          }}
-        >
-          <input
-            ref={fileInputRef}
-            type="file"
-            style={{ display: "none" }}
-            onChange={handleFileInputChange}
-          />
-          {isUploading ? (
-            <div
+          style={
+            isDragging
+              ? {
+                  backgroundColor: "var(--accent-subtle)",
+                  outline: "1px dashed var(--accent)",
+                  outlineOffset: -1,
+                  color: "var(--text-1)",
+                }
+              : undefined
+          }
+        />
+      </div>
+    );
+  }
+
+  return (
+    <section
+      aria-label="Attachments"
+      onDragOver={handleDragOver}
+      onDragLeave={handleDragLeave}
+      onDrop={handleDrop}
+      style={
+        isDragging
+          ? {
+              borderRadius: 6,
+              backgroundColor: "var(--accent-subtle)",
+              outline: "1px dashed var(--accent)",
+              outlineOffset: 2,
+            }
+          : undefined
+      }
+    >
+      <input
+        ref={fileInputRef}
+        type="file"
+        style={{ display: "none" }}
+        onChange={handleFileInputChange}
+      />
+
+      <DetailSectionHeader
+        collapsed={collapsed}
+        onToggle={() => setCollapsed((prev) => !prev)}
+        toggleAriaLabel={
+          collapsed ? "Expand attachments" : "Collapse attachments"
+        }
+        title={
+          <span
+            style={{
+              display: "inline-flex",
+              alignItems: "baseline",
+              gap: 8,
+              fontSize: "var(--fs-section)",
+              fontWeight: 600,
+              color: "var(--text-1)",
+            }}
+          >
+            <span>Attachments</span>
+            <span
               style={{
-                display: "flex",
-                flexDirection: "column",
-                alignItems: "center",
-                gap: 8,
-                width: "100%",
-                maxWidth: 240,
+                fontSize: "var(--fs-meta)",
+                fontWeight: 500,
+                color: "var(--text-3)",
               }}
             >
-              <Spin size="small" />
-              <span style={{ fontSize: 12, color: "var(--text-2)" }}>
-                Uploading attachment...
-              </span>
-              {uploadProgress !== null && (
-                <Progress
-                  percent={uploadProgress}
-                  size="small"
-                  showInfo={false}
-                />
-              )}
-            </div>
-          ) : (
-            <>
-              <UploadSimple size={20} color="var(--text-3)" />
-              <div
-                style={{
-                  fontSize: 12,
-                  color: "var(--text-2)",
-                  textAlign: "center",
-                }}
-              >
-                <span>Drop files here or </span>
+              {attachments.length}
+            </span>
+          </span>
+        }
+        extra={
+          editable ? (
+            <span
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 8,
+              }}
+            >
+              {isUploading && (
                 <span
-                  style={{ color: "var(--accent, #a78bfa)", fontWeight: 500 }}
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 6,
+                    fontSize: "var(--fs-meta)",
+                    color: "var(--text-4)",
+                  }}
                 >
-                  browse
+                  <Spin size="small" />
+                  <span>Uploading…</span>
                 </span>
-              </div>
-              <div style={{ fontSize: 11, color: "var(--text-4)" }}>
-                Images, videos, or documents
-              </div>
-            </>
-          )}
-        </button>
-      )}
+              )}
+              <Tooltip title="Attach file" placement="top">
+                <button
+                  type="button"
+                  aria-label="Attach file"
+                  className="realm-subtle-icon-btn"
+                  disabled={isUploading}
+                  onClick={triggerFilePicker}
+                >
+                  <IconAdd size={14} />
+                </button>
+              </Tooltip>
+            </span>
+          ) : null
+        }
+      />
 
       {/* Attachment Cards Grid */}
-      {attachments.length > 0 && (
+      {!collapsed && (
         <div
           style={{
             display: "grid",
             gridTemplateColumns: "repeat(auto-fill, minmax(180px, 1fr))",
             gap: 10,
+            marginTop: 6,
+            paddingLeft: "var(--detail-content-indent)",
           }}
         >
           {attachments.map((att) => {
@@ -397,6 +486,6 @@ export function EntityAttachmentsSection({
           })}
         </div>
       )}
-    </div>
+    </section>
   );
 }

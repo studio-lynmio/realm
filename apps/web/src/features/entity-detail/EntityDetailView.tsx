@@ -334,7 +334,6 @@ export function EntityDetailView(props: EntityDetailViewProps) {
         <EntityIdentityBar
           entity={entity}
           editable={editable}
-          externalLinkRules={externalLinkRules}
           onChangeTaskKind={handleTaskKindChange}
           onChangeTaskType={handleTaskTypeChange}
           {...(entity.entityKind === "task"
@@ -349,16 +348,6 @@ export function EntityDetailView(props: EntityDetailViewProps) {
               }
             : {})}
           onCopyId={handleCopyId}
-          onSaveExternalLinks={(nextLinks) =>
-            runEntityUpdate(() =>
-              client.setEntityExternalLinks(entity.id, nextLinks, auth),
-            )
-          }
-          onSaveExternalLinkRules={(nextRules) => {
-            setExternalLinkRules(nextRules);
-            saveExternalLinkRules(nextRules);
-          }}
-          onNotifySuccess={(msg) => void message.success(msg)}
         />
 
         <Input
@@ -374,9 +363,27 @@ export function EntityDetailView(props: EntityDetailViewProps) {
             fontWeight: 700,
             color: "var(--text-1)",
             padding: "2px 0",
-            marginBottom: 10,
+            marginBottom: 4,
           }}
         />
+
+        <div style={{ marginBottom: 12 }}>
+          <Input.TextArea
+            aria-label="Entity description"
+            variant="borderless"
+            autoSize={{ minRows: 1, maxRows: 8 }}
+            value={description}
+            placeholder="Add description..."
+            disabled={!editable || saving}
+            onChange={(e) => setDescription(e.target.value)}
+            onBlur={() => void handleAutoSaveDescription()}
+            style={{
+              fontSize: "var(--fs-body)",
+              color: "var(--text-body)",
+              padding: "2px 0",
+            }}
+          />
+        </div>
 
         <EntityPropertyGrid
           entity={entity}
@@ -387,6 +394,17 @@ export function EntityDetailView(props: EntityDetailViewProps) {
           waitingOnTasks={waitingOnTasks}
           blockingTasks={blockingTasks}
           onScheduleChange={handleScheduleChange}
+          externalLinkRules={externalLinkRules}
+          onSaveExternalLinks={(nextLinks) =>
+            runEntityUpdate(() =>
+              client.setEntityExternalLinks(entity.id, nextLinks, auth),
+            )
+          }
+          onSaveExternalLinkRules={(nextRules) => {
+            setExternalLinkRules(nextRules);
+            saveExternalLinkRules(nextRules);
+          }}
+          onNotifySuccess={(msg) => void message.success(msg)}
           {...(entity.entityKind === "task"
             ? {
                 taskActions: currentTaskActions,
@@ -398,28 +416,9 @@ export function EntityDetailView(props: EntityDetailViewProps) {
           {...(onSelectEntityId ? { onSelectEntityId } : {})}
         />
 
-        <div style={{ marginBottom: 14 }}>
-          <Input.TextArea
-            aria-label="Entity description"
-            variant="borderless"
-            autoSize={{ minRows: 2, maxRows: 8 }}
-            value={description}
-            placeholder="Add description..."
-            disabled={!editable || saving}
-            onChange={(e) => setDescription(e.target.value)}
-            onBlur={() => void handleAutoSaveDescription()}
-            style={{
-              fontSize: "var(--fs-body)",
-              color: "var(--text-body)",
-              padding: "4px 0",
-            }}
-          />
-        </div>
-
         <div
           style={{
-            borderTop: "1px solid rgba(255, 255, 255, 0.08)",
-            paddingTop: 12,
+            paddingTop: 4,
           }}
         >
           <div
@@ -488,20 +487,6 @@ export function EntityDetailView(props: EntityDetailViewProps) {
               onError={setErrorMsg}
             />
 
-            <EntityNotesSection
-              entityId={entity.id}
-              notes={entity.notes ?? ""}
-              editable={editable}
-              onSaveNotes={async (nextNotes) => {
-                const updated = await client.setEntityNotes(
-                  entity.id,
-                  nextNotes,
-                  auth,
-                );
-                onUpdated(updated);
-              }}
-            />
-
             <EntityAttachmentsSection
               entity={entity}
               client={client}
@@ -510,6 +495,20 @@ export function EntityDetailView(props: EntityDetailViewProps) {
               onUpdateEntity={onUpdated}
             />
           </div>
+
+          <EntityNotesSection
+            entityId={entity.id}
+            notes={entity.notes ?? ""}
+            editable={editable}
+            onSaveNotes={async (nextNotes) => {
+              const updated = await client.setEntityNotes(
+                entity.id,
+                nextNotes,
+                auth,
+              );
+              onUpdated(updated);
+            }}
+          />
         </div>
       </div>
       {containerMode === "modal" && (

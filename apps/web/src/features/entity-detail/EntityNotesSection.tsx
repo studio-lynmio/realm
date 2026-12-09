@@ -1,9 +1,7 @@
-import { NotePencil } from "@phosphor-icons/react";
 import { Input } from "antd";
 import { useCallback, useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { DetailActionRow, DetailSectionHeader } from "../../ui/DetailSection";
 
 export interface EntityNotesSectionProps {
   entityId: string;
@@ -62,7 +60,6 @@ export function EntityNotesSection({
   onPromoteToPage,
 }: EntityNotesSectionProps) {
   const [isEditing, setIsEditing] = useState(false);
-  const [collapsed, setCollapsed] = useState(false);
   const [draft, setDraft] = useState(notes);
   const [saveState, setSaveState] = useState<SaveState>("idle");
   const [restoredDraft, setRestoredDraft] = useState(false);
@@ -116,7 +113,6 @@ export function EntityNotesSection({
     if (savedDraft !== null && savedDraft !== serverNotes) {
       setDraft(savedDraft);
       draftRef.current = savedDraft;
-      setCollapsed(false);
       setIsEditing(true);
       setRestoredDraft(true);
       setSaveState("idle");
@@ -160,30 +156,13 @@ export function EntityNotesSection({
 
   const displayNotes = draft;
   const trimmed = displayNotes.trim();
-  if (!trimmed && !isEditing) {
-    if (!editable) {
-      return null;
-    }
-    return (
-      <DetailActionRow
-        icon={<NotePencil size={15} weight="bold" />}
-        label="Add note"
-        onClick={() => {
-          setDraft(displayNotes);
-          draftRef.current = displayNotes;
-          setCollapsed(false);
-          setSaveState("idle");
-          setRestoredDraft(false);
-          setIsEditing(true);
-        }}
-      />
-    );
+  if (!trimmed && !isEditing && !editable) {
+    return null;
   }
 
   const startEditing = () => {
     setDraft(displayNotes);
     draftRef.current = displayNotes;
-    setCollapsed(false);
     setSaveState("idle");
     setIsEditing(true);
   };
@@ -240,125 +219,143 @@ export function EntityNotesSection({
       </span>
     ) : null;
 
-  return (
-    <div>
-      <DetailSectionHeader
-        title="Notes"
-        collapsed={collapsed}
-        onToggle={() => setCollapsed((prev) => !prev)}
-        toggleAriaLabel={collapsed ? "Expand notes" : "Collapse notes"}
-        extra={
-          editable || statusIndicator ? (
-            <span
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: 8,
-              }}
-            >
-              {statusIndicator}
-              {onPromoteToPage && (
-                <button
-                  type="button"
-                  className="realm-breadcrumb-item"
-                  style={{ fontSize: "var(--fs-meta)", color: "var(--text-3)" }}
-                  disabled={isPromoting}
-                  onClick={async () => {
-                    if (isPromoting) return;
-                    setIsPromoting(true);
-                    try {
-                      await onPromoteToPage();
-                    } finally {
-                      setIsPromoting(false);
-                    }
-                  }}
-                >
-                  {isPromoting ? "Promoting…" : "Promote to Page"}
-                </button>
-              )}
-              {editable && (
-                <button
-                  type="button"
-                  className="realm-breadcrumb-item"
-                  style={{ fontSize: "var(--fs-meta)", color: "var(--text-3)" }}
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => {
-                    if (isEditing) {
-                      commit();
-                    } else {
-                      startEditing();
-                    }
-                  }}
-                >
-                  {isEditing ? "Done" : "Edit"}
-                </button>
-              )}
-            </span>
-          ) : null
-        }
-      />
+  const showUtilityBar =
+    Boolean(statusIndicator) ||
+    Boolean(onPromoteToPage && trimmed) ||
+    isEditing;
 
-      {!collapsed &&
-        (isEditing ? (
-          <div style={{ paddingLeft: "var(--detail-content-indent)" }}>
-            <Input.TextArea
-              autoFocus
-              autoSize={{ minRows: 4, maxRows: 20 }}
-              aria-label="Entity Markdown notes"
-              placeholder="Write Markdown notes..."
-              value={draft}
-              onChange={(e) => handleChange(e.target.value)}
-              onBlur={commit}
-              onKeyDown={(e) => {
-                if (e.key === "Escape") {
-                  e.stopPropagation();
-                  clearDebounceTimer();
-                  const reverted = lastSavedRef.current;
-                  setDraft(reverted);
-                  draftRef.current = reverted;
-                  clearLocalDraft(entityId);
-                  setRestoredDraft(false);
-                  setSaveState("idle");
-                  setIsEditing(false);
-                } else if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
-                  e.preventDefault();
-                  commit();
+  return (
+    <div
+      style={{
+        borderTop: "1px solid rgba(255, 255, 255, 0.08)",
+        marginTop: 14,
+        paddingTop: 14,
+      }}
+    >
+      {showUtilityBar && (
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "flex-end",
+            gap: 10,
+            marginBottom: 6,
+            minHeight: 20,
+          }}
+        >
+          {statusIndicator}
+          {onPromoteToPage && trimmed && (
+            <button
+              type="button"
+              className="realm-breadcrumb-item"
+              style={{ fontSize: "var(--fs-meta)", color: "var(--text-3)" }}
+              disabled={isPromoting}
+              onClick={async () => {
+                if (isPromoting) return;
+                setIsPromoting(true);
+                try {
+                  await onPromoteToPage();
+                } finally {
+                  setIsPromoting(false);
                 }
               }}
-              style={{
-                fontFamily: "var(--font-sans)",
-                fontSize: "var(--fs-body)",
-                lineHeight: "1.65",
-                color: "var(--text-1)",
-                backgroundColor: "#161616",
-                borderColor: "rgba(255, 255, 255, 0.12)",
-                padding: "10px 12px",
-              }}
-            />
-          </div>
-        ) : (
-          // biome-ignore lint/a11y/noStaticElementInteractions: click-to-edit shortcut alongside explicit Edit button
-          // biome-ignore lint/a11y/useKeyWithClickEvents: explicit Edit button handles keyboard activation
-          <div
-            className="realm-markdown"
-            style={{
-              paddingLeft: "var(--detail-content-indent)",
-              cursor: editable ? "text" : undefined,
-            }}
-            onClick={(e) => {
-              if (!editable) return;
-              const target = e.target as HTMLElement | null;
-              if (target?.closest("a, button, input")) return;
-              const selection = window.getSelection()?.toString().trim();
-              if (selection) return;
-              startEditing();
-            }}
-          >
-            <ReactMarkdown remarkPlugins={[remarkGfm]}>
-              {displayNotes}
-            </ReactMarkdown>
-          </div>
-        ))}
+            >
+              {isPromoting ? "Promoting…" : "Promote to Page"}
+            </button>
+          )}
+          {editable && isEditing && (
+            <button
+              type="button"
+              className="realm-breadcrumb-item"
+              style={{ fontSize: "var(--fs-meta)", color: "var(--text-3)" }}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={commit}
+            >
+              Done
+            </button>
+          )}
+        </div>
+      )}
+
+      {isEditing ? (
+        <Input.TextArea
+          autoFocus
+          variant="borderless"
+          autoSize={{ minRows: 5, maxRows: 24 }}
+          aria-label="Entity Markdown notes"
+          placeholder="Write notes… (Markdown supported)"
+          value={draft}
+          onChange={(e) => handleChange(e.target.value)}
+          onBlur={commit}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") {
+              e.stopPropagation();
+              clearDebounceTimer();
+              const reverted = lastSavedRef.current;
+              setDraft(reverted);
+              draftRef.current = reverted;
+              clearLocalDraft(entityId);
+              setRestoredDraft(false);
+              setSaveState("idle");
+              setIsEditing(false);
+            } else if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+              e.preventDefault();
+              commit();
+            }
+          }}
+          style={{
+            fontFamily: "var(--font-sans)",
+            fontSize: "var(--fs-body)",
+            lineHeight: "1.65",
+            color: "var(--text-1)",
+            padding: 0,
+          }}
+        />
+      ) : trimmed ? (
+        // biome-ignore lint/a11y/noStaticElementInteractions: click-to-edit Notion-style lightweight note canvas
+        // biome-ignore lint/a11y/useKeyWithClickEvents: keyboard editing handled via focusable placeholder / textarea
+        <div
+          className="realm-markdown"
+          style={{
+            cursor: editable ? "text" : undefined,
+            minHeight: 48,
+          }}
+          onClick={(e) => {
+            if (!editable) return;
+            const target = e.target as HTMLElement | null;
+            if (target?.closest("a, button, input")) return;
+            const selection = window.getSelection()?.toString().trim();
+            if (selection) return;
+            startEditing();
+          }}
+        >
+          <ReactMarkdown remarkPlugins={[remarkGfm]}>
+            {displayNotes}
+          </ReactMarkdown>
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={startEditing}
+          style={{
+            width: "100%",
+            minHeight: 72,
+            padding: 0,
+            border: "none",
+            background: "transparent",
+            textAlign: "left",
+            verticalAlign: "top",
+            display: "flex",
+            alignItems: "flex-start",
+            color: "var(--text-5)",
+            fontSize: "var(--fs-body)",
+            lineHeight: "1.65",
+            cursor: "text",
+          }}
+        >
+          Write notes…
+        </button>
+      )}
     </div>
   );
 }

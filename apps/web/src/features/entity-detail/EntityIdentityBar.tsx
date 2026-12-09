@@ -1,18 +1,12 @@
 import { Check, CopySimple } from "@phosphor-icons/react";
 import { Dropdown, Tooltip } from "antd";
 import {
-  type ExternalLinkRule,
-  resolveExternalLink,
-} from "../../domain/externalLinks";
-import {
-  type EntityExternalLink,
   getEntitySubtype,
   type RealmEntity,
   TASK_TYPES,
   type TaskKind,
   type TaskType,
 } from "../../domain/types";
-import { ExternalLinksControl } from "../../ui/ExternalLinksControl";
 import {
   FIELD_ICONS,
   IconChevronDown,
@@ -33,29 +27,19 @@ function formatSubtypeLabel(raw: string): string {
 export interface EntityIdentityBarProps {
   entity: RealmEntity;
   editable: boolean;
-  externalLinkRules: readonly ExternalLinkRule[];
   onChangeTaskKind: (nextKind: TaskKind) => Promise<void> | void;
   onChangeTaskType: (nextType: TaskType) => Promise<void> | void;
   onToggleSkipable?: (nextSkipable: boolean) => Promise<void> | void;
   onCopyId: () => void;
-  onSaveExternalLinks: (
-    nextLinks: EntityExternalLink[],
-  ) => Promise<void> | void;
-  onSaveExternalLinkRules: (nextRules: ExternalLinkRule[]) => void;
-  onNotifySuccess?: (msg: string) => void;
 }
 
 export function EntityIdentityBar({
   entity,
   editable,
-  externalLinkRules,
   onChangeTaskKind,
   onChangeTaskType,
   onToggleSkipable,
   onCopyId,
-  onSaveExternalLinks,
-  onSaveExternalLinkRules,
-  onNotifySuccess,
 }: EntityIdentityBarProps) {
   return (
     <div
@@ -279,21 +263,6 @@ export function EntityIdentityBar({
           <span>ID</span>
         </button>
       </Tooltip>
-
-      <ExternalLinksControl
-        rawLinks={entity.externalLinks ?? []}
-        resolvedLinks={(entity.externalLinks ?? [])
-          .map((l) => resolveExternalLink(l, externalLinkRules))
-          .filter((r): r is NonNullable<typeof r> => r !== null)}
-        rules={externalLinkRules}
-        editable={editable}
-        onSaveLinks={onSaveExternalLinks}
-        onSaveRules={onSaveExternalLinkRules}
-        resolveCandidateLink={(url) =>
-          resolveExternalLink({ id: "preview", url }, externalLinkRules)
-        }
-        {...(onNotifySuccess ? { onNotifySuccess } : {})}
-      />
     </div>
   );
 }
