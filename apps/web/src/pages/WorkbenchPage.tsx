@@ -925,6 +925,7 @@ function WorkbenchPageInner({
         id: "all-tasks",
         label: "All Tasks",
         onSelect: () => {
+          handleSetTrashOpen(false);
           const targetDomain = activeDomain === "shots" ? "shots" : "opm";
           selectPerspective(
             targetDomain === "shots" ? "shots_all_tasks" : "opm_all_tasks",
@@ -936,6 +937,7 @@ function WorkbenchPageInner({
         id: "no-context",
         label: "No Context",
         onSelect: () => {
+          handleSetTrashOpen(false);
           const targetDomain = activeDomain === "shots" ? "shots" : "opm";
           selectPerspective(
             targetDomain === "shots" ? "shots_no_context" : "opm_no_context",
@@ -977,6 +979,7 @@ function WorkbenchPageInner({
         id: "view-outliner",
         label: "Switch to Outliner",
         onSelect: () => {
+          handleSetTrashOpen(false);
           setActiveKind("task");
           setViewMode("outliner");
         },
@@ -985,6 +988,7 @@ function WorkbenchPageInner({
         id: "view-calendar",
         label: "Switch to Calendar",
         onSelect: () => {
+          handleSetTrashOpen(false);
           setActiveKind("task");
           setViewMode("calendar");
         },
@@ -993,6 +997,7 @@ function WorkbenchPageInner({
         id: "view-kanban",
         label: "Switch to Kanban",
         onSelect: () => {
+          handleSetTrashOpen(false);
           setActiveKind("task");
           setViewMode("kanban");
         },
@@ -1109,7 +1114,15 @@ function WorkbenchPageInner({
             onRefresh={() => void trashQuery.refetch()}
             onViewEntity={(item) => {
               handleSetTrashOpen(false);
-              setSelectedEntityId(item.id);
+              if (item.entityKind === "document") {
+                setSelectedDocId(item.id);
+                setViewMode("pages");
+              } else if (item.entityKind === "context") {
+                selectContext(item.id);
+                setSelectedEntityId(item.id);
+              } else {
+                setSelectedEntityId(item.id);
+              }
             }}
           />
         ) : isPlaceholderPerspective ? (
@@ -1541,7 +1554,8 @@ function WorkbenchPageInner({
         }}
       />
 
-      {activeKind === "task" &&
+      {!trashOpen &&
+        activeKind === "task" &&
         (viewMode === "outliner" || viewMode === "grid") &&
         selectedTaskIds.size > 0 && (
           <WorkbenchBulkBar
@@ -1572,7 +1586,10 @@ function WorkbenchPageInner({
         tasks={commandTasks}
         quickActions={commandQuickActions}
         onSelectContext={(contextId) => handleSelectContext(contextId)}
-        onSelectTask={(taskId) => setSelectedEntityId(taskId)}
+        onSelectTask={(taskId) => {
+          handleSetTrashOpen(false);
+          setSelectedEntityId(taskId);
+        }}
       />
 
       <PasteViewOptionsModal

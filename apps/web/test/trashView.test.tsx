@@ -107,6 +107,13 @@ const artistAuth: AuthSessionContext = {
   accessToken: null,
 };
 
+const directorAuth: AuthSessionContext = {
+  role: "studio_director",
+  sub: "director-1",
+  actorId: "00000000-0000-4000-8000-000000000020",
+  accessToken: null,
+};
+
 const anonAuth: AuthSessionContext = {
   role: "studio_anon",
   sub: "anon",
@@ -270,7 +277,7 @@ describe("TrashView (Recycle Bin)", () => {
 
   it("completely hides Delete permanently for studio_artist and studio_director", () => {
     const client = createMockClient();
-    renderWithProviders(
+    const { unmount } = renderWithProviders(
       <TrashView
         items={mockTrashItems}
         isLoading={false}
@@ -281,6 +288,22 @@ describe("TrashView (Recycle Bin)", () => {
     );
 
     // studio_artist should have no delete buttons
+    expect(screen.queryByTitle("Permanently delete item")).toBeNull();
+    expect(screen.queryByText("Delete")).toBeNull();
+
+    unmount();
+
+    // studio_director should also have no delete buttons
+    renderWithProviders(
+      <TrashView
+        items={mockTrashItems}
+        isLoading={false}
+        auth={directorAuth}
+        client={client}
+        onBack={vi.fn()}
+      />,
+    );
+
     expect(screen.queryByTitle("Permanently delete item")).toBeNull();
     expect(screen.queryByText("Delete")).toBeNull();
   });

@@ -290,17 +290,17 @@ export function TrashView({
           alignItems: "center",
           justifyContent: "center",
           padding: 32,
-          backgroundColor: "#141414",
-          color: "#e0e0e0",
+          backgroundColor: "var(--bg-page-deep)",
+          color: "var(--text-2)",
         }}
       >
         <ShieldWarning size={48} color="#faad14" style={{ marginBottom: 16 }} />
-        <h2 style={{ fontSize: 18, marginBottom: 8, color: "#fff" }}>
+        <h2 style={{ fontSize: 18, marginBottom: 8, color: "var(--text-1)" }}>
           Trash is restricted
         </h2>
         <p
           style={{
-            color: "#8c8c8c",
+            color: "var(--text-4)",
             marginBottom: 24,
             maxWidth: 420,
             textAlign: "center",
@@ -322,8 +322,8 @@ export function TrashView({
         height: "100%",
         display: "flex",
         flexDirection: "column",
-        backgroundColor: "#141414",
-        color: "#e0e0e0",
+        backgroundColor: "var(--bg-page-deep)",
+        color: "var(--text-2)",
         overflow: "hidden",
       }}
     >
@@ -334,8 +334,8 @@ export function TrashView({
           alignItems: "center",
           justifyContent: "space-between",
           padding: "16px 24px 12px",
-          borderBottom: "1px solid rgba(255, 255, 255, 0.08)",
-          backgroundColor: "#181818",
+          borderBottom: "1px solid var(--border-hairline)",
+          backgroundColor: "var(--bg-surface)",
         }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
@@ -343,22 +343,24 @@ export function TrashView({
             type="text"
             icon={<ArrowLeft size={16} />}
             onClick={onBack}
-            style={{ color: "#a6a6a6" }}
+            style={{ color: "var(--text-3)" }}
           >
             Back
           </Button>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <Trash size={20} color="#ff7875" weight="bold" />
-            <span style={{ fontSize: 18, fontWeight: 600, color: "#fff" }}>
+            <span
+              style={{ fontSize: 18, fontWeight: 600, color: "var(--text-1)" }}
+            >
               Trash
             </span>
             <Tag
               color="default"
               style={{
                 borderRadius: 10,
-                backgroundColor: "rgba(255, 255, 255, 0.08)",
+                backgroundColor: "var(--border-hairline)",
                 borderColor: "transparent",
-                color: "#a6a6a6",
+                color: "var(--text-3)",
                 fontWeight: 500,
               }}
             >
@@ -410,7 +412,7 @@ export function TrashView({
           alignItems: "center",
           justifyContent: "space-between",
           padding: "12px 24px",
-          borderBottom: "1px solid rgba(255, 255, 255, 0.08)",
+          borderBottom: "1px solid var(--border-hairline)",
           gap: 16,
           flexWrap: "wrap",
         }}
@@ -433,7 +435,7 @@ export function TrashView({
             prefix={
               <MagnifyingGlass
                 size={14}
-                style={{ color: "#666", marginRight: 4 }}
+                style={{ color: "var(--text-4)", marginRight: 4 }}
               />
             }
             value={searchQuery}
@@ -474,7 +476,7 @@ export function TrashView({
             <Button
               size="small"
               onClick={() => setSelectedIds(new Set())}
-              style={{ color: "#d9d9d9" }}
+              style={{ color: "var(--text-2)" }}
             >
               Clear
             </Button>
@@ -489,11 +491,11 @@ export function TrashView({
           gridTemplateColumns: "36px 36px 120px 1fr 140px 120px 140px",
           alignItems: "center",
           padding: "8px 24px",
-          borderBottom: "1px solid rgba(255, 255, 255, 0.08)",
+          borderBottom: "1px solid var(--border-hairline)",
           fontSize: 12,
           fontWeight: 600,
-          color: "#8c8c8c",
-          backgroundColor: "#161616",
+          color: "var(--text-4)",
+          backgroundColor: "var(--header-bg)",
         }}
       >
         <div style={{ display: "flex", justifyContent: "center" }}>
@@ -540,14 +542,14 @@ export function TrashView({
               alignItems: "center",
               justifyContent: "center",
               height: 260,
-              color: "#8c8c8c",
+              color: "var(--text-4)",
             }}
           >
             {items.length === 0 ? (
               <Empty
                 image={Empty.PRESENTED_IMAGE_SIMPLE}
                 description={
-                  <span style={{ color: "#8c8c8c" }}>Trash is empty</span>
+                  <span style={{ color: "var(--text-4)" }}>Trash is empty</span>
                 }
               />
             ) : (
@@ -555,7 +557,7 @@ export function TrashView({
                 <Empty
                   image={Empty.PRESENTED_IMAGE_SIMPLE}
                   description={
-                    <span style={{ color: "#8c8c8c" }}>
+                    <span style={{ color: "var(--text-4)" }}>
                       No matching items in Trash
                     </span>
                   }
@@ -608,7 +610,7 @@ export function TrashView({
                   style={{
                     display: "flex",
                     alignItems: "center",
-                    color: "#8c8c8c",
+                    color: "var(--text-4)",
                   }}
                 >
                   {renderKindIcon(item.entityKind)}
@@ -623,7 +625,7 @@ export function TrashView({
                       padding: "2px 6px",
                       borderRadius: 4,
                       backgroundColor: "rgba(255, 255, 255, 0.06)",
-                      color: "#bfbfbf",
+                      color: "var(--text-3)",
                     }}
                   >
                     {item.code}
@@ -643,7 +645,7 @@ export function TrashView({
                   <span
                     style={{
                       fontWeight: 500,
-                      color: "#e6e6e6",
+                      color: "var(--text-2)",
                       overflow: "hidden",
                       textOverflow: "ellipsis",
                       whiteSpace: "nowrap",
@@ -674,7 +676,7 @@ export function TrashView({
                 {/* Deleted By */}
                 <div
                   style={{
-                    color: "#8c8c8c",
+                    color: "var(--text-4)",
                     fontSize: 12,
                     overflow: "hidden",
                     textOverflow: "ellipsis",
@@ -687,7 +689,7 @@ export function TrashView({
                 {/* Deleted At */}
                 <div>
                   <Tooltip title={new Date(item.deletedAt).toLocaleString()}>
-                    <span style={{ color: "#8c8c8c", fontSize: 12 }}>
+                    <span style={{ color: "var(--text-4)", fontSize: 12 }}>
                       {formatRelativeTime(item.deletedAt)}
                     </span>
                   </Tooltip>

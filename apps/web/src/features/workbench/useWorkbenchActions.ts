@@ -334,6 +334,7 @@ export function useWorkbenchActions(params: {
   const handleConvertTaskToContext = useCallback(
     async (task: Task, contextType: ContextType) => {
       setErrorMsg(null);
+      const prevContextId = selectedContextId ?? null;
       const suffix = Date.now().toString(36).toUpperCase().slice(-5);
       try {
         const newContext = await client.createContext(
@@ -370,11 +371,22 @@ export function useWorkbenchActions(params: {
         const directSubtaskRels = relationships.filter(
           (r) => r.relationshipType === "PART_OF" && r.targetId === task.id,
         );
+        const movedChildren: Array<{
+          id: string;
+          prevContextId: string | null;
+          sortOrder: number;
+        }> = [];
+
         for (const rel of directSubtaskRels) {
           const child = entityById.get(rel.sourceId);
           if (child?.entityKind !== "task" || child.deletedAt) {
             continue;
           }
+          movedChildren.push({
+            id: child.id,
+            prevContextId: child.contextId ?? null,
+            sortOrder: child.sortOrder ?? 1000,
+          });
           await client.moveTask(child.id, null, child.sortOrder ?? 1000, auth);
           await client.updateEntity(
             { id: child.id, entityKind: "task", contextId: newContext.id },
@@ -386,9 +398,82 @@ export function useWorkbenchActions(params: {
         await Promise.all([
           queryClient.invalidateQueries({ queryKey: ["entities"] }),
           queryClient.invalidateQueries({ queryKey: ["relationships"] }),
+          queryClient.invalidateQueries({ queryKey: ["trash"] }),
         ]);
         selectContext(newContext.id);
-        void message.success("Converted to Context");
+
+        if (undo) {
+          undo.pushUndo({
+            category: "batch",
+            label: `Convert "${task.name}" to Context`,
+            subtitle:
+              movedChildren.length > 0
+                ? `Migrated ${movedChildren.length} subtask${movedChildren.length > 1 ? "s" : ""}`
+                : undefined,
+            undo: async () => {
+              await client.restoreEntity(task.id, false, auth);
+              for (const child of movedChildren) {
+                await client.updateEntity(
+                  {
+                    id: child.id,
+                    entityKind: "task",
+                    contextId: child.prevContextId,
+                  },
+                  auth,
+                );
+                await client.moveTask(child.id, task.id, child.sortOrder, auth);
+              }
+              await client.deleteEntity(newContext.id, auth);
+              await Promise.all([
+                queryClient.invalidateQueries({ queryKey: ["entities"] }),
+                queryClient.invalidateQueries({ queryKey: ["relationships"] }),
+                queryClient.invalidateQueries({ queryKey: ["trash"] }),
+              ]);
+              selectContext(prevContextId);
+            },
+            redo: async () => {
+              await client.restoreEntity(newContext.id, false, auth);
+              for (const child of movedChildren) {
+                await client.moveTask(child.id, null, child.sortOrder, auth);
+                await client.updateEntity(
+                  {
+                    id: child.id,
+                    entityKind: "task",
+                    contextId: newContext.id,
+                  },
+                  auth,
+                );
+              }
+              await client.deleteEntity(task.id, auth);
+              await Promise.all([
+                queryClient.invalidateQueries({ queryKey: ["entities"] }),
+                queryClient.invalidateQueries({ queryKey: ["relationships"] }),
+                queryClient.invalidateQueries({ queryKey: ["trash"] }),
+              ]);
+              selectContext(newContext.id);
+            },
+            toastActions: (cmdId) => [
+              {
+                key: "undo",
+                label: "Undo",
+                shortcutHint: "Z",
+                onClick: () => {
+                  void undo.undoCommandById(cmdId);
+                },
+              },
+              {
+                key: "open-details",
+                label: "Open details",
+                primary: true,
+                onClick: () => {
+                  setSelectedEntityId(newContext.id);
+                },
+              },
+            ],
+          });
+        } else {
+          void message.success("Converted to Context");
+        }
       } catch (err) {
         setErrorMsg(
           `Failed to convert task to context: ${err instanceof Error ? err.message : String(err)}`,
@@ -403,7 +488,10 @@ export function useWorkbenchActions(params: {
       queryClient,
       relationships,
       selectContext,
+      selectedContextId,
       setErrorMsg,
+      setSelectedEntityId,
+      undo,
     ],
   );
 

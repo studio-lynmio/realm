@@ -104,11 +104,14 @@ export function UndoProvider({ children }: { children: ReactNode }) {
 
     isApplyingRef.current = true;
     setIsApplying(true);
+    stackRef.current = nextState;
     setStackState(nextState);
 
     try {
       await command.undo();
-      setStackState((s) => commitUndo(s, command));
+      const committed = commitUndo(stackRef.current, command);
+      stackRef.current = committed;
+      setStackState(committed);
       setRevision((r) => r + 1);
       await invalidateEntities();
       showActionToast({
@@ -128,10 +131,12 @@ export function UndoProvider({ children }: { children: ReactNode }) {
       });
     } catch (err) {
       // Revert stack on failure
-      setStackState((s) => ({
-        ...s,
-        undoStack: [command, ...s.undoStack],
-      }));
+      const reverted = {
+        ...stackRef.current,
+        undoStack: [command, ...stackRef.current.undoStack],
+      };
+      stackRef.current = reverted;
+      setStackState(reverted);
       message.error(
         err instanceof Error ? err.message : "Failed to undo action",
       );
@@ -148,11 +153,14 @@ export function UndoProvider({ children }: { children: ReactNode }) {
 
     isApplyingRef.current = true;
     setIsApplying(true);
+    stackRef.current = nextState;
     setStackState(nextState);
 
     try {
       await command.redo();
-      setStackState((s) => commitRedo(s, command));
+      const committed = commitRedo(stackRef.current, command);
+      stackRef.current = committed;
+      setStackState(committed);
       setRevision((r) => r + 1);
       await invalidateEntities();
       showActionToast({
@@ -172,10 +180,12 @@ export function UndoProvider({ children }: { children: ReactNode }) {
       });
     } catch (err) {
       // Revert stack on failure
-      setStackState((s) => ({
-        ...s,
-        redoStack: [command, ...s.redoStack],
-      }));
+      const reverted = {
+        ...stackRef.current,
+        redoStack: [command, ...stackRef.current.redoStack],
+      };
+      stackRef.current = reverted;
+      setStackState(reverted);
       message.error(
         err instanceof Error ? err.message : "Failed to redo action",
       );
@@ -206,11 +216,15 @@ export function UndoProvider({ children }: { children: ReactNode }) {
 
       isApplyingRef.current = true;
       setIsApplying(true);
-      setStackState((s) => ({ ...s, undoStack: remainingUndo }));
+      const nextState = { ...stackRef.current, undoStack: remainingUndo };
+      stackRef.current = nextState;
+      setStackState(nextState);
 
       try {
         await command.undo();
-        setStackState((s) => commitUndo(s, command));
+        const committed = commitUndo(stackRef.current, command);
+        stackRef.current = committed;
+        setStackState(committed);
         setRevision((r) => r + 1);
         await invalidateEntities();
         showActionToast({
@@ -230,10 +244,12 @@ export function UndoProvider({ children }: { children: ReactNode }) {
         });
       } catch (err) {
         // Revert stack on failure
-        setStackState((s) => ({
-          ...s,
-          undoStack: [command, ...s.undoStack],
-        }));
+        const reverted = {
+          ...stackRef.current,
+          undoStack: [command, ...stackRef.current.undoStack],
+        };
+        stackRef.current = reverted;
+        setStackState(reverted);
         message.error(
           err instanceof Error ? err.message : "Failed to undo action",
         );
@@ -256,7 +272,9 @@ export function UndoProvider({ children }: { children: ReactNode }) {
         id,
         createdAt: Date.now(),
       };
-      setStackState((s) => pushUndoCommand(s, fullCmd));
+      const nextState = pushUndoCommand(stackRef.current, fullCmd);
+      stackRef.current = nextState;
+      setStackState(nextState);
 
       const shouldShowToast = options?.showToast ?? true;
       if (shouldShowToast) {
