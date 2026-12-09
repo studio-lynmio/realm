@@ -86,7 +86,7 @@ describe("StatusGlyph algorithmic boolean-composed engine", () => {
     expect(STATUS_GLYPH_REGISTRY.in_progress).toEqual({
       ring: "solid",
       op: "add",
-      inner: { kind: "pie", progress: 0.35 },
+      inner: { kind: "pie", progress: 0.55 },
       color: "#eab308",
     });
     expect(STATUS_GLYPH_REGISTRY.paused).toEqual({
@@ -140,5 +140,107 @@ describe("StatusGlyph algorithmic boolean-composed engine", () => {
     expect(container.querySelector("path")?.getAttribute("fill")).toBe(
       "var(--text-4, rgba(255, 255, 255, 0.42))",
     );
+  });
+
+  it("conforms strictly to WS-HumanTask 4-phase visual grammar (none / solid / dashed / filled)", () => {
+    // Initial: ring="none", op="add", inner=seed/dot icon
+    expect(STATUS_GLYPH_REGISTRY.created).toEqual({
+      ring: "none",
+      op: "add",
+      inner: { kind: "icon", name: "seed" },
+      color: "#8e8e8e",
+    });
+
+    // Active: ring="solid", op="add"
+    expect(STATUS_GLYPH_REGISTRY.ready).toEqual({
+      ring: "solid",
+      op: "add",
+      inner: { kind: "none" },
+      color: "#ec4899",
+    });
+    expect(STATUS_GLYPH_REGISTRY.reserved).toEqual({
+      ring: "solid",
+      op: "add",
+      inner: { kind: "pie", progress: 0.25 },
+      color: "#f97316",
+    });
+    expect(STATUS_GLYPH_REGISTRY.in_progress).toEqual({
+      ring: "solid",
+      op: "add",
+      inner: { kind: "pie", progress: 0.55 },
+      color: "#eab308",
+    });
+
+    const readyMeta = STATUS_GLYPH_REGISTRY.ready;
+    const reservedMeta = STATUS_GLYPH_REGISTRY.reserved;
+    const inProgressMeta = STATUS_GLYPH_REGISTRY.in_progress;
+    expect(readyMeta).toBeDefined();
+    expect(reservedMeta).toBeDefined();
+    expect(inProgressMeta).toBeDefined();
+
+    // Suspended: ring="dashed", op="add", inherits active inner geometry, desaturated/shifted hue
+    expect(STATUS_GLYPH_REGISTRY.suspended_ready).toEqual({
+      ring: "dashed",
+      op: "add",
+      inner: readyMeta?.inner,
+      color: "#9d6381",
+    });
+    expect(STATUS_GLYPH_REGISTRY.suspended_reserved).toEqual({
+      ring: "dashed",
+      op: "add",
+      inner: reservedMeta?.inner,
+      color: "#9a6b49",
+    });
+    expect(STATUS_GLYPH_REGISTRY.suspended_in_progress).toEqual({
+      ring: "dashed",
+      op: "add",
+      inner: inProgressMeta?.inner,
+      color: "#9c853f",
+    });
+
+    // Final: ring="filled", op="subtract", 5 distinct cutout icons
+    const finalStatuses = [
+      "completed",
+      "failed",
+      "error",
+      "exited",
+      "obsolete",
+    ] as const;
+    const cutoutIcons = new Set<string>();
+
+    for (const status of finalStatuses) {
+      const meta = STATUS_GLYPH_REGISTRY[status];
+      expect(meta).toBeDefined();
+      if (!meta) continue;
+      expect(meta.ring).toBe("filled");
+      expect(meta.op).toBe("subtract");
+      expect(meta.inner.kind).toBe("icon");
+      if (meta.inner.kind === "icon") {
+        cutoutIcons.add(meta.inner.name);
+      }
+    }
+
+    // All 5 final states must use distinct cutout icons
+    expect(cutoutIcons.size).toBe(5);
+    expect(STATUS_GLYPH_REGISTRY.completed?.inner).toEqual({
+      kind: "icon",
+      name: "check",
+    });
+    expect(STATUS_GLYPH_REGISTRY.failed?.inner).toEqual({
+      kind: "icon",
+      name: "x",
+    });
+    expect(STATUS_GLYPH_REGISTRY.error?.inner).toEqual({
+      kind: "icon",
+      name: "exclamation",
+    });
+    expect(STATUS_GLYPH_REGISTRY.exited?.inner).toEqual({
+      kind: "icon",
+      name: "minus",
+    });
+    expect(STATUS_GLYPH_REGISTRY.obsolete?.inner).toEqual({
+      kind: "icon",
+      name: "slash",
+    });
   });
 });

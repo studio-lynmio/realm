@@ -9,13 +9,13 @@ export interface StatusGlyphMeta {
 
 export const STATUS_GLYPH_REGISTRY: Record<string, StatusGlyphMeta> = {
   created: {
-    ring: "dashed",
+    ring: "none",
     op: "add",
-    inner: { kind: "none" },
+    inner: { kind: "icon", name: "seed" },
     color: "#8e8e8e",
   },
   ready: {
-    ring: "dashed",
+    ring: "solid",
     op: "add",
     inner: { kind: "none" },
     color: "#ec4899",
@@ -23,26 +23,26 @@ export const STATUS_GLYPH_REGISTRY: Record<string, StatusGlyphMeta> = {
   reserved: {
     ring: "solid",
     op: "add",
-    inner: { kind: "pie", progress: 0.15 },
+    inner: { kind: "pie", progress: 0.25 },
     color: "#f97316",
   },
   suspended_ready: {
-    ring: "solid",
+    ring: "dashed",
     op: "add",
-    inner: { kind: "icon", name: "pause" },
-    color: "#a16207",
+    inner: { kind: "none" },
+    color: "#9d6381",
   },
   suspended_reserved: {
-    ring: "solid",
+    ring: "dashed",
     op: "add",
-    inner: { kind: "icon", name: "pause" },
-    color: "#a16207",
+    inner: { kind: "pie", progress: 0.25 },
+    color: "#9a6b49",
   },
   suspended_in_progress: {
-    ring: "solid",
+    ring: "dashed",
     op: "add",
-    inner: { kind: "icon", name: "pause" },
-    color: "#a16207",
+    inner: { kind: "pie", progress: 0.55 },
+    color: "#9c853f",
   },
   failed: {
     ring: "filled",
@@ -59,13 +59,13 @@ export const STATUS_GLYPH_REGISTRY: Record<string, StatusGlyphMeta> = {
   exited: {
     ring: "filled",
     op: "subtract",
-    inner: { kind: "icon", name: "x" },
+    inner: { kind: "icon", name: "minus" },
     color: "#71717a",
   },
   obsolete: {
     ring: "filled",
     op: "subtract",
-    inner: { kind: "icon", name: "x" },
+    inner: { kind: "icon", name: "slash" },
     color: "#71717a",
   },
   inbox: {
@@ -101,7 +101,7 @@ export const STATUS_GLYPH_REGISTRY: Record<string, StatusGlyphMeta> = {
   in_progress: {
     ring: "solid",
     op: "add",
-    inner: { kind: "pie", progress: 0.35 },
+    inner: { kind: "pie", progress: 0.55 },
     color: "#eab308",
   },
   active: {

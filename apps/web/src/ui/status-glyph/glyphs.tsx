@@ -2,13 +2,15 @@ import type { ReactNode } from "react";
 
 export type StatusInnerIconName =
   | "dot"
+  | "seed"
   | "pause"
   | "exclamation"
   | "eye"
   | "telescope"
   | "check"
   | "x"
-  | "minus";
+  | "minus"
+  | "slash";
 
 export function renderInnerIcon(
   name: StatusInnerIconName,
@@ -17,6 +19,8 @@ export function renderInnerIcon(
   switch (name) {
     case "dot":
       return <circle cx="10" cy="10" r="3" fill={color} />;
+    case "seed":
+      return <circle cx="10" cy="10" r="4.2" fill={color} />;
     case "pause":
       return (
         <>
@@ -112,6 +116,16 @@ export function renderInnerIcon(
           fill="none"
           stroke={color}
           strokeWidth="2.1"
+          strokeLinecap="round"
+        />
+      );
+    case "slash":
+      return (
+        <path
+          d="M6.6 13.4 L13.4 6.6"
+          fill="none"
+          stroke={color}
+          strokeWidth="2"
           strokeLinecap="round"
         />
       );
