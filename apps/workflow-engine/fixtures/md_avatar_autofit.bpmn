@@ -1,0 +1,418 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:lynmio="https://lynmio.com/schema/bpmn/1.0"
+                  id="Definitions_MdAvatarAutofit"
+                  targetNamespace="https://lynmio.com/workflow/md_avatar_autofit">
+
+  <bpmn:process id="Process_MdAvatarAutofit" name="Marvelous Designer Custom Avatar Import Troubleshooting" isExecutable="true">
+
+    <!-- 1. Start Event -->
+    <bpmn:startEvent id="Start_AvatarImportAlert" name="Avatar Import Alert">
+      <bpmn:outgoing>Flow_Start_To_Service</bpmn:outgoing>
+    </bpmn:startEvent>
+
+    <!-- 2. Auto Inspect Mesh (Async ServiceTask) -->
+    <bpmn:serviceTask id="Service_AutoInspectMesh"
+                      name="Auto Inspect Mesh"
+                      lynmio:taskFunctionalClass="rigging"
+                      lynmio:serviceConnectorType="external_worker"
+                      lynmio:actionKey="dcc.inspect_avatar_mesh"
+                      lynmio:maxAttempts="3">
+      <bpmn:extensionElements>
+        <lynmio:Instructions>Run DCC headless inspection on avatar mesh geometry</lynmio:Instructions>
+        <lynmio:PayloadTemplate>{"check_holes": true, "check_manifold": true}</lynmio:PayloadTemplate>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_Start_To_Service</bpmn:incoming>
+      <bpmn:outgoing>Flow_Service_To_CheckGeo</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <!-- 3. Check Geometry Issues (UserTask) -->
+    <bpmn:userTask id="User_CheckGeometryIssues"
+                   name="Check Geometry Issues"
+                   lynmio:taskFunctionalClass="rigging"
+                   lynmio:assigneeId="p-lead-rigging"
+                   lynmio:formSchemaKey="md_geometry_check"
+                   lynmio:isSkipable="false">
+      <bpmn:extensionElements>
+        <lynmio:Instructions>Verify non-manifold edges, holes, multiple avatars, overlapping limbs</lynmio:Instructions>
+        <lynmio:PotentialOwners>
+          <lynmio:Owner participantId="p-lead-rigging"/>
+          <lynmio:Owner participantId="p-senior-rigging"/>
+        </lynmio:PotentialOwners>
+        <lynmio:FormSchema>{"type": "object", "properties": {"has_geometry_issues": {"type": "boolean"}}}</lynmio:FormSchema>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_Service_To_CheckGeo</bpmn:incoming>
+      <bpmn:incoming>Flow_GW_GeoLimit_Retry</bpmn:incoming>
+      <bpmn:outgoing>Flow_CheckGeo_To_GW</bpmn:outgoing>
+    </bpmn:userTask>
+
+    <!-- 4. Gateway: Has Geometry Issues? -->
+    <bpmn:exclusiveGateway id="GW_HasGeometryIssues" name="Has Geometry Issues?" default="Flow_GeoIssues_False">
+      <bpmn:incoming>Flow_CheckGeo_To_GW</bpmn:incoming>
+      <bpmn:outgoing>Flow_GeoIssues_True</bpmn:outgoing>
+      <bpmn:outgoing>Flow_GeoIssues_False</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <!-- 5. Clean Up and Simplify (UserTask with Boundary Timer) -->
+    <bpmn:userTask id="User_CleanUpAndSimplify"
+                   name="Clean Up and Simplify"
+                   lynmio:taskFunctionalClass="rigging"
+                   lynmio:formSchemaKey="md_cleanup_form"
+                   lynmio:isSkipable="false">
+      <bpmn:extensionElements>
+        <lynmio:Instructions>Remove extra blend shapes, rigs, layers, weld to single mesh body</lynmio:Instructions>
+        <lynmio:FormSchema>{"type": "object", "properties": {"working_now": {"type": "boolean"}}}</lynmio:FormSchema>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_GeoIssues_True</bpmn:incoming>
+      <bpmn:outgoing>Flow_CleanUp_To_GW</bpmn:outgoing>
+    </bpmn:userTask>
+
+    <!-- 6. Non-interrupting Boundary Timer Event -->
+    <bpmn:boundaryEvent id="Timer_CleanUpSLA"
+                        name="Clean Up SLA Timer"
+                        attachedToRef="User_CleanUpAndSimplify"
+                        cancelActivity="false">
+      <bpmn:outgoing>Flow_Timer_To_Notify</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="TimerDef_CleanUpSLA">
+        <bpmn:timeDuration>'PT2S'</bpmn:timeDuration>
+      </bpmn:timerEventDefinition>
+    </bpmn:boundaryEvent>
+
+    <!-- 7. Notify Clean Up SLA (Async ServiceTask) -->
+    <bpmn:serviceTask id="Service_NotifyCleanUpSLA"
+                      name="Notify Clean Up SLA"
+                      lynmio:taskFunctionalClass="review"
+                      lynmio:serviceConnectorType="send_event"
+                      lynmio:actionKey="notify.cleanup_sla"
+                      lynmio:maxAttempts="3">
+      <bpmn:extensionElements>
+        <lynmio:Instructions>Send SLA alert to channel</lynmio:Instructions>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_Timer_To_Notify</bpmn:incoming>
+      <bpmn:outgoing>Flow_Notify_To_EndSLA</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <!-- 8. End SLA Notified -->
+    <bpmn:endEvent id="End_SLANotified" name="SLA Notified">
+      <bpmn:incoming>Flow_Notify_To_EndSLA</bpmn:incoming>
+    </bpmn:endEvent>
+
+    <!-- 9. Gateway: Clean Up Working? -->
+    <bpmn:exclusiveGateway id="GW_CleanUpWorking" name="Clean Up Working?" default="Flow_CleanUp_NotWorking">
+      <bpmn:incoming>Flow_CleanUp_To_GW</bpmn:incoming>
+      <bpmn:outgoing>Flow_CleanUp_Working</bpmn:outgoing>
+      <bpmn:outgoing>Flow_CleanUp_NotWorking</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <!-- 10. Script: Increment Geometry Loop Count -->
+    <bpmn:scriptTask id="Script_IncrementGeometryLoop" name="Increment Geometry Loop">
+      <bpmn:incoming>Flow_CleanUp_NotWorking</bpmn:incoming>
+      <bpmn:incoming>Flow_Reimport_NotWorking</bpmn:incoming>
+      <bpmn:incoming>Flow_Scale_NotWorking</bpmn:incoming>
+      <bpmn:outgoing>Flow_ScriptGeo_To_GW</bpmn:outgoing>
+      <bpmn:script>geometry_loop_count = geometry_loop_count + 1</bpmn:script>
+    </bpmn:scriptTask>
+
+    <!-- 11. Gateway: Geometry Loop Limit -->
+    <bpmn:exclusiveGateway id="GW_GeometryLoopLimit" name="Geometry Loop Limit?" default="Flow_GW_GeoLimit_Exceeded">
+      <bpmn:incoming>Flow_ScriptGeo_To_GW</bpmn:incoming>
+      <bpmn:outgoing>Flow_GW_GeoLimit_Retry</bpmn:outgoing>
+      <bpmn:outgoing>Flow_GW_GeoLimit_Exceeded</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <!-- 12. Check Humanoid (UserTask) -->
+    <bpmn:userTask id="User_CheckHumanoid"
+                   name="Check Humanoid Structure"
+                   lynmio:taskFunctionalClass="rigging"
+                   lynmio:formSchemaKey="md_humanoid_check">
+      <bpmn:extensionElements>
+        <lynmio:Instructions>Verify humanoid structure: 2 arms, 2 legs, 1 head</lynmio:Instructions>
+        <lynmio:FormSchema>{"type": "object", "properties": {"is_humanoid": {"type": "boolean"}}}</lynmio:FormSchema>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_GeoIssues_False</bpmn:incoming>
+      <bpmn:outgoing>Flow_Humanoid_To_GW</bpmn:outgoing>
+    </bpmn:userTask>
+
+    <!-- 13. Gateway: Is Humanoid? -->
+    <bpmn:exclusiveGateway id="GW_IsHumanoid" name="Is Humanoid?" default="Flow_Humanoid_False">
+      <bpmn:incoming>Flow_Humanoid_To_GW</bpmn:incoming>
+      <bpmn:outgoing>Flow_Humanoid_True</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Humanoid_False</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <!-- 14. Manual Fallback (UserTask) -->
+    <bpmn:userTask id="User_ManualFallback"
+                   name="Manual Fallback"
+                   lynmio:taskFunctionalClass="rigging">
+      <bpmn:extensionElements>
+        <lynmio:Instructions>Non-humanoid avatar: manual custom rigging required</lynmio:Instructions>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_Humanoid_False</bpmn:incoming>
+      <bpmn:outgoing>Flow_Fallback_To_End</bpmn:outgoing>
+    </bpmn:userTask>
+
+    <!-- 15. End Manual Fallback -->
+    <bpmn:endEvent id="End_ManualFallback" name="Manual Fallback Finished">
+      <bpmn:incoming>Flow_Fallback_To_End</bpmn:incoming>
+    </bpmn:endEvent>
+
+    <!-- 16. Check Pose (UserTask) -->
+    <bpmn:userTask id="User_CheckPose"
+                   name="Check Avatar Pose"
+                   lynmio:taskFunctionalClass="rigging"
+                   lynmio:formSchemaKey="md_pose_check">
+      <bpmn:extensionElements>
+        <lynmio:Instructions>Verify A-Pose or T-Pose matching Marvelous Designer standard</lynmio:Instructions>
+        <lynmio:FormSchema>{"type": "object", "properties": {"is_a_or_t_pose": {"type": "boolean"}}}</lynmio:FormSchema>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_Humanoid_True</bpmn:incoming>
+      <bpmn:outgoing>Flow_Pose_To_GW</bpmn:outgoing>
+    </bpmn:userTask>
+
+    <!-- 17. Gateway: Is A or T Pose? -->
+    <bpmn:exclusiveGateway id="GW_IsATPose" name="Is A/T Pose?" default="Flow_Pose_False">
+      <bpmn:incoming>Flow_Pose_To_GW</bpmn:incoming>
+      <bpmn:outgoing>Flow_Pose_True</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Pose_False</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <!-- 18. Adjust Pose (UserTask) -->
+    <bpmn:userTask id="User_AdjustPose"
+                   name="Adjust Avatar Pose"
+                   lynmio:taskFunctionalClass="rigging">
+      <bpmn:extensionElements>
+        <lynmio:Instructions>Adjust joints/bones into standard A-Pose/T-Pose</lynmio:Instructions>
+        <lynmio:FormSchema>{"type": "object", "properties": {"working_now": {"type": "boolean"}}}</lynmio:FormSchema>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_Pose_False</bpmn:incoming>
+      <bpmn:incoming>Flow_PoseLimit_Retry</bpmn:incoming>
+      <bpmn:outgoing>Flow_AdjustPose_To_GW</bpmn:outgoing>
+    </bpmn:userTask>
+
+    <!-- 19. Gateway: Pose Working? -->
+    <bpmn:exclusiveGateway id="GW_PoseWorking" name="Pose Working?" default="Flow_Pose_NotWorking">
+      <bpmn:incoming>Flow_AdjustPose_To_GW</bpmn:incoming>
+      <bpmn:outgoing>Flow_Pose_Working</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Pose_NotWorking</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <!-- 20. Script: Increment Pose Loop Count -->
+    <bpmn:scriptTask id="Script_IncrementPoseLoop" name="Increment Pose Loop">
+      <bpmn:incoming>Flow_Pose_NotWorking</bpmn:incoming>
+      <bpmn:outgoing>Flow_ScriptPose_To_GW</bpmn:outgoing>
+      <bpmn:script>pose_loop_count = pose_loop_count + 1</bpmn:script>
+    </bpmn:scriptTask>
+
+    <!-- 21. Gateway: Pose Loop Limit -->
+    <bpmn:exclusiveGateway id="GW_PoseLoopLimit" name="Pose Loop Limit?" default="Flow_PoseLimit_Exceeded">
+      <bpmn:incoming>Flow_ScriptPose_To_GW</bpmn:incoming>
+      <bpmn:outgoing>Flow_PoseLimit_Retry</bpmn:outgoing>
+      <bpmn:outgoing>Flow_PoseLimit_Exceeded</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <!-- 22. Check Visibility (UserTask) -->
+    <bpmn:userTask id="User_CheckVisibility"
+                   name="Check Viewport Visibility"
+                   lynmio:taskFunctionalClass="rigging">
+      <bpmn:extensionElements>
+        <lynmio:Instructions>Verify avatar mesh is visible in 3D viewport</lynmio:Instructions>
+        <lynmio:FormSchema>{"type": "object", "properties": {"is_visible_on_screen": {"type": "boolean"}}}</lynmio:FormSchema>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_Pose_True</bpmn:incoming>
+      <bpmn:outgoing>Flow_Visibility_To_GW</bpmn:outgoing>
+    </bpmn:userTask>
+
+    <!-- 23. Gateway: Is Visible? -->
+    <bpmn:exclusiveGateway id="GW_IsVisible" name="Is Visible?" default="Flow_Visible_False">
+      <bpmn:incoming>Flow_Visibility_To_GW</bpmn:incoming>
+      <bpmn:outgoing>Flow_Visible_True</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Visible_False</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <!-- 24. Reimport Scale Unit (UserTask) -->
+    <bpmn:userTask id="User_ReimportScaleUnit"
+                   name="Reimport with Scale Unit"
+                   lynmio:taskFunctionalClass="rigging">
+      <bpmn:extensionElements>
+        <lynmio:Instructions>Re-import with alternative unit (mm, cm, in) or % scale</lynmio:Instructions>
+        <lynmio:FormSchema>{"type": "object", "properties": {"working_now": {"type": "boolean"}}}</lynmio:FormSchema>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_Visible_False</bpmn:incoming>
+      <bpmn:outgoing>Flow_Reimport_To_GW</bpmn:outgoing>
+    </bpmn:userTask>
+
+    <!-- 25. Gateway: Reimport Working? -->
+    <bpmn:exclusiveGateway id="GW_ReimportWorking" name="Reimport Working?" default="Flow_Reimport_NotWorking">
+      <bpmn:incoming>Flow_Reimport_To_GW</bpmn:incoming>
+      <bpmn:outgoing>Flow_Reimport_Working</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Reimport_NotWorking</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <!-- 26. Measure Height (UserTask) -->
+    <bpmn:userTask id="User_MeasureHeight"
+                   name="Measure Avatar Height"
+                   lynmio:taskFunctionalClass="rigging">
+      <bpmn:extensionElements>
+        <lynmio:Instructions>Measure height in 3D viewport (expected 1200 - 2000 mm)</lynmio:Instructions>
+        <lynmio:FormSchema>{"type": "object", "properties": {"height_comparison": {"type": "string", "enum": ["bigger", "smaller", "same"]}}}</lynmio:FormSchema>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_Visible_True</bpmn:incoming>
+      <bpmn:outgoing>Flow_Measure_To_GW</bpmn:outgoing>
+    </bpmn:userTask>
+
+    <!-- 27. Gateway: Height Comparison -->
+    <bpmn:exclusiveGateway id="GW_HeightCompare" name="Height Compare?" default="Flow_Height_Same">
+      <bpmn:incoming>Flow_Measure_To_GW</bpmn:incoming>
+      <bpmn:outgoing>Flow_Height_Bigger</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Height_Smaller</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Height_Same</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <!-- 28. Scale Down (UserTask) -->
+    <bpmn:userTask id="User_ScaleDown"
+                   name="Scale Down Avatar"
+                   lynmio:taskFunctionalClass="rigging">
+      <bpmn:extensionElements>
+        <lynmio:Instructions>Scale down avatar to standard height (1,200–2,000 mm)</lynmio:Instructions>
+        <lynmio:FormSchema>{"type": "object", "properties": {"working_now": {"type": "boolean"}}}</lynmio:FormSchema>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_Height_Bigger</bpmn:incoming>
+      <bpmn:outgoing>Flow_ScaleDown_To_GW</bpmn:outgoing>
+    </bpmn:userTask>
+
+    <!-- 29. Scale Up (UserTask) -->
+    <bpmn:userTask id="User_ScaleUp"
+                   name="Scale Up Avatar"
+                   lynmio:taskFunctionalClass="rigging">
+      <bpmn:extensionElements>
+        <lynmio:Instructions>Scale up avatar to standard height (1,200–2,000 mm)</lynmio:Instructions>
+        <lynmio:FormSchema>{"type": "object", "properties": {"working_now": {"type": "boolean"}}}</lynmio:FormSchema>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_Height_Smaller</bpmn:incoming>
+      <bpmn:outgoing>Flow_ScaleUp_To_GW</bpmn:outgoing>
+    </bpmn:userTask>
+
+    <!-- 30. Gateway: Scale Working? -->
+    <bpmn:exclusiveGateway id="GW_ScaleWorking" name="Scale Working?" default="Flow_Scale_NotWorking">
+      <bpmn:incoming>Flow_ScaleDown_To_GW</bpmn:incoming>
+      <bpmn:incoming>Flow_ScaleUp_To_GW</bpmn:incoming>
+      <bpmn:outgoing>Flow_Scale_Working</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Scale_NotWorking</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <!-- 31. Escalate Support (Async ServiceTask) -->
+    <bpmn:serviceTask id="Service_EscalateSupport"
+                      name="Escalate to Support"
+                      lynmio:taskFunctionalClass="review"
+                      lynmio:serviceConnectorType="send_event"
+                      lynmio:actionKey="notify.support_escalation"
+                      lynmio:maxAttempts="3">
+      <bpmn:extensionElements>
+        <lynmio:Instructions>Notify support team and trigger escalation webhook</lynmio:Instructions>
+        <lynmio:PayloadTemplate>{"channel": "dingtalk", "severity": "P1"}</lynmio:PayloadTemplate>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_GW_GeoLimit_Exceeded</bpmn:incoming>
+      <bpmn:incoming>Flow_PoseLimit_Exceeded</bpmn:incoming>
+      <bpmn:incoming>Flow_Height_Same</bpmn:incoming>
+      <bpmn:outgoing>Flow_Escalate_To_End</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <!-- 32. End Contact Support -->
+    <bpmn:endEvent id="End_ContactSupport" name="Contact Support Escalated">
+      <bpmn:incoming>Flow_Escalate_To_End</bpmn:incoming>
+    </bpmn:endEvent>
+
+    <!-- 33. End Done -->
+    <bpmn:endEvent id="End_Done" name="Avatar Import Complete">
+      <bpmn:incoming>Flow_CleanUp_Working</bpmn:incoming>
+      <bpmn:incoming>Flow_Pose_Working</bpmn:incoming>
+      <bpmn:incoming>Flow_Reimport_Working</bpmn:incoming>
+      <bpmn:incoming>Flow_Scale_Working</bpmn:incoming>
+    </bpmn:endEvent>
+
+    <!-- Sequence Flows -->
+    <bpmn:sequenceFlow id="Flow_Start_To_Service" sourceRef="Start_AvatarImportAlert" targetRef="Service_AutoInspectMesh" />
+    <bpmn:sequenceFlow id="Flow_Service_To_CheckGeo" sourceRef="Service_AutoInspectMesh" targetRef="User_CheckGeometryIssues" />
+    <bpmn:sequenceFlow id="Flow_CheckGeo_To_GW" sourceRef="User_CheckGeometryIssues" targetRef="GW_HasGeometryIssues" />
+
+    <bpmn:sequenceFlow id="Flow_GeoIssues_True" sourceRef="GW_HasGeometryIssues" targetRef="User_CleanUpAndSimplify">
+      <bpmn:conditionExpression>has_geometry_issues == True</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_GeoIssues_False" sourceRef="GW_HasGeometryIssues" targetRef="User_CheckHumanoid" />
+
+    <bpmn:sequenceFlow id="Flow_CleanUp_To_GW" sourceRef="User_CleanUpAndSimplify" targetRef="GW_CleanUpWorking" />
+    <bpmn:sequenceFlow id="Flow_Timer_To_Notify" sourceRef="Timer_CleanUpSLA" targetRef="Service_NotifyCleanUpSLA" />
+    <bpmn:sequenceFlow id="Flow_Notify_To_EndSLA" sourceRef="Service_NotifyCleanUpSLA" targetRef="End_SLANotified" />
+
+    <bpmn:sequenceFlow id="Flow_CleanUp_Working" sourceRef="GW_CleanUpWorking" targetRef="End_Done">
+      <bpmn:conditionExpression>working_now == True</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_CleanUp_NotWorking" sourceRef="GW_CleanUpWorking" targetRef="Script_IncrementGeometryLoop" />
+
+    <bpmn:sequenceFlow id="Flow_ScriptGeo_To_GW" sourceRef="Script_IncrementGeometryLoop" targetRef="GW_GeometryLoopLimit" />
+    <bpmn:sequenceFlow id="Flow_GW_GeoLimit_Retry" sourceRef="GW_GeometryLoopLimit" targetRef="User_CheckGeometryIssues">
+      <bpmn:conditionExpression>geometry_loop_count &lt; max_geometry_loops</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_GW_GeoLimit_Exceeded" sourceRef="GW_GeometryLoopLimit" targetRef="Service_EscalateSupport" />
+
+    <bpmn:sequenceFlow id="Flow_Humanoid_To_GW" sourceRef="User_CheckHumanoid" targetRef="GW_IsHumanoid" />
+    <bpmn:sequenceFlow id="Flow_Humanoid_True" sourceRef="GW_IsHumanoid" targetRef="User_CheckPose">
+      <bpmn:conditionExpression>is_humanoid == True</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Humanoid_False" sourceRef="GW_IsHumanoid" targetRef="User_ManualFallback" />
+    <bpmn:sequenceFlow id="Flow_Fallback_To_End" sourceRef="User_ManualFallback" targetRef="End_ManualFallback" />
+
+    <bpmn:sequenceFlow id="Flow_Pose_To_GW" sourceRef="User_CheckPose" targetRef="GW_IsATPose" />
+    <bpmn:sequenceFlow id="Flow_Pose_True" sourceRef="GW_IsATPose" targetRef="User_CheckVisibility">
+      <bpmn:conditionExpression>is_a_or_t_pose == True</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Pose_False" sourceRef="GW_IsATPose" targetRef="User_AdjustPose" />
+
+    <bpmn:sequenceFlow id="Flow_AdjustPose_To_GW" sourceRef="User_AdjustPose" targetRef="GW_PoseWorking" />
+    <bpmn:sequenceFlow id="Flow_Pose_Working" sourceRef="GW_PoseWorking" targetRef="End_Done">
+      <bpmn:conditionExpression>working_now == True</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Pose_NotWorking" sourceRef="GW_PoseWorking" targetRef="Script_IncrementPoseLoop" />
+
+    <bpmn:sequenceFlow id="Flow_ScriptPose_To_GW" sourceRef="Script_IncrementPoseLoop" targetRef="GW_PoseLoopLimit" />
+    <bpmn:sequenceFlow id="Flow_PoseLimit_Retry" sourceRef="GW_PoseLoopLimit" targetRef="User_AdjustPose">
+      <bpmn:conditionExpression>pose_loop_count &lt; max_pose_loops</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_PoseLimit_Exceeded" sourceRef="GW_PoseLoopLimit" targetRef="Service_EscalateSupport" />
+
+    <bpmn:sequenceFlow id="Flow_Visibility_To_GW" sourceRef="User_CheckVisibility" targetRef="GW_IsVisible" />
+    <bpmn:sequenceFlow id="Flow_Visible_True" sourceRef="GW_IsVisible" targetRef="User_MeasureHeight">
+      <bpmn:conditionExpression>is_visible_on_screen == True</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Visible_False" sourceRef="GW_IsVisible" targetRef="User_ReimportScaleUnit" />
+
+    <bpmn:sequenceFlow id="Flow_Reimport_To_GW" sourceRef="User_ReimportScaleUnit" targetRef="GW_ReimportWorking" />
+    <bpmn:sequenceFlow id="Flow_Reimport_Working" sourceRef="GW_ReimportWorking" targetRef="End_Done">
+      <bpmn:conditionExpression>working_now == True</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Reimport_NotWorking" sourceRef="GW_ReimportWorking" targetRef="Script_IncrementGeometryLoop" />
+
+    <bpmn:sequenceFlow id="Flow_Measure_To_GW" sourceRef="User_MeasureHeight" targetRef="GW_HeightCompare" />
+    <bpmn:sequenceFlow id="Flow_Height_Bigger" sourceRef="GW_HeightCompare" targetRef="User_ScaleDown">
+      <bpmn:conditionExpression>height_comparison == 'bigger'</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Height_Smaller" sourceRef="GW_HeightCompare" targetRef="User_ScaleUp">
+      <bpmn:conditionExpression>height_comparison == 'smaller'</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Height_Same" sourceRef="GW_HeightCompare" targetRef="Service_EscalateSupport" />
+
+    <bpmn:sequenceFlow id="Flow_ScaleDown_To_GW" sourceRef="User_ScaleDown" targetRef="GW_ScaleWorking" />
+    <bpmn:sequenceFlow id="Flow_ScaleUp_To_GW" sourceRef="User_ScaleUp" targetRef="GW_ScaleWorking" />
+    <bpmn:sequenceFlow id="Flow_Scale_Working" sourceRef="GW_ScaleWorking" targetRef="End_Done">
+      <bpmn:conditionExpression>working_now == True</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Scale_NotWorking" sourceRef="GW_ScaleWorking" targetRef="Script_IncrementGeometryLoop" />
+
+    <bpmn:sequenceFlow id="Flow_Escalate_To_End" sourceRef="Service_EscalateSupport" targetRef="End_ContactSupport" />
+
+  </bpmn:process>
+
+</bpmn:definitions>
