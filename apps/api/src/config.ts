@@ -18,6 +18,7 @@ export interface AppConfig {
   webhookTargetUrl?: string | undefined;
   webhookSigningSecret?: string | undefined;
   webhookPollIntervalMs: number;
+  workflowEngineUrl: string;
 }
 
 function parseNodeEnv(raw: string | undefined): NodeEnv {
@@ -112,5 +113,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     ...(webhookTargetUrl ? { webhookTargetUrl } : {}),
     ...(webhookSigningSecret ? { webhookSigningSecret } : {}),
     webhookPollIntervalMs,
+    workflowEngineUrl: (
+      env.WORKFLOW_ENGINE_URL?.trim() || "http://127.0.0.1:8001"
+    ).replace(/\/+$/, ""),
   };
 }

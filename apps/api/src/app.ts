@@ -27,6 +27,7 @@ import {
   createWebhookRoutes,
   dispatchPendingWebhooks,
 } from "./routes/webhooks.js";
+import { createWorkflowRoutes } from "./routes/workflows.js";
 
 export interface CreateAppDeps {
   config?: AppConfig | undefined;
@@ -38,6 +39,7 @@ export interface CreateAppDeps {
   presignGetFn?: PresignGetObjectFn | undefined;
   now?: (() => number) | undefined;
   webhookFetchImpl?: typeof fetch | undefined;
+  workflowFetchImpl?: typeof fetch | undefined;
   /** Optional pre-built GraphQL schema (used by tests to run Grafserv offline). */
   schema?: GraphQLSchema | PromiseLike<GraphQLSchema> | undefined;
   /** Optional pre-built HonoGrafserv instance. */
@@ -118,6 +120,12 @@ export async function createApp(deps: CreateAppDeps = {}): Promise<CreatedApp> {
     ...(deps.webhookFetchImpl ? { fetchImpl: deps.webhookFetchImpl } : {}),
   });
   app.route("/", webhookRoutes);
+
+  const workflowRoutes = createWorkflowRoutes({
+    config,
+    ...(deps.workflowFetchImpl ? { fetchImpl: deps.workflowFetchImpl } : {}),
+  });
+  app.route("/", workflowRoutes);
 
   let webhookInterval: NodeJS.Timeout | undefined;
   if (config.webhookTargetUrl && config.nodeEnv !== "test") {

@@ -1,3 +1,28 @@
+"""All input for the `archiveWorkflowDefinition` mutation."""
+input ArchiveWorkflowDefinitionInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  pId: UUID
+}
+
+"""The output of our `archiveWorkflowDefinition` mutation."""
+type ArchiveWorkflowDefinitionPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+  result: V1WorkflowDefinition
+}
+
 """
 A floating point number that requires more precision than IEEE 754 binary 64
 """
@@ -379,6 +404,121 @@ type CreateV1ViewConfigPayload {
     """The method to use when ordering `V1ViewConfig`."""
     orderBy: [V1ViewConfigOrderBy!]! = [PRIMARY_KEY_ASC]
   ): V1ViewConfigEdge
+}
+
+"""All input for the create `V1WorkflowDefinition` mutation."""
+input CreateV1WorkflowDefinitionInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+
+  """The `V1WorkflowDefinition` to be created by this mutation."""
+  v1WorkflowDefinition: V1WorkflowDefinitionInput!
+}
+
+"""The output of our create `V1WorkflowDefinition` mutation."""
+type CreateV1WorkflowDefinitionPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+
+  """The `V1WorkflowDefinition` that was created by this mutation."""
+  v1WorkflowDefinition: V1WorkflowDefinition
+}
+
+"""All input for the create `V1WorkflowInstance` mutation."""
+input CreateV1WorkflowInstanceInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+
+  """The `V1WorkflowInstance` to be created by this mutation."""
+  v1WorkflowInstance: V1WorkflowInstanceInput!
+}
+
+"""The output of our create `V1WorkflowInstance` mutation."""
+type CreateV1WorkflowInstancePayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+
+  """The `V1WorkflowInstance` that was created by this mutation."""
+  v1WorkflowInstance: V1WorkflowInstance
+}
+
+"""All input for the create `V1WorkflowTaskBinding` mutation."""
+input CreateV1WorkflowTaskBindingInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+
+  """The `V1WorkflowTaskBinding` to be created by this mutation."""
+  v1WorkflowTaskBinding: V1WorkflowTaskBindingInput!
+}
+
+"""The output of our create `V1WorkflowTaskBinding` mutation."""
+type CreateV1WorkflowTaskBindingPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+
+  """The `V1WorkflowTaskBinding` that was created by this mutation."""
+  v1WorkflowTaskBinding: V1WorkflowTaskBinding
+}
+
+"""All input for the `createWorkflowDefinition` mutation."""
+input CreateWorkflowDefinitionInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  pBpmnXml: String
+  pDescription: String
+  pKey: String
+  pName: String
+}
+
+"""The output of our `createWorkflowDefinition` mutation."""
+type CreateWorkflowDefinitionPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+  result: V1WorkflowDefinition
 }
 
 """A location in a connection that can be used for resuming pagination."""
@@ -904,6 +1044,12 @@ type MoveTaskPayload {
 The root mutation type which contains root level fields which mutate data.
 """
 type Mutation {
+  archiveWorkflowDefinition(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: ArchiveWorkflowDefinitionInput!
+  ): ArchiveWorkflowDefinitionPayload
   createAsset(
     """
     The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
@@ -976,6 +1122,36 @@ type Mutation {
     """
     input: CreateV1ViewConfigInput!
   ): CreateV1ViewConfigPayload
+
+  """Creates a single `V1WorkflowDefinition`."""
+  createV1WorkflowDefinition(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: CreateV1WorkflowDefinitionInput!
+  ): CreateV1WorkflowDefinitionPayload
+
+  """Creates a single `V1WorkflowInstance`."""
+  createV1WorkflowInstance(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: CreateV1WorkflowInstanceInput!
+  ): CreateV1WorkflowInstancePayload
+
+  """Creates a single `V1WorkflowTaskBinding`."""
+  createV1WorkflowTaskBinding(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: CreateV1WorkflowTaskBindingInput!
+  ): CreateV1WorkflowTaskBindingPayload
+  createWorkflowDefinition(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: CreateWorkflowDefinitionInput!
+  ): CreateWorkflowDefinitionPayload
 
   """Deletes a single `V1Entity` using a unique key."""
   deleteV1Entity(
@@ -1102,6 +1278,12 @@ type Mutation {
     """
     input: PromoteEntityNotesToDocumentInput!
   ): PromoteEntityNotesToDocumentPayload
+  publishWorkflowDefinition(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: PublishWorkflowDefinitionInput!
+  ): PublishWorkflowDefinitionPayload
   purgeEntity(
     """
     The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
@@ -1400,6 +1582,12 @@ type Mutation {
     """
     input: UpdateV1ViewConfigByIdInput!
   ): UpdateV1ViewConfigPayload
+  updateWorkflowDefinition(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: UpdateWorkflowDefinitionInput!
+  ): UpdateWorkflowDefinitionPayload
   upsertMyPreferences(
     """
     The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
@@ -1466,6 +1654,31 @@ type PromoteEntityNotesToDocumentPayload {
     """The method to use when ordering `V1Document`."""
     orderBy: [V1DocumentOrderBy!]! = [PRIMARY_KEY_ASC]
   ): V1DocumentEdge
+}
+
+"""All input for the `publishWorkflowDefinition` mutation."""
+input PublishWorkflowDefinitionInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  pId: UUID
+}
+
+"""The output of our `publishWorkflowDefinition` mutation."""
+type PublishWorkflowDefinitionPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+  result: V1WorkflowDefinition
 }
 
 """All input for the `purgeEntity` mutation."""
@@ -2253,6 +2466,144 @@ type Query implements Node {
     """The method to use when ordering `V1ViewConfig`."""
     orderBy: [V1ViewConfigOrderBy!]
   ): [V1ViewConfig!]
+
+  """Reads and enables pagination through a set of `V1WorkflowDefinition`."""
+  v1WorkflowDefinitions(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """
+    A condition to be used in determining which values should be returned by the collection.
+    """
+    condition: V1WorkflowDefinitionCondition
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `V1WorkflowDefinition`."""
+    orderBy: [V1WorkflowDefinitionOrderBy!] = [NATURAL]
+  ): V1WorkflowDefinitionConnection
+
+  """Reads a set of `V1WorkflowDefinition`."""
+  v1WorkflowDefinitionsList(
+    """
+    A condition to be used in determining which values should be returned by the collection.
+    """
+    condition: V1WorkflowDefinitionCondition
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Skip the first `n` values."""
+    offset: Int
+
+    """The method to use when ordering `V1WorkflowDefinition`."""
+    orderBy: [V1WorkflowDefinitionOrderBy!]
+  ): [V1WorkflowDefinition!]
+
+  """Reads and enables pagination through a set of `V1WorkflowInstance`."""
+  v1WorkflowInstances(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """
+    A condition to be used in determining which values should be returned by the collection.
+    """
+    condition: V1WorkflowInstanceCondition
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `V1WorkflowInstance`."""
+    orderBy: [V1WorkflowInstanceOrderBy!] = [NATURAL]
+  ): V1WorkflowInstanceConnection
+
+  """Reads a set of `V1WorkflowInstance`."""
+  v1WorkflowInstancesList(
+    """
+    A condition to be used in determining which values should be returned by the collection.
+    """
+    condition: V1WorkflowInstanceCondition
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Skip the first `n` values."""
+    offset: Int
+
+    """The method to use when ordering `V1WorkflowInstance`."""
+    orderBy: [V1WorkflowInstanceOrderBy!]
+  ): [V1WorkflowInstance!]
+
+  """Reads and enables pagination through a set of `V1WorkflowTaskBinding`."""
+  v1WorkflowTaskBindings(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """
+    A condition to be used in determining which values should be returned by the collection.
+    """
+    condition: V1WorkflowTaskBindingCondition
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `V1WorkflowTaskBinding`."""
+    orderBy: [V1WorkflowTaskBindingOrderBy!] = [NATURAL]
+  ): V1WorkflowTaskBindingConnection
+
+  """Reads a set of `V1WorkflowTaskBinding`."""
+  v1WorkflowTaskBindingsList(
+    """
+    A condition to be used in determining which values should be returned by the collection.
+    """
+    condition: V1WorkflowTaskBindingCondition
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Skip the first `n` values."""
+    offset: Int
+
+    """The method to use when ordering `V1WorkflowTaskBinding`."""
+    orderBy: [V1WorkflowTaskBindingOrderBy!]
+  ): [V1WorkflowTaskBinding!]
 }
 
 """All input for the `restoreEntities` mutation."""
@@ -3590,6 +3941,34 @@ type UpdateV1ViewConfigPayload {
     """The method to use when ordering `V1ViewConfig`."""
     orderBy: [V1ViewConfigOrderBy!]! = [PRIMARY_KEY_ASC]
   ): V1ViewConfigEdge
+}
+
+"""All input for the `updateWorkflowDefinition` mutation."""
+input UpdateWorkflowDefinitionInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  pBpmnXml: String
+  pDescription: String
+  pId: UUID
+  pName: String
+}
+
+"""The output of our `updateWorkflowDefinition` mutation."""
+type UpdateWorkflowDefinitionPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+  result: V1WorkflowDefinition
 }
 
 """All input for the `upsertMyPreferences` mutation."""
@@ -5906,4 +6285,323 @@ input V1ViewConfigPatch {
   scopeKey: String
   updatedAt: Datetime
   updatedBy: String
+}
+
+type V1WorkflowDefinition {
+  bpmnXml: String
+  createdAt: Datetime
+  createdBy: String
+  description: String
+  key: String
+  name: String
+  rowId: UUID
+  status: String
+  updatedAt: Datetime
+  version: Int
+}
+
+"""
+A condition to be used against `V1WorkflowDefinition` object types. All fields
+are tested for equality and combined with a logical ‘and.’
+"""
+input V1WorkflowDefinitionCondition {
+  """Checks for equality with the object’s `bpmnXml` field."""
+  bpmnXml: String
+
+  """Checks for equality with the object’s `createdAt` field."""
+  createdAt: Datetime
+
+  """Checks for equality with the object’s `createdBy` field."""
+  createdBy: String
+
+  """Checks for equality with the object’s `description` field."""
+  description: String
+
+  """Checks for equality with the object’s `key` field."""
+  key: String
+
+  """Checks for equality with the object’s `name` field."""
+  name: String
+
+  """Checks for equality with the object’s `rowId` field."""
+  rowId: UUID
+
+  """Checks for equality with the object’s `status` field."""
+  status: String
+
+  """Checks for equality with the object’s `updatedAt` field."""
+  updatedAt: Datetime
+
+  """Checks for equality with the object’s `version` field."""
+  version: Int
+}
+
+"""A connection to a list of `V1WorkflowDefinition` values."""
+type V1WorkflowDefinitionConnection {
+  """
+  A list of edges which contains the `V1WorkflowDefinition` and cursor to aid in pagination.
+  """
+  edges: [V1WorkflowDefinitionEdge]!
+
+  """A list of `V1WorkflowDefinition` objects."""
+  nodes: [V1WorkflowDefinition]!
+
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+
+  """
+  The count of *all* `V1WorkflowDefinition` you could get from the connection.
+  """
+  totalCount: Int!
+}
+
+"""A `V1WorkflowDefinition` edge in the connection."""
+type V1WorkflowDefinitionEdge {
+  """A cursor for use in pagination."""
+  cursor: Cursor
+
+  """The `V1WorkflowDefinition` at the end of the edge."""
+  node: V1WorkflowDefinition
+}
+
+"""An input for mutations affecting `V1WorkflowDefinition`"""
+input V1WorkflowDefinitionInput {
+  bpmnXml: String
+  createdAt: Datetime
+  createdBy: String
+  description: String
+  key: String
+  name: String
+  rowId: UUID
+  status: String
+  updatedAt: Datetime
+  version: Int
+}
+
+"""Methods to use when ordering `V1WorkflowDefinition`."""
+enum V1WorkflowDefinitionOrderBy {
+  BPMN_XML_ASC
+  BPMN_XML_DESC
+  CREATED_AT_ASC
+  CREATED_AT_DESC
+  CREATED_BY_ASC
+  CREATED_BY_DESC
+  DESCRIPTION_ASC
+  DESCRIPTION_DESC
+  KEY_ASC
+  KEY_DESC
+  NAME_ASC
+  NAME_DESC
+  NATURAL
+  ROW_ID_ASC
+  ROW_ID_DESC
+  STATUS_ASC
+  STATUS_DESC
+  UPDATED_AT_ASC
+  UPDATED_AT_DESC
+  VERSION_ASC
+  VERSION_DESC
+}
+
+type V1WorkflowInstance {
+  completedAt: Datetime
+  contextId: UUID
+  definitionId: UUID
+  errorDetail: JSON
+  executionSummary: JSON
+  lockVersion: BigInt
+  rowId: UUID
+  startedAt: Datetime
+  startedBy: String
+  status: String
+  subjectEntityId: UUID
+}
+
+"""
+A condition to be used against `V1WorkflowInstance` object types. All fields are
+tested for equality and combined with a logical ‘and.’
+"""
+input V1WorkflowInstanceCondition {
+  """Checks for equality with the object’s `completedAt` field."""
+  completedAt: Datetime
+
+  """Checks for equality with the object’s `contextId` field."""
+  contextId: UUID
+
+  """Checks for equality with the object’s `definitionId` field."""
+  definitionId: UUID
+
+  """Checks for equality with the object’s `lockVersion` field."""
+  lockVersion: BigInt
+
+  """Checks for equality with the object’s `rowId` field."""
+  rowId: UUID
+
+  """Checks for equality with the object’s `startedAt` field."""
+  startedAt: Datetime
+
+  """Checks for equality with the object’s `startedBy` field."""
+  startedBy: String
+
+  """Checks for equality with the object’s `status` field."""
+  status: String
+
+  """Checks for equality with the object’s `subjectEntityId` field."""
+  subjectEntityId: UUID
+}
+
+"""A connection to a list of `V1WorkflowInstance` values."""
+type V1WorkflowInstanceConnection {
+  """
+  A list of edges which contains the `V1WorkflowInstance` and cursor to aid in pagination.
+  """
+  edges: [V1WorkflowInstanceEdge]!
+
+  """A list of `V1WorkflowInstance` objects."""
+  nodes: [V1WorkflowInstance]!
+
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+
+  """
+  The count of *all* `V1WorkflowInstance` you could get from the connection.
+  """
+  totalCount: Int!
+}
+
+"""A `V1WorkflowInstance` edge in the connection."""
+type V1WorkflowInstanceEdge {
+  """A cursor for use in pagination."""
+  cursor: Cursor
+
+  """The `V1WorkflowInstance` at the end of the edge."""
+  node: V1WorkflowInstance
+}
+
+"""An input for mutations affecting `V1WorkflowInstance`"""
+input V1WorkflowInstanceInput {
+  completedAt: Datetime
+  contextId: UUID
+  definitionId: UUID
+  errorDetail: JSON
+  executionSummary: JSON
+  lockVersion: BigInt
+  rowId: UUID
+  startedAt: Datetime
+  startedBy: String
+  status: String
+  subjectEntityId: UUID
+}
+
+"""Methods to use when ordering `V1WorkflowInstance`."""
+enum V1WorkflowInstanceOrderBy {
+  COMPLETED_AT_ASC
+  COMPLETED_AT_DESC
+  CONTEXT_ID_ASC
+  CONTEXT_ID_DESC
+  DEFINITION_ID_ASC
+  DEFINITION_ID_DESC
+  LOCK_VERSION_ASC
+  LOCK_VERSION_DESC
+  NATURAL
+  ROW_ID_ASC
+  ROW_ID_DESC
+  STARTED_AT_ASC
+  STARTED_AT_DESC
+  STARTED_BY_ASC
+  STARTED_BY_DESC
+  STATUS_ASC
+  STATUS_DESC
+  SUBJECT_ENTITY_ID_ASC
+  SUBJECT_ENTITY_ID_DESC
+}
+
+type V1WorkflowTaskBinding {
+  bindingStatus: String
+  bpmnElementId: String
+  formSchema: JSON
+  instanceId: UUID
+  realmTaskId: UUID
+  rowId: UUID
+  spiffTaskId: UUID
+}
+
+"""
+A condition to be used against `V1WorkflowTaskBinding` object types. All fields
+are tested for equality and combined with a logical ‘and.’
+"""
+input V1WorkflowTaskBindingCondition {
+  """Checks for equality with the object’s `bindingStatus` field."""
+  bindingStatus: String
+
+  """Checks for equality with the object’s `bpmnElementId` field."""
+  bpmnElementId: String
+
+  """Checks for equality with the object’s `instanceId` field."""
+  instanceId: UUID
+
+  """Checks for equality with the object’s `realmTaskId` field."""
+  realmTaskId: UUID
+
+  """Checks for equality with the object’s `rowId` field."""
+  rowId: UUID
+
+  """Checks for equality with the object’s `spiffTaskId` field."""
+  spiffTaskId: UUID
+}
+
+"""A connection to a list of `V1WorkflowTaskBinding` values."""
+type V1WorkflowTaskBindingConnection {
+  """
+  A list of edges which contains the `V1WorkflowTaskBinding` and cursor to aid in pagination.
+  """
+  edges: [V1WorkflowTaskBindingEdge]!
+
+  """A list of `V1WorkflowTaskBinding` objects."""
+  nodes: [V1WorkflowTaskBinding]!
+
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+
+  """
+  The count of *all* `V1WorkflowTaskBinding` you could get from the connection.
+  """
+  totalCount: Int!
+}
+
+"""A `V1WorkflowTaskBinding` edge in the connection."""
+type V1WorkflowTaskBindingEdge {
+  """A cursor for use in pagination."""
+  cursor: Cursor
+
+  """The `V1WorkflowTaskBinding` at the end of the edge."""
+  node: V1WorkflowTaskBinding
+}
+
+"""An input for mutations affecting `V1WorkflowTaskBinding`"""
+input V1WorkflowTaskBindingInput {
+  bindingStatus: String
+  bpmnElementId: String
+  formSchema: JSON
+  instanceId: UUID
+  realmTaskId: UUID
+  rowId: UUID
+  spiffTaskId: UUID
+}
+
+"""Methods to use when ordering `V1WorkflowTaskBinding`."""
+enum V1WorkflowTaskBindingOrderBy {
+  BINDING_STATUS_ASC
+  BINDING_STATUS_DESC
+  BPMN_ELEMENT_ID_ASC
+  BPMN_ELEMENT_ID_DESC
+  INSTANCE_ID_ASC
+  INSTANCE_ID_DESC
+  NATURAL
+  REALM_TASK_ID_ASC
+  REALM_TASK_ID_DESC
+  ROW_ID_ASC
+  ROW_ID_DESC
+  SPIFF_TASK_ID_ASC
+  SPIFF_TASK_ID_DESC
 }

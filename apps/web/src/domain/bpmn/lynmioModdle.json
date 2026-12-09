@@ -1,0 +1,117 @@
+{
+  "name": "Lynmio",
+  "uri": "https://lynmio.com/schema/bpmn/1.0",
+  "prefix": "lynmio",
+  "xml": {
+    "tagAlias": "lowerCase"
+  },
+  "types": [
+    {
+      "name": "UserTaskExtension",
+      "extends": ["bpmn:UserTask"],
+      "properties": [
+        {
+          "name": "taskFunctionalClass",
+          "isAttr": true,
+          "type": "String"
+        },
+        {
+          "name": "assigneeId",
+          "isAttr": true,
+          "type": "String"
+        },
+        {
+          "name": "isSkipable",
+          "isAttr": true,
+          "type": "Boolean"
+        },
+        {
+          "name": "formSchemaKey",
+          "isAttr": true,
+          "type": "String"
+        }
+      ]
+    },
+    {
+      "name": "ServiceTaskExtension",
+      "extends": ["bpmn:ServiceTask"],
+      "properties": [
+        {
+          "name": "taskFunctionalClass",
+          "isAttr": true,
+          "type": "String"
+        },
+        {
+          "name": "serviceConnectorType",
+          "isAttr": true,
+          "type": "String"
+        },
+        {
+          "name": "actionKey",
+          "isAttr": true,
+          "type": "String"
+        },
+        {
+          "name": "maxAttempts",
+          "isAttr": true,
+          "type": "Integer"
+        }
+      ]
+    },
+    {
+      "name": "Instructions",
+      "superClass": ["Element"],
+      "properties": [
+        {
+          "name": "body",
+          "isBody": true,
+          "type": "String"
+        }
+      ]
+    },
+    {
+      "name": "PotentialOwners",
+      "superClass": ["Element"],
+      "properties": [
+        {
+          "name": "owners",
+          "type": "Owner",
+          "isMany": true
+        }
+      ]
+    },
+    {
+      "name": "Owner",
+      "superClass": ["Element"],
+      "properties": [
+        {
+          "name": "participantId",
+          "isAttr": true,
+          "type": "String"
+        }
+      ]
+    },
+    {
+      "name": "FormSchema",
+      "superClass": ["Element"],
+      "properties": [
+        {
+          "name": "body",
+          "isBody": true,
+          "type": "String"
+        }
+      ]
+    },
+    {
+      "name": "PayloadTemplate",
+      "superClass": ["Element"],
+      "properties": [
+        {
+          "name": "body",
+          "isBody": true,
+          "type": "String"
+        }
+      ]
+    }
+  ]
+}
