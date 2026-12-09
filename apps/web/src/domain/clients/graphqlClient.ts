@@ -5,6 +5,7 @@ import type {
   DocumentEntity,
   EntityExternalLink,
   EntityKind,
+  LensDefinition,
   NeighborhoodGraph,
   Participant,
   PresignUploadRequest,
@@ -77,6 +78,29 @@ export class GraphqlRealmClient implements RealmDataClient {
       throw new Error("GraphQL response missing data");
     }
     return payload.data;
+  }
+
+  async listLensDefinitions(
+    auth: AuthSessionContext,
+  ): Promise<LensDefinition[]> {
+    const data = await this.execute<{
+      v1LensDefinitionsList: LensDefinition[];
+    }>(
+      `query ListLensDefinitions {
+        v1LensDefinitionsList(orderBy: [SORT_ORDER_ASC, LENS_KEY_ASC]) {
+          lensKey
+          displayName
+          groupKind
+          anchorOmcClass
+          contextTypes
+          sortOrder
+          isEnabled
+        }
+      }`,
+      {},
+      auth,
+    );
+    return data.v1LensDefinitionsList;
   }
 
   async listEntities(

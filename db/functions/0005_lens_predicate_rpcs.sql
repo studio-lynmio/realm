@@ -14,7 +14,7 @@ CREATE OR REPLACE FUNCTION omc_core.compute_entity_lenses_internal(
 RETURNS text[]
 LANGUAGE plpgsql
 STABLE
-SECURITY DEFINER
+SECURITY INVOKER
 SET search_path = omc_core, public, pg_temp
 AS $$
 DECLARE
@@ -207,7 +207,7 @@ BEGIN
         END IF;
       END IF;
 
-    -- B. Compositing routing split (§4.2.2)
+    -- B. Compositing routing split (§4.2.2 - Nearest decisive ancestor wins)
     ELSIF v_task_type = 'compositing' THEN
       IF v_context_id IS NOT NULL THEN
         WITH RECURSIVE ctx_tree AS (
@@ -230,15 +230,19 @@ BEGIN
           )
           WHERE t.depth < 20
         )
-        SELECT
-          COALESCE(bool_or(context_type IN ('shot', 'sequence', 'virtual_stage')), false),
-          COALESCE(bool_or(context_type IN ('editorial_sequence', 'reel', 'episode')), false)
-        INTO STRICT v_is_shot_ctx, v_is_post_ctx
-        FROM ctx_tree;
+        SELECT context_type
+        INTO v_context_type
+        FROM ctx_tree
+        WHERE context_type IN (
+          'shot', 'sequence', 'virtual_stage',
+          'editorial_sequence', 'reel', 'episode'
+        )
+        ORDER BY depth ASC
+        LIMIT 1;
 
-        IF v_is_shot_ctx THEN
+        IF v_context_type IN ('shot', 'sequence', 'virtual_stage') THEN
           v_lenses := array_append(v_lenses, 'shot_creation');
-        ELSIF v_is_post_ctx THEN
+        ELSIF v_context_type IN ('editorial_sequence', 'reel', 'episode') THEN
           v_lenses := array_append(v_lenses, 'post_production');
         ELSE
           v_lenses := array_append(v_lenses, 'shot_creation');
@@ -369,7 +373,7 @@ CREATE OR REPLACE FUNCTION omc_core.compute_entity_lenses(
 RETURNS text[]
 LANGUAGE plpgsql
 STABLE
-SECURITY DEFINER
+SECURITY INVOKER
 SET search_path = omc_core, public, pg_temp
 AS $$
 BEGIN

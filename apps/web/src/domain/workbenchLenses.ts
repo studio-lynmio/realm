@@ -1,11 +1,22 @@
-export type WorkDomainId =
+import type { LensDefinition } from "./types";
+
+export type CoreWorkDomainId =
+  | "creative_development"
+  | "asset_creation"
+  | "shot_creation"
+  | "post_production"
+  | "rnd"
+  | "ontology";
+
+export type LegacyWorkDomainId =
   | "opm"
   | "discovery"
   | "assets"
   | "shots"
   | "gtm_ops"
-  | "engineering"
-  | "ontology";
+  | "engineering";
+
+export type WorkDomainId = CoreWorkDomainId | LegacyWorkDomainId | string;
 
 export interface PerspectiveTarget {
   kind: "task" | "asset" | "context";
@@ -33,135 +44,115 @@ export interface WorkDomainSpec {
 
 export const WORK_DOMAINS: readonly WorkDomainSpec[] = [
   {
-    id: "opm",
-    label: "OPM",
+    id: "creative_development",
+    label: "Creative Dev",
     placement: "primary",
     perspectives: [
       {
-        id: "opm_all_tasks",
+        id: "creative_dev_tasks",
         label: "All Tasks",
         status: "ready",
         target: { kind: "task", view: "outliner" },
       },
       {
-        id: "opm_no_context",
-        label: "No Context",
-        status: "ready",
-        target: { kind: "task", view: "outliner", unassignedOnly: true },
-      },
-    ],
-  },
-  {
-    id: "discovery",
-    label: "Discovery",
-    placement: "primary",
-    perspectives: [
-      {
-        id: "discovery_proposals",
-        label: "Ideas & Proposals",
-        status: "placeholder",
-        placeholderNote:
-          "Pending Ontology: discovery entity / stage schema TBD",
-      },
-    ],
-  },
-  {
-    id: "assets",
-    label: "Assets",
-    placement: "primary",
-    perspectives: [
-      {
-        id: "assets_all",
-        label: "All Assets",
+        id: "creative_dev_assets",
+        label: "Assets",
         status: "ready",
         target: { kind: "asset", view: "grid" },
       },
       {
-        id: "assets_tasks",
-        label: "Asset Tasks",
+        id: "creative_dev_contexts",
+        label: "Contexts",
         status: "ready",
-        target: {
-          kind: "task",
-          view: "outliner",
-          taskTypes: ["modeling", "rigging", "lookdev"],
-        },
+        target: { kind: "context", view: "outliner" },
       },
     ],
   },
   {
-    id: "shots",
-    label: "Shots",
+    id: "asset_creation",
+    label: "Asset Creation",
     placement: "primary",
     perspectives: [
       {
-        id: "shots_tasks",
+        id: "asset_creation_tasks",
+        label: "All Tasks",
+        status: "ready",
+        target: { kind: "task", view: "outliner" },
+      },
+      {
+        id: "asset_creation_assets",
+        label: "All Assets",
+        status: "ready",
+        target: { kind: "asset", view: "grid" },
+      },
+    ],
+  },
+  {
+    id: "shot_creation",
+    label: "Shot Creation",
+    placement: "primary",
+    perspectives: [
+      {
+        id: "shot_creation_tasks",
         label: "All Shot Tasks",
         status: "ready",
-        target: {
-          kind: "task",
-          view: "outliner",
-          taskTypes: [
-            "layout",
-            "animation",
-            "mocap_cleanup",
-            "lighting",
-            "fx",
-            "rendering",
-            "compositing",
-          ],
-        },
+        target: { kind: "task", view: "outliner" },
       },
       {
-        id: "shots_contexts",
+        id: "shot_creation_contexts",
         label: "All Contexts",
         status: "ready",
-        target: {
-          kind: "context",
-          view: "outliner",
-          contextTypes: ["episode", "sequence", "shot"],
-        },
+        target: { kind: "context", view: "outliner" },
       },
     ],
   },
   {
-    id: "gtm_ops",
-    label: "GTM & Ops",
+    id: "post_production",
+    label: "Post Production",
     placement: "primary",
     perspectives: [
       {
-        id: "gtm_distribution",
-        label: "Distribution Tasks",
+        id: "post_production_tasks",
+        label: "All Tasks",
         status: "ready",
-        target: {
-          kind: "task",
-          view: "outliner",
-          taskTypes: ["distribution"],
-        },
+        target: { kind: "task", view: "outliner" },
       },
       {
-        id: "gtm_campaigns",
-        label: "Campaigns & Ops",
-        status: "placeholder",
-        placeholderNote: "Pending Ontology: GTM/Ops task taxonomy TBD",
+        id: "post_production_assets",
+        label: "Cuts & Masters",
+        status: "ready",
+        target: { kind: "asset", view: "grid" },
+      },
+      {
+        id: "post_production_contexts",
+        label: "Contexts",
+        status: "ready",
+        target: { kind: "context", view: "outliner" },
       },
     ],
   },
   {
-    id: "engineering",
-    label: "Engineering",
+    id: "rnd",
+    label: "R&D",
     placement: "primary",
     perspectives: [
       {
-        id: "eng_service_tasks",
+        id: "rnd_tasks",
+        label: "All Tasks",
+        status: "ready",
+        target: { kind: "task", view: "outliner" },
+      },
+      {
+        id: "rnd_assets",
+        label: "Tools & Configs",
+        status: "ready",
+        target: { kind: "asset", view: "grid" },
+      },
+      {
+        id: "rnd_service_tasks",
         label: "Service Tasks",
         status: "ready",
         target: { kind: "task", view: "outliner", taskKinds: ["service_task"] },
-      },
-      {
-        id: "eng_pipeline_tools",
-        label: "Pipeline Tools",
-        status: "placeholder",
-        placeholderNote: "Pending Ontology: TD/TA tool & pipeline taxonomy TBD",
       },
     ],
   },
@@ -192,33 +183,92 @@ export const WORK_DOMAINS: readonly WorkDomainSpec[] = [
   },
 ];
 
-const DOMAIN_BY_ID = new Map<WorkDomainId, WorkDomainSpec>(
+export const LEGACY_DOMAIN_MAP: Record<string, CoreWorkDomainId> = {
+  opm: "creative_development",
+  discovery: "creative_development",
+  assets: "asset_creation",
+  shots: "shot_creation",
+  gtm_ops: "post_production",
+  engineering: "rnd",
+};
+
+export function buildWorkDomainFromLens(lens: LensDefinition): WorkDomainSpec {
+  return {
+    id: lens.lensKey,
+    label: lens.displayName,
+    placement: "primary",
+    perspectives: [
+      {
+        id: `${lens.lensKey}_tasks`,
+        label: "All Tasks",
+        status: "ready",
+        target: { kind: "task", view: "outliner" },
+      },
+      {
+        id: `${lens.lensKey}_assets`,
+        label: "Assets",
+        status: "ready",
+        target: { kind: "asset", view: "grid" },
+      },
+      {
+        id: `${lens.lensKey}_contexts`,
+        label: "Contexts",
+        status: "ready",
+        target: { kind: "context", view: "outliner" },
+      },
+    ],
+  };
+}
+
+const DOMAIN_BY_ID = new Map<string, WorkDomainSpec>(
   WORK_DOMAINS.map((domain) => [domain.id, domain]),
 );
 
 export function isWorkDomainId(
   value: string | null | undefined,
+  extraDomains?: readonly WorkDomainSpec[],
 ): value is WorkDomainId {
-  return (
-    value !== null &&
-    value !== undefined &&
-    DOMAIN_BY_ID.has(value as WorkDomainId)
-  );
+  if (value === null || value === undefined) {
+    return false;
+  }
+  if (DOMAIN_BY_ID.has(value) || value in LEGACY_DOMAIN_MAP) {
+    return true;
+  }
+  if (extraDomains?.some((d) => d.id === value)) {
+    return true;
+  }
+  return false;
 }
 
-export function getWorkDomain(id: WorkDomainId): WorkDomainSpec {
-  return DOMAIN_BY_ID.get(id) ?? WORK_DOMAINS[WORK_DOMAINS.length - 1]!;
+export function getWorkDomain(
+  id: WorkDomainId,
+  extraDomains?: readonly WorkDomainSpec[],
+): WorkDomainSpec {
+  const normalizedId = LEGACY_DOMAIN_MAP[id] ?? id;
+  const standard = DOMAIN_BY_ID.get(normalizedId);
+  if (standard) {
+    return standard;
+  }
+  const extra = extraDomains?.find((d) => d.id === id || d.id === normalizedId);
+  if (extra) {
+    return extra;
+  }
+  return WORK_DOMAINS[WORK_DOMAINS.length - 1]!;
 }
 
 export function findPerspective(
   domainId: WorkDomainId,
   perspectiveId: string | null | undefined,
+  extraDomains?: readonly WorkDomainSpec[],
 ): PerspectiveSpec | undefined {
-  const domain = getWorkDomain(domainId);
+  const domain = getWorkDomain(domainId, extraDomains);
   if (!perspectiveId) {
     return domain.perspectives[0];
   }
-  return domain.perspectives.find((p) => p.id === perspectiveId);
+  return (
+    domain.perspectives.find((p) => p.id === perspectiveId) ??
+    domain.perspectives[0]
+  );
 }
 
 export function defaultPerspectiveIdForKind(

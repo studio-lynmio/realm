@@ -34,7 +34,22 @@ export type AssetType =
   | "fx_cache"
   | "render_output"
   | "audio_stem"
-  | "distribution_package";
+  | "distribution_package"
+  | "script"
+  | "concept_art"
+  | "storyboard"
+  | "animatic"
+  | "reference_pack"
+  | "narrative_element"
+  | "editorial_cut"
+  | "printmaster"
+  | "pipeline_tool"
+  | "procedural_asset"
+  | "shader_library"
+  | "pipeline_config"
+  | "web_asset"
+  | "cluster_manifest"
+  | "infra_runbook_asset";
 
 export const ASSET_TYPES: readonly AssetType[] = [
   "character",
@@ -50,6 +65,21 @@ export const ASSET_TYPES: readonly AssetType[] = [
   "render_output",
   "audio_stem",
   "distribution_package",
+  "script",
+  "concept_art",
+  "storyboard",
+  "animatic",
+  "reference_pack",
+  "narrative_element",
+  "editorial_cut",
+  "printmaster",
+  "pipeline_tool",
+  "procedural_asset",
+  "shader_library",
+  "pipeline_config",
+  "web_asset",
+  "cluster_manifest",
+  "infra_runbook_asset",
 ] as const;
 
 export type DccSoftware =
@@ -87,7 +117,23 @@ export type TaskType =
   | "rendering"
   | "compositing"
   | "review"
-  | "distribution";
+  | "distribution"
+  | "writing"
+  | "concept_design"
+  | "storyboarding"
+  | "previs"
+  | "editorial"
+  | "conform_finish"
+  | "titles_graphics"
+  | "audio_post"
+  | "dailies_packaging"
+  | "tool_dev"
+  | "pipeline_td"
+  | "shader_rd"
+  | "ci_automation"
+  | "web_maintenance"
+  | "server_ops"
+  | "backup_security";
 
 export const TASK_TYPES: readonly TaskType[] = [
   "modeling",
@@ -102,6 +148,22 @@ export const TASK_TYPES: readonly TaskType[] = [
   "compositing",
   "review",
   "distribution",
+  "writing",
+  "concept_design",
+  "storyboarding",
+  "previs",
+  "editorial",
+  "conform_finish",
+  "titles_graphics",
+  "audio_post",
+  "dailies_packaging",
+  "tool_dev",
+  "pipeline_td",
+  "shader_rd",
+  "ci_automation",
+  "web_maintenance",
+  "server_ops",
+  "backup_security",
 ] as const;
 
 export type TaskPriority = "urgent" | "high" | "medium" | "low" | "none";
@@ -119,7 +181,14 @@ export type ContextType =
   | "episode"
   | "sequence"
   | "shot"
-  | "virtual_stage";
+  | "virtual_stage"
+  | "narrative_arc"
+  | "narrative_scene"
+  | "editorial_sequence"
+  | "reel"
+  | "web_property"
+  | "compute_cluster"
+  | "studio_ops_system";
 
 export const CONTEXT_TYPES: readonly ContextType[] = [
   "project",
@@ -127,6 +196,13 @@ export const CONTEXT_TYPES: readonly ContextType[] = [
   "sequence",
   "shot",
   "virtual_stage",
+  "narrative_arc",
+  "narrative_scene",
+  "editorial_sequence",
+  "reel",
+  "web_property",
+  "compute_cluster",
+  "studio_ops_system",
 ] as const;
 
 export type ParticipantType =
@@ -283,6 +359,7 @@ export interface BaseEntity {
   name: string;
   description: string;
   status: string;
+  lensKeys?: readonly string[] | undefined;
   customAttrs: CustomAttrsValue;
   createdBy: string;
   createdAt: string;
@@ -291,6 +368,27 @@ export interface BaseEntity {
   archivedAt?: string | null;
   externalLinks?: EntityExternalLink[];
   notes?: string;
+}
+
+export type LensGroupKind = "core" | "extensible";
+
+export type CoreLensKey =
+  | "creative_development"
+  | "asset_creation"
+  | "shot_creation"
+  | "post_production"
+  | "rnd";
+
+export type LensKey = CoreLensKey | string;
+
+export interface LensDefinition {
+  lensKey: LensKey;
+  displayName: string;
+  groupKind: LensGroupKind;
+  anchorOmcClass: string;
+  contextTypes: readonly string[];
+  sortOrder: number;
+  isEnabled: boolean;
 }
 
 export interface Asset extends BaseEntity {

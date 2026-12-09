@@ -10,6 +10,7 @@ import type {
   DocumentType,
   EntityExternalLink,
   EntityKind,
+  LensDefinition,
   NeighborhoodGraph,
   PresignUploadRequest,
   PresignUploadResponse,
@@ -48,6 +49,7 @@ export interface CreateAssetInput {
   usdPath?: string | null;
   contextId?: string | null;
   customAttrs?: Record<string, unknown>;
+  lensKeys?: readonly string[];
 }
 
 export interface CreateTaskInput {
@@ -66,6 +68,7 @@ export interface CreateTaskInput {
   customAttrs?: Record<string, unknown>;
   parentTaskId?: string | null;
   taskKind?: TaskKind;
+  lensKeys?: readonly string[];
 }
 
 export interface CreateContextInput {
@@ -77,6 +80,7 @@ export interface CreateContextInput {
   frameEnd?: number | null;
   fps?: number | null;
   customAttrs?: Record<string, unknown>;
+  lensKeys?: readonly string[];
 }
 
 export interface CreateChannelInput {
@@ -156,6 +160,7 @@ export interface UpsertSavedViewInput {
 }
 
 export interface RealmDataClient {
+  listLensDefinitions?(auth: AuthSessionContext): Promise<LensDefinition[]>;
   listEntities(
     kind: EntityKind,
     auth: AuthSessionContext,

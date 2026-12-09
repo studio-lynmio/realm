@@ -1,4 +1,4 @@
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, App as AntdApp } from "antd";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { AuthSessionContext, RealmDataClient } from "../domain/client";
@@ -18,6 +18,7 @@ import {
 } from "../domain/taskTree";
 import {
   type ContextType,
+  type LensDefinition,
   type RoleTier,
   type SortDirection,
   TASK_TYPES,
@@ -30,6 +31,7 @@ import {
   readViewOptionsClipboard,
 } from "../domain/viewSettings";
 import {
+  buildWorkDomainFromLens,
   findPerspective,
   getWorkDomain,
   WORK_DOMAINS,
@@ -244,8 +246,26 @@ export function WorkbenchPage({
 
   const queryClient = useQueryClient();
 
-  const activeDomainSpec = getWorkDomain(activeDomain);
-  const activePerspective = findPerspective(activeDomain, activePerspectiveId);
+  const { data: lensDefinitions = [] } = useQuery<LensDefinition[]>({
+    queryKey: ["lens-definitions", auth.role],
+    queryFn: () =>
+      client.listLensDefinitions
+        ? client.listLensDefinitions(auth)
+        : Promise.resolve([]),
+  });
+
+  const extensibleLenses = useMemo(() => {
+    return (lensDefinitions as LensDefinition[])
+      .filter((l) => l.groupKind === "extensible" && l.isEnabled)
+      .map(buildWorkDomainFromLens);
+  }, [lensDefinitions]);
+
+  const activeDomainSpec = getWorkDomain(activeDomain, extensibleLenses);
+  const activePerspective = findPerspective(
+    activeDomain,
+    activePerspectiveId,
+    extensibleLenses,
+  );
   const isPlaceholderPerspective = activePerspective?.status === "placeholder";
 
   const {
@@ -666,7 +686,8 @@ export function WorkbenchPage({
           ];
 
   const sidebarTreeSection: SidebarTreeSection | undefined =
-    activeDomain === "opm" || activeDomain === "shots"
+    sidebarContextTree.length > 0 ||
+    (activeDomain !== "ontology" && activeKind === "context")
       ? {
           title: "Contexts",
           emptyText: "No contexts yet",
@@ -825,22 +846,24 @@ export function WorkbenchPage({
         id: "all-tasks",
         label: "All Tasks",
         onSelect: () => {
-          const targetDomain = activeDomain === "shots" ? "shots" : "opm";
-          selectPerspective(
-            targetDomain === "shots" ? "shots_all_tasks" : "opm_all_tasks",
-            targetDomain,
+          const taskPersp = activeDomainSpec.perspectives.find(
+            (p) => p.target?.kind === "task",
           );
+          if (taskPersp) {
+            selectPerspective(taskPersp.id, activeDomain);
+          }
         },
       },
       {
         id: "no-context",
         label: "No Context",
         onSelect: () => {
-          const targetDomain = activeDomain === "shots" ? "shots" : "opm";
-          selectPerspective(
-            targetDomain === "shots" ? "shots_no_context" : "opm_no_context",
-            targetDomain,
+          const noCtxPersp = activeDomainSpec.perspectives.find(
+            (p) => p.target?.unassignedOnly,
           );
+          if (noCtxPersp) {
+            selectPerspective(noCtxPersp.id, activeDomain);
+          }
         },
       },
       {
@@ -895,6 +918,7 @@ export function WorkbenchPage({
     ],
     [
       activeDomain,
+      activeDomainSpec.perspectives,
       openContextsOutliner,
       selectPerspective,
       selectedContextId,
@@ -929,9 +953,8 @@ export function WorkbenchPage({
   );
 
   const effectivePerspectiveId =
-    ((activeDomain === "opm" || activeDomain === "shots") &&
-      selectedContextId) ||
-    (activeDomain === "opm" && activeKind === "context")
+    selectedContextId ||
+    (activeKind === "context" && sidebarContextTree.length > 0)
       ? ""
       : activePerspectiveId;
 
@@ -953,6 +976,7 @@ export function WorkbenchPage({
     >
       <AppSidebar
         domains={WORK_DOMAINS}
+        extensibleLenses={extensibleLenses}
         activeDomain={activeDomain}
         activePerspectiveId={effectivePerspectiveId}
         userLabel={userLabel}

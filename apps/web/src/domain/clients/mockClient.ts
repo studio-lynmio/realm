@@ -15,6 +15,7 @@ import {
   type EntityExternalLink,
   type EntityKind,
   getEntitySubtype,
+  type LensDefinition,
   type NeighborhoodGraph,
   type PresignUploadRequest,
   type PresignUploadResponse,
@@ -82,6 +83,85 @@ export class MockRealmClient implements RealmDataClient {
     return cloned;
   }
 
+  async listLensDefinitions(
+    _auth: AuthSessionContext,
+  ): Promise<LensDefinition[]> {
+    return [
+      {
+        lensKey: "creative_development",
+        displayName: "Creative Dev",
+        groupKind: "core",
+        anchorOmcClass: "omc:NarrativeContext",
+        contextTypes: ["narrative_arc", "narrative_scene"],
+        sortOrder: 10,
+        isEnabled: true,
+      },
+      {
+        lensKey: "asset_creation",
+        displayName: "Asset Creation",
+        groupKind: "core",
+        anchorOmcClass: "omc:AssetCreationContext",
+        contextTypes: [],
+        sortOrder: 20,
+        isEnabled: true,
+      },
+      {
+        lensKey: "shot_creation",
+        displayName: "Shot Creation",
+        groupKind: "core",
+        anchorOmcClass: "omc:ShotCreationContext",
+        contextTypes: ["episode", "sequence", "shot", "virtual_stage"],
+        sortOrder: 30,
+        isEnabled: true,
+      },
+      {
+        lensKey: "post_production",
+        displayName: "Post Production",
+        groupKind: "core",
+        anchorOmcClass: "omc:PostProductionContext",
+        contextTypes: ["editorial_sequence", "reel"],
+        sortOrder: 40,
+        isEnabled: true,
+      },
+      {
+        lensKey: "rnd",
+        displayName: "R&D",
+        groupKind: "core",
+        anchorOmcClass: "omc:RnDContext",
+        contextTypes: [],
+        sortOrder: 50,
+        isEnabled: true,
+      },
+      {
+        lensKey: "infra:web",
+        displayName: "Web Infra",
+        groupKind: "extensible",
+        anchorOmcClass: "lynmio:WebProperty",
+        contextTypes: ["web_property"],
+        sortOrder: 100,
+        isEnabled: true,
+      },
+      {
+        lensKey: "infra:cluster",
+        displayName: "Compute Cluster",
+        groupKind: "extensible",
+        anchorOmcClass: "lynmio:ComputeCluster",
+        contextTypes: ["compute_cluster"],
+        sortOrder: 110,
+        isEnabled: true,
+      },
+      {
+        lensKey: "infra:studio_ops",
+        displayName: "Studio Ops",
+        groupKind: "extensible",
+        anchorOmcClass: "lynmio:StudioOpsSystem",
+        contextTypes: ["studio_ops_system"],
+        sortOrder: 120,
+        isEnabled: true,
+      },
+    ];
+  }
+
   async listEntities(
     kind: EntityKind,
     auth: AuthSessionContext,
@@ -146,6 +226,7 @@ export class MockRealmClient implements RealmDataClient {
       checksumSha256: null,
       contextId: input.contextId ?? null,
       customAttrs,
+      lensKeys: input.lensKeys,
       createdBy: auth.sub ?? `dev:${auth.role}`,
       createdAt: now,
       updatedAt: now,
@@ -197,6 +278,7 @@ export class MockRealmClient implements RealmDataClient {
       sortOrder: 1000,
       taskKind: input.taskKind ?? "task",
       customAttrs,
+      lensKeys: input.lensKeys,
       createdBy: auth.sub ?? `dev:${auth.role}`,
       createdAt: now,
       updatedAt: now,
@@ -260,6 +342,7 @@ export class MockRealmClient implements RealmDataClient {
       fps: input.fps ?? 24,
       sortOrder: maxSortOrder + 1000,
       customAttrs,
+      lensKeys: input.lensKeys,
       createdBy: auth.sub ?? `dev:${auth.role}`,
       createdAt: now,
       updatedAt: now,

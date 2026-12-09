@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(43);
+SELECT plan(47);
 
 -- Seed test participants
 INSERT INTO omc_core.entities (id, entity_kind, code, name, status, created_by)
@@ -31,8 +31,8 @@ SELECT set_config('jwt.claims.sub', 'lens-admin', true);
 -- 1: Lens definitions registered and sorted
 SELECT is(
   (SELECT count(*)::int FROM api.v1_lens_definitions),
-  7,
-  '7 enabled lenses registered in api.v1_lens_definitions (5 core + 2 extensible)'
+  8,
+  '8 enabled lenses registered in api.v1_lens_definitions (5 core + 3 extensible)'
 );
 
 -- ============================================================================
@@ -43,7 +43,8 @@ SELECT is(
 SELECT api.create_context('CTX-CD-SCENE', 'Opening Scene', 'narrative_scene');
 SELECT api.create_asset(
   'AST-CD-SCRIPT', 'Draft Script', 'script',
-  p_context_id => (SELECT id FROM api.v1_contexts WHERE code = 'CTX-CD-SCENE')
+  p_context_id => (SELECT id FROM api.v1_contexts WHERE code = 'CTX-CD-SCENE'),
+  p_custom_attrs => '{"revision_tag": "rev-A"}'::jsonb
 );
 SELECT api.create_task(
   'TSK-CD-WRITE', 'Screenplay Writing', 'writing',
@@ -281,6 +282,31 @@ SELECT is(
   'server_ops NEVER leaks into shot_creation'
 );
 
+-- Studio Ops Infrastructure Lens (Audit Finding 1 & Regression)
+SELECT api.create_context('CTX-INFRA-OPS', 'Studio IT Ops', 'studio_ops_system');
+SELECT api.create_task(
+  'TSK-INFRA-OPS', 'Audit Studio Backup', 'backup_security',
+  p_context_id => (SELECT id FROM api.v1_contexts WHERE code = 'CTX-INFRA-OPS')
+);
+
+SELECT is(
+  (SELECT lens_keys FROM api.v1_contexts WHERE code = 'CTX-INFRA-OPS'),
+  ARRAY['infra:studio_ops']::text[],
+  'studio_ops_system context has infra:studio_ops lens'
+);
+
+SELECT is(
+  (SELECT lens_keys FROM api.v1_tasks WHERE code = 'TSK-INFRA-OPS'),
+  ARRAY['infra:studio_ops']::text[],
+  'backup_security task in studio_ops_system has infra:studio_ops lens'
+);
+
+SELECT is(
+  (SELECT 'post_production' = ANY(lens_keys) OR 'creative_development' = ANY(lens_keys) FROM api.v1_tasks WHERE code = 'TSK-INFRA-OPS'),
+  false,
+  'studio ops task does NOT leak into post_production or creative_development'
+);
+
 -- ============================================================================
 -- Section 3: Compositing Routing Split (Shot vs Editorial)
 -- ============================================================================
@@ -316,6 +342,23 @@ SELECT is(
   (SELECT 'shot_creation' = ANY(lens_keys) FROM api.v1_tasks WHERE code = 'TSK-COMP-EDIT'),
   false,
   'editorial compositing task does NOT contain shot_creation'
+);
+
+-- Editorial sequence nested under sequence (nearest-ancestor routing regression)
+SELECT api.create_context(
+  'CTX-COMP-NESTED-ED', 'Nested Editorial Cut', 'editorial_sequence',
+  p_parent_context_id => (SELECT id FROM api.v1_contexts WHERE code = 'CTX-SC-SEQ')
+);
+
+SELECT api.create_task(
+  'TSK-COMP-NESTED', 'Nested Conform Comp', 'compositing',
+  p_context_id => (SELECT id FROM api.v1_contexts WHERE code = 'CTX-COMP-NESTED-ED')
+);
+
+SELECT is(
+  (SELECT lens_keys FROM api.v1_tasks WHERE code = 'TSK-COMP-NESTED'),
+  ARRAY['post_production']::text[],
+  'compositing task in editorial_sequence nested under sequence routes to post_production (nearest ancestor wins)'
 );
 
 -- ============================================================================

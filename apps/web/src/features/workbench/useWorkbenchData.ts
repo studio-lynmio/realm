@@ -240,8 +240,7 @@ export function useWorkbenchData(params: {
     enabled:
       activeKind === "task" ||
       activeKind === "context" ||
-      activeDomain === "opm" ||
-      activeDomain === "shots",
+      activeDomain !== "ontology",
   });
 
   const { data: taskEntitiesForCountsRaw = [] } = useQuery<RealmEntity[]>({
@@ -249,16 +248,14 @@ export function useWorkbenchData(params: {
     queryFn: () => client.listEntities("task", auth),
     enabled:
       activeKind === "context" ||
-      activeDomain === "opm" ||
-      activeDomain === "shots",
+      activeDomain !== "ontology",
   });
 
   const { data: contextEntitiesRaw = [] } = useQuery<RealmEntity[]>({
     queryKey: ["entities", "context", auth.role, auth.sub],
     queryFn: () => client.listEntities("context", auth),
     enabled:
-      activeDomain === "opm" ||
-      activeDomain === "shots" ||
+      activeDomain !== "ontology" ||
       selectedContextId !== null,
   });
 
@@ -339,6 +336,15 @@ export function useWorkbenchData(params: {
         getStatusCategory(entity.entityKind, entity.status) === "closed"
       ) {
         return false;
+      }
+      if (
+        activeDomain !== "ontology" &&
+        entity.lensKeys !== undefined &&
+        entity.lensKeys !== null
+      ) {
+        if (!entity.lensKeys.includes(activeDomain)) {
+          return false;
+        }
       }
       if (target?.taskTypes && entity.entityKind === "task") {
         if (!target.taskTypes.includes(entity.taskType)) {
@@ -715,11 +721,17 @@ export function useWorkbenchData(params: {
   }, [activeKind, visibleEntities, relationships]);
 
   const sidebarContextTree = useMemo<SidebarTreeNode[]>(() => {
-    if (activeDomain !== "opm" && activeDomain !== "shots") {
+    const relevantContexts =
+      activeDomain === "ontology"
+        ? contextEntities
+        : contextEntities.filter(
+            (c) => !c.lensKeys || c.lensKeys.includes(activeDomain),
+          );
+    if (relevantContexts.length === 0 && activeDomain === "ontology") {
       return [];
     }
     return buildSidebarContextTree(
-      contextEntities,
+      relevantContexts,
       relationships,
       showArchived,
       remainingCountsByContextId,

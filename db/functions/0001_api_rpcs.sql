@@ -889,6 +889,10 @@ BEGIN
     END IF;
   END IF;
 
+  IF v_kind != 'task' THEN
+    PERFORM omc_core.assert_stage_gate(p_entity_id, p_to_status);
+  END IF;
+
   UPDATE omc_core.entities
   SET status = p_to_status
   WHERE id = p_entity_id;
