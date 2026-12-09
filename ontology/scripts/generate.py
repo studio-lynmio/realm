@@ -23,15 +23,19 @@ OUTPUT_DIR = ROOT_DIR / "ontology" / "generated"
 
 def generate_skos_concepts(ontology_data: dict, output_path: Path) -> None:
     """Extract SKOS taxonomy concepts from LinkML enums into a deterministic JSON export."""
-    schemes_config = [
+    hierarchical_schemes = [
         ("asset_function", "AssetFunctionCategory", "AssetType"),
-        ("task_function", "TaskFunctionCategory", "TaskType"),
+        ("task_function", "TaskFunctionCategory", "TaskFunctionalClass"),
+    ]
+    flat_schemes = [
+        ("task_structural", "TaskStructuralClass"),
+        ("service_connector", "ServiceConnectorType"),
     ]
 
     enums = ontology_data.get("enums", {})
     exported_data: dict[str, list[dict]] = {}
 
-    for scheme, cat_enum_name, item_enum_name in schemes_config:
+    for scheme, cat_enum_name, item_enum_name in hierarchical_schemes:
         scheme_concepts: list[dict] = []
         cat_enum = enums.get(cat_enum_name, {})
         cat_values = cat_enum.get("permissible_values", {})
@@ -44,7 +48,8 @@ def generate_skos_concepts(ontology_data: dict, output_path: Path) -> None:
             lens_key = ann.get("default_lens_key") or None
             if lens_key == "":
                 lens_key = None
-            omc_iri = ann.get("omc_iri") or None
+            omc_iri = ann.get("omc_iri") or cat_info.get("meaning") or None
+            pref_label = cat_info.get("title") or cat_id
             cat_lens_map[cat_id] = lens_key
 
             scheme_concepts.append(
@@ -54,6 +59,7 @@ def generate_skos_concepts(ontology_data: dict, output_path: Path) -> None:
                     "concept_id": cat_id,
                     "default_lens_key": lens_key,
                     "omc_iri": omc_iri,
+                    "pref_label": pref_label,
                     "scheme": scheme,
                 }
             )
@@ -65,7 +71,8 @@ def generate_skos_concepts(ontology_data: dict, output_path: Path) -> None:
         for item_id, item_info in sorted(item_values.items(), key=lambda kv: kv[0]):
             ann = item_info.get("annotations", {}) or {}
             broader_id = ann.get("skos_broader") or None
-            omc_iri = ann.get("omc_class") or None
+            omc_iri = ann.get("omc_class") or item_info.get("meaning") or None
+            pref_label = item_info.get("title") or item_id
             default_lens_key = cat_lens_map.get(broader_id) if broader_id else None
 
             ancestors = [item_id]
@@ -79,11 +86,37 @@ def generate_skos_concepts(ontology_data: dict, output_path: Path) -> None:
                     "concept_id": item_id,
                     "default_lens_key": default_lens_key,
                     "omc_iri": omc_iri,
+                    "pref_label": pref_label,
                     "scheme": scheme,
                 }
             )
 
         # Stable sort: root concepts first (broader_id is None), then alphabetical by concept_id
+        scheme_concepts.sort(key=lambda x: (x["broader_id"] is not None, x["concept_id"]))
+        exported_data[scheme] = scheme_concepts
+
+    for scheme, enum_name in flat_schemes:
+        scheme_concepts = []
+        enum_def = enums.get(enum_name, {})
+        values = enum_def.get("permissible_values", {})
+
+        for item_id, item_info in sorted(values.items(), key=lambda kv: kv[0]):
+            ann = item_info.get("annotations", {}) or {}
+            omc_iri = ann.get("omc_class") or item_info.get("meaning") or None
+            pref_label = item_info.get("title") or item_id
+
+            scheme_concepts.append(
+                {
+                    "ancestor_ids": [item_id],
+                    "broader_id": None,
+                    "concept_id": item_id,
+                    "default_lens_key": None,
+                    "omc_iri": omc_iri,
+                    "pref_label": pref_label,
+                    "scheme": scheme,
+                }
+            )
+
         scheme_concepts.sort(key=lambda x: (x["broader_id"] is not None, x["concept_id"]))
         exported_data[scheme] = scheme_concepts
 

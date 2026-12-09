@@ -21,7 +21,7 @@ VALUES
 INSERT INTO omc_core.distribution_channels (entity_id, channel_type, platform, channel_url, target_region)
 VALUES ('44444444-4444-4444-8444-444444444401', 'streaming_platform', 'youtube', 'https://youtube.com', 'global');
 
-INSERT INTO omc_core.tasks (entity_id, task_type, task_kind)
+INSERT INTO omc_core.tasks (entity_id, task_functional_class, task_structural_class)
 VALUES ('55555555-5555-4555-8555-555555555501', 'ci_automation', 'service_task');
 
 -- Set role to studio_admin

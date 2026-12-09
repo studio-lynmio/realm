@@ -191,7 +191,7 @@ SELECT lives_ok(
     'modeling',
     'none',
     NULL, NULL, NULL, NULL, NULL, NULL,
-    '{}'::jsonb, NULL, NULL, NULL, 'task', false
+    '{}'::jsonb, NULL, NULL, NULL, 'abstract_task', false
   )$$,
   'create unskipable task'
 );
@@ -318,7 +318,7 @@ SELECT is(
 );
 
 SELECT is(
-  (SELECT count(*)::int FROM api.v1_tasks WHERE task_type = 'review' AND custom_attrs->>'source_task_id' = (SELECT id::text FROM api.v1_tasks WHERE code = 'TSK-REV-SRC')),
+  (SELECT count(*)::int FROM api.v1_tasks WHERE task_functional_class = 'review' AND custom_attrs->>'source_task_id' = (SELECT id::text FROM api.v1_tasks WHERE code = 'TSK-REV-SRC')),
   1,
   'review task is created linked to source task'
 );
@@ -327,18 +327,18 @@ SELECT is(
 SELECT set_config('jwt.claims.sub', 'ws-rev1', true);
 
 SELECT is(
-  (SELECT status FROM api.v1_tasks WHERE task_type = 'review' AND custom_attrs->>'source_task_id' = (SELECT id::text FROM api.v1_tasks WHERE code = 'TSK-REV-SRC')),
+  (SELECT status FROM api.v1_tasks WHERE task_functional_class = 'review' AND custom_attrs->>'source_task_id' = (SELECT id::text FROM api.v1_tasks WHERE code = 'TSK-REV-SRC')),
   'reserved',
   'review task is reserved to specified reviewer'
 );
 
 -- Reviewer starts review
-SELECT api.task_start((SELECT id FROM api.v1_tasks WHERE task_type = 'review' AND custom_attrs->>'source_task_id' = (SELECT id::text FROM api.v1_tasks WHERE code = 'TSK-REV-SRC')));
+SELECT api.task_start((SELECT id FROM api.v1_tasks WHERE task_functional_class = 'review' AND custom_attrs->>'source_task_id' = (SELECT id::text FROM api.v1_tasks WHERE code = 'TSK-REV-SRC')));
 
 -- Reviewer rejects with feedback
 SELECT lives_ok(
   $$SELECT api.task_complete_review(
-    (SELECT id FROM api.v1_tasks WHERE task_type = 'review' AND custom_attrs->>'source_task_id' = (SELECT id::text FROM api.v1_tasks WHERE code = 'TSK-REV-SRC')),
+    (SELECT id FROM api.v1_tasks WHERE task_functional_class = 'review' AND custom_attrs->>'source_task_id' = (SELECT id::text FROM api.v1_tasks WHERE code = 'TSK-REV-SRC')),
     'rejected',
     'Fix topology on nose'
   )$$,
@@ -395,13 +395,13 @@ SELECT lives_ok(
 
 -- Check Round 2 review task naming (no suffix stacking)
 SELECT is(
-  (SELECT name FROM api.v1_tasks WHERE task_type = 'review' AND custom_attrs->>'review_round' = '2'),
+  (SELECT name FROM api.v1_tasks WHERE task_functional_class = 'review' AND custom_attrs->>'review_round' = '2'),
   'Execution Task [Review #2]',
   'round 2 review task has clean name without stacking'
 );
 
 SELECT is(
-  (SELECT (code LIKE 'TSK-REV-SRC-REV-2-%') FROM api.v1_tasks WHERE task_type = 'review' AND custom_attrs->>'review_round' = '2'),
+  (SELECT (code LIKE 'TSK-REV-SRC-REV-2-%') FROM api.v1_tasks WHERE task_functional_class = 'review' AND custom_attrs->>'review_round' = '2'),
   true,
   'round 2 review task code matches TSK-REV-SRC-REV-2-%'
 );
@@ -409,11 +409,11 @@ SELECT is(
 -- Reviewer approves round 2
 SELECT set_config('jwt.claims.sub', 'ws-rev1', true);
 
-SELECT api.task_start((SELECT id FROM api.v1_tasks WHERE task_type = 'review' AND custom_attrs->>'review_round' = '2'));
+SELECT api.task_start((SELECT id FROM api.v1_tasks WHERE task_functional_class = 'review' AND custom_attrs->>'review_round' = '2'));
 
 SELECT is(
   (SELECT (api.task_complete_review(
-    (SELECT id FROM api.v1_tasks WHERE task_type = 'review' AND custom_attrs->>'review_round' = '2'),
+    (SELECT id FROM api.v1_tasks WHERE task_functional_class = 'review' AND custom_attrs->>'review_round' = '2'),
     'approved',
     'LGTM'
   )).status),
@@ -496,10 +496,10 @@ SELECT api.create_task('TSK-CHILD-DONE', 'Child Task Done', 'modeling');
 
 RESET ROLE;
 -- Form PART_OF relationships
-INSERT INTO omc_core.relationships (source_id, relationship_type, target_id, created_by)
+INSERT INTO omc_core.relationships (source_id, target_id, relationship_type, created_by)
 VALUES
-  ((SELECT id FROM api.v1_tasks WHERE code = 'TSK-CHILD-READY'), 'PART_OF', (SELECT id FROM api.v1_tasks WHERE code = 'TSK-PARENT-1'), 'admin-1'),
-  ((SELECT id FROM api.v1_tasks WHERE code = 'TSK-CHILD-DONE'), 'PART_OF', (SELECT id FROM api.v1_tasks WHERE code = 'TSK-PARENT-1'), 'admin-1');
+  ((SELECT id FROM api.v1_tasks WHERE code = 'TSK-CHILD-READY'), (SELECT id FROM api.v1_tasks WHERE code = 'TSK-PARENT-1'), 'PART_OF', (SELECT entity_id FROM omc_core.participants WHERE oidc_sub = 'ws-art1' LIMIT 1)),
+  ((SELECT id FROM api.v1_tasks WHERE code = 'TSK-CHILD-DONE'), (SELECT id FROM api.v1_tasks WHERE code = 'TSK-PARENT-1'), 'PART_OF', (SELECT entity_id FROM omc_core.participants WHERE oidc_sub = 'ws-art1' LIMIT 1));
 SET LOCAL ROLE studio_artist;
 SELECT set_config('jwt.claims.sub', 'ws-art1', true);
 
@@ -513,7 +513,10 @@ SELECT api.task_claim((SELECT id FROM api.v1_tasks WHERE code = 'TSK-PARENT-1'))
 SELECT api.task_start((SELECT id FROM api.v1_tasks WHERE code = 'TSK-PARENT-1'));
 
 -- 56: Complete parent task -> triggers downward cascade to non-final subtasks
-SELECT api.task_complete((SELECT id FROM api.v1_tasks WHERE code = 'TSK-PARENT-1'), '{"parent": "done"}'::jsonb);
+SELECT lives_ok(
+  $$SELECT api.task_complete((SELECT id FROM api.v1_tasks WHERE code = 'TSK-PARENT-1'), '{"parent": "done"}'::jsonb)$$,
+  '§4.10.4: complete parent task cascades to subtasks'
+);
 
 -- 57: Verify unfinished child was cascaded to exited
 SELECT is(
@@ -534,9 +537,9 @@ SELECT api.create_task('TSK-PARENT-SUSP', 'Parent Suspend Task', 'modeling');
 SELECT api.create_task('TSK-CHILD-ACT', 'Child Active Task', 'modeling');
 
 RESET ROLE;
-INSERT INTO omc_core.relationships (source_id, relationship_type, target_id, created_by)
+INSERT INTO omc_core.relationships (source_id, target_id, relationship_type, created_by)
 VALUES
-  ((SELECT id FROM api.v1_tasks WHERE code = 'TSK-CHILD-ACT'), 'PART_OF', (SELECT id FROM api.v1_tasks WHERE code = 'TSK-PARENT-SUSP'), 'admin-1');
+  ((SELECT id FROM api.v1_tasks WHERE code = 'TSK-CHILD-ACT'), (SELECT id FROM api.v1_tasks WHERE code = 'TSK-PARENT-SUSP'), 'PART_OF', (SELECT entity_id FROM omc_core.participants WHERE oidc_sub = 'ws-art1' LIMIT 1));
 SET LOCAL ROLE studio_artist;
 SELECT set_config('jwt.claims.sub', 'ws-art1', true);
 
@@ -544,7 +547,10 @@ SELECT api.task_claim((SELECT id FROM api.v1_tasks WHERE code = 'TSK-PARENT-SUSP
 SELECT api.task_start((SELECT id FROM api.v1_tasks WHERE code = 'TSK-PARENT-SUSP'));
 
 -- 59: Suspend parent task
-SELECT api.task_suspend((SELECT id FROM api.v1_tasks WHERE code = 'TSK-PARENT-SUSP'), '2026-12-31T23:59:59Z'::timestamptz);
+SELECT lives_ok(
+  $$SELECT api.task_suspend((SELECT id FROM api.v1_tasks WHERE code = 'TSK-PARENT-SUSP'), '2026-12-31T23:59:59Z'::timestamptz)$$,
+  '§4.10.4: suspend parent task cascades to subtasks'
+);
 
 -- 60: Verify child (which was ready) was cascaded to suspended_ready with suspend_until
 SELECT is(

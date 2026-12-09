@@ -13,7 +13,7 @@ INSERT INTO omc_core.contexts (entity_id, entity_kind, context_type)
 VALUES
   ('33333333-3333-4333-8333-333333333301', 'context', 'project');
 
-INSERT INTO omc_core.tasks (entity_id, entity_kind, task_type, context_id)
+INSERT INTO omc_core.tasks (entity_id, entity_kind, task_functional_class, context_id)
 VALUES
   ('33333333-3333-4333-8333-333333333302', 'task', 'modeling', '33333333-3333-4333-8333-333333333301');
 

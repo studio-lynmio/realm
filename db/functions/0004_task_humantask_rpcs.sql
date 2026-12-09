@@ -1704,6 +1704,10 @@ BEGIN
     RAISE EXCEPTION 'Task % not found', p_task_id USING ERRCODE = 'P0002';
   END IF;
 
+  SELECT * INTO v_t
+  FROM omc_core.tasks
+  WHERE entity_id = p_task_id;
+
   IF v_e.status IN ('completed', 'failed', 'error', 'exited', 'obsolete') THEN
     RAISE EXCEPTION 'Task % is already in terminal state %; cannot exit', p_task_id, v_e.status
       USING ERRCODE = '22023';
@@ -1809,6 +1813,10 @@ BEGIN
   IF NOT FOUND THEN
     RAISE EXCEPTION 'Task % not found', p_task_id USING ERRCODE = 'P0002';
   END IF;
+
+  SELECT * INTO v_t
+  FROM omc_core.tasks
+  WHERE entity_id = p_task_id;
 
   IF v_e.status IN ('completed', 'failed', 'error', 'exited', 'obsolete') THEN
     RAISE EXCEPTION 'Task % is already in terminal state %; cannot error', p_task_id, v_e.status
@@ -2041,12 +2049,12 @@ BEGIN
   RETURNING id INTO v_rev_task_id;
 
   INSERT INTO omc_core.tasks (
-    entity_id, entity_kind, task_type, priority, assignee_id, context_id,
-    task_kind, is_skipable
+    entity_id, entity_kind, task_functional_class, priority, assignee_id, context_id,
+    task_structural_class, is_skipable
   )
   VALUES (
     v_rev_task_id, 'task', 'review', v_t.priority, p_reviewer_id, v_t.context_id,
-    'task', false
+    'user_task', false
   );
 
   INSERT INTO omc_core.prov_activities (
@@ -2061,7 +2069,8 @@ BEGIN
     ARRAY[p_task_id],
     jsonb_build_object(
       'entity_kind', 'task',
-      'task_type', 'review',
+      'task_functional_class', 'review',
+      'task_structural_class', 'user_task',
       'code', v_rev_code,
       'initial_status', v_rev_status,
       'source_task_id', p_task_id,
@@ -2186,8 +2195,8 @@ BEGIN
   WHERE entity_id = p_review_task_id
   FOR UPDATE;
 
-  IF v_rev_t.task_type <> 'review' THEN
-    RAISE EXCEPTION 'Task % is not a review task (task_type is %)', p_review_task_id, v_rev_t.task_type
+  IF v_rev_t.task_functional_class <> 'review' THEN
+    RAISE EXCEPTION 'Task % is not a review task (task_functional_class is %)', p_review_task_id, v_rev_t.task_functional_class
       USING ERRCODE = '22023';
   END IF;
 
@@ -2330,16 +2339,16 @@ BEGIN
   RETURNING id INTO v_rework_id;
 
   INSERT INTO omc_core.tasks (
-    entity_id, entity_kind, task_type, priority, assignee_id, context_id,
-    task_kind, is_skipable
+    entity_id, entity_kind, task_functional_class, priority, assignee_id, context_id,
+    task_structural_class, is_skipable
   )
   VALUES (
     v_rework_id, 'task',
-    COALESCE(v_src_t.task_type, 'modeling'),
+    COALESCE(v_src_t.task_functional_class, 'modeling'),
     COALESCE(v_src_t.priority, v_rev_t.priority),
     v_maker_id,
     COALESCE(v_src_t.context_id, v_rev_t.context_id),
-    COALESCE(v_src_t.task_kind, 'task'),
+    COALESCE(v_src_t.task_structural_class, 'abstract_task'),
     COALESCE(v_src_t.is_skipable, false)
   );
 

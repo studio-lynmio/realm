@@ -8,6 +8,7 @@
       "concept_id": "creative_dev_asset",
       "default_lens_key": "creative_development",
       "omc_iri": "omc:CreativeWork",
+      "pref_label": "Creative Development",
       "scheme": "asset_function"
     },
     {
@@ -18,6 +19,7 @@
       "concept_id": "infra_asset",
       "default_lens_key": null,
       "omc_iri": "omc:Infrastructure",
+      "pref_label": "Infrastructure & Ops",
       "scheme": "asset_function"
     },
     {
@@ -28,6 +30,7 @@
       "concept_id": "post_deliverable_asset",
       "default_lens_key": "post_production",
       "omc_iri": "omc:Deliverable",
+      "pref_label": "Post-Production Deliverables",
       "scheme": "asset_function"
     },
     {
@@ -38,6 +41,7 @@
       "concept_id": "production_asset",
       "default_lens_key": "asset_creation",
       "omc_iri": "omc:Asset",
+      "pref_label": "Production 3D Assets",
       "scheme": "asset_function"
     },
     {
@@ -48,6 +52,7 @@
       "concept_id": "rd_tool_asset",
       "default_lens_key": "rnd",
       "omc_iri": "omc:Software",
+      "pref_label": "R&D Tools & Pipeline",
       "scheme": "asset_function"
     },
     {
@@ -58,6 +63,7 @@
       "concept_id": "shot_output_asset",
       "default_lens_key": "shot_creation",
       "omc_iri": "omc:Asset",
+      "pref_label": "Shot Output Assets",
       "scheme": "asset_function"
     },
     {
@@ -69,6 +75,7 @@
       "concept_id": "animatic",
       "default_lens_key": "creative_development",
       "omc_iri": "omc:AnimatedStoryboard",
+      "pref_label": "Animatic",
       "scheme": "asset_function"
     },
     {
@@ -80,6 +87,7 @@
       "concept_id": "animation_clip",
       "default_lens_key": "shot_creation",
       "omc_iri": "omc:AnimationShot",
+      "pref_label": "Animation Clip",
       "scheme": "asset_function"
     },
     {
@@ -91,6 +99,7 @@
       "concept_id": "audio_stem",
       "default_lens_key": "post_production",
       "omc_iri": "omc:AudioComposition",
+      "pref_label": "Audio Stem",
       "scheme": "asset_function"
     },
     {
@@ -102,6 +111,7 @@
       "concept_id": "camera_rig",
       "default_lens_key": "shot_creation",
       "omc_iri": "omc:Camera",
+      "pref_label": "Camera Rig",
       "scheme": "asset_function"
     },
     {
@@ -113,6 +123,7 @@
       "concept_id": "character",
       "default_lens_key": "asset_creation",
       "omc_iri": "omc:Depiction",
+      "pref_label": "Character",
       "scheme": "asset_function"
     },
     {
@@ -124,6 +135,7 @@
       "concept_id": "cluster_manifest",
       "default_lens_key": null,
       "omc_iri": "lynmio:ClusterManifest",
+      "pref_label": "Cluster Manifest",
       "scheme": "asset_function"
     },
     {
@@ -135,6 +147,7 @@
       "concept_id": "concept_art",
       "default_lens_key": "creative_development",
       "omc_iri": "omc:ConceptArt",
+      "pref_label": "Concept Art",
       "scheme": "asset_function"
     },
     {
@@ -146,6 +159,7 @@
       "concept_id": "distribution_package",
       "default_lens_key": "post_production",
       "omc_iri": "omc:DistributionPackage",
+      "pref_label": "Distribution Package",
       "scheme": "asset_function"
     },
     {
@@ -157,6 +171,7 @@
       "concept_id": "editorial_cut",
       "default_lens_key": "post_production",
       "omc_iri": "omc:EditorialSequence",
+      "pref_label": "Editorial Cut",
       "scheme": "asset_function"
     },
     {
@@ -168,6 +183,7 @@
       "concept_id": "environment",
       "default_lens_key": "asset_creation",
       "omc_iri": "omc:ProductionLocation",
+      "pref_label": "Environment",
       "scheme": "asset_function"
     },
     {
@@ -179,6 +195,7 @@
       "concept_id": "fx_cache",
       "default_lens_key": "shot_creation",
       "omc_iri": "omc:SimulationCache",
+      "pref_label": "FX Cache",
       "scheme": "asset_function"
     },
     {
@@ -190,6 +207,7 @@
       "concept_id": "groom",
       "default_lens_key": "asset_creation",
       "omc_iri": "omc:CGAssembly",
+      "pref_label": "Groom",
       "scheme": "asset_function"
     },
     {
@@ -201,6 +219,7 @@
       "concept_id": "infra_runbook_asset",
       "default_lens_key": null,
       "omc_iri": "lynmio:InfraAsset",
+      "pref_label": "Infra Runbook",
       "scheme": "asset_function"
     },
     {
@@ -212,6 +231,7 @@
       "concept_id": "lookdev",
       "default_lens_key": "asset_creation",
       "omc_iri": "omc:Material",
+      "pref_label": "Lookdev Material",
       "scheme": "asset_function"
     },
     {
@@ -223,6 +243,7 @@
       "concept_id": "narrative_element",
       "default_lens_key": "creative_development",
       "omc_iri": "omc:NarrativeContextComponent",
+      "pref_label": "Narrative Element",
       "scheme": "asset_function"
     },
     {
@@ -234,6 +255,7 @@
       "concept_id": "pipeline_config",
       "default_lens_key": "rnd",
       "omc_iri": "omc:ConfigurationFile",
+      "pref_label": "Pipeline Config",
       "scheme": "asset_function"
     },
     {
@@ -245,6 +267,7 @@
       "concept_id": "pipeline_tool",
       "default_lens_key": "rnd",
       "omc_iri": "omc:Software",
+      "pref_label": "Pipeline Tool",
       "scheme": "asset_function"
     },
     {
@@ -256,6 +279,7 @@
       "concept_id": "printmaster",
       "default_lens_key": "post_production",
       "omc_iri": "omc:Printmaster",
+      "pref_label": "Printmaster",
       "scheme": "asset_function"
     },
     {
@@ -267,6 +291,7 @@
       "concept_id": "procedural_asset",
       "default_lens_key": "rnd",
       "omc_iri": "omc:ProceduralAsset",
+      "pref_label": "Procedural Asset",
       "scheme": "asset_function"
     },
     {
@@ -278,6 +303,7 @@
       "concept_id": "prop",
       "default_lens_key": "asset_creation",
       "omc_iri": "omc:ProductionProp",
+      "pref_label": "Prop",
       "scheme": "asset_function"
     },
     {
@@ -289,6 +315,7 @@
       "concept_id": "reference_pack",
       "default_lens_key": "creative_development",
       "omc_iri": "omc:CreativeReferenceMaterial",
+      "pref_label": "Reference Pack",
       "scheme": "asset_function"
     },
     {
@@ -300,6 +327,7 @@
       "concept_id": "render_output",
       "default_lens_key": "shot_creation",
       "omc_iri": "omc:ImageSequence",
+      "pref_label": "Render Output",
       "scheme": "asset_function"
     },
     {
@@ -311,6 +339,7 @@
       "concept_id": "rig",
       "default_lens_key": "asset_creation",
       "omc_iri": "omc:CG_Rig",
+      "pref_label": "Rig",
       "scheme": "asset_function"
     },
     {
@@ -322,6 +351,7 @@
       "concept_id": "script",
       "default_lens_key": "creative_development",
       "omc_iri": "omc:Script",
+      "pref_label": "Script",
       "scheme": "asset_function"
     },
     {
@@ -333,6 +363,7 @@
       "concept_id": "shader_library",
       "default_lens_key": "rnd",
       "omc_iri": "omc:MaterialLibrary",
+      "pref_label": "Shader Library",
       "scheme": "asset_function"
     },
     {
@@ -344,6 +375,7 @@
       "concept_id": "storyboard",
       "default_lens_key": "creative_development",
       "omc_iri": "omc:Storyboard",
+      "pref_label": "Storyboard",
       "scheme": "asset_function"
     },
     {
@@ -355,6 +387,7 @@
       "concept_id": "texture",
       "default_lens_key": "asset_creation",
       "omc_iri": "omc:Map",
+      "pref_label": "Texture Map",
       "scheme": "asset_function"
     },
     {
@@ -366,7 +399,120 @@
       "concept_id": "web_asset",
       "default_lens_key": null,
       "omc_iri": "lynmio:WebAsset",
+      "pref_label": "Web Asset",
       "scheme": "asset_function"
+    }
+  ],
+  "service_connector": [
+    {
+      "ancestor_ids": [
+        "a2a_agent"
+      ],
+      "broader_id": null,
+      "concept_id": "a2a_agent",
+      "default_lens_key": null,
+      "omc_iri": "lynmio:A2aAgentConnector",
+      "pref_label": "A2A Agent Task",
+      "scheme": "service_connector"
+    },
+    {
+      "ancestor_ids": [
+        "ai_agent"
+      ],
+      "broader_id": null,
+      "concept_id": "ai_agent",
+      "default_lens_key": null,
+      "omc_iri": "lynmio:AiAgentConnector",
+      "pref_label": "AI Agent Task",
+      "scheme": "service_connector"
+    },
+    {
+      "ancestor_ids": [
+        "case"
+      ],
+      "broader_id": null,
+      "concept_id": "case",
+      "default_lens_key": null,
+      "omc_iri": "lynmio:CaseConnector",
+      "pref_label": "Case Task",
+      "scheme": "service_connector"
+    },
+    {
+      "ancestor_ids": [
+        "dmn_decision"
+      ],
+      "broader_id": null,
+      "concept_id": "dmn_decision",
+      "default_lens_key": null,
+      "omc_iri": "lynmio:DmnDecisionConnector",
+      "pref_label": "DMN / Decision Task",
+      "scheme": "service_connector"
+    },
+    {
+      "ancestor_ids": [
+        "external_worker"
+      ],
+      "broader_id": null,
+      "concept_id": "external_worker",
+      "default_lens_key": null,
+      "omc_iri": "lynmio:ExternalWorkerConnector",
+      "pref_label": "External Worker Task",
+      "scheme": "service_connector"
+    },
+    {
+      "ancestor_ids": [
+        "http"
+      ],
+      "broader_id": null,
+      "concept_id": "http",
+      "default_lens_key": null,
+      "omc_iri": "lynmio:HttpConnector",
+      "pref_label": "HTTP Task",
+      "scheme": "service_connector"
+    },
+    {
+      "ancestor_ids": [
+        "mail"
+      ],
+      "broader_id": null,
+      "concept_id": "mail",
+      "default_lens_key": null,
+      "omc_iri": "lynmio:MailConnector",
+      "pref_label": "Mail Task",
+      "scheme": "service_connector"
+    },
+    {
+      "ancestor_ids": [
+        "rag_vector"
+      ],
+      "broader_id": null,
+      "concept_id": "rag_vector",
+      "default_lens_key": null,
+      "omc_iri": "lynmio:RagVectorConnector",
+      "pref_label": "RAG / Vector DB Task",
+      "scheme": "service_connector"
+    },
+    {
+      "ancestor_ids": [
+        "send_event"
+      ],
+      "broader_id": null,
+      "concept_id": "send_event",
+      "default_lens_key": null,
+      "omc_iri": "lynmio:SendEventConnector",
+      "pref_label": "Send Event Task",
+      "scheme": "service_connector"
+    },
+    {
+      "ancestor_ids": [
+        "shell"
+      ],
+      "broader_id": null,
+      "concept_id": "shell",
+      "default_lens_key": null,
+      "omc_iri": "lynmio:ShellConnector",
+      "pref_label": "Shell Task",
+      "scheme": "service_connector"
     }
   ],
   "task_function": [
@@ -378,6 +524,7 @@
       "concept_id": "asset_creation_task",
       "default_lens_key": "asset_creation",
       "omc_iri": "omc:Task",
+      "pref_label": "Asset Creation",
       "scheme": "task_function"
     },
     {
@@ -388,6 +535,7 @@
       "concept_id": "creative_dev_task",
       "default_lens_key": "creative_development",
       "omc_iri": "omc:CreativeWork",
+      "pref_label": "Creative Development",
       "scheme": "task_function"
     },
     {
@@ -398,6 +546,7 @@
       "concept_id": "cross_cutting_task",
       "default_lens_key": null,
       "omc_iri": "omc:Task",
+      "pref_label": "Cross-Cutting",
       "scheme": "task_function"
     },
     {
@@ -408,6 +557,7 @@
       "concept_id": "infra_ops_task",
       "default_lens_key": null,
       "omc_iri": "omc:Infrastructure",
+      "pref_label": "Infrastructure & Ops",
       "scheme": "task_function"
     },
     {
@@ -418,6 +568,7 @@
       "concept_id": "post_production_task",
       "default_lens_key": "post_production",
       "omc_iri": "omc:Task",
+      "pref_label": "Post-Production",
       "scheme": "task_function"
     },
     {
@@ -428,6 +579,7 @@
       "concept_id": "rd_engineering_task",
       "default_lens_key": "rnd",
       "omc_iri": "omc:Task",
+      "pref_label": "R&D Engineering",
       "scheme": "task_function"
     },
     {
@@ -438,6 +590,7 @@
       "concept_id": "shot_creation_task",
       "default_lens_key": "shot_creation",
       "omc_iri": "omc:Task",
+      "pref_label": "Shot Creation",
       "scheme": "task_function"
     },
     {
@@ -449,6 +602,7 @@
       "concept_id": "animation",
       "default_lens_key": "shot_creation",
       "omc_iri": "omc:Animate",
+      "pref_label": "Animation",
       "scheme": "task_function"
     },
     {
@@ -460,6 +614,7 @@
       "concept_id": "audio_post",
       "default_lens_key": "post_production",
       "omc_iri": "omc:MixAudio",
+      "pref_label": "Audio Post",
       "scheme": "task_function"
     },
     {
@@ -471,6 +626,7 @@
       "concept_id": "backup_security",
       "default_lens_key": null,
       "omc_iri": "lynmio:AuditInfrastructure",
+      "pref_label": "Backup & Security",
       "scheme": "task_function"
     },
     {
@@ -482,6 +638,7 @@
       "concept_id": "ci_automation",
       "default_lens_key": "rnd",
       "omc_iri": "lynmio:BuildAutomation",
+      "pref_label": "CI Automation",
       "scheme": "task_function"
     },
     {
@@ -493,6 +650,7 @@
       "concept_id": "compositing",
       "default_lens_key": null,
       "omc_iri": "omc:Composite",
+      "pref_label": "Compositing",
       "scheme": "task_function"
     },
     {
@@ -504,6 +662,7 @@
       "concept_id": "concept_design",
       "default_lens_key": "creative_development",
       "omc_iri": "omc:DevelopCreativeStyle",
+      "pref_label": "Concept Design",
       "scheme": "task_function"
     },
     {
@@ -515,6 +674,7 @@
       "concept_id": "conform_finish",
       "default_lens_key": "post_production",
       "omc_iri": "omc:ConformFinish",
+      "pref_label": "Conform & Finish",
       "scheme": "task_function"
     },
     {
@@ -526,6 +686,7 @@
       "concept_id": "dailies_packaging",
       "default_lens_key": "post_production",
       "omc_iri": "omc:CreateEditorialDalies",
+      "pref_label": "Dailies Packaging",
       "scheme": "task_function"
     },
     {
@@ -537,6 +698,7 @@
       "concept_id": "distribution",
       "default_lens_key": "post_production",
       "omc_iri": "omc:Distribute",
+      "pref_label": "Distribution",
       "scheme": "task_function"
     },
     {
@@ -548,6 +710,7 @@
       "concept_id": "editorial",
       "default_lens_key": "post_production",
       "omc_iri": "omc:Edit",
+      "pref_label": "Editorial",
       "scheme": "task_function"
     },
     {
@@ -559,6 +722,7 @@
       "concept_id": "fx",
       "default_lens_key": "shot_creation",
       "omc_iri": "omc:CreateVisualEffects",
+      "pref_label": "FX",
       "scheme": "task_function"
     },
     {
@@ -570,6 +734,7 @@
       "concept_id": "layout",
       "default_lens_key": "shot_creation",
       "omc_iri": "omc:Layout",
+      "pref_label": "Layout",
       "scheme": "task_function"
     },
     {
@@ -581,6 +746,7 @@
       "concept_id": "lighting",
       "default_lens_key": "shot_creation",
       "omc_iri": "omc:Light",
+      "pref_label": "Lighting",
       "scheme": "task_function"
     },
     {
@@ -592,6 +758,7 @@
       "concept_id": "lookdev",
       "default_lens_key": "asset_creation",
       "omc_iri": "omc:DevelopLook",
+      "pref_label": "Lookdev",
       "scheme": "task_function"
     },
     {
@@ -603,6 +770,7 @@
       "concept_id": "mocap_cleanup",
       "default_lens_key": "shot_creation",
       "omc_iri": "omc:ProcessCapture",
+      "pref_label": "Mocap Cleanup",
       "scheme": "task_function"
     },
     {
@@ -614,6 +782,7 @@
       "concept_id": "modeling",
       "default_lens_key": "asset_creation",
       "omc_iri": "omc:CreateCGModel",
+      "pref_label": "Modeling",
       "scheme": "task_function"
     },
     {
@@ -625,6 +794,7 @@
       "concept_id": "pipeline_td",
       "default_lens_key": "rnd",
       "omc_iri": "lynmio:PipelineEngineering",
+      "pref_label": "Pipeline TD",
       "scheme": "task_function"
     },
     {
@@ -636,6 +806,7 @@
       "concept_id": "previs",
       "default_lens_key": "creative_development",
       "omc_iri": "omc:Previsualize",
+      "pref_label": "Previs",
       "scheme": "task_function"
     },
     {
@@ -647,6 +818,7 @@
       "concept_id": "rendering",
       "default_lens_key": "shot_creation",
       "omc_iri": "omc:Render",
+      "pref_label": "Rendering",
       "scheme": "task_function"
     },
     {
@@ -658,6 +830,7 @@
       "concept_id": "review",
       "default_lens_key": null,
       "omc_iri": "omc:Review",
+      "pref_label": "Review",
       "scheme": "task_function"
     },
     {
@@ -669,6 +842,7 @@
       "concept_id": "rigging",
       "default_lens_key": "asset_creation",
       "omc_iri": "omc:Rig",
+      "pref_label": "Rigging",
       "scheme": "task_function"
     },
     {
@@ -680,6 +854,7 @@
       "concept_id": "server_ops",
       "default_lens_key": null,
       "omc_iri": "lynmio:OperateComputeCluster",
+      "pref_label": "Server Ops",
       "scheme": "task_function"
     },
     {
@@ -691,6 +866,7 @@
       "concept_id": "shader_rd",
       "default_lens_key": "rnd",
       "omc_iri": "lynmio:ShaderResearch",
+      "pref_label": "Shader R&D",
       "scheme": "task_function"
     },
     {
@@ -702,6 +878,7 @@
       "concept_id": "storyboarding",
       "default_lens_key": "creative_development",
       "omc_iri": "omc:Previsualize",
+      "pref_label": "Storyboarding",
       "scheme": "task_function"
     },
     {
@@ -713,6 +890,7 @@
       "concept_id": "titles_graphics",
       "default_lens_key": "post_production",
       "omc_iri": "omc:CreateTitles",
+      "pref_label": "Titles & Graphics",
       "scheme": "task_function"
     },
     {
@@ -724,6 +902,7 @@
       "concept_id": "tool_dev",
       "default_lens_key": "rnd",
       "omc_iri": "lynmio:DevelopPipelineTool",
+      "pref_label": "Tool Dev",
       "scheme": "task_function"
     },
     {
@@ -735,6 +914,7 @@
       "concept_id": "web_maintenance",
       "default_lens_key": null,
       "omc_iri": "lynmio:MaintainWebProperty",
+      "pref_label": "Web Maintenance",
       "scheme": "task_function"
     },
     {
@@ -746,7 +926,109 @@
       "concept_id": "writing",
       "default_lens_key": "creative_development",
       "omc_iri": "omc:WriteScript",
+      "pref_label": "Writing",
       "scheme": "task_function"
+    }
+  ],
+  "task_structural": [
+    {
+      "ancestor_ids": [
+        "abstract_task"
+      ],
+      "broader_id": null,
+      "concept_id": "abstract_task",
+      "default_lens_key": null,
+      "omc_iri": "bpmn:Task",
+      "pref_label": "Abstract Task",
+      "scheme": "task_structural"
+    },
+    {
+      "ancestor_ids": [
+        "business_rule_task"
+      ],
+      "broader_id": null,
+      "concept_id": "business_rule_task",
+      "default_lens_key": null,
+      "omc_iri": "bpmn:BusinessRuleTask",
+      "pref_label": "Business Rule Task",
+      "scheme": "task_structural"
+    },
+    {
+      "ancestor_ids": [
+        "manual_task"
+      ],
+      "broader_id": null,
+      "concept_id": "manual_task",
+      "default_lens_key": null,
+      "omc_iri": "bpmn:ManualTask",
+      "pref_label": "Manual Task",
+      "scheme": "task_structural"
+    },
+    {
+      "ancestor_ids": [
+        "milestone"
+      ],
+      "broader_id": null,
+      "concept_id": "milestone",
+      "default_lens_key": null,
+      "omc_iri": "lynmio:Milestone",
+      "pref_label": "Milestone",
+      "scheme": "task_structural"
+    },
+    {
+      "ancestor_ids": [
+        "receive_task"
+      ],
+      "broader_id": null,
+      "concept_id": "receive_task",
+      "default_lens_key": null,
+      "omc_iri": "bpmn:ReceiveTask",
+      "pref_label": "Receive Task",
+      "scheme": "task_structural"
+    },
+    {
+      "ancestor_ids": [
+        "script_task"
+      ],
+      "broader_id": null,
+      "concept_id": "script_task",
+      "default_lens_key": null,
+      "omc_iri": "bpmn:ScriptTask",
+      "pref_label": "Script Task",
+      "scheme": "task_structural"
+    },
+    {
+      "ancestor_ids": [
+        "send_task"
+      ],
+      "broader_id": null,
+      "concept_id": "send_task",
+      "default_lens_key": null,
+      "omc_iri": "bpmn:SendTask",
+      "pref_label": "Send Task",
+      "scheme": "task_structural"
+    },
+    {
+      "ancestor_ids": [
+        "service_task"
+      ],
+      "broader_id": null,
+      "concept_id": "service_task",
+      "default_lens_key": null,
+      "omc_iri": "bpmn:ServiceTask",
+      "pref_label": "Service Task",
+      "scheme": "task_structural"
+    },
+    {
+      "ancestor_ids": [
+        "user_task"
+      ],
+      "broader_id": null,
+      "concept_id": "user_task",
+      "default_lens_key": null,
+      "omc_iri": "bpmn:UserTask",
+      "pref_label": "User Task",
+      "scheme": "task_structural"
     }
   ]
 }

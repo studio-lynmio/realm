@@ -5,6 +5,7 @@
    },
    "@context": {
       "xsd": "http://www.w3.org/2001/XMLSchema#",
+      "bpmn": "http://www.omg.org/spec/BPMN/20100524/MODEL#",
       "linkml": "https://w3id.org/linkml/",
       "lynmio": "https://lynmio.com/ontology/",
       "omc": "https://movielabs.com/omc/rdf/",
@@ -262,6 +263,14 @@
          },
          "@id": "role_tier"
       },
+      "service_connector_type": {
+         "@context": {
+            "text": "skos:notation",
+            "description": "skos:prefLabel",
+            "meaning": "@id"
+         },
+         "@id": "service_connector_type"
+      },
       "sort_order": {
          "@type": "xsd:float",
          "@id": "sort_order"
@@ -300,13 +309,21 @@
       "target_region": {
          "@id": "target_region"
       },
-      "task_type": {
+      "task_functional_class": {
          "@context": {
             "text": "skos:notation",
             "description": "skos:prefLabel",
             "meaning": "@id"
          },
-         "@id": "task_type"
+         "@id": "task_functional_class"
+      },
+      "task_structural_class": {
+         "@context": {
+            "text": "skos:notation",
+            "description": "skos:prefLabel",
+            "meaning": "@id"
+         },
+         "@id": "task_structural_class"
       },
       "updated_at": {
          "@type": "xsd:dateTime",
