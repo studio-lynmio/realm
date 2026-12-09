@@ -239,6 +239,120 @@ export function useWorkbenchMutations(params: {
           },
           { showToast: true, toastTitle: "Moved to context" },
         );
+      } else if (
+        vars.description !== undefined &&
+        vars.description !== vars.entity.description
+      ) {
+        const oldDesc = vars.entity.description;
+        const newDesc = vars.description;
+        undo.pushUndo(
+          {
+            category: "update",
+            label: `Update description of "${vars.entity.name}"`,
+            undo: async () => {
+              await client.updateEntity(
+                {
+                  id: vars.entity.id,
+                  entityKind: vars.entity.entityKind,
+                  description: oldDesc,
+                },
+                auth,
+              );
+            },
+            redo: async () => {
+              await client.updateEntity(
+                {
+                  id: vars.entity.id,
+                  entityKind: vars.entity.entityKind,
+                  description: newDesc,
+                },
+                auth,
+              );
+            },
+          },
+          { showToast: true, toastTitle: "Updated description" },
+        );
+      } else if (vars.schedulePatch && vars.entity.entityKind === "task") {
+        const task = vars.entity as Task;
+        const sp = vars.schedulePatch;
+        const oldDefer = task.deferUntil ?? null;
+        const oldPlanned = task.plannedAt ?? null;
+        const oldDue = task.dueAt ?? null;
+        const oldHours = task.estimatedHours ?? null;
+        const hasChange =
+          (sp.deferUntil !== undefined && sp.deferUntil !== oldDefer) ||
+          (sp.plannedAt !== undefined && sp.plannedAt !== oldPlanned) ||
+          (sp.dueAt !== undefined && sp.dueAt !== oldDue) ||
+          (sp.estimatedHours !== undefined && sp.estimatedHours !== oldHours);
+
+        if (hasChange) {
+          const newSp = sp;
+          undo.pushUndo(
+            {
+              category: "update",
+              label: `Update schedule of "${vars.entity.name}"`,
+              undo: async () => {
+                await client.updateEntity(
+                  {
+                    id: vars.entity.id,
+                    entityKind: "task",
+                    ...(sp.deferUntil !== undefined
+                      ? oldDefer === null
+                        ? { clearDeferUntil: true }
+                        : { deferUntil: oldDefer }
+                      : {}),
+                    ...(sp.plannedAt !== undefined
+                      ? oldPlanned === null
+                        ? { clearPlannedAt: true }
+                        : { plannedAt: oldPlanned }
+                      : {}),
+                    ...(sp.dueAt !== undefined
+                      ? oldDue === null
+                        ? { clearDueAt: true }
+                        : { dueAt: oldDue }
+                      : {}),
+                    ...(sp.estimatedHours !== undefined
+                      ? oldHours === null
+                        ? { clearEstimatedHours: true }
+                        : { estimatedHours: oldHours }
+                      : {}),
+                  },
+                  auth,
+                );
+              },
+              redo: async () => {
+                await client.updateEntity(
+                  {
+                    id: vars.entity.id,
+                    entityKind: "task",
+                    ...(newSp.deferUntil !== undefined
+                      ? newSp.deferUntil === null
+                        ? { clearDeferUntil: true }
+                        : { deferUntil: newSp.deferUntil }
+                      : {}),
+                    ...(newSp.plannedAt !== undefined
+                      ? newSp.plannedAt === null
+                        ? { clearPlannedAt: true }
+                        : { plannedAt: newSp.plannedAt }
+                      : {}),
+                    ...(newSp.dueAt !== undefined
+                      ? newSp.dueAt === null
+                        ? { clearDueAt: true }
+                        : { dueAt: newSp.dueAt }
+                      : {}),
+                    ...(newSp.estimatedHours !== undefined
+                      ? newSp.estimatedHours === null
+                        ? { clearEstimatedHours: true }
+                        : { estimatedHours: newSp.estimatedHours }
+                      : {}),
+                  },
+                  auth,
+                );
+              },
+            },
+            { showToast: true, toastTitle: "Updated schedule" },
+          );
+        }
       }
     },
     onSettled: () => {

@@ -24,7 +24,10 @@ export interface UndoableCommand {
   subtitle?: string | undefined;
   undo: () => Promise<void>;
   redo: () => Promise<void>;
-  toastActions?: readonly ActionToastButton[] | undefined;
+  toastActions?:
+    | readonly ActionToastButton[]
+    | ((cmdId: string) => readonly ActionToastButton[])
+    | undefined;
   createdAt: number;
 }
 

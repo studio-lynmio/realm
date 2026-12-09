@@ -298,6 +298,8 @@ export function WorkbenchContent({
       <CanvasContextMenu
         canUndo={canUndo}
         canRedo={canRedo}
+        latestUndoLabel={undo?.latestUndo?.label ?? null}
+        latestRedoLabel={undo?.latestRedo?.label ?? null}
         onUndo={handleUndo}
         onRedo={handleRedo}
         onOpenTrash={onOpenTrash}

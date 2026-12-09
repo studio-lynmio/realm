@@ -115,13 +115,13 @@ export function useWorkbenchActions(params: {
               redo: async () => {
                 await client.restoreEntity(created.id, false, auth);
               },
-              toastActions: [
+              toastActions: (cmdId) => [
                 {
                   key: "undo",
                   label: "Undo",
                   shortcutHint: "Z",
                   onClick: async () => {
-                    await undo.undoLatest();
+                    await undo.undoCommandById(cmdId);
                   },
                 },
                 {
@@ -223,13 +223,13 @@ export function useWorkbenchActions(params: {
               redo: async () => {
                 await client.restoreEntity(created.id, false, auth);
               },
-              toastActions: [
+              toastActions: (cmdId) => [
                 {
                   key: "undo",
                   label: "Undo",
                   shortcutHint: "Z",
                   onClick: async () => {
-                    await undo.undoLatest();
+                    await undo.undoCommandById(cmdId);
                   },
                 },
                 {
@@ -372,7 +372,7 @@ export function useWorkbenchActions(params: {
         );
         for (const rel of directSubtaskRels) {
           const child = entityById.get(rel.sourceId);
-          if (!child || child.entityKind !== "task" || child.deletedAt) {
+          if (child?.entityKind !== "task" || child.deletedAt) {
             continue;
           }
           await client.moveTask(child.id, null, child.sortOrder ?? 1000, auth);

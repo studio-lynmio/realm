@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { message } from "antd";
+import { App as AntdApp } from "antd";
 import {
   createContext,
   type ReactNode,
@@ -49,6 +49,7 @@ export interface UndoContextValue {
 const UndoContext = createContext<UndoContextValue | null>(null);
 
 export function UndoProvider({ children }: { children: ReactNode }) {
+  const { message } = AntdApp.useApp();
   const queryClient = useQueryClient();
   const [stackState, setStackState] =
     useState<UndoStackState>(createEmptyUndoStack);
@@ -134,7 +135,7 @@ export function UndoProvider({ children }: { children: ReactNode }) {
       isApplyingRef.current = false;
       setIsApplying(false);
     }
-  }, [invalidateEntities, showActionToast]);
+  }, [invalidateEntities, showActionToast, message]);
 
   const redoLatest = useCallback(async () => {
     if (isApplyingRef.current) return;
@@ -177,7 +178,7 @@ export function UndoProvider({ children }: { children: ReactNode }) {
       isApplyingRef.current = false;
       setIsApplying(false);
     }
-  }, [invalidateEntities, showActionToast]);
+  }, [invalidateEntities, showActionToast, message]);
 
   undoLatestRef.current = undoLatest;
   redoLatestRef.current = redoLatest;
@@ -235,7 +236,7 @@ export function UndoProvider({ children }: { children: ReactNode }) {
         setIsApplying(false);
       }
     },
-    [invalidateEntities, showActionToast],
+    [invalidateEntities, showActionToast, message],
   );
 
   const pushUndo = useCallback(
@@ -254,7 +255,11 @@ export function UndoProvider({ children }: { children: ReactNode }) {
       const shouldShowToast = options?.showToast ?? true;
       if (shouldShowToast) {
         const title = options?.toastTitle ?? fullCmd.label;
-        const actions = fullCmd.toastActions ?? [
+        const resolvedActions =
+          typeof fullCmd.toastActions === "function"
+            ? fullCmd.toastActions(id)
+            : fullCmd.toastActions;
+        const actions = resolvedActions ?? [
           {
             key: "undo",
             label: "Undo",

@@ -1,6 +1,6 @@
 import { ArrowUUpLeft, ArrowUUpRight, Trash } from "@phosphor-icons/react";
 import { Dropdown, type MenuProps } from "antd";
-import { type ReactNode, useCallback, useMemo } from "react";
+import { type ReactNode, useCallback, useMemo, useRef, useState } from "react";
 
 export interface CanvasContextExtraItem {
   key: string;
@@ -14,6 +14,8 @@ export interface CanvasContextMenuProps {
   children: ReactNode;
   canUndo?: boolean | undefined;
   canRedo?: boolean | undefined;
+  latestUndoLabel?: string | null | undefined;
+  latestRedoLabel?: string | null | undefined;
   onUndo?: (() => void) | undefined;
   onRedo?: (() => void) | undefined;
   onOpenTrash?: (() => void) | undefined;
@@ -25,12 +27,17 @@ export function CanvasContextMenu({
   children,
   canUndo = false,
   canRedo = false,
+  latestUndoLabel = null,
+  latestRedoLabel = null,
   onUndo,
   onRedo,
   onOpenTrash,
   extraMenuItems,
   disabled = false,
 }: CanvasContextMenuProps) {
+  const [open, setOpen] = useState(false);
+  const skipNextMenuRef = useRef(false);
+
   const isMac =
     typeof navigator !== "undefined" &&
     /Mac|iPod|iPhone|iPad/.test(navigator.platform);
@@ -39,19 +46,22 @@ export function CanvasContextMenu({
 
   const handleContextMenuCapture = useCallback((e: React.MouseEvent) => {
     const target = e.target as HTMLElement | null;
-    if (!target) return;
-    // Escape if inside rich text editor, inputs, modals, cell editors, etc.
     if (
-      target.closest(
+      target?.closest(
         ".bn-editor, [contenteditable='true'], input, textarea, select, .wx-cell-editor, .ant-modal-wrap",
       )
     ) {
-      e.stopPropagation();
+      skipNextMenuRef.current = true;
+    } else {
+      skipNextMenuRef.current = false;
     }
   }, []);
 
   const menuItems = useMemo<NonNullable<MenuProps["items"]>>(() => {
     const items: NonNullable<MenuProps["items"]> = [];
+
+    const undoText = latestUndoLabel ? `Undo: ${latestUndoLabel}` : "Undo";
+    const isUndoDisabled = !canUndo || !latestUndoLabel;
 
     items.push({
       key: "undo",
@@ -62,25 +72,39 @@ export function CanvasContextMenu({
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
-            minWidth: 140,
+            minWidth: 160,
+            gap: 12,
           }}
         >
-          <span>Undo</span>
+          <span
+            style={{
+              maxWidth: 240,
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap",
+            }}
+          >
+            {undoText}
+          </span>
           <span
             style={{
               color: "var(--text-4)",
-              marginLeft: 16,
+              marginLeft: "auto",
               fontSize: 11,
               fontFamily: "var(--font-mono)",
+              flexShrink: 0,
             }}
           >
             {undoShortcut}
           </span>
         </span>
       ),
-      disabled: !canUndo,
-      ...(onUndo ? { onClick: onUndo } : {}),
+      disabled: isUndoDisabled,
+      ...(onUndo && !isUndoDisabled ? { onClick: onUndo } : {}),
     });
+
+    const redoText = latestRedoLabel ? `Redo: ${latestRedoLabel}` : "Redo";
+    const isRedoDisabled = !canRedo || !latestRedoLabel;
 
     items.push({
       key: "redo",
@@ -91,24 +115,35 @@ export function CanvasContextMenu({
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
-            minWidth: 140,
+            minWidth: 160,
+            gap: 12,
           }}
         >
-          <span>Redo</span>
+          <span
+            style={{
+              maxWidth: 240,
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap",
+            }}
+          >
+            {redoText}
+          </span>
           <span
             style={{
               color: "var(--text-4)",
-              marginLeft: 16,
+              marginLeft: "auto",
               fontSize: 11,
               fontFamily: "var(--font-mono)",
+              flexShrink: 0,
             }}
           >
             {redoShortcut}
           </span>
         </span>
       ),
-      disabled: !canRedo,
-      ...(onRedo ? { onClick: onRedo } : {}),
+      disabled: isRedoDisabled,
+      ...(onRedo && !isRedoDisabled ? { onClick: onRedo } : {}),
     });
 
     if (extraMenuItems && extraMenuItems.length > 0) {
@@ -138,6 +173,8 @@ export function CanvasContextMenu({
   }, [
     canUndo,
     canRedo,
+    latestUndoLabel,
+    latestRedoLabel,
     onUndo,
     onRedo,
     onOpenTrash,
@@ -160,6 +197,14 @@ export function CanvasContextMenu({
       <Dropdown
         trigger={["contextMenu"]}
         disabled={disabled}
+        open={open}
+        onOpenChange={(nextOpen) => {
+          if (nextOpen && skipNextMenuRef.current) {
+            skipNextMenuRef.current = false;
+            return;
+          }
+          setOpen(nextOpen);
+        }}
         menu={{ items: menuItems }}
       >
         <div
