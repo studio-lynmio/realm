@@ -416,6 +416,247 @@ describe("taskFilterEngine", () => {
         ),
       ).toBe(false);
     });
+
+    it("evaluates relative time tokens including next_48h", () => {
+      // NOW is 2026-12-09T12:00:00Z
+      // next_48h is 2026-12-11T12:00:00Z
+      const taskWithin48h = makeTask({
+        id: "t1",
+        dueAt: "2026-12-10T12:00:00Z", // +24h
+      });
+      const taskBeyond48h = makeTask({
+        id: "t2",
+        dueAt: "2026-12-12T12:00:00Z", // +72h
+      });
+      const ctx = createEvalContext([taskWithin48h, taskBeyond48h]);
+
+      const filtered = filterTasksByQuery(
+        [taskWithin48h, taskBeyond48h],
+        {
+          combinator: "and",
+          rules: [{ field: "dueAt", operator: "<=", value: "next_48h" }],
+        },
+        ctx,
+      );
+      expect(filtered.map((t) => t.id)).toEqual(["t1"]);
+    });
+  });
+
+  describe("dependency filter field (blocked, blocking, none)", () => {
+    // Task A: ready (upstream)
+    // Task B: ready, depends on A (blocked by A, blocks C)
+    // Task C: ready, depends on B (blocked by B)
+    // Task D: ready, independent (none)
+    // Task E: completed (terminal)
+    const taskA = makeTask({ id: "tA", status: "ready" });
+    const taskB = makeTask({ id: "tB", status: "ready" });
+    const taskC = makeTask({ id: "tC", status: "ready" });
+    const taskD = makeTask({ id: "tD", status: "ready" });
+    const taskE = makeTask({ id: "tE", status: "completed" });
+
+    const relB_A: Relationship = {
+      id: "r1",
+      sourceId: "tB",
+      targetId: "tA",
+      relationshipType: "DEPENDS_ON",
+      metadata: {},
+      createdBy: "usr",
+      createdAt: "2026-12-01T00:00:00Z",
+    };
+    const relC_B: Relationship = {
+      id: "r2",
+      sourceId: "tC",
+      targetId: "tB",
+      relationshipType: "DEPENDS_ON",
+      metadata: {},
+      createdBy: "usr",
+      createdAt: "2026-12-01T00:00:00Z",
+    };
+
+    const allTasks = [taskA, taskB, taskC, taskD, taskE];
+    const relationships = [relB_A, relC_B];
+    const ctx = createEvalContext(allTasks, relationships);
+
+    it("evaluates blocked tasks correctly", () => {
+      // tB is blocked by tA (tA is ready)
+      // tC is blocked by tB (tB is ready)
+      const blocked = filterTasksByQuery(
+        allTasks,
+        {
+          combinator: "and",
+          rules: [{ field: "dependency", operator: "=", value: "blocked" }],
+        },
+        ctx,
+      );
+      expect(blocked.map((t) => t.id).sort()).toEqual(["tB", "tC"]);
+    });
+
+    it("evaluates blocking tasks correctly", () => {
+      // tA is blocking tB (tB is non-terminal)
+      // tB is blocking tC (tC is non-terminal)
+      const blocking = filterTasksByQuery(
+        allTasks,
+        {
+          combinator: "and",
+          rules: [{ field: "dependency", operator: "=", value: "blocking" }],
+        },
+        ctx,
+      );
+      expect(blocking.map((t) => t.id).sort()).toEqual(["tA", "tB"]);
+    });
+
+    it("supports tasks that are simultaneously blocked and blocking", () => {
+      // tB has upstream dependency on tA (blocked) AND downstream dependent tC (blocking)
+      expect(
+        evaluateTaskFilterRule(
+          taskB,
+          { field: "dependency", operator: "=", value: "blocked" },
+          ctx,
+        ),
+      ).toBe(true);
+      expect(
+        evaluateTaskFilterRule(
+          taskB,
+          { field: "dependency", operator: "=", value: "blocking" },
+          ctx,
+        ),
+      ).toBe(true);
+      expect(
+        evaluateTaskFilterRule(
+          taskB,
+          { field: "dependency", operator: "=", value: "none" },
+          ctx,
+        ),
+      ).toBe(false);
+      expect(
+        evaluateTaskFilterRule(
+          taskB,
+          {
+            field: "dependency",
+            operator: "in",
+            value: ["blocked", "blocking"],
+          },
+          ctx,
+        ),
+      ).toBe(true);
+      expect(
+        evaluateTaskFilterRule(
+          taskB,
+          { field: "dependency", operator: "!=", value: "none" },
+          ctx,
+        ),
+      ).toBe(true);
+    });
+
+    it("evaluates none for tasks with no active dependencies", () => {
+      // tD has no dependencies
+      const noneTasks = filterTasksByQuery(
+        [taskD],
+        {
+          combinator: "and",
+          rules: [{ field: "dependency", operator: "=", value: "none" }],
+        },
+        ctx,
+      );
+      expect(noneTasks.map((t) => t.id)).toEqual(["tD"]);
+    });
+
+    it("does not consider completed or obsolete upstream tasks as blocking", () => {
+      const completedUpstream = makeTask({ id: "tComp", status: "completed" });
+      const obsoleteUpstream = makeTask({ id: "tObs", status: "obsolete" });
+      const downstreamComp = makeTask({ id: "tDComp", status: "ready" });
+      const downstreamObs = makeTask({ id: "tDObs", status: "ready" });
+
+      const relComp: Relationship = {
+        id: "rc",
+        sourceId: "tDComp",
+        targetId: "tComp",
+        relationshipType: "DEPENDS_ON",
+        metadata: {},
+        createdBy: "usr",
+        createdAt: "2026-12-01T00:00:00Z",
+      };
+      const relObs: Relationship = {
+        id: "ro",
+        sourceId: "tDObs",
+        targetId: "tObs",
+        relationshipType: "DEPENDS_ON",
+        metadata: {},
+        createdBy: "usr",
+        createdAt: "2026-12-01T00:00:00Z",
+      };
+
+      const customCtx = createEvalContext(
+        [completedUpstream, obsoleteUpstream, downstreamComp, downstreamObs],
+        [relComp, relObs],
+      );
+
+      // Downstream tasks are NOT blocked
+      expect(
+        evaluateTaskFilterRule(
+          downstreamComp,
+          { field: "dependency", operator: "=", value: "blocked" },
+          customCtx,
+        ),
+      ).toBe(false);
+      expect(
+        evaluateTaskFilterRule(
+          downstreamObs,
+          { field: "dependency", operator: "=", value: "blocked" },
+          customCtx,
+        ),
+      ).toBe(false);
+
+      // Completed/obsolete upstream tasks are NOT blocking
+      expect(
+        evaluateTaskFilterRule(
+          completedUpstream,
+          { field: "dependency", operator: "=", value: "blocking" },
+          customCtx,
+        ),
+      ).toBe(false);
+      expect(
+        evaluateTaskFilterRule(
+          obsoleteUpstream,
+          { field: "dependency", operator: "=", value: "blocking" },
+          customCtx,
+        ),
+      ).toBe(false);
+    });
+
+    it("evaluates in and notIn operators for dependency", () => {
+      const inQuery = filterTasksByQuery(
+        allTasks,
+        {
+          combinator: "and",
+          rules: [
+            {
+              field: "dependency",
+              operator: "in",
+              value: ["blocked", "blocking"],
+            },
+          ],
+        },
+        ctx,
+      );
+      expect(inQuery.map((t) => t.id).sort()).toEqual(["tA", "tB", "tC"]);
+
+      const notInQuery = filterTasksByQuery(
+        allTasks,
+        {
+          combinator: "and",
+          rules: [
+            {
+              field: "dependency",
+              operator: "notIn",
+              value: ["blocked", "blocking"],
+            },
+          ],
+        },
+        ctx,
+      );
+      expect(notInQuery.map((t) => t.id).sort()).toEqual(["tD", "tE"]);
+    });
   });
 
   describe("actualOwner evaluation ($me, null, notNull)", () => {

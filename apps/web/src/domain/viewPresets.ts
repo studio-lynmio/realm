@@ -136,24 +136,38 @@ export const BUILT_IN_VIEW_PRESETS: Record<
   triage: {
     id: "triage",
     name: "Triage",
-    summary: "Status · Blockers · Compact",
+    summary: "Status · Blockers · Due · Compact",
     columnPresetId: "default",
     isBuiltIn: true,
     options: {
       groupBy: "status",
       filter: {
         combinator: "and",
-        rules: [{ field: "availability", operator: "=", value: "remaining" }],
+        rules: [
+          { field: "availability", operator: "=", value: "remaining" },
+          {
+            combinator: "or",
+            rules: [
+              { field: "lifecyclePhase", operator: "=", value: "initial" },
+              {
+                field: "dependency",
+                operator: "in",
+                value: ["blocked", "blocking"],
+              },
+              { field: "dueAt", operator: "<=", value: "next_48h" },
+            ],
+          },
+        ],
       },
       showDescriptions: false,
-      dimUnavailable: true,
+      dimUnavailable: false,
       dimFinalized: true,
       suspendedGroupMode: "combined",
       ownerDisplayMode: "avatar_only",
       showContextBadge: true,
       showDependencyBadges: true,
       showSubtaskBadge: true,
-      sortBy: "manual",
+      sortBy: "priority",
       sortDir: "desc",
       monochromeBullets: false,
       actionsColumnConfig: {

@@ -53,6 +53,22 @@ export const TASK_FILTER_FIELDS: readonly Field[] = [
     defaultValue: "available",
   },
   {
+    name: "dependency",
+    label: "Dependency",
+    operators: [
+      OPERATORS.EQUAL,
+      OPERATORS.NOT_EQUAL,
+      OPERATORS.IN,
+      OPERATORS.NOT_IN,
+    ],
+    values: [
+      { name: "blocked", value: "blocked", label: "Blocked" },
+      { name: "blocking", value: "blocking", label: "Blocking" },
+      { name: "none", value: "none", label: "None" },
+    ],
+    defaultValue: "blocked",
+  },
+  {
     name: "lifecyclePhase",
     label: "Lifecycle Phase",
     operators: [

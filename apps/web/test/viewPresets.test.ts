@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import { evaluateTaskFilterGroup } from "../src/domain/taskFilterEngine";
+import type { Relationship, Task } from "../src/domain/types";
 import {
   BUILT_IN_VIEW_PRESET_LIST,
   BUILT_IN_VIEW_PRESETS,
@@ -122,17 +124,31 @@ describe("domain/viewPresets", () => {
       groupBy: "status",
       filter: {
         combinator: "and",
-        rules: [{ field: "availability", operator: "=", value: "remaining" }],
+        rules: [
+          { field: "availability", operator: "=", value: "remaining" },
+          {
+            combinator: "or",
+            rules: [
+              { field: "lifecyclePhase", operator: "=", value: "initial" },
+              {
+                field: "dependency",
+                operator: "in",
+                value: ["blocked", "blocking"],
+              },
+              { field: "dueAt", operator: "<=", value: "next_48h" },
+            ],
+          },
+        ],
       },
       showDescriptions: false,
-      dimUnavailable: true,
+      dimUnavailable: false,
       dimFinalized: true,
       suspendedGroupMode: "combined",
       ownerDisplayMode: "avatar_only",
       showContextBadge: true,
       showDependencyBadges: true,
       showSubtaskBadge: true,
-      sortBy: "manual",
+      sortBy: "priority",
       sortDir: "desc",
       monochromeBullets: false,
       actionsColumnConfig: {
@@ -309,5 +325,156 @@ describe("domain/viewPresets", () => {
     expect(customItem?.name).toBe("Planning");
     expect(customItem?.isBuiltIn).toBe(false);
     expect(customItem?.options.groupBy).toBe("assignee");
+  });
+
+  it("BUILT_IN_VIEW_PRESETS.triage filters initial, blocked, blocking, and due <= next_48h, excluding plain suspended", () => {
+    const NOW = new Date("2026-12-09T12:00:00Z");
+
+    const makeTask = (overrides: Partial<Task> = {}): Task => ({
+      id: "task-1",
+      entityKind: "task",
+      code: "TSK-01",
+      name: "Task 01",
+      description: "",
+      status: "ready",
+      taskType: "animation",
+      priority: "medium",
+      assigneeId: null,
+      contextId: null,
+      startAt: null,
+      deferUntil: null,
+      plannedAt: null,
+      dueAt: null,
+      completedAt: null,
+      estimatedHours: null,
+      actualHours: null,
+      frameRange: null,
+      sortOrder: 1000,
+      taskKind: "task",
+      customAttrs: {},
+      isSkipable: false,
+      suspendUntil: null,
+      outputData: null,
+      faultName: null,
+      faultData: null,
+      createdBy: "usr-admin",
+      createdAt: "2026-12-01T00:00:00Z",
+      updatedAt: "2026-12-01T00:00:00Z",
+      deletedAt: null,
+      archivedAt: null,
+      ...overrides,
+    });
+
+    const tInitial = makeTask({
+      id: "t-init",
+      status: "created",
+    });
+
+    // 2. Blocked task (ready, depends on unfinished)
+    const tUpstream = makeTask({
+      id: "t-up",
+      status: "ready",
+    });
+    const tBlocked = makeTask({
+      id: "t-blocked",
+      status: "ready",
+    });
+
+    // 3. Due soon task (ready, due in 24h)
+    const tDueSoon = makeTask({
+      id: "t-due",
+      status: "ready",
+      dueAt: "2026-12-10T12:00:00Z",
+    });
+
+    // 4. Plain suspended task without blockers or due date -> should be EXCLUDED
+    const tSuspendedPlain = makeTask({
+      id: "t-susp-plain",
+      status: "suspended_ready",
+    });
+
+    // 5. Suspended task that IS blocking a downstream task -> should match
+    const tSuspendedBlocking = makeTask({
+      id: "t-susp-block",
+      status: "suspended_ready",
+    });
+    const tDownstreamOfSusp = makeTask({
+      id: "t-down-susp",
+      status: "ready",
+    });
+
+    // 6. Completed task (terminal) -> excluded because availability = remaining
+    const tCompleted = makeTask({
+      id: "t-completed",
+      status: "completed",
+    });
+
+    const relationships: Relationship[] = [
+      {
+        id: "r1",
+        sourceId: "t-blocked",
+        targetId: "t-up",
+        relationshipType: "DEPENDS_ON",
+        metadata: {},
+        createdBy: "usr",
+        createdAt: "2026-12-01T00:00:00Z",
+      },
+      {
+        id: "r2",
+        sourceId: "t-down-susp",
+        targetId: "t-susp-block",
+        relationshipType: "DEPENDS_ON",
+        metadata: {},
+        createdBy: "usr",
+        createdAt: "2026-12-01T00:00:00Z",
+      },
+    ];
+
+    const allTasks: Task[] = [
+      tInitial,
+      tUpstream,
+      tBlocked,
+      tDueSoon,
+      tSuspendedPlain,
+      tSuspendedBlocking,
+      tDownstreamOfSusp,
+      tCompleted,
+    ];
+
+    const evalCtx = {
+      allTasks,
+      relationships,
+      now: NOW,
+      currentActorId: "usr",
+    };
+
+    const matched = allTasks.filter((t) =>
+      evaluateTaskFilterGroup(
+        t,
+        BUILT_IN_VIEW_PRESETS.triage.options.filter,
+        evalCtx,
+      ),
+    );
+
+    const matchedIds = matched.map((t) => t.id);
+
+    // Must include initial
+    expect(matchedIds).toContain("t-init");
+    // Must include blocked task
+    expect(matchedIds).toContain("t-blocked");
+    // Must include blocking task
+    expect(matchedIds).toContain("t-up");
+    // Must include due <= next_48h task
+    expect(matchedIds).toContain("t-due");
+    // Must include suspended task that is blocking
+    expect(matchedIds).toContain("t-susp-block");
+
+    // Must EXCLUDE plain suspended task
+    expect(matchedIds).not.toContain("t-susp-plain");
+    // Must EXCLUDE completed task
+    expect(matchedIds).not.toContain("t-completed");
+
+    // Verify dimUnavailable is false in Triage preset
+    expect(BUILT_IN_VIEW_PRESETS.triage.options.dimUnavailable).toBe(false);
   });
 });

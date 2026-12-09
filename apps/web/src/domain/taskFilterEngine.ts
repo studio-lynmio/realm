@@ -155,6 +155,9 @@ function parseTargetTime(
   if (str === "overdue") {
     return ctxNow.getTime();
   }
+  if (str === "next_48h") {
+    return ctxNow.getTime() + 48 * 3600000;
+  }
   if (str === "next_7d") {
     return ctxNow.getTime() + 7 * 86400000;
   }
@@ -245,6 +248,64 @@ export function evaluateTaskFilterRule(
         return operator === "!=" ? !isRemaining : isRemaining;
       }
       return true;
+    }
+
+    case "dependency": {
+      const depTags = new Set<"blocked" | "blocking" | "none">();
+      const taskById = new Map<string, Task>();
+      for (const t of ctx.allTasks) {
+        taskById.set(t.id, t);
+      }
+
+      let isBlocked = false;
+      let isBlocking = false;
+
+      for (const rel of ctx.relationships) {
+        if (rel.relationshipType !== "DEPENDS_ON") {
+          continue;
+        }
+        if (rel.sourceId === task.id) {
+          const upstream = taskById.get(rel.targetId);
+          if (
+            upstream &&
+            upstream.status !== "completed" &&
+            upstream.status !== "obsolete"
+          ) {
+            isBlocked = true;
+          }
+        }
+        if (!isTerminalTaskStatus(task.status) && rel.targetId === task.id) {
+          const downstream = taskById.get(rel.sourceId);
+          if (downstream && !isTerminalTaskStatus(downstream.status)) {
+            isBlocking = true;
+          }
+        }
+      }
+
+      if (isBlocked) depTags.add("blocked");
+      if (isBlocking) depTags.add("blocking");
+      if (!isBlocked && !isBlocking) depTags.add("none");
+
+      switch (operator) {
+        case "=":
+          return depTags.has(String(value) as "blocked" | "blocking" | "none");
+        case "!=":
+          return !depTags.has(String(value) as "blocked" | "blocking" | "none");
+        case "in": {
+          const arr = Array.isArray(value) ? value : [value];
+          return arr.some((v) =>
+            depTags.has(String(v) as "blocked" | "blocking" | "none"),
+          );
+        }
+        case "notIn": {
+          const arr = Array.isArray(value) ? value : [value];
+          return !arr.some((v) =>
+            depTags.has(String(v) as "blocked" | "blocking" | "none"),
+          );
+        }
+        default:
+          return true;
+      }
     }
 
     case "lifecyclePhase":
