@@ -92,7 +92,7 @@ describe("taskFilterEngine", () => {
       ]);
     });
 
-    it("filters tasks by stateGroup = initial, active, suspended, and final", () => {
+    it("filters tasks by lifecyclePhase and legacy stateGroup = initial, active, suspended, and final", () => {
       const tInitial = makeTask({ id: "t1", status: "created" });
       const tActive = makeTask({ id: "t2", status: "in_progress" });
       const tSuspended = makeTask({ id: "t3", status: "suspended_ready" });
@@ -100,12 +100,12 @@ describe("taskFilterEngine", () => {
       const tasks = [tInitial, tActive, tSuspended, tFinal];
       const ctx = createEvalContext(tasks);
 
-      const filterByPhase = (phase: string) =>
+      const filterByPhase = (phase: string, field = "lifecyclePhase") =>
         filterTasksByQuery(
           tasks,
           {
             combinator: "and",
-            rules: [{ field: "stateGroup", operator: "=", value: phase }],
+            rules: [{ field, operator: "=", value: phase }],
           },
           ctx,
         ).map((t) => t.id);
@@ -114,6 +114,12 @@ describe("taskFilterEngine", () => {
       expect(filterByPhase("active")).toEqual(["t2"]);
       expect(filterByPhase("suspended")).toEqual(["t3"]);
       expect(filterByPhase("final")).toEqual(["t4"]);
+
+      // Backwards-compatibility with legacy "stateGroup"
+      expect(filterByPhase("initial", "stateGroup")).toEqual(["t1"]);
+      expect(filterByPhase("active", "stateGroup")).toEqual(["t2"]);
+      expect(filterByPhase("suspended", "stateGroup")).toEqual(["t3"]);
+      expect(filterByPhase("final", "stateGroup")).toEqual(["t4"]);
     });
 
     it("supports stateGroup 'in' and 'notIn' operators", () => {
@@ -740,7 +746,7 @@ describe("taskFilterEngine", () => {
 
       expect(legacyVisibilityToRuleGroup("completed", true)).toEqual({
         combinator: "and",
-        rules: [{ field: "stateGroup", operator: "=", value: "final" }],
+        rules: [{ field: "lifecyclePhase", operator: "=", value: "final" }],
       });
 
       expect(legacyVisibilityToRuleGroup("all")).toEqual({
@@ -808,38 +814,40 @@ describe("taskFilterEngine", () => {
       expect(inProgressGroup?.nodes.map((n) => n.task.id)).toContain("t4");
     });
 
-    it("groups by 'stage' using normative TaskLifecyclePhase order", () => {
+    it("groups by 'lifecyclePhase' and legacy 'stage' using normative TaskLifecyclePhase order", () => {
       const tCreated = makeTask({ id: "t0", status: "created" });
       const tActive = makeTask({ id: "t1", status: "ready" });
       const tSusp = makeTask({ id: "t2", status: "suspended_ready" });
       const tFinal = makeTask({ id: "t3", status: "completed" });
       const nodes = buildTaskTree([tCreated, tActive, tSusp, tFinal], []);
 
-      const groupsDesc = groupTaskTreeNodes(
-        nodes,
-        "stage",
-        undefined,
-        undefined,
-        "desc",
-      );
-      expect(groupsDesc.map((g) => g.key)).toEqual(
-        TASK_LIFECYCLE_PHASE_ORDER_DESC.filter((p) =>
-          groupsDesc.some((g) => g.key === p),
-        ),
-      );
+      for (const groupKey of ["lifecyclePhase", "stage"] as const) {
+        const groupsDesc = groupTaskTreeNodes(
+          nodes,
+          groupKey,
+          undefined,
+          undefined,
+          "desc",
+        );
+        expect(groupsDesc.map((g) => g.key)).toEqual(
+          TASK_LIFECYCLE_PHASE_ORDER_DESC.filter((p) =>
+            groupsDesc.some((g) => g.key === p),
+          ),
+        );
 
-      const groupsAsc = groupTaskTreeNodes(
-        nodes,
-        "stage",
-        undefined,
-        undefined,
-        "asc",
-      );
-      expect(groupsAsc.map((g) => g.key)).toEqual(
-        TASK_LIFECYCLE_PHASE_ORDER_ASC.filter((p) =>
-          groupsAsc.some((g) => g.key === p),
-        ),
-      );
+        const groupsAsc = groupTaskTreeNodes(
+          nodes,
+          groupKey,
+          undefined,
+          undefined,
+          "asc",
+        );
+        expect(groupsAsc.map((g) => g.key)).toEqual(
+          TASK_LIFECYCLE_PHASE_ORDER_ASC.filter((p) =>
+            groupsAsc.some((g) => g.key === p),
+          ),
+        );
+      }
     });
   });
 });

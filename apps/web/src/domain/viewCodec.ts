@@ -1,3 +1,4 @@
+import { normalizeRuleGroup } from "./taskFilterEngine";
 import {
   ENTITY_KINDS,
   type EntityKind,
@@ -104,7 +105,7 @@ export function decodeViewStateFromParams(
     try {
       const parsed = JSON.parse(rawFilter);
       if (parsed && typeof parsed === "object" && Array.isArray(parsed.rules)) {
-        next.filter = parsed;
+        next.filter = normalizeRuleGroup(parsed);
       }
     } catch {
       // ignore invalid json

@@ -89,8 +89,8 @@ export interface ViewTopBarProps {
   onToggleSuspendedGroupMode?: () => void;
   ownerDisplayMode?: "avatar_only" | "avatar_name";
   onToggleOwnerDisplayMode?: () => void;
-  showNotes?: boolean;
-  onToggleShowNotes?: () => void;
+  showDescriptions?: boolean;
+  onToggleShowDescriptions?: () => void;
   showContextBadge?: boolean;
   onToggleShowContextBadge?: () => void;
   showDependencyBadges?: boolean;
@@ -190,8 +190,8 @@ export function ViewTopBar({
   onToggleSuspendedGroupMode,
   ownerDisplayMode = "avatar_only",
   onToggleOwnerDisplayMode,
-  showNotes = true,
-  onToggleShowNotes,
+  showDescriptions = true,
+  onToggleShowDescriptions,
   showContextBadge = true,
   onToggleShowContextBadge,
   showDependencyBadges = true,
@@ -332,8 +332,8 @@ export function ViewTopBar({
             onToggleShowClosed={onToggleShowClosed}
             showArchived={showArchived}
             onToggleShowArchived={onToggleShowArchived}
-            showNotes={showNotes}
-            onToggleShowNotes={onToggleShowNotes}
+            showDescriptions={showDescriptions}
+            onToggleShowDescriptions={onToggleShowDescriptions}
             showContextBadge={showContextBadge}
             onToggleShowContextBadge={onToggleShowContextBadge}
             showDependencyBadges={showDependencyBadges}

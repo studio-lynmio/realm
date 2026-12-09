@@ -22,7 +22,13 @@ import {
 export interface UseOutlinerDndParams<TTask extends OutlinerTaskItem> {
   placementMap: Map<string, TaskPlacement<TTask>>;
   showGroupHeaders: boolean;
-  groupByMode: "status" | "stage" | "priority" | "context" | "none";
+  groupByMode:
+    | "status"
+    | "lifecyclePhase"
+    | "stage"
+    | "priority"
+    | "context"
+    | "none";
   onAssignTaskContext?:
     | ((
         task: TTask,

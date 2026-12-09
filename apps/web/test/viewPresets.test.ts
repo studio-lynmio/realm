@@ -152,7 +152,7 @@ describe("domain/viewPresets", () => {
       groupBy: "context",
       filter: {
         combinator: "and",
-        rules: [{ field: "stateGroup", operator: "=", value: "final" }],
+        rules: [{ field: "lifecyclePhase", operator: "=", value: "final" }],
       },
       showDescriptions: false,
       dimUnavailable: false,

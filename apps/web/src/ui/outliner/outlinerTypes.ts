@@ -96,7 +96,13 @@ export interface TaskOutlinerTableProps<
 > {
   groups: readonly OutlinerGroup<TTask>[];
   showGroupHeaders?: boolean;
-  groupByMode?: "status" | "stage" | "priority" | "context" | "none";
+  groupByMode?:
+    | "status"
+    | "lifecyclePhase"
+    | "stage"
+    | "priority"
+    | "context"
+    | "none";
   compact?: boolean;
   rootTaskId?: string | null;
   getAllowedNextStatuses?: (task: TTask) => readonly string[];
@@ -169,7 +175,6 @@ export interface TaskOutlinerTableProps<
   globalFilter?: string | undefined;
   onGlobalFilterChange?: ((v: string) => void) | undefined;
   onBatchAction?: ((action: string, taskIds: string[]) => void) | undefined;
-  showNotes?: boolean | undefined;
   showDescriptions?: boolean | undefined;
   showContextBadge?: boolean | undefined;
   showDependencyBadges?: boolean | undefined;

@@ -3,7 +3,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { RuleGroupType } from "react-querybuilder";
 import type { AuthSessionContext, RealmDataClient } from "../../domain/client";
 import type { TaskVisibilityFilter } from "../../domain/taskAvailability";
-import { legacyVisibilityToRuleGroup } from "../../domain/taskFilterEngine";
+import {
+  legacyVisibilityToRuleGroup,
+  normalizeRuleGroup,
+} from "../../domain/taskFilterEngine";
 import type { TaskGroupBy } from "../../domain/taskTree";
 import type {
   ActionsColumnConfig,
@@ -57,17 +60,21 @@ function normalizeConfig(
         ? Boolean(raw.showNotes)
         : defaults.showDescriptions;
 
-  const filter = (raw?.filter ??
+  const filterRaw = (raw?.filter ??
     (raw?.visibility
       ? legacyVisibilityToRuleGroup(
           raw.visibility as TaskVisibilityFilter,
           raw.showClosed,
         )
       : defaults.filter)) as RuleGroupType;
+  const filter = normalizeRuleGroup(filterRaw);
+
+  const rawGroupBy = raw?.groupBy ?? defaults.groupBy;
+  const groupBy = rawGroupBy === "stage" ? "lifecyclePhase" : rawGroupBy;
 
   return {
     viewMode: raw?.viewMode ?? defaults.viewMode,
-    groupBy: raw?.groupBy ?? defaults.groupBy,
+    groupBy,
     visibility: raw?.visibility ?? defaults.visibility,
     filter,
     dimFinalized: raw?.dimFinalized ?? defaults.dimFinalized,
@@ -173,8 +180,8 @@ export function useWorkbenchViewConfigs(params: {
   setShowClosed?: (show: boolean) => void;
   dimUnavailable: boolean;
   setDimUnavailable: (dim: boolean) => void;
-  showNotes: boolean;
-  setShowNotes: (show: boolean) => void;
+  showDescriptions: boolean;
+  setShowDescriptions: (show: boolean) => void;
   showContextBadge: boolean;
   setShowContextBadge: (show: boolean) => void;
   showDependencyBadges: boolean;
@@ -222,8 +229,8 @@ export function useWorkbenchViewConfigs(params: {
     setShowClosed,
     dimUnavailable,
     setDimUnavailable,
-    showNotes,
-    setShowNotes,
+    showDescriptions,
+    setShowDescriptions,
     showContextBadge,
     setShowContextBadge,
     showDependencyBadges,
@@ -340,8 +347,8 @@ export function useWorkbenchViewConfigs(params: {
       showArchived: showArchived ?? false,
       showClosed: showClosed ?? false,
       dimUnavailable,
-      showNotes,
-      showDescriptions: showNotes,
+      showNotes: showDescriptions,
+      showDescriptions,
       showContextBadge,
       showDependencyBadges,
       showSubtaskBadge,
@@ -365,7 +372,7 @@ export function useWorkbenchViewConfigs(params: {
       showArchived,
       showClosed,
       dimUnavailable,
-      showNotes,
+      showDescriptions,
       showContextBadge,
       showDependencyBadges,
       showSubtaskBadge,
@@ -383,7 +390,7 @@ export function useWorkbenchViewConfigs(params: {
     () => ({
       groupBy,
       filter,
-      showDescriptions: showNotes,
+      showDescriptions,
       showContextBadge,
       showDependencyBadges,
       showSubtaskBadge,
@@ -400,7 +407,7 @@ export function useWorkbenchViewConfigs(params: {
     [
       groupBy,
       filter,
-      showNotes,
+      showDescriptions,
       showContextBadge,
       showDependencyBadges,
       showSubtaskBadge,
@@ -523,7 +530,7 @@ export function useWorkbenchViewConfigs(params: {
         setShowClosed(cfg.showClosed);
       }
       setDimUnavailable(cfg.dimUnavailable);
-      setShowNotes(cfg.showDescriptions);
+      setShowDescriptions(cfg.showDescriptions);
       setShowContextBadge(cfg.showContextBadge);
       setShowDependencyBadges(cfg.showDependencyBadges);
       setShowSubtaskBadge(cfg.showSubtaskBadge);
@@ -557,7 +564,7 @@ export function useWorkbenchViewConfigs(params: {
       setShowClosed,
       setShowContextBadge,
       setShowDependencyBadges,
-      setShowNotes,
+      setShowDescriptions,
       setShowSubtaskBadge,
       setSortBy,
       setSortDir,
@@ -608,7 +615,7 @@ export function useWorkbenchViewConfigs(params: {
             viewMode,
             subtasksDisplayMode,
             columnPresetId: nextColumnPresetId,
-            showNotes: targetPreset.options.showDescriptions,
+            showDescriptions: targetPreset.options.showDescriptions,
           },
           false,
         );
@@ -742,7 +749,7 @@ export function useWorkbenchViewConfigs(params: {
               viewMode,
               subtasksDisplayMode,
               columnPresetId: nextColumnPresetId,
-              showNotes: target.options.showDescriptions,
+              showDescriptions: target.options.showDescriptions,
             },
             false,
           );
@@ -778,7 +785,7 @@ export function useWorkbenchViewConfigs(params: {
           viewMode,
           subtasksDisplayMode,
           columnPresetId: nextColumnPresetId,
-          showNotes: activePreset.options.showDescriptions,
+          showDescriptions: activePreset.options.showDescriptions,
         },
         false,
       );
@@ -1036,7 +1043,7 @@ export function useWorkbenchViewConfigs(params: {
           viewMode,
           subtasksDisplayMode,
           columnPresetId,
-          showNotes: pasted.showDescriptions,
+          showDescriptions: pasted.showDescriptions,
         },
         false,
       );
@@ -1059,7 +1066,6 @@ export function useWorkbenchViewConfigs(params: {
           suspendedGroupMode: currentViewOptions.suspendedGroupMode,
           ownerDisplayMode: currentViewOptions.ownerDisplayMode,
           showDescriptions: currentViewOptions.showDescriptions,
-          showNotes: currentViewOptions.showDescriptions,
           showContextBadge: currentViewOptions.showContextBadge,
           showDependencyBadges: currentViewOptions.showDependencyBadges,
           showSubtaskBadge: currentViewOptions.showSubtaskBadge,
@@ -1109,7 +1115,7 @@ export function useWorkbenchViewConfigs(params: {
             syncColumnPreset && sourceRec.config.columnPresetId
               ? sourceRec.config.columnPresetId
               : columnPresetId,
-          showNotes: normalized.showDescriptions,
+          showDescriptions: normalized.showDescriptions,
         },
         false,
       );

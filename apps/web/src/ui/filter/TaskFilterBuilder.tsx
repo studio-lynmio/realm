@@ -36,8 +36,8 @@ export const DEFAULT_TASK_FILTER_FIELDS: readonly Field[] = [
     operators: [{ name: "=", label: "=" }],
   },
   {
-    name: "stateGroup",
-    label: "State Group",
+    name: "lifecyclePhase",
+    label: "Lifecycle Phase",
     operators: [
       { name: "=", label: "=" },
       { name: "!=", label: "!=" },
@@ -548,8 +548,8 @@ function ValueEditor(props: ValueEditorProps) {
     );
   }
 
-  // 4. State Group field
-  if (field === "stateGroup") {
+  // 4. Lifecycle Phase field (accept legacy stateGroup)
+  if (field === "lifecyclePhase" || field === "stateGroup") {
     const isMulti = operator === "in" || operator === "notIn";
     const rawVal = isMulti
       ? Array.isArray(value)

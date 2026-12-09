@@ -106,8 +106,7 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
   dimUnavailable = true,
   dimFinalized,
   ownerDisplayMode,
-  showNotes = true,
-  showDescriptions,
+  showDescriptions = true,
   showContextBadge = true,
   showDependencyBadges = true,
   showSubtaskBadge = true,
@@ -156,7 +155,13 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
   getTaskDependencies?:
     | ((task: TTask) => { waitingOn: string[]; blocking: string[] })
     | undefined;
-  groupByMode?: "status" | "stage" | "priority" | "context" | "none";
+  groupByMode?:
+    | "status"
+    | "lifecyclePhase"
+    | "stage"
+    | "priority"
+    | "context"
+    | "none";
   getTaskOwnerLabel?: ((task: TTask) => string | null) | undefined;
   getTaskContextLabel?: ((task: TTask) => string | null) | undefined;
   getTaskContextLabels?: ((task: TTask) => readonly string[]) | undefined;
@@ -201,7 +206,6 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
   dimUnavailable?: boolean | undefined;
   dimFinalized?: boolean | undefined;
   ownerDisplayMode?: "avatar_only" | "avatar_name" | undefined;
-  showNotes?: boolean | undefined;
   showDescriptions?: boolean | undefined;
   showContextBadge?: boolean | undefined;
   showDependencyBadges?: boolean | undefined;
@@ -907,8 +911,6 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
           const task = row.original.task;
           const dropZone =
             dropIndicator?.targetTaskId === task.id ? dropIndicator.zone : null;
-          const effectiveShowNotes =
-            showDescriptions !== undefined ? showDescriptions : showNotes;
           const hasGutter = Boolean(
             dndEnabled || onToggleSelectTask || onSelectRow,
           );
@@ -923,7 +925,7 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
               isEditing={
                 editingRowId === task.id || editingNoteRowId === task.id
               }
-              showNotes={effectiveShowNotes}
+              showDescriptions={showDescriptions}
               hasGutter={hasGutter}
               isEditingNote={editingNoteRowId === task.id}
               editingNoteValue={editingNoteValue}

@@ -1,6 +1,7 @@
 import {
   areRuleGroupsEqual,
   legacyVisibilityToRuleGroup,
+  normalizeRuleGroup,
   type RuleGroupType,
 } from "./taskFilterEngine";
 import type {
@@ -16,6 +17,7 @@ import type {
 export {
   areRuleGroupsEqual,
   legacyVisibilityToRuleGroup,
+  normalizeRuleGroup,
 } from "./taskFilterEngine";
 export type {
   ActionsColumnConfig,
@@ -251,14 +253,14 @@ export function normalizeViewSettings(
 
   const rawConfig = raw as NormalizedSavedViewSource;
 
-  // Handle filter with legacy visibility fallback
+  // Handle filter with legacy visibility fallback and normalizeRuleGroup
   let filter = base.filter;
   if (
     raw.filter &&
     typeof raw.filter === "object" &&
     Array.isArray(raw.filter.rules)
   ) {
-    filter = raw.filter;
+    filter = normalizeRuleGroup(raw.filter);
   } else if (typeof raw.visibility === "string") {
     filter = legacyVisibilityToRuleGroup(
       raw.visibility,
@@ -338,8 +340,12 @@ export function normalizeViewSettings(
         : (base.statusColumnConfig?.ownerOpsScope ?? "auto"),
   };
 
+  const rawGroupBy =
+    typeof raw.groupBy === "string" ? raw.groupBy : base.groupBy;
+  const groupBy = rawGroupBy === "stage" ? "lifecyclePhase" : rawGroupBy;
+
   return {
-    groupBy: typeof raw.groupBy === "string" ? raw.groupBy : base.groupBy,
+    groupBy,
     filter,
     showDescriptions,
     showContextBadge:

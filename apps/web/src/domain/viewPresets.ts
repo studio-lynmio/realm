@@ -179,7 +179,7 @@ export const BUILT_IN_VIEW_PRESETS: Record<
       groupBy: "context",
       filter: {
         combinator: "and",
-        rules: [{ field: "stateGroup", operator: "=", value: "final" }],
+        rules: [{ field: "lifecyclePhase", operator: "=", value: "final" }],
       },
       showDescriptions: false,
       dimUnavailable: false,

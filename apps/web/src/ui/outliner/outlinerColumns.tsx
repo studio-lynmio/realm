@@ -120,7 +120,13 @@ export interface BuildOutlinerNameColumnParams<TTask extends OutlinerTaskItem> {
   getTaskDependencies?:
     | ((task: TTask) => { waitingOn: string[]; blocking: string[] })
     | undefined;
-  groupByMode?: "status" | "stage" | "priority" | "context" | "none";
+  groupByMode?:
+    | "status"
+    | "lifecyclePhase"
+    | "stage"
+    | "priority"
+    | "context"
+    | "none";
   getTaskContextLabel?: ((task: TTask) => string | null) | undefined;
   getTaskContextLabels?: ((task: TTask) => readonly string[]) | undefined;
   dimUnavailable: boolean;

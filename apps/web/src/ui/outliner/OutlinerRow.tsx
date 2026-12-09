@@ -49,7 +49,7 @@ export function OutlinerRow<TTask extends OutlinerTaskItem>({
   dropZone,
   addingUnderId,
   isEditing,
-  showNotes,
+  showDescriptions,
   hasGutter,
   isEditingNote,
   editingNoteValue,
@@ -76,7 +76,7 @@ export function OutlinerRow<TTask extends OutlinerTaskItem>({
   dropZone: DropZone | null;
   addingUnderId: string | null;
   isEditing: boolean;
-  showNotes: boolean;
+  showDescriptions: boolean;
   hasGutter: boolean;
   isEditingNote: boolean;
   editingNoteValue: string;
@@ -121,7 +121,7 @@ export function OutlinerRow<TTask extends OutlinerTaskItem>({
   const indentPx = compact ? 16 : 20;
   const trimmedNote = task.description?.trim() ?? "";
   const hasNote = trimmedNote.length > 0;
-  const showNoteRow = showNotes && (hasNote || isEditingNote);
+  const showNoteRow = showDescriptions && (hasNote || isEditingNote);
   const inlineGutterWidth =
     insetGutter && hasGutter ? OUTLINER_GUTTER_WIDTH : 0;
 

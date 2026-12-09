@@ -247,6 +247,7 @@ export function evaluateTaskFilterRule(
       return true;
     }
 
+    case "lifecyclePhase":
     case "stateGroup": {
       const phase = getTaskLifecyclePhase(task.status);
       switch (operator) {
@@ -549,6 +550,23 @@ function areRuleValuesEqual(a: unknown, b: unknown): boolean {
 /**
  * Deterministic structural equality of two RuleGroupTypes, recursively ignoring rule and group id UUIDs.
  */
+export function normalizeRuleGroup(group: RuleGroupType): RuleGroupType {
+  const nextRules = (group.rules || []).map((r) => {
+    if (isRuleGroup(r)) {
+      return normalizeRuleGroup(r);
+    }
+    const field = r.field === "stateGroup" ? "lifecyclePhase" : r.field;
+    if (field !== r.field) {
+      return { ...r, field };
+    }
+    return r;
+  });
+  return {
+    ...group,
+    rules: nextRules,
+  };
+}
+
 export function areRuleGroupsEqual(
   a: RuleGroupType,
   b: RuleGroupType,
@@ -560,22 +578,25 @@ export function areRuleGroupsEqual(
     return false;
   }
 
-  const combA = (a.combinator || "and").toLowerCase();
-  const combB = (b.combinator || "and").toLowerCase();
+  const normA = normalizeRuleGroup(a);
+  const normB = normalizeRuleGroup(b);
+
+  const combA = (normA.combinator || "and").toLowerCase();
+  const combB = (normB.combinator || "and").toLowerCase();
   if (combA !== combB) {
     return false;
   }
 
-  if (Boolean(a.not) !== Boolean(b.not)) {
+  if (Boolean(normA.not) !== Boolean(normB.not)) {
     return false;
   }
 
-  if (Boolean(a.disabled) !== Boolean(b.disabled)) {
+  if (Boolean(normA.disabled) !== Boolean(normB.disabled)) {
     return false;
   }
 
-  const rulesA = a.rules || [];
-  const rulesB = b.rules || [];
+  const rulesA = normA.rules || [];
+  const rulesB = normB.rules || [];
   if (rulesA.length !== rulesB.length) {
     return false;
   }
@@ -641,7 +662,7 @@ export function legacyVisibilityToRuleGroup(
       combinator: "and",
       rules: [
         showClosed
-          ? { field: "stateGroup", operator: "=", value: "final" }
+          ? { field: "lifecyclePhase", operator: "=", value: "final" }
           : { field: "status", operator: "=", value: "completed" },
       ],
     };

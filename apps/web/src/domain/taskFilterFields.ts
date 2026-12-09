@@ -53,8 +53,8 @@ export const TASK_FILTER_FIELDS: readonly Field[] = [
     defaultValue: "available",
   },
   {
-    name: "stateGroup",
-    label: "State Group",
+    name: "lifecyclePhase",
+    label: "Lifecycle Phase",
     operators: [
       OPERATORS.EQUAL,
       OPERATORS.NOT_EQUAL,
