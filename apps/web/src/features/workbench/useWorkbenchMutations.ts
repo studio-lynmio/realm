@@ -788,21 +788,41 @@ export function useWorkbenchMutations(params: {
 
   const handleCellUpdate = useCallback(
     (rowId: string, columnId: string, value: unknown) => {
-      if (columnId !== "name") {
-        return;
-      }
       const target = entityById.get(rowId);
       if (!target) {
         return;
       }
-      const nextName =
-        typeof value === "string" ? value.trim() : String(value ?? "").trim();
-      if (!nextName || nextName === target.name) {
-        return;
+      if (columnId === "name") {
+        const nextName =
+          typeof value === "string" ? value.trim() : String(value ?? "").trim();
+        if (!nextName || nextName === target.name) {
+          return;
+        }
+        updateEntityMutation.mutate({ entity: target, name: nextName });
+      } else if (columnId === "status") {
+        const nextStatus =
+          typeof value === "string" ? value.trim() : String(value ?? "").trim();
+        if (!nextStatus || nextStatus === target.status) {
+          return;
+        }
+        transitionMutation.mutate({ entity: target, toStatus: nextStatus });
+      } else if (columnId === "priority") {
+        if (target.entityKind !== "task") {
+          return;
+        }
+        const nextPriority =
+          typeof value === "string" ? value.trim() : String(value ?? "").trim();
+        const currentPriority = (target as Task).priority ?? "medium";
+        if (!nextPriority || nextPriority === currentPriority) {
+          return;
+        }
+        updateEntityMutation.mutate({
+          entity: target,
+          priority: nextPriority as TaskPriority,
+        });
       }
-      updateEntityMutation.mutate({ entity: target, name: nextName });
     },
-    [entityById, updateEntityMutation],
+    [entityById, transitionMutation, updateEntityMutation],
   );
 
   const handleMoveCard = useCallback(

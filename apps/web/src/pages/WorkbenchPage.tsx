@@ -211,6 +211,11 @@ function WorkbenchPageInner({
     () => new Set(),
   );
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reset selection when switching viewMode or activeKind
+  useEffect(() => {
+    setSelectedTaskIds(new Set());
+  }, [viewMode, activeKind]);
+
   const [showContextBadge, setShowContextBadge] = useState<boolean>(true);
   const [showDependencyBadges, setShowDependencyBadges] =
     useState<boolean>(true);
@@ -1229,7 +1234,9 @@ function WorkbenchPageInner({
                 relationships={relationships}
                 composerFields={composerFields}
                 onChangeComposerFields={updateComposerFields}
+                entityById={entityById}
                 selectedTaskIds={selectedTaskIds}
+                onSelectionChange={(ids) => setSelectedTaskIds(new Set(ids))}
                 onToggleSelectTask={handleToggleSelectTask}
                 onSelectEntityId={setSelectedEntityId}
                 onFocusTask={handleFocusTask}
@@ -1423,7 +1430,7 @@ function WorkbenchPageInner({
       />
 
       {activeKind === "task" &&
-        viewMode === "outliner" &&
+        (viewMode === "outliner" || viewMode === "grid") &&
         selectedTaskIds.size > 0 && (
           <WorkbenchBulkBar
             selectedTaskIds={selectedTaskIds}

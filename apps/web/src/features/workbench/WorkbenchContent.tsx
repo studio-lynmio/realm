@@ -1,5 +1,5 @@
-import { Spin } from "antd";
-import { useCallback, useMemo } from "react";
+import { Dropdown, type MenuProps, Spin } from "antd";
+import { useCallback, useMemo, useState } from "react";
 import type { WorkCalendarConfig } from "../../domain/calendarProjection";
 import type { AuthSessionContext } from "../../domain/client";
 import type { RealmDataClient } from "../../domain/clients/clientTypes";
@@ -11,6 +11,7 @@ import {
   getAllowedNextStatuses,
   getStatusCategory,
   STATUS_CATEGORY_LABELS,
+  STATUS_OPTIONS_BY_KIND,
 } from "../../domain/stateMachine";
 import {
   getTaskAvailability,
@@ -21,8 +22,10 @@ import { isDescendantTask, type TaskGroupBy } from "../../domain/taskTree";
 import {
   type Context,
   type EntityExternalLink,
+  type EntityKind,
   type RealmEntity,
   type Relationship,
+  TASK_PRIORITIES,
   TASK_TYPES,
   type Task,
   type TaskPriority,
@@ -51,14 +54,6 @@ import type { CoreKind } from "../CreateEntityModal";
 import { DocsView } from "../docs/DocsView";
 import { useUndoOptional } from "../undo/UndoContext";
 import type { ViewMode } from "./useWorkbenchUrlState";
-
-const GRID_COLUMNS: readonly GridColumnDef[] = [
-  { id: "code", header: "Code", width: 150 },
-  { id: "name", header: "Name", flexgrow: 1, editable: true },
-  { id: "subtype", header: "Subtype", width: 140 },
-  { id: "status", header: "Status", width: 130 },
-  { id: "createdBy", header: "Created By", width: 150 },
-];
 
 export interface WorkbenchContentProps {
   client: RealmDataClient;
@@ -138,6 +133,8 @@ export interface WorkbenchContentProps {
   externalLinkRules: readonly ExternalLinkRule[];
   onSaveExternalLinkRules: (nextRules: ExternalLinkRule[]) => void;
   onOpenTrash?: () => void;
+  entityById?: ReadonlyMap<string, RealmEntity>;
+  onSelectionChange?: (selectedIds: string[]) => void;
   onSaveTaskExternalLinks: (
     task: Task,
     nextLinks: EntityExternalLink[],
@@ -239,6 +236,8 @@ export function WorkbenchContent({
   externalLinkRules,
   onSaveExternalLinkRules,
   onSaveTaskExternalLinks,
+  entityById,
+  onSelectionChange,
   gridRows,
   onCellUpdate,
   calendarItems,
@@ -286,8 +285,230 @@ export function WorkbenchContent({
         },
       ];
     }
+    if (viewMode === "grid" && selectedTaskIds.size > 0) {
+      return [
+        {
+          key: "clear-selection",
+          label: `Clear selection (${selectedTaskIds.size})`,
+          onClick: () => onSelectionChange?.([]),
+        },
+      ];
+    }
     return undefined;
-  }, [activeKind, viewMode, onExpandAll, onCollapseAll]);
+  }, [
+    activeKind,
+    viewMode,
+    onExpandAll,
+    onCollapseAll,
+    selectedTaskIds.size,
+    onSelectionChange,
+  ]);
+
+  const gridColumns = useMemo<readonly GridColumnDef[]>(() => {
+    const statusCandidates = (STATUS_OPTIONS_BY_KIND[
+      activeKind as EntityKind
+    ] ?? []) as readonly string[];
+    const statusOptions = statusCandidates.map((st) => ({
+      id: st,
+      label: st.replace(/_/g, " "),
+    }));
+
+    const taskPriorityOptions = TASK_PRIORITIES.map((p) => ({
+      id: p,
+      label: p.charAt(0).toUpperCase() + p.slice(1),
+    }));
+
+    const baseCols: GridColumnDef[] = [
+      { id: "code", header: "Code", width: 140 },
+      {
+        id: "name",
+        header: "Name",
+        flexgrow: 1,
+        editable: true,
+        editorType: "text",
+      },
+      { id: "subtype", header: "Subtype", width: 130 },
+      {
+        id: "status",
+        header: "Status",
+        width: 130,
+        editable: true,
+        editorType: "richselect",
+        options: statusOptions,
+      },
+    ];
+
+    if (activeKind === "task") {
+      baseCols.push(
+        {
+          id: "priority",
+          header: "Priority",
+          width: 110,
+          editable: true,
+          editorType: "richselect",
+          options: taskPriorityOptions,
+        },
+        { id: "contextName", header: "Context", width: 140 },
+        { id: "dueAt", header: "Due Date", width: 130 },
+        { id: "estimatedHours", header: "Est. Hours", width: 100 },
+      );
+    } else if (activeKind === "asset") {
+      baseCols.push(
+        { id: "dccSoftware", header: "DCC Software", width: 130 },
+        { id: "versionLabel", header: "Version", width: 110 },
+        { id: "contextName", header: "Context", width: 140 },
+      );
+    } else if (activeKind === "context") {
+      baseCols.push(
+        { id: "frameRange", header: "Frame Range", width: 130 },
+        { id: "fps", header: "FPS", width: 90 },
+      );
+    }
+
+    baseCols.push(
+      { id: "createdBy", header: "Created By", width: 130 },
+      { id: "updatedAt", header: "Updated At", width: 140 },
+    );
+
+    return baseCols;
+  }, [activeKind]);
+
+  const [gridMenuState, setGridMenuState] = useState<{
+    open: boolean;
+    target: RealmEntity | null;
+    x: number;
+    y: number;
+  }>({
+    open: false,
+    target: null,
+    x: 0,
+    y: 0,
+  });
+
+  const rowMenuItems = useMemo(() => {
+    const target = gridMenuState.target;
+    if (!target) return [];
+
+    const allowedStatuses = getAllowedNextStatuses({
+      role: auth.role,
+      sub: auth.sub,
+      actorId: auth.actorId,
+      entity: target,
+    });
+
+    const statusChildren = allowedStatuses.map((st) => ({
+      key: `status-${st}`,
+      label: st.replace(/_/g, " "),
+      onClick: () => {
+        if (target.entityKind === "task") {
+          onTransitionStatus(target as Task, st);
+        } else if (target.entityKind === "context") {
+          onTransitionContextStatus(target as Context, st);
+        }
+        setGridMenuState((prev) => ({ ...prev, open: false }));
+      },
+    }));
+
+    const priorityChildren =
+      target.entityKind === "task"
+        ? TASK_PRIORITIES.map((p) => ({
+            key: `priority-${p}`,
+            label: p.charAt(0).toUpperCase() + p.slice(1),
+            onClick: () => {
+              onChangePriority(target as Task, p);
+              setGridMenuState((prev) => ({ ...prev, open: false }));
+            },
+          }))
+        : [];
+
+    const items: NonNullable<MenuProps["items"]> = [
+      {
+        key: "open-detail",
+        label: "Open details",
+        onClick: () => {
+          onSelectEntityId(target.id);
+          setGridMenuState((prev) => ({ ...prev, open: false }));
+        },
+      },
+      { type: "divider" },
+      {
+        key: "copy-link",
+        label: "Copy link",
+        onClick: () => {
+          onCopyLink(target);
+          setGridMenuState((prev) => ({ ...prev, open: false }));
+        },
+      },
+      {
+        key: "copy-id",
+        label: "Copy ID",
+        onClick: () => {
+          onCopyCode(target);
+          setGridMenuState((prev) => ({ ...prev, open: false }));
+        },
+      },
+      {
+        key: "open-tab",
+        label: "Open in new tab",
+        onClick: () => {
+          onOpenInNewTab(target);
+          setGridMenuState((prev) => ({ ...prev, open: false }));
+        },
+      },
+      { type: "divider" },
+    ];
+
+    if (statusChildren.length > 0) {
+      items.push({
+        key: "status-submenu",
+        label: "Status",
+        children: statusChildren,
+      });
+    }
+
+    if (priorityChildren.length > 0) {
+      items.push({
+        key: "priority-submenu",
+        label: "Priority",
+        children: priorityChildren,
+      });
+    }
+
+    items.push(
+      { type: "divider" },
+      {
+        key: "archive",
+        label: target.archivedAt ? "Restore from archive" : "Archive",
+        onClick: () => {
+          onToggleArchive(target);
+          setGridMenuState((prev) => ({ ...prev, open: false }));
+        },
+      },
+      {
+        key: "delete",
+        danger: true,
+        label: "Delete",
+        onClick: () => {
+          onDeleteTask(target);
+          setGridMenuState((prev) => ({ ...prev, open: false }));
+        },
+      },
+    );
+
+    return items;
+  }, [
+    gridMenuState.target,
+    auth,
+    onSelectEntityId,
+    onCopyLink,
+    onCopyCode,
+    onOpenInNewTab,
+    onTransitionStatus,
+    onTransitionContextStatus,
+    onChangePriority,
+    onToggleArchive,
+    onDeleteTask,
+  ]);
 
   return (
     <Spin
@@ -443,14 +664,53 @@ export function WorkbenchContent({
             collabWsUrl={collabWsUrl}
           />
         ) : viewMode === "grid" ? (
-          <GridView
-            rows={gridRows}
-            columns={GRID_COLUMNS}
-            onRowClick={(row) => {
-              onSelectEntityId(String(row.id));
-            }}
-            onCellUpdate={onCellUpdate}
-          />
+          <>
+            <GridView
+              rows={gridRows}
+              columns={gridColumns}
+              selectedIds={selectedTaskIds}
+              onSelectionChange={onSelectionChange}
+              onOpenRowDetail={(row) => {
+                onSelectEntityId(String(row.id));
+              }}
+              onRowContextMenu={(row, event) => {
+                const target =
+                  entityById?.get(String(row.id)) ??
+                  (row as unknown as RealmEntity);
+                setGridMenuState({
+                  open: true,
+                  target,
+                  x: event.clientX,
+                  y: event.clientY,
+                });
+              }}
+              onCellUpdate={onCellUpdate}
+              undoRevision={undo?.undoStack.length}
+            />
+            {gridMenuState.open && (
+              <Dropdown
+                open={gridMenuState.open}
+                onOpenChange={(nextOpen) => {
+                  if (!nextOpen) {
+                    setGridMenuState((prev) => ({ ...prev, open: false }));
+                  }
+                }}
+                menu={{ items: rowMenuItems }}
+                destroyPopupOnHide
+              >
+                <div
+                  style={{
+                    position: "fixed",
+                    left: gridMenuState.x,
+                    top: gridMenuState.y,
+                    width: 1,
+                    height: 1,
+                    pointerEvents: "none",
+                  }}
+                />
+              </Dropdown>
+            )}
+          </>
         ) : viewMode === "calendar" && activeKind === "task" ? (
           <CalendarView
             items={calendarItems}

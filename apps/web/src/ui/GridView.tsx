@@ -5,7 +5,7 @@ import {
   type IRow,
 } from "@svar-ui/react-grid";
 import "@svar-ui/react-grid/style.css";
-import { useCallback, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import { SvarThemeBridge } from "./SvarThemeBridge";
 
 export interface GridColumnDef {
@@ -15,23 +15,52 @@ export interface GridColumnDef {
   flexgrow?: number;
   sort?: boolean;
   editable?: boolean;
+  editorType?: "text" | "combo" | "richselect";
+  options?: ReadonlyArray<{ id: string; label: string }>;
 }
 
 export interface GridViewProps<TRow extends Record<string, unknown>> {
   rows: readonly TRow[];
   columns: readonly GridColumnDef[];
-  onRowClick?: (row: TRow) => void;
-  onCellUpdate?: (rowId: string, columnId: string, value: unknown) => void;
+  selectedIds?: ReadonlySet<string> | undefined;
+  onSelectionChange?: ((selectedIds: string[]) => void) | undefined;
+  onRowClick?: ((row: TRow) => void) | undefined;
+  onOpenRowDetail?: ((row: TRow) => void) | undefined;
+  onRowContextMenu?: ((row: TRow, event: React.MouseEvent) => void) | undefined;
+  onCellUpdate?:
+    | ((rowId: string, columnId: string, value: unknown) => void)
+    | undefined;
+  undoRevision?: number | undefined;
 }
 
 export function GridView<TRow extends Record<string, unknown>>({
   rows,
   columns,
+  selectedIds,
+  onSelectionChange,
   onRowClick,
+  onOpenRowDetail,
+  onRowContextMenu,
   onCellUpdate,
+  undoRevision,
 }: GridViewProps<TRow>) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const apiRef = useRef<IApi | null>(null);
+
   const onRowClickRef = useRef(onRowClick);
   onRowClickRef.current = onRowClick;
+
+  const onOpenRowDetailRef = useRef(onOpenRowDetail);
+  onOpenRowDetailRef.current = onOpenRowDetail;
+
+  const onRowContextMenuRef = useRef(onRowContextMenu);
+  onRowContextMenuRef.current = onRowContextMenu;
+
+  const onSelectionChangeRef = useRef(onSelectionChange);
+  onSelectionChangeRef.current = onSelectionChange;
+
+  const selectedIdsRef = useRef(selectedIds);
+  selectedIdsRef.current = selectedIds;
 
   const onCellUpdateRef = useRef(onCellUpdate);
   onCellUpdateRef.current = onCellUpdate;
@@ -64,7 +93,13 @@ export function GridView<TRow extends Record<string, unknown>>({
           mapped.flexgrow = col.flexgrow;
         }
         if (col.editable) {
-          mapped.editor = "text";
+          mapped.editor = col.editorType ?? "text";
+          if (col.options) {
+            mapped.options = col.options.map((opt) => ({
+              id: opt.id,
+              label: opt.label,
+            }));
+          }
         }
         return mapped;
       }),
@@ -77,13 +112,42 @@ export function GridView<TRow extends Record<string, unknown>>({
   );
 
   const handleInit = useCallback((api: IApi) => {
-    api.on("select-row", (ev) => {
-      if (!onRowClickRef.current) {
-        return;
+    apiRef.current = api;
+
+    if (selectedIdsRef.current && selectedIdsRef.current.size > 0) {
+      const dataStore = (
+        api as {
+          getStores?: () => { data?: { setState?: (st: unknown) => void } };
+        }
+      ).getStores?.()?.data;
+      if (dataStore && typeof dataStore.setState === "function") {
+        dataStore.setState({
+          selectedRows: Array.from(selectedIdsRef.current),
+        });
+      } else {
+        for (const id of selectedIdsRef.current) {
+          void api.exec("select-row", { id, toggle: true, mode: true });
+        }
       }
-      const matched = rowByIdRef.current.get(String(ev.id));
-      if (matched) {
-        onRowClickRef.current(matched);
+    }
+
+    api.on("select-row", (ev) => {
+      if (onRowClickRef.current) {
+        const matched = rowByIdRef.current.get(String(ev.id));
+        if (matched) {
+          onRowClickRef.current(matched);
+        }
+      }
+      if (onSelectionChangeRef.current) {
+        queueMicrotask(() => {
+          if (!apiRef.current || !onSelectionChangeRef.current) return;
+          const currentSelected = (
+            apiRef.current.getState().selectedRows ?? []
+          ).map(String);
+          onSelectionChangeRef.current(
+            currentSelected.length > 0 ? currentSelected : [String(ev.id)],
+          );
+        });
       }
     });
 
@@ -95,17 +159,169 @@ export function GridView<TRow extends Record<string, unknown>>({
     });
   }, []);
 
+  useEffect(() => {
+    if (!apiRef.current || !selectedIds) return;
+    const currentSelected = (apiRef.current.getState().selectedRows ?? []).map(
+      String,
+    );
+    const currentSet = new Set(currentSelected);
+    let changed = currentSet.size !== selectedIds.size;
+    if (!changed) {
+      for (const id of selectedIds) {
+        if (!currentSet.has(id)) {
+          changed = true;
+          break;
+        }
+      }
+    }
+    if (changed) {
+      const dataStore = (
+        apiRef.current as {
+          getStores?: () => { data?: { setState?: (st: unknown) => void } };
+        }
+      ).getStores?.()?.data;
+      if (dataStore && typeof dataStore.setState === "function") {
+        dataStore.setState({ selectedRows: Array.from(selectedIds) });
+      } else {
+        for (const id of selectedIds) {
+          void apiRef.current.exec("select-row", {
+            id,
+            toggle: true,
+            mode: true,
+          });
+        }
+      }
+    }
+  }, [selectedIds]);
+
+  useEffect(() => {
+    if (undoRevision === undefined) return;
+    if (apiRef.current) {
+      apiRef.current.exec("close-editor", { ignore: true });
+    }
+    const activeEditor = containerRef.current?.querySelector<HTMLElement>(
+      ".wx-cell-editor, .wx-editor, input, textarea",
+    );
+    activeEditor?.blur();
+  }, [undoRevision]);
+
+  const handleDoubleClick = useCallback(
+    (e: React.MouseEvent<HTMLDivElement>) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target?.closest(".wx-cell-editor, .wx-editor, input, textarea, select")
+      ) {
+        return;
+      }
+      const rowEl = target?.closest<HTMLElement>(".wx-row, [data-id]");
+      if (!rowEl) return;
+      const rowId = rowEl.getAttribute("data-id");
+      if (!rowId) return;
+      const matched = rowByIdRef.current.get(rowId);
+      if (matched && onOpenRowDetailRef.current) {
+        onOpenRowDetailRef.current(matched);
+      }
+    },
+    [],
+  );
+
+  const handleKeyDown = useCallback(
+    (e: React.KeyboardEvent<HTMLDivElement>) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target?.closest(".wx-cell-editor, .wx-editor, input, textarea, select")
+      ) {
+        return;
+      }
+      if (e.key === "Enter" || e.key === " ") {
+        const selected = apiRef.current?.getState().selectedRows;
+        const targetId =
+          selected && selected.length > 0 ? String(selected[0]) : null;
+        if (targetId) {
+          const matched = rowByIdRef.current.get(targetId);
+          if (matched && onOpenRowDetailRef.current) {
+            e.preventDefault();
+            onOpenRowDetailRef.current(matched);
+          }
+        }
+      }
+    },
+    [],
+  );
+
+  const handleContextMenu = useCallback(
+    (e: React.MouseEvent<HTMLDivElement>) => {
+      const target = e.target as HTMLElement | null;
+      const rowEl = target?.closest<HTMLElement>(".wx-row, [data-id]");
+      if (!rowEl) {
+        // Blank space clicked below or outside rows -> allow bubbling to CanvasContextMenu
+        return;
+      }
+      const rowId = rowEl.getAttribute("data-id");
+      if (!rowId) return;
+      const matched = rowByIdRef.current.get(rowId);
+      if (!matched) return;
+
+      e.preventDefault();
+      e.stopPropagation();
+
+      if (apiRef.current) {
+        const currentSelected = (
+          apiRef.current.getState().selectedRows ?? []
+        ).map(String);
+        if (!currentSelected.includes(rowId)) {
+          void apiRef.current.exec("select-row", { id: rowId });
+          if (onSelectionChangeRef.current) {
+            onSelectionChangeRef.current([rowId]);
+          }
+        }
+      }
+
+      if (onRowContextMenuRef.current) {
+        onRowContextMenuRef.current(matched, e);
+      }
+    },
+    [],
+  );
+
   return (
-    <SvarThemeBridge data-testid="svar-grid-view">
-      <div
+    <SvarThemeBridge
+      data-testid="svar-grid-view"
+      style={{
+        height: "100%",
+        flex: 1,
+        minHeight: 0,
+        display: "flex",
+        flexDirection: "column",
+      }}
+    >
+      <section
+        ref={containerRef}
+        aria-label="Data Grid"
+        data-testid="grid-container"
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: grid container section needs keyboard focus for shortcuts
+        tabIndex={0}
+        onDoubleClick={handleDoubleClick}
+        onKeyDown={handleKeyDown}
+        onContextMenu={handleContextMenu}
         style={{
           width: "100%",
-          height: "calc(100vh - 240px)",
-          minHeight: 480,
+          height: "100%",
+          flex: 1,
+          minHeight: 0,
+          display: "flex",
+          flexDirection: "column",
+          outline: "none",
         }}
       >
-        <Grid data={svarRows} columns={svarColumns} select init={handleInit} />
-      </div>
+        <Grid
+          data={svarRows}
+          columns={svarColumns}
+          select
+          multiselect
+          init={handleInit}
+        />
+      </section>
     </SvarThemeBridge>
   );
 }
