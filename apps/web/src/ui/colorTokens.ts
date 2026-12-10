@@ -61,8 +61,8 @@ export const DEFAULT_STATUS_COLORS: Record<
     pillFg: "#ffffff",
   },
   in_progress: {
-    icon: "#eab308",
-    pillBg: "#eab308",
+    icon: "#e7ca08",
+    pillBg: "#e7ca08",
     pillFg: "#1c1c1c",
   },
   suspended_ready: {

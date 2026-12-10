@@ -84,19 +84,19 @@ export const STATUS_GLYPH_REGISTRY: Record<string, StatusGlyphMeta> = {
     ring: "solid",
     op: "add",
     inner: { kind: "pie", progress: 0.55 },
-    color: "#eab308",
+    color: "#e7ca08",
   },
   active: {
     ring: "solid",
     op: "add",
     inner: { kind: "pie", progress: 0.35 },
-    color: "#eab308",
+    color: "#e7ca08",
   },
   submitted: {
     ring: "solid",
     op: "add",
     inner: { kind: "pie", progress: 0.35 },
-    color: "#eab308",
+    color: "#e7ca08",
   },
   in_review: {
     ring: "solid",
