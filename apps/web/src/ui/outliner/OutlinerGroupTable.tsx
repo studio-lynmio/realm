@@ -397,20 +397,25 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
         cell: ({ row }) => {
           const task = row.original.task;
           const actions = getTaskActions ? getTaskActions(task) : [];
+          const includeHumanTaskOps =
+            actionsColumnConfig?.includeHumanTaskOps !== false;
+          const ownerScope = actionsColumnConfig?.ownerOpsScope ?? "auto";
           const hideWhenVisible =
             actionsColumnConfig?.hideWhenColumnVisible ?? true;
-          const includeOwner =
-            actionsColumnConfig?.includeOwnerOps !== false &&
-            (!hideWhenVisible || isOwnerHidden);
-          const ownerScope = actionsColumnConfig?.ownerOpsScope ?? "auto";
-          const allowOwnerOps =
-            includeOwner &&
-            (ownerScope === "always" ||
-              (ownerScope === "auto" && isOwnerHidden));
 
-          const allowedScopes: ("status" | "owner")[] = allowOwnerOps
-            ? ["status", "owner"]
-            : ["status"];
+          const allowOwnerOps =
+            ownerScope === "always" ||
+            (ownerScope === "auto" &&
+              actionsColumnConfig?.includeOwnerOps !== false &&
+              (isOwnerHidden || !hideWhenVisible));
+
+          const allowedScopes: ("status" | "owner" | "protocol")[] = [];
+          if (includeHumanTaskOps) {
+            allowedScopes.push("status", "protocol");
+          }
+          if (allowOwnerOps) {
+            allowedScopes.push("owner");
+          }
 
           return (
             <div

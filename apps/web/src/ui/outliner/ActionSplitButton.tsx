@@ -139,21 +139,24 @@ export function ActionSplitButton({
     return null;
   }
 
-  const getPrimaryForwardOp = (s: string): string | null => {
-    if (s === "created") return "activate";
-    if (s === "ready") return "claim";
-    if (s === "reserved") return "start";
-    if (s === "in_progress") return "complete";
-    if (s.startsWith("suspended_")) return "resume";
-    return null;
+  const getPrimaryForwardCandidates = (s: string): readonly string[] => {
+    if (s === "created") return ["activate"];
+    if (s === "ready") return ["claim", "start"];
+    if (s === "reserved") return ["start"];
+    if (s === "in_progress") return ["complete", "complete_review_approve"];
+    if (s.startsWith("suspended_")) return ["resume"];
+    return [];
   };
 
-  const targetOp = getPrimaryForwardOp(status);
-  const primaryForwardAct = targetOp
-    ? filteredActions.find(
-        (a) => (a.operation === targetOp || a.key === targetOp) && !a.disabled,
-      )
-    : undefined;
+  const primaryCandidates = getPrimaryForwardCandidates(status);
+  const primaryForwardAct = primaryCandidates.reduce<
+    TaskActionDescriptor | undefined
+  >((found, candidate) => {
+    if (found) return found;
+    return filteredActions.find(
+      (a) => (a.key === candidate || a.operation === candidate) && !a.disabled,
+    );
+  }, undefined);
 
   const popoverContent = buildActionRows({
     filteredActions,

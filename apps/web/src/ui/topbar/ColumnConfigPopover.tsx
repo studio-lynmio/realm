@@ -361,44 +361,6 @@ export function ColumnConfigPopover({
                       justifyContent: "space-between",
                     }}
                   >
-                    <span style={{ fontSize: 11 }}>Owner / Assignment</span>
-                    <Checkbox
-                      checked={actionsColumnConfig.includeOwnerOps}
-                      onChange={(e) =>
-                        onChangeActionsColumnConfig?.({
-                          ...actionsColumnConfig,
-                          includeOwnerOps: e.target.checked,
-                        })
-                      }
-                    />
-                  </div>
-
-                  <div
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "space-between",
-                    }}
-                  >
-                    <span style={{ fontSize: 11 }}>Source / References</span>
-                    <Checkbox
-                      checked={actionsColumnConfig.includeSourceOps}
-                      onChange={(e) =>
-                        onChangeActionsColumnConfig?.({
-                          ...actionsColumnConfig,
-                          includeSourceOps: e.target.checked,
-                        })
-                      }
-                    />
-                  </div>
-
-                  <div
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "space-between",
-                    }}
-                  >
                     <span style={{ fontSize: 11 }}>
                       Auto-deduplicate Visible
                     </span>
@@ -430,6 +392,7 @@ export function ColumnConfigPopover({
                         onChangeActionsColumnConfig?.({
                           ...actionsColumnConfig,
                           ownerOpsScope: val,
+                          includeOwnerOps: val !== "never",
                         })
                       }
                       options={[
