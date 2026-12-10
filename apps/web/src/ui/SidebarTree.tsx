@@ -622,7 +622,7 @@ export function SidebarTreeList({ section }: { section: SidebarTreeSection }) {
               padding: "4px 10px",
               borderRadius: 4,
               backgroundColor: "#1f1f1f",
-              border: "1px solid rgba(255, 239, 117, 0.45)",
+              border: "1px solid rgba(255, 204, 0, 0.45)",
               color: "var(--text-1)",
               fontSize: "var(--fs-pill)",
               display: "inline-flex",

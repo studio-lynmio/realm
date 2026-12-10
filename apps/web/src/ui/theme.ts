@@ -19,9 +19,9 @@ export const REALM_PALETTE = {
   textSecondary: "#bebebe",
   textTertiary: "#9f9f9f",
   textMuted: "#808080",
-  accent: "#ffef75",
+  accent: "#ffcc00",
   accentTextOn: "#1c1c1c",
-  accentSubtle: "rgba(255, 239, 117, 0.10)",
+  accentSubtle: "rgba(255, 204, 0, 0.10)",
   success: "#3fb950",
   warning: "#ffef75",
   danger: "#f85149",
@@ -29,7 +29,7 @@ export const REALM_PALETTE = {
 } as const;
 
 export function buildRealmAntdTheme(
-  accentHex = "#ffef75",
+  accentHex = "#ffcc00",
   accentTextOn = "#121212",
 ): ThemeConfig {
   return {

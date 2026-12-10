@@ -42,7 +42,7 @@ export interface CalendarViewProps {
 const LEGEND_ITEMS: ReadonlyArray<{ label: string; color: string }> = [
   { label: "Actual", color: "#2563eb" },
   { label: "Ongoing", color: "#3b82f6" },
-  { label: "Forecast", color: "#ffef75" },
+  { label: "Forecast", color: "#ffcc00" },
   { label: "Due", color: "#ef4444" },
   { label: "Defer", color: "#6366f1" },
   { label: "Time Off", color: "#52525b" },

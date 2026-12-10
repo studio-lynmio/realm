@@ -290,7 +290,7 @@ export function InlineTaskComposer({
                   ...slotBtnBase,
                   ...(hasAnyDate || hasEstimate
                     ? {
-                        borderColor: "rgba(255, 239, 117, 0.35)",
+                        borderColor: "rgba(255, 204, 0, 0.35)",
                         color: "var(--accent-yellow)",
                       }
                     : {}),
@@ -380,7 +380,7 @@ export function InlineTaskComposer({
                   ...slotBtnBase,
                   ...(contextId
                     ? {
-                        borderColor: "rgba(255, 239, 117, 0.35)",
+                        borderColor: "rgba(255, 204, 0, 0.35)",
                         color: "var(--accent-yellow)",
                       }
                     : {}),

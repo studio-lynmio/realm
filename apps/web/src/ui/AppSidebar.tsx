@@ -48,7 +48,7 @@ export interface SidebarAccentOption {
 }
 
 const DEFAULT_SIDEBAR_ACCENTS: readonly SidebarAccentOption[] = [
-  { id: "yellow", label: "Industrial Yellow", hex: "#ffef75" },
+  { id: "yellow", label: "Industrial Yellow", hex: "#ffcc00" },
   { id: "blue", label: "Ice Blue", hex: "#38bdf8" },
   { id: "violet", label: "Electric Violet", hex: "#a78bfa" },
   { id: "green", label: "Mint Green", hex: "#4ade80" },

@@ -26,10 +26,10 @@ export const ACCENT_COLOR_PRESETS: readonly AccentColorPreset[] = [
   {
     id: "yellow",
     label: "Industrial Yellow",
-    hex: "#ffef75",
+    hex: "#ffcc00",
     textOn: "#121212",
-    subtle: "rgba(255, 239, 117, 0.12)",
-    border: "rgba(255, 239, 117, 0.28)",
+    subtle: "rgba(255, 204, 0, 0.12)",
+    border: "rgba(255, 204, 0, 0.28)",
   },
   {
     id: "blue",

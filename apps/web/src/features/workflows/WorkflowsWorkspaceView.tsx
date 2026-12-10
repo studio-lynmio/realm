@@ -412,7 +412,7 @@ export const WorkflowsWorkspaceView: React.FC<WorkflowsWorkspaceViewProps> = ({
             <FlowArrow
               size={22}
               weight="bold"
-              style={{ color: "var(--accent-yellow, #ffef75)" }}
+              style={{ color: "var(--accent-yellow, #ffcc00)" }}
             />
             <Title level={4} style={{ margin: 0 }}>
               Workflows
