@@ -56,6 +56,7 @@ import { WorkbenchBreadcrumb } from "../features/workbench/WorkbenchBreadcrumb";
 import { WorkbenchBulkBar } from "../features/workbench/WorkbenchBulkBar";
 import { WorkbenchContent } from "../features/workbench/WorkbenchContent";
 import { WorkbenchModals } from "../features/workbench/WorkbenchModals";
+import { WorkflowsWorkspaceView } from "../features/workflows";
 import { ActionToastHost } from "../ui/ActionToastHost";
 import {
   AppSidebar,
@@ -211,6 +212,7 @@ function WorkbenchPageInner({
   } = useWorkbenchViewOptionsState();
 
   const { trashOpen, handleSetTrashOpen } = useWorkbenchTrash();
+  const [workflowsOpen, setWorkflowsOpen] = useState(false);
   const {
     activeAccentColor,
     handleSelectAccent,
@@ -239,6 +241,7 @@ function WorkbenchPageInner({
     (d: SidebarDomainId) => {
       setErrorMsg(null);
       handleSetTrashOpen(false);
+      setWorkflowsOpen(false);
       selectDomain(d);
     },
     [handleSetTrashOpen, selectDomain],
@@ -248,6 +251,7 @@ function WorkbenchPageInner({
     (p: string) => {
       setErrorMsg(null);
       handleSetTrashOpen(false);
+      setWorkflowsOpen(false);
       selectPerspective(p);
     },
     [handleSetTrashOpen, selectPerspective],
@@ -256,6 +260,7 @@ function WorkbenchPageInner({
   const handleSelectContext = useCallback(
     (c: string | null) => {
       handleSetTrashOpen(false);
+      setWorkflowsOpen(false);
       selectContext(c);
     },
     [handleSetTrashOpen, selectContext],
@@ -263,6 +268,7 @@ function WorkbenchPageInner({
 
   const handleOpenContextsOutliner = useCallback(() => {
     handleSetTrashOpen(false);
+    setWorkflowsOpen(false);
     openContextsOutliner();
   }, [handleSetTrashOpen, openContextsOutliner]);
 
@@ -936,7 +942,15 @@ function WorkbenchPageInner({
         }
         trashCount={trashItems.length}
         trashActive={trashOpen}
-        onOpenTrash={() => handleSetTrashOpen(true)}
+        onOpenTrash={() => {
+          setWorkflowsOpen(false);
+          handleSetTrashOpen(true);
+        }}
+        workflowsActive={workflowsOpen}
+        onOpenWorkflows={() => {
+          handleSetTrashOpen(false);
+          setWorkflowsOpen(true);
+        }}
         showTaskOperationTooltips={showTaskOperationTooltips}
         onToggleShowTaskOperationTooltips={
           handleToggleShowTaskOperationTooltips
@@ -956,12 +970,18 @@ function WorkbenchPageInner({
           display: "flex",
           flexDirection: "column",
           overflow: "hidden",
-          ...(isPlaceholderPerspective && !trashOpen
+          ...(isPlaceholderPerspective && !trashOpen && !workflowsOpen
             ? { alignItems: "center", justifyContent: "center" }
             : {}),
         }}
       >
-        {trashOpen ? (
+        {workflowsOpen ? (
+          <WorkflowsWorkspaceView
+            auth={effectiveAuth}
+            participants={participants}
+            onBack={() => setWorkflowsOpen(false)}
+          />
+        ) : trashOpen ? (
           <TrashView
             items={trashItems}
             isLoading={trashQuery.isLoading}
@@ -1518,6 +1538,7 @@ function WorkbenchPageInner({
       />
 
       {!trashOpen &&
+        !workflowsOpen &&
         activeKind === "task" &&
         (viewMode === "outliner" || viewMode === "grid") &&
         selectedTaskIds.size > 0 && (
