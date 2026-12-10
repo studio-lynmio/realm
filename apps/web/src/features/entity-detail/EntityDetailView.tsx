@@ -19,6 +19,7 @@ import type {
 } from "../../domain/types";
 import type { TaskActionDescriptor } from "../../ui/outliner/outlinerTypes";
 import { TaskActionModal } from "../workbench/TaskActionModal";
+import { WorkflowTaskCompletionDrawer } from "../workflows";
 import { EntityAttachmentsSection } from "./EntityAttachmentsSection";
 import { EntityDetailHeader } from "./EntityDetailHeader";
 import {
@@ -216,8 +217,11 @@ export function EntityDetailView(props: EntityDetailViewProps) {
   const {
     actionModalState,
     setActionModalState,
+    workflowCompleteState,
+    setWorkflowCompleteState,
     handleTaskAction,
     handleExecuteModalAction,
+    handleWorkflowCompleteSubmit,
   } = useEntityDetailActions({
     entityId: entity?.id,
     auth,
@@ -583,6 +587,13 @@ export function EntityDetailView(props: EntityDetailViewProps) {
           }
         />
       )}
+      <WorkflowTaskCompletionDrawer
+        open={workflowCompleteState !== null}
+        onClose={() => setWorkflowCompleteState(null)}
+        task={workflowCompleteState?.task ?? null}
+        binding={workflowCompleteState?.binding ?? null}
+        onSubmit={handleWorkflowCompleteSubmit}
+      />
     </>
   );
 }

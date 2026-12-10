@@ -1,5 +1,7 @@
 import { App as AntdApp, Dropdown, type MenuProps, Spin } from "antd";
 import { useCallback, useMemo, useState } from "react";
+import type { WorkflowTaskBinding } from "../../domain/bpmn/types";
+import { getWorkflowTaskBindingByRealmTaskId } from "../../domain/bpmn/workflowClient";
 import type { WorkCalendarConfig } from "../../domain/calendarProjection";
 import type { AuthSessionContext } from "../../domain/client";
 import type { RealmDataClient } from "../../domain/clients/clientTypes";
@@ -57,6 +59,7 @@ import type { SubtasksDisplayMode } from "../../ui/ViewTopBar";
 import type { CoreKind } from "../CreateEntityModal";
 import { DocsView } from "../docs/DocsView";
 import { useUndoOptional } from "../undo/UndoContext";
+import { WorkflowTaskCompletionDrawer } from "../workflows";
 import { TaskActionModal } from "./TaskActionModal";
 import type { ViewMode } from "./useWorkbenchUrlState";
 
@@ -318,6 +321,11 @@ export function WorkbenchContent({
     action: TaskOperationDescriptor;
   } | null>(null);
 
+  const [workflowCompleteState, setWorkflowCompleteState] = useState<{
+    task: Task;
+    binding: WorkflowTaskBinding;
+  } | null>(null);
+
   const handleTaskAction = useCallback(
     async (task: Task, actionKey: string) => {
       const ops = getAvailableTaskOperations({
@@ -333,6 +341,19 @@ export function WorkbenchContent({
       if (desc.requiresInput) {
         setActionModalState({ task, action: desc });
         return;
+      }
+
+      if (desc.operation === "complete") {
+        let binding: WorkflowTaskBinding | null = null;
+        try {
+          binding = await getWorkflowTaskBindingByRealmTaskId(task.id, auth);
+        } catch {
+          binding = null;
+        }
+        if (binding && binding.bindingStatus === "active") {
+          setWorkflowCompleteState({ task, binding });
+          return;
+        }
       }
 
       let payload: TaskOperationPayload | null = null;
@@ -914,6 +935,19 @@ export function WorkbenchContent({
             await onExecuteTaskOperation(actionModalState.task.id, payload);
             setActionModalState(null);
           }
+        }}
+      />
+      <WorkflowTaskCompletionDrawer
+        open={workflowCompleteState !== null}
+        onClose={() => setWorkflowCompleteState(null)}
+        task={workflowCompleteState?.task ?? null}
+        binding={workflowCompleteState?.binding ?? null}
+        onSubmit={async (outputData) => {
+          if (!workflowCompleteState || !onExecuteTaskOperation) return;
+          await onExecuteTaskOperation(workflowCompleteState.task.id, {
+            operation: "complete",
+            outputData,
+          });
         }}
       />
     </Spin>

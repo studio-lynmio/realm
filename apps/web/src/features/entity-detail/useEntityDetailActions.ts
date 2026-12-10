@@ -3,6 +3,8 @@ import { useCallback, useMemo, useState } from "react";
 
 type ModalHookAPI = ReturnType<typeof AntdApp.useApp>["modal"];
 
+import type { WorkflowTaskBinding } from "../../domain/bpmn/types";
+import { getWorkflowTaskBindingByRealmTaskId } from "../../domain/bpmn/workflowClient";
 import type { AuthSessionContext, RealmDataClient } from "../../domain/client";
 import {
   getAvailableTaskOperations,
@@ -121,6 +123,11 @@ export function useEntityDetailActions({
     action: TaskOperationDescriptor;
   } | null>(null);
 
+  const [workflowCompleteState, setWorkflowCompleteState] = useState<{
+    task: Task;
+    binding: WorkflowTaskBinding;
+  } | null>(null);
+
   const handleTaskAction = useCallback(
     async (task: Task, actionKey: string) => {
       const ops = getAvailableTaskOperations({
@@ -136,6 +143,19 @@ export function useEntityDetailActions({
       if (desc.requiresInput) {
         setActionModalState({ task, action: desc });
         return;
+      }
+
+      if (desc.operation === "complete") {
+        let binding: WorkflowTaskBinding | null = null;
+        try {
+          binding = await getWorkflowTaskBindingByRealmTaskId(task.id, auth);
+        } catch {
+          binding = null;
+        }
+        if (binding && binding.bindingStatus === "active") {
+          setWorkflowCompleteState({ task, binding });
+          return;
+        }
       }
 
       let payload: TaskOperationPayload | null = null;
@@ -252,11 +272,59 @@ export function useEntityDetailActions({
     ],
   );
 
+  const handleWorkflowCompleteSubmit = useCallback(
+    async (outputData: Record<string, unknown>) => {
+      if (!workflowCompleteState) return;
+      const { task } = workflowCompleteState;
+      const payload: TaskOperationPayload = {
+        operation: "complete",
+        outputData,
+      };
+      try {
+        if (entityId && task.id === entityId) {
+          await runEntityUpdate(() =>
+            client.executeTaskOperation(task.id, payload, auth),
+          );
+        } else {
+          const targetTask = allTasks.find((t) => t.id === task.id) ?? task;
+          const updated = await client.executeTaskOperation(
+            task.id,
+            payload,
+            auth,
+          );
+          if (onTransitionTaskStatus) {
+            await onTransitionTaskStatus(targetTask, updated.status);
+          }
+        }
+      } catch (err) {
+        setErrorMsg(
+          err instanceof Error
+            ? err.message
+            : "Failed to execute task operation",
+        );
+        throw err;
+      }
+    },
+    [
+      allTasks,
+      auth,
+      client,
+      entityId,
+      onTransitionTaskStatus,
+      runEntityUpdate,
+      setErrorMsg,
+      workflowCompleteState,
+    ],
+  );
+
   return {
     actionModalState,
     setActionModalState,
+    workflowCompleteState,
+    setWorkflowCompleteState,
     handleTaskAction,
     handleExecuteModalAction,
+    handleWorkflowCompleteSubmit,
   };
 }
 
