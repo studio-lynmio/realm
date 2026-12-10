@@ -218,7 +218,7 @@ export function OutlinerRow<TTask extends OutlinerTaskItem>({
                     ? {
                         paddingLeft: 0,
                         position: "sticky" as const,
-                        left: insetGutter ? 0 : OUTLINER_GUTTER_WIDTH,
+                        left: 0,
                         zIndex: 2,
                       }
                     : {}),

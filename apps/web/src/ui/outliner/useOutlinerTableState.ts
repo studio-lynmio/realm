@@ -149,8 +149,10 @@ function resolveUpdater<T>(updaterOrValue: Updater<T>, prev: T): T {
     : updaterOrValue;
 }
 
-function loadPersistedSizing(storageKey: string): ColumnSizingState {
-  if (typeof window === "undefined" || !window.localStorage) {
+function loadPersistedSizing(
+  storageKey: string | null | undefined,
+): ColumnSizingState {
+  if (!storageKey || typeof window === "undefined" || !window.localStorage) {
     return {};
   }
   try {
@@ -163,8 +165,11 @@ function loadPersistedSizing(storageKey: string): ColumnSizingState {
   }
 }
 
-function persistSizing(storageKey: string, sizing: ColumnSizingState): void {
-  if (typeof window === "undefined" || !window.localStorage) {
+function persistSizing(
+  storageKey: string | null | undefined,
+  sizing: ColumnSizingState,
+): void {
+  if (!storageKey || typeof window === "undefined" || !window.localStorage) {
     return;
   }
   try {
@@ -181,7 +186,7 @@ function persistSizing(storageKey: string, sizing: ColumnSizingState): void {
 export interface UseOutlinerTableStateOptions {
   visibleColumns?: readonly string[] | undefined;
   defaultColumnOrder?: readonly string[] | undefined;
-  storageKey?: string | undefined;
+  storageKey?: string | null | undefined;
   initialSorting?: SortingState | undefined;
   initialColumnPinning?: ColumnPinningState | undefined;
   onColumnOrderChange?: ((order: string[]) => void) | undefined;
@@ -333,14 +338,16 @@ export function useOutlinerTableState(
     }
     if (sizingResetRevision !== undefined) {
       setColumnSizingState({});
-      if (typeof window !== "undefined" && window.localStorage) {
+      if (storageKey && typeof window !== "undefined" && window.localStorage) {
         window.localStorage.removeItem(storageKey);
       }
     }
   }, [sizingResetRevision, storageKey]);
 
   useEffect(() => {
-    persistSizing(storageKey, columnSizing);
+    if (storageKey) {
+      persistSizing(storageKey, columnSizing);
+    }
   }, [storageKey, columnSizing]);
 
   const setColumnSizing: OnChangeFn<ColumnSizingState> = useCallback(

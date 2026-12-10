@@ -10,6 +10,7 @@ import { OutlinerGroupTable } from "./OutlinerGroupTable";
 import {
   buildPlacementMapForGroups,
   computeOutlinerColumnWidths,
+  computeOutlinerTableMinWidth,
   DEFAULT_COMPOSER_FIELD_OPTIONS,
   DEFAULT_COMPOSER_VISIBLE_FIELDS,
   getOutlinerGlyphOffset,
@@ -152,19 +153,31 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>(
   );
 
   const hasGutter = Boolean(onMoveTask || onToggleSelectTask);
-  const insetGutter = hasGutter && !alignGlyphToCss;
+  const insetGutter = hasGutter;
   const gutterOffset = insetGutter ? OUTLINER_GUTTER_WIDTH : 0;
   const glyphOffset = getOutlinerGlyphOffset(compact, hasGutter);
+  const alignOffsetPx = glyphOffset + gutterOffset;
   const alignWrapperStyle = {
     overflowX: "auto" as const,
+    overscrollBehaviorX: "contain" as const,
     ...(alignGlyphToCss
       ? {
-          marginLeft: `calc(${alignGlyphToCss} - ${glyphOffset + OUTLINER_GUTTER_WIDTH}px)`,
-          width: `calc(100% - (${alignGlyphToCss} - ${glyphOffset + OUTLINER_GUTTER_WIDTH}px))`,
-          paddingLeft: OUTLINER_GUTTER_WIDTH,
+          marginLeft: `calc(${alignGlyphToCss} - ${alignOffsetPx}px)`,
+          width: `calc(100% - (${alignGlyphToCss} - ${alignOffsetPx}px))`,
         }
       : {}),
   };
+
+  const tableMinWidth = useMemo(
+    () =>
+      computeOutlinerTableMinWidth({
+        visibleColumnIds: visibleHeaderCols,
+        colWidths,
+        columnSizing: tableState.columnSizing,
+        compact,
+      }),
+    [visibleHeaderCols, colWidths, tableState.columnSizing, compact],
+  );
 
   const allVisibleIds = useMemo(
     () => groups.flatMap((g) => collectTaskIdsFromNodes(g.nodes)),
@@ -255,6 +268,7 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>(
           tableState={tableState}
           colWidths={colWidths}
           compact={compact}
+          tableMinWidth={tableMinWidth}
           insetGutter={insetGutter}
           gutterOffset={gutterOffset}
           glyphOffset={glyphOffset}
@@ -354,6 +368,7 @@ export function TaskOutlinerTable<TTask extends OutlinerTaskItem>(
                         {...props}
                         nodes={group.nodes}
                         compact={compact}
+                        tableMinWidth={tableMinWidth}
                         colWidths={colWidths}
                         insetGutter={insetGutter}
                         composerVisibleFields={composerVisibleFields}

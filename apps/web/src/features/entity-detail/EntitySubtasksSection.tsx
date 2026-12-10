@@ -90,6 +90,7 @@ export interface EntitySubtasksSectionProps {
         sortOrder: number,
       ) => Promise<void> | void)
     | undefined;
+  getTaskOwnerLabel?: ((task: Task) => string | null) | undefined;
   getTaskActions?:
     | ((task: Task) => readonly TaskActionDescriptor[])
     | undefined;
@@ -143,6 +144,7 @@ export function EntitySubtasksSection({
   onTransitionTaskStatus,
   onChangeTaskPriority,
   onMoveTask,
+  getTaskOwnerLabel,
   getTaskActions,
   onTaskAction,
 }: EntitySubtasksSectionProps) {
@@ -320,6 +322,7 @@ export function EntitySubtasksSection({
       onChangePriority: (task: Task, priority: string) =>
         onChangeTaskPriority?.(task, priority),
       ...(onMoveTask ? { onMoveTask } : {}),
+      ...(getTaskOwnerLabel ? { getTaskOwnerLabel } : {}),
       ...(getTaskActions ? { getTaskActions } : {}),
       ...(onTaskAction ? { onTaskAction } : {}),
       visibleColumns: defaultOutlinerColumns,
@@ -362,6 +365,7 @@ export function EntitySubtasksSection({
       onTransitionTaskStatus,
       onChangeTaskPriority,
       onMoveTask,
+      getTaskOwnerLabel,
       getTaskActions,
       onTaskAction,
       defaultOutlinerColumns,

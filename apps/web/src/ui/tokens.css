@@ -933,6 +933,7 @@ body {
   background-color: var(--bg-page-deep);
   color: var(--text-body);
   font-family: var(--font-sans);
+  overscroll-behavior-x: none;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }

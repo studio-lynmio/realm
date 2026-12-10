@@ -93,4 +93,34 @@ describe("useOutlinerTableState", () => {
     expect(result.current.columnSizing).toEqual({});
     expect(localStorage.getItem(OUTLINER_COLUMN_SIZING_STORAGE_KEY)).toBeNull();
   });
+
+  it("skips localStorage entirely when storageKey is null", () => {
+    localStorage.setItem(
+      OUTLINER_COLUMN_SIZING_STORAGE_KEY,
+      JSON.stringify({ owner: 300 }),
+    );
+
+    const { result } = renderHook(() =>
+      useOutlinerTableState({
+        storageKey: null,
+      }),
+    );
+
+    // Initial sizing is empty, not loaded from localStorage
+    expect(result.current.columnSizing).toEqual({});
+
+    // Updating sizing does not overwrite localStorage
+    act(() => {
+      result.current.setColumnSizing({
+        owner: 150,
+      });
+    });
+
+    expect(result.current.columnSizing).toEqual({ owner: 150 });
+    expect(
+      JSON.parse(
+        localStorage.getItem(OUTLINER_COLUMN_SIZING_STORAGE_KEY) ?? "{}",
+      ),
+    ).toEqual({ owner: 300 });
+  });
 });

@@ -63,6 +63,7 @@ import {
 export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
   nodes,
   compact,
+  tableMinWidth,
   actionsColumnConfig,
   statusColumnConfig,
   colWidths: propColWidths,
@@ -136,6 +137,7 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
 }: {
   nodes: readonly OutlinerTreeNode<TTask>[];
   compact: boolean;
+  tableMinWidth?: number | undefined;
   insetGutter?: boolean;
   dndEnabled: boolean;
   dropIndicator: DropIndicator | null;
@@ -465,6 +467,7 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
               <TaskOwnerActionDropdown
                 ownerLabel={ownerLabel}
                 actions={actions}
+                compact={compact}
                 onActionSelect={(actionKey) => onTaskAction?.(task, actionKey)}
                 showActionTooltips={showActionTooltips}
                 displayMode={ownerDisplayMode ?? "avatar_only"}
@@ -886,6 +889,7 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
         width: "100%",
         borderCollapse: "collapse",
         tableLayout: "fixed",
+        ...(tableMinWidth ? { minWidth: tableMinWidth } : {}),
       }}
     >
       <colgroup>
@@ -900,7 +904,6 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
               key={col.id}
               style={{
                 width: col.id === "name" ? undefined : (width ?? 100),
-                minWidth: col.id === "name" ? (compact ? 320 : 360) : undefined,
               }}
             />
           );

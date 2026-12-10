@@ -35,7 +35,9 @@ export function useOutlinerColumnState({
   const tableState = useOutlinerTableState({
     ...(visibleColumns !== undefined ? { visibleColumns } : {}),
     defaultColumnOrder: DEFAULT_OUTLINER_COLUMN_ORDER,
-    storageKey: OUTLINER_COLUMN_SIZING_STORAGE_KEY,
+    storageKey: enableColumnCustomization
+      ? OUTLINER_COLUMN_SIZING_STORAGE_KEY
+      : null,
     initialColumnPinning: { left: ["name"], right: [] },
     sizingResetRevision,
   });
@@ -118,6 +120,7 @@ export interface OutlinerTableHeaderProps {
   gutterOffset: number;
   glyphOffset: number;
   canCustomizeColumns: boolean;
+  tableMinWidth?: number | undefined;
   ownerDisplayMode?: "avatar_only" | "avatar_name" | undefined;
   getHeaderTitle: (colId: string) => string;
   reorderColumns: (sourceColId: string, targetColId: string) => void;
@@ -134,6 +137,7 @@ export function OutlinerTableHeader({
   gutterOffset,
   glyphOffset,
   canCustomizeColumns,
+  tableMinWidth,
   ownerDisplayMode,
   getHeaderTitle,
   reorderColumns,
@@ -148,6 +152,7 @@ export function OutlinerTableHeader({
         zIndex: 5,
         backgroundColor: compact ? "#111111" : "#0c0c0c",
         borderBottom: "1px solid rgba(255, 255, 255, 0.08)",
+        ...(tableMinWidth ? { minWidth: tableMinWidth } : {}),
       }}
     >
       <table
@@ -155,6 +160,7 @@ export function OutlinerTableHeader({
           width: "100%",
           borderCollapse: "collapse",
           tableLayout: "fixed",
+          ...(tableMinWidth ? { minWidth: tableMinWidth } : {}),
         }}
       >
         <colgroup>
@@ -169,8 +175,6 @@ export function OutlinerTableHeader({
                 key={colId}
                 style={{
                   width: colId === "name" ? undefined : (width ?? 100),
-                  minWidth:
-                    colId === "name" ? (compact ? 320 : 360) : undefined,
                 }}
               />
             );
@@ -234,11 +238,7 @@ export function OutlinerTableHeader({
                   }}
                   style={{
                     position: isPinned ? "sticky" : "relative",
-                    left: isPinned
-                      ? insetGutter
-                        ? 0
-                        : OUTLINER_GUTTER_WIDTH
-                      : undefined,
+                    left: isPinned ? 0 : undefined,
                     zIndex: isPinned ? 3 : 1,
                     backgroundColor: isPinned
                       ? compact

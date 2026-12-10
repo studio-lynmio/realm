@@ -414,6 +414,16 @@ export function ContextOutlinerTable<TContext extends ContextOutlinerItem>({
     };
   }, [nodes]);
 
+  const tableMinWidth = useMemo(
+    () =>
+      280 +
+      colWidths.type +
+      colWidths.status +
+      colWidths.tasks +
+      colWidths.source,
+    [colWidths],
+  );
+
   const columns = useMemo<ColumnDef<ContextOutlinerNode<TContext>>[]>(
     () => [
       {
@@ -980,7 +990,12 @@ export function ContextOutlinerTable<TContext extends ContextOutlinerItem>({
     >
       <div
         data-testid="context-outliner-table"
-        style={{ display: "flex", flexDirection: "column" }}
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          overflowX: "auto",
+          overscrollBehaviorX: "contain",
+        }}
       >
         <div
           style={{
@@ -989,6 +1004,7 @@ export function ContextOutlinerTable<TContext extends ContextOutlinerItem>({
             zIndex: 5,
             backgroundColor: "#0c0c0c",
             borderBottom: "1px solid rgba(255, 255, 255, 0.08)",
+            minWidth: tableMinWidth,
           }}
         >
           <table
@@ -996,6 +1012,7 @@ export function ContextOutlinerTable<TContext extends ContextOutlinerItem>({
               width: "100%",
               borderCollapse: "collapse",
               tableLayout: "fixed",
+              minWidth: tableMinWidth,
             }}
           >
             <colgroup>
@@ -1040,6 +1057,7 @@ export function ContextOutlinerTable<TContext extends ContextOutlinerItem>({
             width: "100%",
             borderCollapse: "collapse",
             tableLayout: "fixed",
+            minWidth: tableMinWidth,
           }}
         >
           <colgroup>

@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Alert, App as AntdApp, Input } from "antd";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   type ExternalLinkRule,
   loadExternalLinkRules,
@@ -150,6 +150,23 @@ export function EntityDetailView(props: EntityDetailViewProps) {
         (e): e is Participant => e.entityKind === "participant",
       ),
   });
+
+  const participantNameById = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const p of participants) {
+      map.set(p.id, p.name || p.code || p.id);
+    }
+    return map;
+  }, [participants]);
+
+  const getTaskOwnerLabel = useCallback(
+    (task: Task) =>
+      task.assigneeId
+        ? (participantNameById.get(task.assigneeId) ??
+          task.assigneeId.slice(0, 8))
+        : null,
+    [participantNameById],
+  );
 
   const editable = entity
     ? canEditEntity({
@@ -453,6 +470,7 @@ export function EntityDetailView(props: EntityDetailViewProps) {
                   (entity.entityKind === "task" ? entity.contextId : null)
                 }
                 contextOptions={props.contextOptions}
+                getTaskOwnerLabel={getTaskOwnerLabel}
                 getTaskActions={(t) =>
                   getAvailableTaskOperations({
                     task: t,

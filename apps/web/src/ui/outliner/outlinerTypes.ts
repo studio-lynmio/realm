@@ -230,7 +230,7 @@ export function getOutlinerColumnWidths(
   compact: boolean,
 ): OutlinerColumnWidths {
   return {
-    actions: compact ? 110 : 120,
+    actions: compact ? 134 : 140,
     status: compact ? 125 : 160,
     owner: compact ? 114 : 138,
     priority: compact ? 90 : 115,
@@ -339,7 +339,7 @@ export function computeOutlinerColumnWidths<
   }
 
   return {
-    actions: compact ? 110 : 120,
+    actions: compact ? 134 : 140,
     status: clampWidth(
       maxStatusLabelPx + 48,
       compact ? 96 : 104,
@@ -348,8 +348,8 @@ export function computeOutlinerColumnWidths<
     owner:
       ownerDisplayMode !== "avatar_name"
         ? compact
-          ? 52
-          : 56
+          ? 56
+          : 60
         : clampWidth(
             maxOwnerLabelPx + 46,
             compact ? 114 : 138,
@@ -359,6 +359,33 @@ export function computeOutlinerColumnWidths<
     dates: clampWidth(maxDatesTextPx + 28, 72, compact ? 145 : 185),
     source: clampWidth(maxSourceLabelPx + 42, 156, 185),
   };
+}
+
+export function getOutlinerNameMinWidth(compact: boolean): number {
+  return compact ? 260 : 320;
+}
+
+export function computeOutlinerTableMinWidth(params: {
+  visibleColumnIds: readonly string[];
+  colWidths: OutlinerColumnWidths;
+  columnSizing?: Readonly<Record<string, number>> | undefined;
+  compact: boolean;
+}): number {
+  const { visibleColumnIds, colWidths, columnSizing, compact } = params;
+  let total = 0;
+  for (const colId of visibleColumnIds) {
+    if (colId === "name") {
+      const customNameWidth = columnSizing?.name;
+      total += Math.max(getOutlinerNameMinWidth(compact), customNameWidth ?? 0);
+    } else {
+      const w =
+        columnSizing?.[colId] ??
+        (colWidths as unknown as Record<string, number>)[colId] ??
+        100;
+      total += w;
+    }
+  }
+  return total;
 }
 
 export const OUTLINER_GUTTER_WIDTH = 38;
