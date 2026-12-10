@@ -27,14 +27,16 @@ export interface WorkflowExecutionSummary {
 
 export interface WorkflowDefinition {
   id: string;
+  key: string;
   name: string;
-  description?: string | null;
-  bpmnProcessId: string;
+  description?: string | null | undefined;
+  bpmnProcessId?: string | undefined;
   version: number;
   status: WorkflowDefinitionStatus;
   bpmnXml: string;
-  publishedAt?: string | null;
-  archivedAt?: string | null;
+  createdBy?: string | undefined;
+  publishedAt?: string | null | undefined;
+  archivedAt?: string | null | undefined;
   createdAt: string;
   updatedAt: string;
 }
@@ -42,25 +44,65 @@ export interface WorkflowDefinition {
 export interface WorkflowInstance {
   id: string;
   definitionId: string;
-  contextId?: string | null;
-  subjectEntityId?: string | null;
+  contextId?: string | null | undefined;
+  subjectEntityId?: string | null | undefined;
   status: WorkflowInstanceStatus;
   startedBy: string;
   startedAt: string;
-  completedAt?: string | null;
-  executionSummary?: WorkflowExecutionSummary | null;
-  errorDetail?: Record<string, unknown> | null;
+  completedAt?: string | null | undefined;
+  executionSummary?: WorkflowExecutionSummary | null | undefined;
+  errorDetail?: Record<string, unknown> | null | undefined;
   lockVersion: number | string;
 }
 
 export interface WorkflowTaskBinding {
   id: string;
   instanceId: string;
-  taskId: string;
+  realmTaskId: string;
+  spiffTaskId: string;
   bpmnElementId: string;
-  bpmnElementType: string;
+  bpmnElementType?: string | undefined;
+  formSchema?: Record<string, unknown> | null | undefined;
   bindingStatus: WorkflowBindingStatus;
-  waitingForSignal?: string | null;
-  createdAt: string;
-  updatedAt: string;
+  waitingForSignal?: string | null | undefined;
+  createdAt?: string | undefined;
+  updatedAt?: string | undefined;
+}
+
+export interface CreateWorkflowDefinitionInput {
+  key: string;
+  name: string;
+  description?: string | null | undefined;
+  bpmnXml: string;
+}
+
+export interface ListWorkflowInstancesFilter {
+  definitionId?: string | undefined;
+  contextId?: string | undefined;
+  subjectEntityId?: string | undefined;
+  status?: WorkflowInstanceStatus | undefined;
+}
+
+export interface StartWorkflowInstanceInput {
+  definitionId: string;
+  contextId?: string | null | undefined;
+  subjectEntityId?: string | null | undefined;
+  initialData?: Record<string, unknown> | undefined;
+}
+
+export interface WorkflowValidationDiagnostic {
+  elementId?: string | undefined;
+  message: string;
+}
+
+export interface WorkflowValidationResult {
+  valid: boolean;
+  errors?: WorkflowValidationDiagnostic[] | undefined;
+  error?: string | undefined;
+}
+
+export interface WorkflowEngineOperationResult {
+  instanceId?: string | undefined;
+  status?: string | undefined;
+  [key: string]: unknown;
 }

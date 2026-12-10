@@ -1,0 +1,73 @@
+/* Workflow Viewer & Modeler Canvas Overlays */
+
+.realm-bpmn-canvas {
+  width: 100%;
+  height: 100%;
+  background-color: #fafafa;
+  position: relative;
+  overflow: hidden;
+}
+
+/* Modeler & Viewer Canvas Element Highlight Markers */
+
+.wf-node-completed:not(.djs-connection) .djs-visual > :first-child {
+  stroke: #52c41a !important;
+  stroke-width: 2.5px !important;
+  fill: #f6ffed !important;
+  transition:
+    stroke 0.2s ease,
+    fill 0.2s ease;
+}
+
+.wf-node-active:not(.djs-connection) .djs-visual > :first-child {
+  stroke: #1677ff !important;
+  stroke-width: 3px !important;
+  fill: #e6f4ff !important;
+  animation: wf-node-pulse 2s infinite ease-in-out;
+}
+
+.wf-node-waiting:not(.djs-connection) .djs-visual > :first-child {
+  stroke: #faad14 !important;
+  stroke-width: 2.5px !important;
+  fill: #fffbe6 !important;
+  transition:
+    stroke 0.2s ease,
+    fill 0.2s ease;
+}
+
+.wf-node-errored:not(.djs-connection) .djs-visual > :first-child {
+  stroke: #ff4d4f !important;
+  stroke-width: 3px !important;
+  fill: #fff2f0 !important;
+  animation: wf-node-pulse-error 1.5s infinite ease-in-out;
+}
+
+@keyframes wf-node-pulse {
+  0% {
+    stroke-opacity: 1;
+    stroke-width: 3px;
+  }
+  50% {
+    stroke-opacity: 0.5;
+    stroke-width: 4px;
+  }
+  100% {
+    stroke-opacity: 1;
+    stroke-width: 3px;
+  }
+}
+
+@keyframes wf-node-pulse-error {
+  0% {
+    stroke-opacity: 1;
+    stroke-width: 3px;
+  }
+  50% {
+    stroke-opacity: 0.4;
+    stroke-width: 4.5px;
+  }
+  100% {
+    stroke-opacity: 1;
+    stroke-width: 3px;
+  }
+}
