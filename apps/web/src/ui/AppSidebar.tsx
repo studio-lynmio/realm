@@ -1,4 +1,4 @@
-import { Check, Palette, Trash } from "@phosphor-icons/react";
+import { Check, FlowArrow, Palette, Trash } from "@phosphor-icons/react";
 import { Dropdown, type MenuProps, Tooltip } from "antd";
 import { useState } from "react";
 import { ColorCustomizerModal } from "./ColorCustomizerModal";
@@ -104,6 +104,8 @@ export interface AppSidebarProps {
   trashCount?: number | undefined;
   trashActive?: boolean | undefined;
   onOpenTrash?: (() => void) | undefined;
+  workflowsActive?: boolean | undefined;
+  onOpenWorkflows?: (() => void) | undefined;
   showTaskOperationTooltips?: boolean | undefined;
   onToggleShowTaskOperationTooltips?: ((show: boolean) => void) | undefined;
   accentOptions?: readonly SidebarAccentOption[] | undefined;
@@ -127,6 +129,8 @@ export function AppSidebar({
   trashCount,
   trashActive,
   onOpenTrash,
+  workflowsActive,
+  onOpenWorkflows,
   showTaskOperationTooltips,
   onToggleShowTaskOperationTooltips,
   accentOptions,
@@ -465,7 +469,8 @@ export function AppSidebar({
   );
 
   const renderDomainButton = (domain: SidebarDomainItem) => {
-    const isActive = domain.id === activeDomain;
+    const isActive =
+      domain.id === activeDomain && !trashActive && !workflowsActive;
     return (
       <Tooltip key={domain.id} title={domain.label} placement="right">
         <button
@@ -607,6 +612,20 @@ export function AppSidebar({
           }}
         >
           {bottomDomains.map(renderDomainButton)}
+
+          {onOpenWorkflows && (
+            <Tooltip title="Workflows" placement="right">
+              <button
+                type="button"
+                aria-label="Open Workflows"
+                className={`realm-rail-btn${workflowsActive ? " realm-rail-btn--active" : ""}`}
+                onClick={onOpenWorkflows}
+                style={{ position: "relative" }}
+              >
+                <FlowArrow size={18} weight="bold" />
+              </button>
+            </Tooltip>
+          )}
 
           {onOpenTrash && (
             <Tooltip
