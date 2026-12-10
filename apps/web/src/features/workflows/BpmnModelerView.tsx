@@ -77,6 +77,7 @@ export const BpmnModelerView: React.FC<BpmnModelerViewProps> = ({
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const modelerRef = useRef<any>(null);
+  const lastImportedXmlRef = useRef<string | null>(null);
 
   const [selectedElement, setSelectedElement] =
     useState<BpmnElementLike | null>(null);
@@ -96,6 +97,7 @@ export const BpmnModelerView: React.FC<BpmnModelerViewProps> = ({
   // biome-ignore lint/correctness/useExhaustiveDependencies: modeler instance is mounted once on container
   useEffect(() => {
     if (!containerRef.current) return;
+    let disposed = false;
 
     const modeler = new Modeler({
       container: containerRef.current,
@@ -114,11 +116,13 @@ export const BpmnModelerView: React.FC<BpmnModelerViewProps> = ({
     const eventBus = modeler.get("eventBus") as any;
 
     const onSelectionChange = (e: any) => {
+      if (disposed) return;
       const selected = e.newSelection?.[0] ?? null;
       setSelectedElement(selected);
     };
 
     const onElementChanged = (e: any) => {
+      if (disposed) return;
       if (
         selectedElementRef.current &&
         e.element?.id === selectedElementRef.current.id
@@ -132,20 +136,24 @@ export const BpmnModelerView: React.FC<BpmnModelerViewProps> = ({
 
     // Initial XML import
     const xmlToLoad = xml && xml.trim() !== "" ? xml : DEFAULT_BPMN_XML;
+    lastImportedXmlRef.current = xmlToLoad;
     modeler
       .importXML(xmlToLoad)
       .then(() => {
+        if (disposed) return;
         const canvas = modeler.get("canvas") as any;
         canvas.zoom("fit-viewport");
         setLoading(false);
       })
       .catch((err: any) => {
+        if (disposed) return;
         console.error("Failed to import BPMN XML:", err);
         message.error(`BPMN Import Error: ${err?.message ?? "Invalid XML"}`);
         setLoading(false);
       });
 
     return () => {
+      disposed = true;
       eventBus.off("selection.changed", onSelectionChange);
       eventBus.off("element.changed", onElementChanged);
       modeler.destroy();
@@ -157,9 +165,16 @@ export const BpmnModelerView: React.FC<BpmnModelerViewProps> = ({
   // Update XML if changed externally and modeler is ready
   useEffect(() => {
     if (!modelerRef.current || !xml || loading) return;
+    if (xml === lastImportedXmlRef.current) return;
+    let cancelled = false;
+    lastImportedXmlRef.current = xml;
     modelerRef.current.importXML(xml).catch((err: any) => {
+      if (cancelled) return;
       console.warn("External XML update failed:", err);
     });
+    return () => {
+      cancelled = true;
+    };
   }, [xml, loading]);
 
   const handleZoomIn = () => {

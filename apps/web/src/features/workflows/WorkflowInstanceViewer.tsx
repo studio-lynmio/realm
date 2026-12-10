@@ -134,6 +134,7 @@ export const WorkflowInstanceViewer: React.FC<WorkflowInstanceViewerProps> = ({
   // biome-ignore lint/correctness/useExhaustiveDependencies: viewer mount lifecycle is tied to xmlToLoad
   useEffect(() => {
     if (!containerRef.current) return;
+    let disposed = false;
 
     const viewer = new NavigatedViewer({
       container: containerRef.current,
@@ -148,12 +149,14 @@ export const WorkflowInstanceViewer: React.FC<WorkflowInstanceViewerProps> = ({
       viewer
         .importXML(xmlToLoad)
         .then(() => {
+          if (disposed) return;
           const canvas = (viewer as any).get("canvas");
           canvas.zoom("fit-viewport");
           applyHighlights(viewer);
           setLoading(false);
         })
         .catch((err: any) => {
+          if (disposed) return;
           console.error("Failed to import instance BPMN XML:", err);
           message.error(
             `Failed to load diagram: ${err?.message ?? "Invalid XML"}`,
@@ -165,6 +168,7 @@ export const WorkflowInstanceViewer: React.FC<WorkflowInstanceViewerProps> = ({
     }
 
     return () => {
+      disposed = true;
       viewer.destroy();
       viewerRef.current = null;
     };
