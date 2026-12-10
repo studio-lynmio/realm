@@ -39,6 +39,7 @@ import {
   listWorkflowInstances,
   publishWorkflowDefinition,
   startWorkflowInstance,
+  updateWorkflowDefinition,
 } from "../../domain/bpmn/workflowClient";
 import type { AuthSessionContext } from "../../domain/clients/clientTypes";
 import type { Participant } from "../../domain/types";
@@ -284,8 +285,30 @@ export const WorkflowsWorkspaceView: React.FC<WorkflowsWorkspaceViewProps> = ({
             xml={editingDefinition?.bpmnXml}
             auth={auth}
             participants={[...participants]}
-            onPublish={async (_xml) => {
-              if (editingDefinition) {
+            readOnly={Boolean(
+              editingDefinition && editingDefinition.status !== "draft",
+            )}
+            onSaveDraft={async (xml: string) => {
+              if (editingDefinition && editingDefinition.status === "draft") {
+                const updated = await updateWorkflowDefinition(
+                  { id: editingDefinition.id, bpmnXml: xml },
+                  auth,
+                );
+                setEditingDefinition(updated);
+                await fetchDefinitions();
+              }
+            }}
+            onPublish={async (xml: string) => {
+              if (editingDefinition && editingDefinition.status === "draft") {
+                await updateWorkflowDefinition(
+                  { id: editingDefinition.id, bpmnXml: xml },
+                  auth,
+                );
+                const published = await publishWorkflowDefinition(
+                  editingDefinition.id,
+                  auth,
+                );
+                setEditingDefinition(published);
                 await fetchDefinitions();
               }
             }}

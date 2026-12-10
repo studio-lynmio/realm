@@ -76,6 +76,13 @@ export interface CreateWorkflowDefinitionInput {
   bpmnXml: string;
 }
 
+export interface UpdateWorkflowDefinitionInput {
+  id: string;
+  name?: string | null | undefined;
+  description?: string | null | undefined;
+  bpmnXml?: string | null | undefined;
+}
+
 export interface ListWorkflowInstancesFilter {
   definitionId?: string | undefined;
   contextId?: string | undefined;

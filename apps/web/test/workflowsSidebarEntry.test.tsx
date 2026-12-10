@@ -141,6 +141,16 @@ describe("Workflows Sidebar Entry & WorkflowsWorkspaceView", () => {
     const def1 = mockDefinitions[1];
     if (!def0 || !def1) throw new Error("Mock definitions missing");
 
+    vi.spyOn(workflowClient, "updateWorkflowDefinition").mockImplementation(
+      async (input) => ({
+        ...def1,
+        ...(input.bpmnXml ? { bpmnXml: input.bpmnXml } : {}),
+        ...(input.name ? { name: input.name } : {}),
+        ...(input.description !== undefined
+          ? { description: input.description }
+          : {}),
+      }),
+    );
     vi.spyOn(workflowClient, "publishWorkflowDefinition").mockResolvedValue({
       ...def1,
       status: "published",
@@ -376,6 +386,150 @@ describe("Workflows Sidebar Entry & WorkflowsWorkspaceView", () => {
         expect(screen.getByText("Back to Workflows")).toBeDefined();
         expect(screen.getByText(/Edit: New Process/)).toBeDefined();
       });
+    });
+
+    it("renders enabled Save Draft and Publish for draft definition, and clicking Save Draft calls updateWorkflowDefinition", async () => {
+      render(
+        <WorkflowsWorkspaceView
+          auth={mockAuth}
+          participants={[]}
+          onBack={vi.fn()}
+        />,
+      );
+
+      await waitFor(() => {
+        expect(screen.getByText("Shot Review Flow")).toBeDefined();
+      });
+
+      const modelerButtons = screen.getAllByRole("button", {
+        name: /Modeler/,
+      });
+      const draftModelerBtn = modelerButtons[1];
+      expect(draftModelerBtn).toBeDefined();
+      if (!draftModelerBtn) throw new Error("Draft Modeler button not found");
+      fireEvent.click(draftModelerBtn);
+
+      await waitFor(() => {
+        expect(screen.getByText("Back to Workflows")).toBeDefined();
+        expect(screen.getByText(/Edit: Shot Review Flow/)).toBeDefined();
+      });
+
+      const saveDraftBtn = screen.getByRole("button", { name: "Save Draft" });
+      const publishBtn = screen.getByRole("button", { name: "Publish" });
+      expect(saveDraftBtn).toBeDefined();
+      expect(publishBtn).toBeDefined();
+      expect(saveDraftBtn).toBeEnabled();
+      expect(publishBtn).toBeEnabled();
+
+      fireEvent.click(saveDraftBtn);
+
+      await waitFor(() => {
+        expect(workflowClient.updateWorkflowDefinition).toHaveBeenCalledWith(
+          {
+            id: "def-002",
+            bpmnXml: "<bpmn:definitions id='def1' />",
+          },
+          mockAuth,
+        );
+      });
+    });
+
+    it("calls updateWorkflowDefinition first and then publishWorkflowDefinition when clicking Publish", async () => {
+      const callOrder: string[] = [];
+      vi.spyOn(workflowClient, "updateWorkflowDefinition").mockImplementation(
+        async () => {
+          callOrder.push("update");
+          const def = mockDefinitions[1];
+          if (!def) throw new Error("Mock definition def-002 missing");
+          return def;
+        },
+      );
+      vi.spyOn(workflowClient, "publishWorkflowDefinition").mockImplementation(
+        async () => {
+          callOrder.push("publish");
+          const def = mockDefinitions[1];
+          if (!def) throw new Error("Mock definition def-002 missing");
+          return { ...def, status: "published" };
+        },
+      );
+
+      render(
+        <WorkflowsWorkspaceView
+          auth={mockAuth}
+          participants={[]}
+          onBack={vi.fn()}
+        />,
+      );
+
+      await waitFor(() => {
+        expect(screen.getByText("Shot Review Flow")).toBeDefined();
+      });
+
+      const modelerButtons = screen.getAllByRole("button", {
+        name: /Modeler/,
+      });
+      const draftModelerBtn = modelerButtons[1];
+      expect(draftModelerBtn).toBeDefined();
+      if (!draftModelerBtn) throw new Error("Draft Modeler button not found");
+      fireEvent.click(draftModelerBtn);
+
+      await waitFor(() => {
+        expect(screen.getByText(/Edit: Shot Review Flow/)).toBeDefined();
+      });
+
+      const publishBtn = screen.getByRole("button", { name: "Publish" });
+      fireEvent.click(publishBtn);
+
+      await waitFor(() => {
+        expect(workflowClient.updateWorkflowDefinition).toHaveBeenCalledWith(
+          {
+            id: "def-002",
+            bpmnXml: "<bpmn:definitions id='def1' />",
+          },
+          mockAuth,
+        );
+        expect(workflowClient.publishWorkflowDefinition).toHaveBeenCalledWith(
+          "def-002",
+          mockAuth,
+        );
+      });
+
+      expect(callOrder).toEqual(["update", "publish"]);
+    });
+
+    it("passes readOnly to Modeler for published definition, disabling Save Draft and Publish buttons", async () => {
+      render(
+        <WorkflowsWorkspaceView
+          auth={mockAuth}
+          participants={[]}
+          onBack={vi.fn()}
+        />,
+      );
+
+      await waitFor(() => {
+        expect(screen.getByText("Video Ingest Pipeline")).toBeDefined();
+      });
+
+      const modelerButtons = screen.getAllByRole("button", {
+        name: /Modeler/,
+      });
+      const publishedModelerBtn = modelerButtons[0];
+      expect(publishedModelerBtn).toBeDefined();
+      if (!publishedModelerBtn)
+        throw new Error("Published Modeler button not found");
+      fireEvent.click(publishedModelerBtn);
+
+      await waitFor(() => {
+        expect(screen.getByText("Back to Workflows")).toBeDefined();
+        expect(screen.getByText(/Edit: Video Ingest Pipeline/)).toBeDefined();
+      });
+
+      const saveDraftBtn = screen.getByRole("button", { name: "Save Draft" });
+      const publishBtn = screen.getByRole("button", { name: "Publish" });
+      expect(saveDraftBtn).toBeDefined();
+      expect(publishBtn).toBeDefined();
+      expect(saveDraftBtn).toBeDisabled();
+      expect(publishBtn).toBeDisabled();
     });
   });
 });

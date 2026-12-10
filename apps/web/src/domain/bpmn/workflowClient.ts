@@ -7,6 +7,7 @@ import type {
   CreateWorkflowDefinitionInput,
   ListWorkflowInstancesFilter,
   StartWorkflowInstanceInput,
+  UpdateWorkflowDefinitionInput,
   WorkflowDefinition,
   WorkflowEngineOperationResult,
   WorkflowExecutionSummary,
@@ -193,6 +194,49 @@ export async function createWorkflowDefinition(
   const result = data.createWorkflowDefinition?.result;
   if (!result) {
     throw new Error("createWorkflowDefinition returned null result");
+  }
+  return normalizeDefinition(result);
+}
+
+export async function updateWorkflowDefinition(
+  input: UpdateWorkflowDefinitionInput,
+  auth: AuthSessionContext,
+  baseUrl = "",
+): Promise<WorkflowDefinition> {
+  const query = `
+    mutation UpdateWorkflowDefinition($input: UpdateWorkflowDefinitionInput!) {
+      updateWorkflowDefinition(input: $input) {
+        result {
+          rowId
+          key
+          version
+          name
+          description
+          bpmnXml
+          status
+          createdBy
+          createdAt
+          updatedAt
+        }
+      }
+    }
+  `;
+  const variables = {
+    input: {
+      pId: input.id,
+      pName: input.name ?? null,
+      pBpmnXml: input.bpmnXml ?? null,
+      pDescription: input.description ?? null,
+    },
+  };
+  const data = await executeGraphql<{
+    updateWorkflowDefinition?: {
+      result?: RawWorkflowDefinition | null;
+    } | null;
+  }>(query, variables, auth, baseUrl);
+  const result = data.updateWorkflowDefinition?.result;
+  if (!result) {
+    throw new Error("updateWorkflowDefinition returned null result");
   }
   return normalizeDefinition(result);
 }
@@ -488,6 +532,13 @@ export class WorkflowClient {
     auth: AuthSessionContext,
   ) {
     return createWorkflowDefinition(input, auth, this.baseUrl);
+  }
+
+  updateWorkflowDefinition(
+    input: UpdateWorkflowDefinitionInput,
+    auth: AuthSessionContext,
+  ) {
+    return updateWorkflowDefinition(input, auth, this.baseUrl);
   }
 
   publishWorkflowDefinition(id: string, auth: AuthSessionContext) {
