@@ -238,13 +238,14 @@ export const WorkflowsWorkspaceView: React.FC<WorkflowsWorkspaceViewProps> = ({
           flexDirection: "column",
           height: "100%",
           width: "100%",
-          background: "#fff",
+          background: "#0c0c0c",
         }}
       >
         <div
           style={{
             padding: "8px 16px",
-            borderBottom: "1px solid #f0f0f0",
+            background: "#131313",
+            borderBottom: "1px solid rgba(255, 255, 255, 0.08)",
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
@@ -303,13 +304,14 @@ export const WorkflowsWorkspaceView: React.FC<WorkflowsWorkspaceViewProps> = ({
           flexDirection: "column",
           height: "100%",
           width: "100%",
-          background: "#fff",
+          background: "#0c0c0c",
         }}
       >
         <div
           style={{
             padding: "8px 16px",
-            borderBottom: "1px solid #f0f0f0",
+            background: "#131313",
+            borderBottom: "1px solid rgba(255, 255, 255, 0.08)",
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
@@ -361,15 +363,15 @@ export const WorkflowsWorkspaceView: React.FC<WorkflowsWorkspaceViewProps> = ({
         flexDirection: "column",
         height: "100%",
         width: "100%",
-        background: "#fafafa",
+        background: "#0c0c0c",
       }}
     >
       {/* Top Header Bar */}
       <div
         style={{
           padding: "12px 24px",
-          background: "#fff",
-          borderBottom: "1px solid #e8e8e8",
+          background: "#131313",
+          borderBottom: "1px solid rgba(255, 255, 255, 0.08)",
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
@@ -384,7 +386,11 @@ export const WorkflowsWorkspaceView: React.FC<WorkflowsWorkspaceViewProps> = ({
             Workbench
           </Button>
           <Space size="small">
-            <FlowArrow size={22} weight="bold" style={{ color: "#1677ff" }} />
+            <FlowArrow
+              size={22}
+              weight="bold"
+              style={{ color: "var(--accent-yellow, #ffef75)" }}
+            />
             <Title level={4} style={{ margin: 0 }}>
               Workflows
             </Title>

@@ -1,11 +1,93 @@
-/* Workflow Viewer & Modeler Canvas Overlays */
+/* Workflow Viewer & Modeler Canvas Overlays (Dark Studio Theme) */
 
 .realm-bpmn-canvas {
   width: 100%;
   height: 100%;
-  background-color: #fafafa;
+  background-color: #111111;
+  background-image: radial-gradient(
+    rgba(255, 255, 255, 0.06) 1px,
+    transparent 1px
+  );
+  background-size: 20px 20px;
   position: relative;
   overflow: hidden;
+}
+
+/* Dark-mode BPMN SVG defaults */
+.realm-bpmn-canvas .djs-shape .djs-visual > rect,
+.realm-bpmn-canvas .djs-shape .djs-visual > circle,
+.realm-bpmn-canvas .djs-shape .djs-visual > polygon {
+  fill: #1b1b1e !important;
+  stroke: #d4d4d8 !important;
+}
+
+.realm-bpmn-canvas .djs-shape .djs-visual > path {
+  stroke: #d4d4d8 !important;
+}
+
+.realm-bpmn-canvas .djs-connection .djs-visual > path {
+  stroke: #a1a1aa !important;
+}
+
+.realm-bpmn-canvas svg defs marker path {
+  fill: #a1a1aa !important;
+  stroke: #a1a1aa !important;
+}
+
+.realm-bpmn-canvas .djs-label,
+.realm-bpmn-canvas text {
+  fill: #e4e4e7 !important;
+}
+
+/* Dark-mode bpmn-js Palette, Context Pad & Popup Menu */
+.realm-bpmn-canvas .djs-palette {
+  background: #18181b;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #e4e4e7;
+}
+
+.realm-bpmn-canvas .djs-palette .entry {
+  color: #d4d4d8;
+}
+
+.realm-bpmn-canvas .djs-palette .entry:hover {
+  color: #ffef75;
+}
+
+.realm-bpmn-canvas .djs-palette .separator {
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+.realm-bpmn-canvas .djs-context-pad .entry {
+  background-color: #18181b;
+  color: #e4e4e7;
+  box-shadow: 0 0 2px 1px rgba(0, 0, 0, 0.55);
+}
+
+.realm-bpmn-canvas .djs-context-pad .entry:hover {
+  background-color: #27272a;
+  color: #ffef75;
+}
+
+.realm-bpmn-canvas .djs-popup {
+  background: #18181b;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #e4e4e7;
+}
+
+.realm-bpmn-canvas .djs-popup .entry:hover {
+  background: #27272a;
+}
+
+.realm-bpmn-canvas .djs-popup-search input {
+  background: #111111;
+  color: #e4e4e7;
+  border-color: rgba(255, 255, 255, 0.15);
+}
+
+.realm-bpmn-canvas .bjs-powered-by {
+  opacity: 0.45;
+  filter: invert(1);
 }
 
 /* Modeler & Viewer Canvas Element Highlight Markers */
@@ -13,23 +95,23 @@
 .wf-node-completed:not(.djs-connection) .djs-visual > :first-child {
   stroke: #52c41a !important;
   stroke-width: 2.5px !important;
-  fill: #f6ffed !important;
+  fill: rgba(82, 196, 26, 0.16) !important;
   transition:
     stroke 0.2s ease,
     fill 0.2s ease;
 }
 
 .wf-node-active:not(.djs-connection) .djs-visual > :first-child {
-  stroke: #1677ff !important;
+  stroke: #3b82f6 !important;
   stroke-width: 3px !important;
-  fill: #e6f4ff !important;
+  fill: rgba(59, 130, 246, 0.2) !important;
   animation: wf-node-pulse 2s infinite ease-in-out;
 }
 
 .wf-node-waiting:not(.djs-connection) .djs-visual > :first-child {
   stroke: #faad14 !important;
   stroke-width: 2.5px !important;
-  fill: #fffbe6 !important;
+  fill: rgba(250, 173, 20, 0.18) !important;
   transition:
     stroke 0.2s ease,
     fill 0.2s ease;
@@ -38,7 +120,7 @@
 .wf-node-errored:not(.djs-connection) .djs-visual > :first-child {
   stroke: #ff4d4f !important;
   stroke-width: 3px !important;
-  fill: #fff2f0 !important;
+  fill: rgba(255, 77, 79, 0.2) !important;
   animation: wf-node-pulse-error 1.5s infinite ease-in-out;
 }
 

@@ -256,7 +256,7 @@ export const BpmnModelerView: React.FC<BpmnModelerViewProps> = ({
         width: "100%",
         height: "100%",
         position: "relative",
-        background: "#fff",
+        background: "#0c0c0c",
         ...style,
       }}
     >
@@ -264,11 +264,11 @@ export const BpmnModelerView: React.FC<BpmnModelerViewProps> = ({
       <div
         style={{
           padding: "8px 16px",
-          borderBottom: "1px solid #f0f0f0",
+          borderBottom: "1px solid rgba(255, 255, 255, 0.08)",
           display: "flex",
           justifyContent: "space-between",
           alignItems: "center",
-          background: "#fafafa",
+          background: "#131313",
           zIndex: 10,
         }}
       >
@@ -326,7 +326,12 @@ export const BpmnModelerView: React.FC<BpmnModelerViewProps> = ({
 
       {/* Validation Result Banner */}
       {validationResult && (
-        <div style={{ padding: "8px 16px", borderBottom: "1px solid #f0f0f0" }}>
+        <div
+          style={{
+            padding: "8px 16px",
+            borderBottom: "1px solid rgba(255, 255, 255, 0.08)",
+          }}
+        >
           <Alert
             message={
               validationResult.valid ? "Workflow Valid" : "Validation Errors"
@@ -381,7 +386,7 @@ export const BpmnModelerView: React.FC<BpmnModelerViewProps> = ({
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
-                background: "rgba(255,255,255,0.7)",
+                background: "rgba(12, 12, 12, 0.72)",
                 zIndex: 20,
               }}
             >
@@ -394,8 +399,8 @@ export const BpmnModelerView: React.FC<BpmnModelerViewProps> = ({
           <div
             style={{
               width: 380,
-              borderLeft: "1px solid #f0f0f0",
-              background: "#fff",
+              borderLeft: "1px solid rgba(255, 255, 255, 0.08)",
+              background: "#131313",
               display: "flex",
               flexDirection: "column",
               height: "100%",

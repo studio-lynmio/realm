@@ -265,7 +265,7 @@ export const WorkflowInstanceViewer: React.FC<WorkflowInstanceViewerProps> = ({
         width: "100%",
         height: "100%",
         position: "relative",
-        background: "#fff",
+        background: "#0c0c0c",
         ...style,
       }}
     >
@@ -273,8 +273,8 @@ export const WorkflowInstanceViewer: React.FC<WorkflowInstanceViewerProps> = ({
       <div
         style={{
           padding: "12px 16px",
-          borderBottom: "1px solid #f0f0f0",
-          background: "#fafafa",
+          borderBottom: "1px solid rgba(255, 255, 255, 0.08)",
+          background: "#131313",
           display: "flex",
           flexDirection: "column",
           gap: 8,
@@ -379,7 +379,12 @@ export const WorkflowInstanceViewer: React.FC<WorkflowInstanceViewerProps> = ({
 
       {/* Error Detail Alert */}
       {instance.errorDetail && (
-        <div style={{ padding: "8px 16px", borderBottom: "1px solid #ffccc7" }}>
+        <div
+          style={{
+            padding: "8px 16px",
+            borderBottom: "1px solid rgba(255, 77, 79, 0.35)",
+          }}
+        >
           <Alert
             message="Workflow Execution Error"
             description={
@@ -416,7 +421,7 @@ export const WorkflowInstanceViewer: React.FC<WorkflowInstanceViewerProps> = ({
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
-              background: "rgba(255,255,255,0.7)",
+              background: "rgba(12, 12, 12, 0.72)",
               zIndex: 20,
             }}
           >

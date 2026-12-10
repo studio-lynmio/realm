@@ -317,7 +317,13 @@ export const WorkflowTaskCompletionDrawer: React.FC<
     >
       <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
         {/* Task Overview Card */}
-        <Card size="small" style={{ background: "#fafafa" }}>
+        <Card
+          size="small"
+          style={{
+            background: "#161616",
+            borderColor: "rgba(255, 255, 255, 0.08)",
+          }}
+        >
           <Space orientation="vertical" size="small" style={{ width: "100%" }}>
             <div>
               <Text strong style={{ fontSize: 15 }}>
