@@ -98,9 +98,7 @@
 
 ---
 
-## 6. WS-HumanTask 1.1 流转命名约定摘要（`013` 审批已锁定）
-
-> 注：`013-naming-review-checklist.md` 中的 `#5`（SKOS `omc_iri` 列名）、`#6`（OMC v2.8 假词迁移）、`#9`（操作分类字段 `category` / `ui_placement`）已明确搁置至下一轮统一处理，不在本轮变更。
+## 6. WS-HumanTask 1.1 流转与元数据辅助表规范（`013` 全量结项）
 
 - **默认任务类型（`#3` / `#4`）**：新建与批量导入默认写入 `has_task_type = 'abstract_task'`（禁止再写 `"task"`，禁止写入功能类）；全栈清除 `taskKind`、`InlineTaskKind` 及误用 `taskType` 的旧别名，统一使用 `hasTaskType` / `hasTaskStructuralCharacteristic` / `hasTaskFunctionalCharacteristic`。
 - **协议操作名去前缀（`#7`）**：WS-HumanTask 1.1 系统协议操作名直接采用 `exit`、`error`（取消 `protocol_` 前缀；`error` 对人类 UI 不可见）。
@@ -108,3 +106,19 @@
 - **流转角色传参（`#10`）**：新流转接口与前端统一按 WS-HumanTask 角色名传参：`actualOwnerId`、`potentialOwnerIds`、`reviewerId`；界面开关改名为 `includeAssignmentOps`（新 Phase 2 表不再沿用非标 `assignee_id`）。
 - **`isSkipable` 拼写（`#11`）**：全栈统一单 `p`（`isSkipable` / `is_skipable` / `requires_skipable`），严格对齐 OASIS WS-HumanTask 1.1 官方 XSD。
 - **Task 终态可用性（`#12`）**：`TaskAvailability` 终态统一使用 `"final"`，与非 Task 实体的 `"closed"` 严格隔离。
+
+### 6.1 `omc_meta.skos_concepts` 列名规范（`#5` 决议）
+
+| SQL 列名             | 约束 / 类型        | 语义来源与命名铁律                                                                                           |
+| :------------------- | :----------------- | :----------------------------------------------------------------------------------------------------------- |
+| `concept_iri`        | `text PRIMARY KEY` | 完整绝对 IRI（严禁使用 CURIE 作为主键或外键）                                                                |
+| `scheme_iri`         | `text NOT NULL`    | 对应 `skos:inScheme`，完整绝对 IRI；建 `UNIQUE (scheme_iri, concept_iri)` 防串词（废除旧 `scheme` 手编缩写） |
+| `exact_match_iri`    | `text`（可选）     | 对应 `skos:exactMatch`，完整绝对 IRI（废除旧 `omc_iri`）                                                     |
+| `notation` / `curie` | `text`（可选）     | 非主键辅助列，仅用于人类易读短码的日志与调试展示                                                             |
+| `pref_label`         | `text NOT NULL`    | 对应 `skos:prefLabel`                                                                                        |
+
+### 6.2 `workflow.task_transition_rules` 列名规范（`#9` 决议）
+
+- **Schema 归属**：必须归属 `workflow` Schema（严禁放入 `omc_core`）。
+- **核心列**：`from_status_iri`、`to_status_iri`、`operation_code`、`actor_kind`（`CHECK (actor_kind IN ('human', 'system'))`）。
+- **废除与禁区**：明文废除旧的 `group`、`actionScope`、`scope`、`is_human_ui_visible`；严禁在该表中出现 `ui_placement`（纯 UI 弹窗位置与菜单分组留前端配置或下沉 `app` Schema）。

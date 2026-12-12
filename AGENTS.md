@@ -7,26 +7,26 @@
 
 ## 2. Directory Ownership
 
-| Path                  | Ownership & Purpose                                                         |
-| :-------------------- | :-------------------------------------------------------------------------- |
-| `ontology/`           | LinkML ontology SSOT (`omc-profile.yaml`, `lynmio:` extensions, W3C PROV-O) |
-| `ontology/generated/` | **Auto-generated only** — SQL DDL skeleton, JSON Schema, JSON-LD `@context` |
-| `db/init/`            | Local PostgreSQL sandbox initialization scripts (`realm_dev`, `realm_test`) |
-| `db/migrations/`      | Versioned PostgreSQL migrations (`omc_core` & `api` schemas, RLS)           |
-| `db/functions/`       | PL/pgSQL state-machine & PROV-O audit RPCs                                  |
-| `db/tests/`           | pgTAP database unit & authorization tests                                   |
-| `apps/api/`           | PostGraphile v5 (Grafast) + Hono thin sidecar (`/ext/*`)                    |
-| `apps/web/`           | React 19 + Ant Design v6 frontend (`ui -> domain -> features -> pages`)     |
-| `apps/web/src/gql/`   | **Auto-generated only** — `graphql-codegen` types and hooks                 |
-| `docs/adr/`           | Architecture Decision Records                                               |
-| `.agent/rules/`       | Modular Antigravity agent rules                                             |
+| Path                  | Ownership & Purpose                                                                     |
+| :-------------------- | :-------------------------------------------------------------------------------------- |
+| `ontology/`           | Pure W3C dual-file SSOT (VocBench `lynmio-profile.ttl` + `lynmio-shapes.shacl.ttl`)     |
+| `ontology/generated/` | **Auto-generated only** — JSON-LD `@context`, JSON Schema, SKOS concept exports         |
+| `db/init/`            | Local PostgreSQL sandbox initialization scripts (`realm_dev`, `realm_test`)             |
+| `db/migrations/`      | Versioned PostgreSQL migrations (`omc_core`, `omc_meta`, `api`, `app`, `workflow`, RLS) |
+| `db/functions/`       | PL/pgSQL state-machine & PROV-O audit RPCs                                              |
+| `db/tests/`           | pgTAP database unit & authorization tests                                               |
+| `apps/api/`           | PostGraphile v5 (Grafast) + Hono thin sidecar (`/ext/*`)                                |
+| `apps/web/`           | React 19 + Ant Design v6 frontend (`ui -> domain -> features -> pages`)                 |
+| `apps/web/src/gql/`   | **Auto-generated only** — `graphql-codegen` types and hooks                             |
+| `docs/adr/`           | Architecture Decision Records                                                           |
+| `.agent/rules/`       | Modular Antigravity agent rules                                                         |
 
 ## 3. Spec-First Workflow
 
 All domain model changes must follow the deterministic top-down pipeline:
 
-1. Edit the LinkML ontology source in `ontology/` and validate with `linkml-lint`.
-2. Regenerate downstream artifacts into `ontology/generated/`.
+1. Maintain the ontology incrementally in VocBench 3 and export `ontology/lynmio-profile.ttl`, maintain `ontology/lynmio-shapes.shacl.ttl` in Git, and validate with `ROBOT` + `pyshacl -m`.
+2. Regenerate downstream artifacts into `ontology/generated/` via `SHACL Play! CLI` + `robot query` (`pnpm generate:ontology`).
 3. Author versioned database migrations (`db/migrations/`), RPCs (`db/functions/`), and `pgTAP` tests (`db/tests/`).
 4. Expose contracts via the PostgreSQL `api` schema for PostGraphile v5.
 5. Regenerate frontend GraphQL types/hooks into `apps/web/src/gql/` before building UI.

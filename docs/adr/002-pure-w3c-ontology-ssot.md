@@ -77,6 +77,26 @@ Phase 2–6 architecture from `starting-plan.md` remains intact (`omc_core` / `a
    - 鉴于 W3C SHACL Core 仅原生识别类继承（`rdfs:subClassOf`）、不原生执行属性继承推理（`rdfs:subPropertyOf`），所有面向业务实体的 `sh:PropertyShape` 必须通过 `sh:path` 直接绑定具体落库子属性（如 `lynmio:hasTaskType`、`lynmio:hasServiceTaskImplementation`）。
    - 禁止仅对抽象父属性（如 `omc:hasTaskStructuralCharacteristic`）声明必填或值域约束并指望运行时推理向上归并，以确保在无推理运行态下校验行为 100% 确定，并与 PostgreSQL 方式 B 映射保持严格一致。
 
+#### SKOS 词表标识与双门禁分工（#5 决议）
+
+1. **数据库主键与外键统一使用完整绝对 IRI（Full IRI）**
+   - `omc_meta.skos_concepts` 以完整绝对 IRI 作为主键（`concept_iri`）及词表归属键（`scheme_iri`，并建 `UNIQUE (scheme_iri, concept_iri)` 以支持按词表防串词约束），可选同步 `skos:exactMatch` 至 `exact_match_iri`。
+   - 严禁使用前缀缩写（CURIE，如 `lynmio:user_task`）作为数据库主键或外键；人类易读短码仅可作为非主键辅助列（`notation` / `curie`）供日志与调试展示。
+
+2. **动态词表校验由 PostgreSQL 外键与 JSON Schema 正交分工**
+   - 业务表中的 SKOS 词表字段通过 PostgreSQL 原生外键指向 `omc_meta.skos_concepts` 保证取值合法性（含词表归属防串词）。
+   - 使用 SHACL Play! 生成校验用 JSON Schema 时，开启 `Ignore constant values (sh:in / sh:hasValue)` 选项：JSON Schema 仅校验字段符合合法 IRI 格式，不硬编码词表 `enum` 死名单，避免格式冲突并确保 VocBench 增删词条时无需重编 JSON Schema。
+
+#### 工作流状态机与 UI 呈现分层边界（#9 决议）
+
+1. **状态进本体，流转操作进 `workflow`，UI 排布留前端**
+   - **领域与本体层（VocBench + `omc_core`）**：仅建模客观任务状态（同步至 `omc_meta.skos_concepts`）及实体当前状态列；严禁将前端操作分类、弹窗位置（`ui_placement`）或按钮可见性写入本体或 `omc_core`。
+   - **流程规则与安全门层（`workflow` + `api`）**：WS-HumanTask 的流转操作及状态跳转规则统一落库于 `workflow.task_transition_rules`，并通过 `actor_kind`（`human` / `system`）做强权限隔离；由 `api` 层视图/计算字段仅向前端暴露 `actor_kind = 'human'` 的可用操作列表，并由 `api` 层 `VOLATILE` RPC 在写库事务内二次强校验。
+   - **界面呈现层（前端配置 / `app`）**：`status_popover`、`owner_popover` 等纯 UI/UX 弹窗位置与菜单分组仅维护于前端配置代码（未来如需后台动态配置则下沉至 `app` Schema）。
+
+2. **SpiffWorkflow 与 `workflow` Schema 的协作边界**
+   - `workflow` Schema 为流程运行态专属持久化层：`workflow.definitions` / `workflow.instances` 承载 BPMN 引擎（SpiffWorkflow）的粗粒度流程模板与实例进度；`workflow.task_transition_rules` 承接人工任务内部精细的 WS-HumanTask 协作流转。人工任务完成后由应用层回调 SpiffWorkflow 推进至下一 BPMN 节点。
+
 ### 5. Mandatory Minimal Closed-Loop Gate Before Full Rollout
 
 Before scaling to all classes and vocabularies, execute a minimal closed-loop verification using **`omc:Task` + 1 SKOS `ConceptScheme`** (e.g., `TaskStatusScheme`):

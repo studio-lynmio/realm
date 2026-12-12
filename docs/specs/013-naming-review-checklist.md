@@ -58,8 +58,8 @@
 - **现在的问题**：数据库词表里存标准 IRI 的列叫 `omc_iri`，但实际往里面塞了 `bpmn:UserTask`、`lynmio:Milestone` 等非 OMC 词；另外分类名 `task_function`（名词）和 `task_structural`（形容词）词性不对称。
 - **审批**：
   - [ ] 先不动数据库表结构，记下来以后统一改（推荐，少折腾一次迁移）
-  - [ ] 趁这次迁移顺手把 `omc_iri` 改名 `concept_iri`
-  - 备注：**[搁置，下一轮统一处理]** 本轮不修改对应迁移与词表。
+  - [x] 趁这次迁移顺手把 `omc_iri` 改名 `concept_iri`（按最终决议落盘）
+  - 备注：**最终决议（已锁定）**：`omc_meta.skos_concepts` 以完整绝对 IRI 作为 `concept_iri`（PK）与 `scheme_iri`（配 `UNIQUE (scheme_iri, concept_iri)` 防串词），废除旧 `omc_iri` 与 `scheme` 缩写，可选 `exact_match_iri`（`skos:exactMatch`），`notation` / `curie` 仅作非主键辅助列；业务表 SKOS 字段走 PostgreSQL 外键，SHACL Play! 开启 `Ignore constant values (sh:in / sh:hasValue)` 正交分工。
 
 ### 6. 对齐最新 OMC v2.8，清掉 11 个编造的假 `omc:` 词
 
@@ -69,9 +69,9 @@
   3. 之前往 `omc:` 下硬编了 **11 个官方根本不存在的类**：`CreateCGModel`、`Rig`、`DevelopLook`、`Layout`、`Animate`、`ProcessCapture`、`Light`、`Render`、`MixAudio`、`Composite`、`Review`（官方 v2.8 的 `TaskAsFunction` 总共只有 14 个，我们命中了其中 9 个）。
 - **建议**：不动数据库列名（官方 v2.8 的标签本来也叫 `Task functional class` / `Task structural class`），只修正 `omc-profile.yaml`：升级 v2.8 前缀、改映射到 `omc:TaskAsFunction`，并把那 11 个工作室自建工种迁回 `lynmio:` 命名空间。
 - **审批**：
-  - [ ] 同意，严格对齐 OMC v2.8 + 假 `omc:` 全迁回 `lynmio:`
+  - [x] 同意，严格对齐 OMC v2.8 + 假 `omc:` 全迁回 `lynmio:`
   - [ ] 暂缓处理
-  - 备注：**[搁置，下一轮统一处理]** 本轮不修改对应词表与迁移。
+  - 备注：**最终决议（已锁定）**：VocBench 已清理定型为官方 OMC v2.8 词表，旧 `ontology/omc-profile.yaml`（含 11 个假 `omc:` 词）随 ADR 002 在 Phase 1 直接删除。
 
 ---
 
@@ -102,9 +102,9 @@
   - **语义分类（`category`）**：`lifecycle`（状态流转）/ `assignment`（指派交接）/ `review`（审核）/ `protocol`（系统协议）
   - **显示位置（`ui_placement`）**：`status_popover`（状态弹窗）/ `owner_popover`（负责人弹窗）/ `hidden`（仅系统调用，不在界面显示）
 - **审批**：
-  - [ ] 同意，只保留 `category` + `ui_placement`
+  - [x] 同意，按分层边界最终决议落盘（不将 `ui_placement` 写入本体或 `workflow`）
   - [ ] 沿用现有的 `group` + `actionScope`
-  - 备注：**[搁置，下一轮统一处理]** 本轮不修改状态机分类字段。
+  - 备注：**最终决议（已锁定）**：状态进本体（VocBench + `omc_core`），流转规则进 `workflow.task_transition_rules`（`from_status_iri`、`to_status_iri`、`operation_code`、`actor_kind IN ('human', 'system')`，由 `api` 视图与 `VOLATILE` RPC 强隔离），`status_popover`/`owner_popover` 等 UI 排布留前端配置（或下沉 `app` Schema）；明文废除 `group`、`actionScope`、`scope`、`is_human_ui_visible` 且禁止在 `workflow` 表中出现 `ui_placement`。
 
 ### 10. 「负责人 / 候选人」传参名字四分裂
 
