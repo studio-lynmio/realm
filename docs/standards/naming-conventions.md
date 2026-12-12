@@ -64,20 +64,34 @@
 ## 4. 方式 B 拼装与 PostGraphile v5 对齐规则
 
 1. **禁止在 `extra_properties` 中重复存储固定列字段或 `@context`**。
-2. **显式反向映射**：PostgreSQL `api` View、入库前整行校验触发器以及 PostGraphile v5 的 `STABLE` 计算字段（统一命名如 `<table>_as_jsonld`，自动暴露为 GraphQL `asJsonld`）必须显式将 `snake_case` 固定列映射回 VocBench 原生键名后再与 `extra_properties` 合并：
+2. **唯一拼装函数命名与签名**：每张 `omc_core` 实体表必须在 `omc_core` Schema 下定义**唯一**的 `STABLE` 拼装函数，命名统一为 `omc_core.<entity_singular>_to_jsonld(row omc_core.<table_name>) RETURNS jsonb`，直接接收表同名的行复合类型（Composite Type），负责将固定列按本体原名（保留 `has_`）映射后与 `extra_properties` 合并；固定列对象必须用 `jsonb_strip_nulls(...)` 剥离 `NULL` 可选列，并配合 `COALESCE(t.extra_properties, '{}'::jsonb)` 防止空值导致 `pg_jsonschema` 报类型错误。
+3. **双入口强制复用（严禁双写公式）**：
+   - `BEFORE INSERT OR UPDATE` 整行校验触发器必须直接调用 `omc_core.<entity_singular>_to_jsonld(NEW)` 获取待校验 JSON-LD；
+   - `api` Schema 的对外版本化视图必须直接调用 `omc_core.<entity_singular>_to_jsonld(t) AS as_jsonld`（若以 PostGraphile v5 独立计算字段暴露，在 `api` Schema 内建极简 `STABLE` 包装函数透传调用它）。
+   - 严禁在触发器与 `api` 视图中各自重复手写 `jsonb_build_object(...) || extra_properties`。
+4. **提拔固定列同步规则**：后续将属性从 `extra_properties` 提拔为固定 SQL 列时，仅需同步修改底表 DDL 与该唯一拼装函数，确保入库校验结构与对外输出结构零漂移。
 
    ```sql
-   jsonb_build_object(
-     '@context', t.jsonld_context_iri,
-     '@id', t.entity_iri,
-     '@type', t.entity_type,
-     'hasTaskFunctionalCharacteristic', t.has_task_functional_characteristic,
-     'hasTaskStructuralCharacteristic', t.has_task_structural_characteristic,
-     'hasTaskType', t.has_task_type,
-     'hasServiceTaskImplementation', t.has_service_task_implementation
-   ) || t.extra_properties
+   -- 全库唯一的 JSON-LD 拼装函数（剥离 NULL 可选固定列，避免触发 JSON Schema 非 null 类型报错）
+   CREATE OR REPLACE FUNCTION omc_core.task_to_jsonld(t omc_core.tasks)
+   RETURNS jsonb LANGUAGE sql STABLE AS $$
+     SELECT jsonb_strip_nulls(
+       jsonb_build_object(
+         '@context', t.jsonld_context_iri,
+         '@id', t.entity_iri,
+         '@type', t.entity_type,
+         'hasTaskType', t.has_task_type,
+         'hasTaskFunctionalCharacteristic', t.has_task_functional_characteristic,
+         'hasTaskStructuralCharacteristic', t.has_task_structural_characteristic,
+         'hasServiceTaskImplementation', t.has_service_task_implementation
+       )
+     ) || COALESCE(t.extra_properties, '{}'::jsonb);
+   $$;
+
+   -- 触发器内复用：omc_core.task_to_jsonld(NEW)
+   -- api 视图内复用：SELECT ..., omc_core.task_to_jsonld(t) AS as_jsonld FROM omc_core.tasks t;
    ```
-3. **PostGraphile v5 词形精简**：默认启用 `@graphile/simplify-inflection` 精简关联与查询命名；个别需覆盖的字段优先通过 PostgreSQL Smart Tags（`@name` / `@foreignFieldName`）声明，并同步登记在本文件中。
+5. **PostGraphile v5 词形精简**：默认启用 `@graphile/simplify-inflection` 精简关联与查询命名；个别需覆盖的字段优先通过 PostgreSQL Smart Tags（`@name` / `@foreignFieldName`）声明，并同步登记在本文件中。
 
 ---
 

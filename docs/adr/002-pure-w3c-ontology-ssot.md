@@ -58,7 +58,7 @@ Phase 2–6 architecture from `starting-plan.md` remains intact (`omc_core` / `a
 - **Table Layout (Method B)**:
   - High-frequency queryable **fixed columns** (verbatim `camelCase` → `snake_case` from ontology, preserving `has_` prefix) + versioned **`jsonld_context_iri`** column + clean **`extra_properties` `JSONB`** column (for modeled properties not yet promoted to fixed columns) + optional **`custom_data` `JSONB`** column (strictly aligned with OMC-JSON `customData` for unmodeled free-form data, unvalidated by SHACL).
   - `@context` and fixed-column fields are **never** duplicated inside `extra_properties`.
-  - Full semantic JSON-LD reads are assembled dynamically via `api` schema Views and PostGraphile v5 `STABLE` computed fields (`jsonb_build_object(...) || extra_properties`).
+  - Full semantic JSON-LD reads are assembled dynamically via `api` schema Views and PostGraphile v5 `STABLE` computed fields, reusing the single per-table helper defined in [Cross-Layer Naming Conventions](../standards/naming-conventions.md).
 - **Whole-Row Trigger Validation (No Unwrapping)**:
   - Because **PostGraphile v5**, **SpiffWorkflow**, and **Windmill** all write to PostgreSQL, validation stays at the PostgreSQL layer.
   - Instead of single-column `CHECK` constraints or stripping `@context` / slicing `#/$defs`, a `BEFORE INSERT OR UPDATE` trigger assembles `fixed columns + jsonld_context_iri + extra_properties` into a complete JSON-LD object and validates it directly against the full SHACL Play!-generated JSON Schema stored in `omc_meta.validation_schemas` (keyed by `entity_type` + `jsonld_context_iri`).

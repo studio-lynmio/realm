@@ -15,6 +15,7 @@ Authoritative details: `docs/adr/002-pure-w3c-ontology-ssot.md` & `docs/standard
 4. **PostgreSQL Method B, Whole-Row Validation & SKOS FK**:
    - **PostGraphile v5 introspects ONLY the `api` schema** (versioned views + `VOLATILE` RPCs + RLS); never expose `omc_core` directly.
    - Domain tables use fixed columns + `jsonld_context_iri` + `extra_properties` (`jsonb`, no `@context` or fixed-column duplicates) + optional unvalidated `custom_data` (`jsonb`).
+   - Define **one single** assembly helper `omc_core.<entity_singular>_to_jsonld(row)` per entity table (`jsonb_strip_nulls(...) || COALESCE(extra_properties, '{}'::jsonb)`), and reuse it in both the `BEFORE INSERT OR UPDATE` trigger and `api` views/computed fields (never duplicate assembly logic).
    - Validate writes via `BEFORE INSERT OR UPDATE` trigger assembling full JSON-LD against `omc_meta.validation_schemas` using `pg_jsonschema` with **OWL reasoning OFF** at runtime (offline graph analysis strictly: SHACL validate → OWL reason → optional SHACL recheck).
    - `omc_meta.skos_concepts` uses **Full Absolute IRI** PK/FK (`concept_iri`, `scheme_iri`, `UNIQUE (scheme_iri, concept_iri)`); never use CURIEs as DB keys. Compile JSON Schema with SHACL Play! `Ignore constant values` so dynamic SKOS validation stays on PG FKs.
 5. **Workflow vs. UI Separation**:
