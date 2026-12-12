@@ -1,0 +1,110 @@
+# 跨层命名规范（VocBench ↔ PostgreSQL ↔ PostGraphile v5）
+
+> 状态：生效中（Living Standard）
+> 关联决策：`docs/adr/002-pure-w3c-ontology-ssot.md`
+> 适用范围：VocBench 本体与 SHACL 导出、PostgreSQL DDL/View/触发器、PostGraphile v5 GraphQL API 与 JSON-LD 输出
+
+---
+
+## 1. 三层格式总则
+
+| 层级                                | 命名风格                                                      | 复数/单数                           | 职责边界                           |
+| :---------------------------------- | :------------------------------------------------------------ | :---------------------------------- | :--------------------------------- |
+| **VocBench（OWL / SKOS / SHACL）**  | 类 `UpperCamelCase`；属性 `camelCase`                         | 类用单数                            | 领域语义唯一事实来源（SSOT）       |
+| **PostgreSQL（SQL DDL）**           | 全小写 `snake_case`（禁止双引号大小写混排）                   | 表名用复数；列名用单数              | 物理存储、索引检索、触发器整行校验 |
+| **PostGraphile v5（GraphQL）**      | 类型 `UpperCamelCase`；字段 `camelCase`                       | 类型用单数（由 Inflector 自动转换） | 自动反射 `api` Schema 对外提供 API |
+| **JSON-LD 输出（View / 计算字段）** | 严格对齐 VocBench `@context` 键名（`camelCase` + `@` 关键字） | 同本体定义                          | 完整语义对象交换与整行校验输入     |
+
+---
+
+## 2. PostgreSQL Schema 分区规范
+
+| Schema 名  | 职责                                                           | 命名来源                               | 示例表 / 对象                                           |
+| :--------- | :------------------------------------------------------------- | :------------------------------------- | :------------------------------------------------------ |
+| `api`      | **唯一对外接口层**：版本化 View、受控 `VOLATILE` RPC、RLS 入口 | 平台契约约定（`v1_*`）                 | `api.v1_tasks`, `api.v1_digital_documents`              |
+| `omc_core` | 领域实体与关系私有存储（**绝不直接暴露给 PostGraphile v5**）   | VocBench / OMC 类名转复数 `snake_case` | `omc_core.tasks`, `omc_core.digital_documents`          |
+| `omc_meta` | JSON Schema 版本注册表、SKOS 只读词表查找表                    | 平台元数据约定                         | `omc_meta.validation_schemas`, `omc_meta.skos_concepts` |
+| `app`      | 前端视图、用户偏好等应用运行态表                               | Phase 2 SQL 迁移脚本（不进本体）       | `app.saved_views`                                       |
+| `workflow` | 流程模板与运行实例表                                           | Phase 2 SQL 迁移脚本（不进本体）       | `workflow.definitions`, `workflow.instances`            |
+
+> **对外边界铁律（遵循 ADR 001）**：PostGraphile v5 **仅反射 `api` Schema**（版本化 View + `VOLATILE` RPC + RLS），绝不直接暴露 `omc_core` 底层表。
+> **保留字禁区**：禁止将表名或函数名命名为 `query`、`mutation`、`subscription`、`node`（与 GraphQL 根类型及全局节点接口冲突）。
+
+---
+
+## 3. 领域表三类列名规范（方式 B）
+
+### 3.1 提拔为固定 SQL 列的领域属性（全栈原样照抄本体，保留 `has_` 前缀）
+
+- **机械无损转换铁律**：所有机器/程序员侧标识符（PostgreSQL 列名、GraphQL 字段名、JSON-LD 键名）一律原样照抄 VocBench / OMC 本体原生本地名，**仅做 `camelCase` ↔ `snake_case` 机械转换**，禁止人为缩写或剥离 `has_` 前缀，确保数据库行反向拼装 JSON-LD 100% 机械无损。
+- **标准示例**：
+  - `omc:hasTaskFunctionalCharacteristic` → PG `has_task_functional_characteristic` → GraphQL / JSON-LD `hasTaskFunctionalCharacteristic`
+  - `omc:hasTaskStructuralCharacteristic` → PG `has_task_structural_characteristic` → GraphQL / JSON-LD `hasTaskStructuralCharacteristic`
+  - `lynmio:hasTaskType` → PG `has_task_type` → GraphQL / JSON-LD `hasTaskType`
+  - `lynmio:hasServiceTaskImplementation` → PG `has_service_task_implementation` → GraphQL / JSON-LD `hasServiceTaskImplementation`（全栈废弃旧别名 `service_connector`）
+- **PostgreSQL 63 字节标识符上限兜底**：列名本身绝不缩短；仅当“表名 + 列名 + 后缀”拼出的组合索引名或约束名超过 63 字节（`NAMEDATALEN - 1`）时，允许显式指定缩短的索引名或约束名（如 `idx_tasks_func_char`）。
+- **PostGraphile v5 外键字段防冲突**：当同一张表存在多个外键指向同一目标表，或自动推导的关联字段名与标量列冲突时，使用 PostgreSQL Smart Tags（`@foreignFieldName`）显式消歧，并同步登记在本文件。
+
+### 3.2 数据库基础设施列（VocBench 中不存在）
+
+以下列名在所有 `omc_core.*` 实体表中保持全局统一：
+
+| SQL 列名                    | 类型          | 含义与命名约束                                                                                                           |
+| :-------------------------- | :------------ | :----------------------------------------------------------------------------------------------------------------------- |
+| `id`                        | `uuid`        | 数据库内部主键（注意 PostGraphile v5 `amber` 预设默认映射为 GraphQL `rowId`，除非显式覆盖 Inflector）                    |
+| `entity_iri`                | `text`        | 实体全局唯一 RDF 标识符，合体 JSON-LD 时映射为 `@id`                                                                     |
+| `entity_type`               | `text`        | 实体所属 OMC/本地类标识，合体 JSON-LD 时映射为 `@type`                                                                   |
+| `jsonld_context_iri`        | `text`        | 带版本号的 JSON-LD `@context` IRI 引用（禁止简写为 `context_url` / `context_uri`，避免与 OMC Part 2 `Context` 概念撞词） |
+| `extra_properties`          | `jsonb`       | **已在 VocBench 建模、但暂未提拔为固定列的领域属性**；键名直接保持 VocBench/JSON-LD `camelCase`，受整行校验约束          |
+| `custom_data`               | `jsonb`       | （可选）**未被本体建模的自由扩展数据**，严格对齐 MovieLabs OMC-JSON `customData` 语义，不强加 SHACL 约束                 |
+| `created_at` / `updated_at` | `timestamptz` | 审计时间戳                                                                                                               |
+
+---
+
+## 4. 方式 B 拼装与 PostGraphile v5 对齐规则
+
+1. **禁止在 `extra_properties` 中重复存储固定列字段或 `@context`**。
+2. **显式反向映射**：PostgreSQL `api` View、入库前整行校验触发器以及 PostGraphile v5 的 `STABLE` 计算字段（统一命名如 `<table>_as_jsonld`，自动暴露为 GraphQL `asJsonld`）必须显式将 `snake_case` 固定列映射回 VocBench 原生键名后再与 `extra_properties` 合并：
+
+   ```sql
+   jsonb_build_object(
+     '@context', t.jsonld_context_iri,
+     '@id', t.entity_iri,
+     '@type', t.entity_type,
+     'hasTaskFunctionalCharacteristic', t.has_task_functional_characteristic,
+     'hasTaskStructuralCharacteristic', t.has_task_structural_characteristic,
+     'hasTaskType', t.has_task_type,
+     'hasServiceTaskImplementation', t.has_service_task_implementation
+   ) || t.extra_properties
+   ```
+3. **PostGraphile v5 词形精简**：默认启用 `@graphile/simplify-inflection` 精简关联与查询命名；个别需覆盖的字段优先通过 PostgreSQL Smart Tags（`@name` / `@foreignFieldName`）声明，并同步登记在本文件中。
+
+---
+
+## 5. UI 人类显示名 vs 机器标识符分层规范
+
+1. **默认显示名规则**：UI 人类可读标签默认按 **`skos:prefLabel` → `rdfs:label`** 优先级从本体读取，不额外自造 `displayName` 字段。
+2. **SHACL `sh:name` 窄列局部覆盖**：仅在极少数窄列（如大纲表格或紧凑筛选器）确实无法容纳完整标签时，允许在 SHACL `sh:PropertyShape` 上通过 `sh:name` 声明局部视图显示名覆盖（例如 `lynmio:hasServiceTaskImplementation` 在窄列标 `sh:name "Implementation"`），绝不污染本体 `skos:prefLabel` 与底层机器字段名。
+3. **关键概念跨层映射对照表**：
+
+| 语义概念 / 本体定义                        | VocBench / SHACL 形态                                                                                                                                        | PostgreSQL 列名                      | GraphQL / JSON-LD 键名            | 默认 UI 标签 / SHACL 窄列覆盖                       |
+| :----------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------- | :----------------------------------- | :-------------------------------- | :-------------------------------------------------- |
+| 任务功能分类                               | `omc:hasTaskFunctionalCharacteristic`                                                                                                                        | `has_task_functional_characteristic` | `hasTaskFunctionalCharacteristic` | `skos:prefLabel`（可按视图标 `Functional Class`）   |
+| 任务结构分类                               | `omc:hasTaskStructuralCharacteristic`                                                                                                                        | `has_task_structural_characteristic` | `hasTaskStructuralCharacteristic` | `skos:prefLabel`（可按视图标 `Structural Class`）   |
+| 任务执行类型（双层特化）                   | `lynmio:hasTaskType`（`rdfs:subPropertyOf omc:hasTaskStructuralCharacteristic`；值域 `lynmio:TaskType rdfs:subClassOf omc:TaskAsStructure`；非 `bpmn` 前缀） | `has_task_type`                      | `hasTaskType`                     | `skos:prefLabel`（`sh:name "Task Type"`）           |
+| 服务任务执行器（废弃 `service_connector`） | `lynmio:hasServiceTaskImplementation`                                                                                                                        | `has_service_task_implementation`    | `hasServiceTaskImplementation`    | `skos:prefLabel`（窄列 `sh:name "Implementation"`） |
+| 数字文档                                   | `omc:DigitalDocument`（原生复用，禁止降级 `schema:DigitalDocument`）                                                                                         | 表 `omc_core.digital_documents`      | 类型 `DigitalDocument`            | `skos:prefLabel`                                    |
+| 分发渠道                                   | `omd:DistributionChannel`（保留 `omd:`）                                                                                                                     | 表 `omc_core.distribution_channels`  | 类型 `DistributionChannel`        | `skos:prefLabel`                                    |
+
+---
+
+## 6. WS-HumanTask 1.1 流转命名约定摘要（`013` 审批已锁定）
+
+> 注：`013-naming-review-checklist.md` 中的 `#5`（SKOS `omc_iri` 列名）、`#6`（OMC v2.8 假词迁移）、`#9`（操作分类字段 `category` / `ui_placement`）已明确搁置至下一轮统一处理，不在本轮变更。
+
+- **默认任务类型（`#3` / `#4`）**：新建与批量导入默认写入 `has_task_type = 'abstract_task'`（禁止再写 `"task"`，禁止写入功能类）；全栈清除 `taskKind`、`InlineTaskKind` 及误用 `taskType` 的旧别名，统一使用 `hasTaskType` / `hasTaskStructuralCharacteristic` / `hasTaskFunctionalCharacteristic`。
+- **协议操作名去前缀（`#7`）**：WS-HumanTask 1.1 系统协议操作名直接采用 `exit`、`error`（取消 `protocol_` 前缀；`error` 对人类 UI 不可见）。
+- **独立操作名拆解（`#8`）**：取消复合操作双键，拆分为独立操作名 `suspend` / `suspend_until`、`approve_review` / `reject_review`。
+- **流转角色传参（`#10`）**：新流转接口与前端统一按 WS-HumanTask 角色名传参：`actualOwnerId`、`potentialOwnerIds`、`reviewerId`；界面开关改名为 `includeAssignmentOps`（新 Phase 2 表不再沿用非标 `assignee_id`）。
+- **`isSkipable` 拼写（`#11`）**：全栈统一单 `p`（`isSkipable` / `is_skipable` / `requires_skipable`），严格对齐 OASIS WS-HumanTask 1.1 官方 XSD。
+- **Task 终态可用性（`#12`）**：`TaskAvailability` 终态统一使用 `"final"`，与非 Task 实体的 `"closed"` 严格隔离。

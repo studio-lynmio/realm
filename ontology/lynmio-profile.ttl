@@ -1,0 +1,1201 @@
+@prefix : <https://lynmio.com/ontology/> .
+@prefix grddl: <http://www.w3.org/2003/g/data-view#> .
+@prefix dct: <http://purl.org/dc/terms/> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix dc: <http://purl.org/dc/elements/1.1/> .
+@prefix schema: <https://movielabs.com/omd/rdf/schema/v2.8#> .
+@prefix bpmn: <http://www.omg.org/spec/BPMN/20100524/MODEL#> .
+@prefix omc: <https://movielabs.com/omc/rdf/schema/v2.8#> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix fn: <http://www.w3.org/2005/xpath-functions#> .
+@prefix sesame: <http://www.openrdf.org/schema/sesame#> .
+@prefix rdf4j: <http://rdf4j.org/schema/rdf4j#> .
+
+<https://lynmio.com/ontology/> a owl:Ontology;
+  owl:imports <https://movielabs.com/omd/rdf/schema/v2.8>;
+  owl:versionInfo "1.0.0";
+  dct:title "Studio Lynmio OMC Virtual Production Profile"@en;
+  dct:description "Studio Lynmio ontology profiling MovieLabs OMC v2.8 for 3D animation and virtual production workflows, with W3C PROV-O provenance, BPMN 2.0 task execution taxonomy, and SKOS controlled vocabularies."@en;
+  dct:license <https://opensource.org/licenses/MIT> .
+
+:defaultLensKey a owl:AnnotationProperty;
+  skos:definition "Default workbench sidebar lens key associated with a category."@en;
+  skos:prefLabel "default lens key"@en .
+
+:implementationGroup a owl:AnnotationProperty;
+  skos:definition "Logical grouping for a BPMN service task implementation adapter."@en;
+  skos:prefLabel "implementation group"@en .
+
+:activeInRealm a owl:AnnotationProperty;
+  skos:definition "Marks whether a concept is activated for lynmio-realm UI dropdowns and database enums."@en;
+  skos:prefLabel "active in realm"@en .
+
+:Entity a owl:Class;
+  rdfs:subClassOf omc:Entity;
+  skos:definition "Base class for all core OMC production entities stored via class-table inheritance."@en;
+  skos:prefLabel "Entity"@en;
+  skos:exactMatch omc:Entity, prov:Entity .
+
+:Context a owl:Class;
+  rdfs:subClassOf :Entity, omc:Context;
+  skos:definition "Production context node such as project, episode, sequence, shot, or virtual stage."@en;
+  skos:prefLabel "Context"@en;
+  skos:exactMatch omc:Context .
+
+:Participant a owl:Class;
+  rdfs:subClassOf omc:Participant, :Entity;
+  skos:definition "Studio person or automated pipeline software agent participating in production."@en;
+  skos:prefLabel "Participant"@en;
+  skos:exactMatch omc:Participant, prov:Agent .
+
+:Asset a owl:Class;
+  rdfs:subClassOf omc:Asset, :Entity;
+  skos:definition "Digital 3D animation asset, USD layer, render output, or distribution package."@en;
+  skos:prefLabel "Asset"@en;
+  skos:exactMatch omc:Asset, prov:Entity .
+
+:Task a owl:Class;
+  rdfs:subClassOf omc:Task, :Entity;
+  skos:definition "Production workflow task scheduled across artists, contexts, and time ranges."@en;
+  skos:prefLabel "Task"@en;
+  skos:exactMatch omc:Task, prov:Activity .
+
+:DistributionChannel a owl:Class;
+  rdfs:subClassOf :Entity;
+  skos:definition "Target publication, storefront, streaming, or internal review distribution channel."@en;
+  skos:prefLabel "Distribution Channel"@en;
+  skos:closeMatch omc:Distribution, <https://schema.org/PublishAction> .
+
+:Document a owl:Class;
+  rdfs:subClassOf :Entity;
+  skos:definition "Production document, brief, meeting note, or technical specification."@en;
+  skos:prefLabel "Document"@en;
+  skos:exactMatch <https://schema.org/DigitalDocument> .
+
+:ProvActivity a owl:Class;
+  rdfs:subClassOf prov:Activity;
+  skos:definition "W3C PROV-O provenance audit activity capturing mutations and lineage."@en;
+  skos:prefLabel "Provenance Activity"@en;
+  skos:exactMatch prov:Activity .
+
+:SavedView a owl:Class;
+  skos:definition "Persisted workbench view configuration synchronized with URL query state."@en;
+  skos:prefLabel "Saved View"@en .
+
+:WorkflowDefinition a owl:Class;
+  skos:definition "Versioned BPMN 2.0 workflow process definition with lynmio extensions."@en;
+  skos:prefLabel "Workflow Definition"@en;
+  skos:closeMatch bpmn:Process .
+
+:WorkflowInstance a owl:Class;
+  skos:definition "Execution instance of a BPMN workflow definition."@en;
+  skos:prefLabel "Workflow Instance"@en;
+  skos:closeMatch prov:Activity .
+
+:hasTaskFunctionalCharacteristic a owl:ObjectProperty;
+  rdfs:domain :Task;
+  rdfs:subPropertyOf omc:hasTaskFunctionalCharacteristic;
+  skos:definition "Grouping super-property for OMC Task Functional Characteristic (FC) object properties."@en;
+  skos:prefLabel "has task functional characteristic"@en .
+
+:hasTaskFunctionalClass a owl:ObjectProperty;
+  rdfs:range skos:Concept;
+  rdfs:domain :Task;
+  rdfs:subPropertyOf :hasTaskFunctionalCharacteristic;
+  skos:definition "Links a Task to its official OMC v2.8 TaskAsFunction concept."@en;
+  skos:prefLabel "has task functional class"@en .
+
+:hasTaskStructuralCharacteristic a owl:ObjectProperty;
+  rdfs:domain :Task;
+  rdfs:subPropertyOf omc:hasTaskStructuralCharacteristic;
+  skos:definition "Grouping super-property for OMC Task Structural Characteristic (SC) object properties."@en;
+  skos:prefLabel "has task structural characteristic"@en .
+
+:hasBpmnTaskType a owl:ObjectProperty;
+  rdfs:range skos:Concept;
+  rdfs:domain :Task;
+  rdfs:subPropertyOf :hasTaskStructuralCharacteristic;
+  skos:definition "Links a Task to its BPMN 2.0 structural execution type (a specialization under OMC Task Structural Characteristics, not a replacement for omc:TaskAsStructure)."@en;
+  skos:prefLabel "has BPMN task type"@en .
+
+:hasServiceTaskImplementation a owl:ObjectProperty;
+  rdfs:range skos:Concept;
+  rdfs:domain :Task;
+  rdfs:subPropertyOf :hasTaskStructuralCharacteristic;
+  skos:definition "Links a BPMN ServiceTask to its concrete execution implementation adapter."@en;
+  skos:prefLabel "has service task implementation"@en .
+
+:hasContextType a owl:ObjectProperty;
+  rdfs:range skos:Concept;
+  rdfs:domain :Context;
+  skos:definition "Links a Context to its OMC v2.8 MediaCreationContext classification concept."@en;
+  skos:prefLabel "has context type"@en .
+
+:hasParticipantType a owl:ObjectProperty;
+  rdfs:range skos:Concept;
+  rdfs:domain :Participant;
+  skos:definition "Links a Participant to its human or software agent category."@en;
+  skos:prefLabel "has participant type"@en .
+
+:taskStructuralProperty a owl:DatatypeProperty;
+  rdfs:domain :Task;
+  skos:definition "Grouping super-property for structural/execution/scheduling properties of a Task."@en;
+  skos:prefLabel "task structural property"@en .
+
+:isSkipable a owl:DatatypeProperty;
+  rdfs:range xsd:boolean;
+  rdfs:domain :Task;
+  rdfs:subPropertyOf :taskStructuralProperty;
+  skos:definition "Whether the human task can be skipped (WS-HumanTask 1.1 XSD spelling: isSkipable)."@en;
+  skos:prefLabel "is skipable"@en .
+
+:suspendUntil a owl:DatatypeProperty;
+  rdfs:range xsd:dateTime;
+  rdfs:domain :Task;
+  rdfs:subPropertyOf :taskStructuralProperty;
+  skos:definition "Target timestamp until which a suspended task remains paused."@en;
+  skos:prefLabel "suspend until"@en .
+
+:startAt a owl:DatatypeProperty;
+  rdfs:range xsd:dateTime;
+  rdfs:domain :Task;
+  rdfs:subPropertyOf :taskStructuralProperty;
+  skos:definition "Planned or actual start timestamp for Gantt and Calendar scheduling."@en;
+  skos:prefLabel "start at"@en .
+
+:dueAt a owl:DatatypeProperty;
+  rdfs:range xsd:dateTime;
+  rdfs:domain :Task;
+  rdfs:subPropertyOf :taskStructuralProperty;
+  skos:definition "Target due timestamp for scheduling."@en;
+  skos:prefLabel "due at"@en .
+
+:completedAt a owl:DatatypeProperty;
+  rdfs:range xsd:dateTime;
+  rdfs:domain :Task;
+  rdfs:subPropertyOf :taskStructuralProperty;
+  skos:definition "Timestamp recorded when transitioning to completed."@en;
+  skos:prefLabel "completed at"@en .
+
+:estimatedHours a owl:DatatypeProperty;
+  rdfs:range xsd:decimal;
+  rdfs:domain :Task;
+  rdfs:subPropertyOf :taskStructuralProperty;
+  skos:definition "Estimated effort in person-hours."@en;
+  skos:prefLabel "estimated hours"@en .
+
+:actualHours a owl:DatatypeProperty;
+  rdfs:range xsd:decimal;
+  rdfs:domain :Task;
+  rdfs:subPropertyOf :taskStructuralProperty;
+  skos:definition "Recorded actual effort in person-hours."@en;
+  skos:prefLabel "actual hours"@en .
+
+:taskFunctionalProperty a owl:DatatypeProperty;
+  rdfs:domain :Task;
+  skos:definition "Grouping super-property for domain/production functional properties of a Task."@en;
+  skos:prefLabel "task functional property"@en .
+
+:frameRange a owl:DatatypeProperty;
+  rdfs:range xsd:string;
+  rdfs:domain :Task;
+  rdfs:subPropertyOf :taskFunctionalProperty;
+  skos:definition "Frame range string associated with the production task, e.g. 1001-1120."@en;
+  skos:prefLabel "frame range"@en .
+
+:outputData a owl:DatatypeProperty;
+  rdfs:range xsd:string;
+  rdfs:domain :Task;
+  rdfs:subPropertyOf :taskFunctionalProperty;
+  skos:definition "Serialized JSON output data payload produced upon normal task completion."@en;
+  skos:prefLabel "output data"@en .
+
+:faultName a owl:DatatypeProperty;
+  rdfs:range xsd:string;
+  rdfs:domain :Task;
+  rdfs:subPropertyOf :taskFunctionalProperty;
+  skos:definition "Fault identifier or error name when the task failed or erred."@en;
+  skos:prefLabel "fault name"@en .
+
+:faultData a owl:DatatypeProperty;
+  rdfs:range xsd:string;
+  rdfs:domain :Task;
+  rdfs:subPropertyOf :taskFunctionalProperty;
+  skos:definition "Serialized JSON fault payload or diagnostic details."@en;
+  skos:prefLabel "fault data"@en .
+
+:TaskFunctionalClassScheme a skos:ConceptScheme;
+  skos:definition "Controlled vocabulary strictly aligned to the 14 official MovieLabs OMC v2.8 omc:TaskAsFunction individuals."@en;
+  skos:hasTopConcept :capture_technical_reference_material, :conform_finish, :create_editorial_dailies,
+    :create_set, :create_titles, :create_visual_effects, :develop_creative_style, :distribute,
+    :edit, :maintain_continuity, :perform_scene, :previsualize, :shoot, :write_script;
+  skos:prefLabel "Task Functional Class"@en;
+  skos:exactMatch omc:TaskAsFunction .
+
+:capture_technical_reference_material a skos:Concept;
+  skos:inScheme :TaskFunctionalClassScheme;
+  skos:topConceptOf :TaskFunctionalClassScheme;
+  skos:prefLabel "Capture Technical Reference Material"@en;
+  skos:notation "capture_technical_reference_material";
+  skos:exactMatch omc:CaptureTechnicalReferenceMaterial;
+  :activeInRealm true .
+
+:conform_finish a skos:Concept;
+  skos:inScheme :TaskFunctionalClassScheme;
+  skos:topConceptOf :TaskFunctionalClassScheme;
+  skos:prefLabel "Conform & Finish"@en;
+  skos:notation "conform_finish";
+  skos:exactMatch omc:ConformFinish;
+  :defaultLensKey "post_production";
+  :activeInRealm true .
+
+:create_editorial_dailies a skos:Concept;
+  skos:inScheme :TaskFunctionalClassScheme;
+  skos:topConceptOf :TaskFunctionalClassScheme;
+  skos:prefLabel "Create Editorial Dailies"@en;
+  skos:notation "create_editorial_dailies";
+  skos:exactMatch omc:CreateEditorialDalies;
+  :defaultLensKey "post_production";
+  :activeInRealm true .
+
+:create_set a skos:Concept;
+  skos:inScheme :TaskFunctionalClassScheme;
+  skos:topConceptOf :TaskFunctionalClassScheme;
+  skos:prefLabel "Create Set"@en;
+  skos:notation "create_set";
+  skos:exactMatch omc:CreateSet;
+  :defaultLensKey "asset_creation";
+  :activeInRealm true .
+
+:create_titles a skos:Concept;
+  skos:inScheme :TaskFunctionalClassScheme;
+  skos:topConceptOf :TaskFunctionalClassScheme;
+  skos:prefLabel "Create Titles"@en;
+  skos:notation "create_titles";
+  skos:exactMatch omc:CreateTitles;
+  :defaultLensKey "post_production";
+  :activeInRealm true .
+
+:create_visual_effects a skos:Concept;
+  skos:inScheme :TaskFunctionalClassScheme;
+  skos:topConceptOf :TaskFunctionalClassScheme;
+  skos:prefLabel "Create Visual Effects"@en;
+  skos:notation "create_visual_effects";
+  skos:exactMatch omc:CreateVisualEffects;
+  :defaultLensKey "shot_creation";
+  :activeInRealm true .
+
+:develop_creative_style a skos:Concept;
+  skos:inScheme :TaskFunctionalClassScheme;
+  skos:topConceptOf :TaskFunctionalClassScheme;
+  skos:prefLabel "Develop Creative Style"@en;
+  skos:notation "develop_creative_style";
+  skos:exactMatch omc:DevelopCreativeStyle;
+  :defaultLensKey "creative_development";
+  :activeInRealm true .
+
+:distribute a skos:Concept;
+  skos:inScheme :TaskFunctionalClassScheme;
+  skos:topConceptOf :TaskFunctionalClassScheme;
+  skos:prefLabel "Distribute"@en;
+  skos:notation "distribute";
+  skos:exactMatch omc:Distribute;
+  :defaultLensKey "post_production";
+  :activeInRealm true .
+
+:edit a skos:Concept;
+  skos:inScheme :TaskFunctionalClassScheme;
+  skos:topConceptOf :TaskFunctionalClassScheme;
+  skos:prefLabel "Edit"@en;
+  skos:notation "edit";
+  skos:exactMatch omc:Edit;
+  :defaultLensKey "post_production";
+  :activeInRealm true .
+
+:maintain_continuity a skos:Concept;
+  skos:inScheme :TaskFunctionalClassScheme;
+  skos:topConceptOf :TaskFunctionalClassScheme;
+  skos:prefLabel "Maintain Continuity"@en;
+  skos:notation "maintain_continuity";
+  skos:exactMatch omc:MaintainContinuity;
+  :activeInRealm true .
+
+:perform_scene a skos:Concept;
+  skos:inScheme :TaskFunctionalClassScheme;
+  skos:topConceptOf :TaskFunctionalClassScheme;
+  skos:prefLabel "Perform Scene"@en;
+  skos:notation "perform_scene";
+  skos:exactMatch omc:PerformScene;
+  :defaultLensKey "shot_creation";
+  :activeInRealm true .
+
+:previsualize a skos:Concept;
+  skos:inScheme :TaskFunctionalClassScheme;
+  skos:topConceptOf :TaskFunctionalClassScheme;
+  skos:prefLabel "Previsualize"@en;
+  skos:notation "previsualize";
+  skos:exactMatch omc:Previsualize;
+  :defaultLensKey "creative_development";
+  :activeInRealm true .
+
+:shoot a skos:Concept;
+  skos:inScheme :TaskFunctionalClassScheme;
+  skos:topConceptOf :TaskFunctionalClassScheme;
+  skos:prefLabel "Shoot"@en;
+  skos:notation "shoot";
+  skos:exactMatch omc:Shoot;
+  :defaultLensKey "shot_creation";
+  :activeInRealm true .
+
+:write_script a skos:Concept;
+  skos:inScheme :TaskFunctionalClassScheme;
+  skos:topConceptOf :TaskFunctionalClassScheme;
+  skos:prefLabel "Write Script"@en;
+  skos:notation "write_script";
+  skos:exactMatch omc:WriteScript;
+  :defaultLensKey "creative_development";
+  :activeInRealm true .
+
+:BpmnTaskTypeScheme a skos:ConceptScheme;
+  skos:definition "BPMN 2.0 task execution types modeled as a structural classification facet under OMC Task Structural Characteristics (distinct from omc:TaskAsStructure itself)."@en;
+  skos:hasTopConcept :abstract_task, :user_task, :manual_task, :service_task, :script_task,
+    :business_rule_task, :send_task, :receive_task, :milestone;
+  skos:prefLabel "BPMN Task Type"@en;
+  skos:broadMatch omc:TaskAsStructure;
+  skos:exactMatch bpmn:Task .
+
+:abstract_task a skos:Concept;
+  skos:definition "Unspecified placeholder task during early planning or lightweight tracking."@en;
+  skos:inScheme :BpmnTaskTypeScheme;
+  skos:topConceptOf :BpmnTaskTypeScheme;
+  skos:prefLabel "Abstract Task"@en;
+  skos:notation "abstract_task";
+  skos:exactMatch bpmn:Task .
+
+:user_task a skos:Concept;
+  skos:definition "Engine-managed human task with full WS-HumanTask 1.1 lifecycle."@en;
+  skos:inScheme :BpmnTaskTypeScheme;
+  skos:topConceptOf :BpmnTaskTypeScheme;
+  skos:prefLabel "User Task"@en;
+  skos:notation "user_task";
+  skos:exactMatch bpmn:UserTask .
+
+:manual_task a skos:Concept;
+  skos:definition "Purely offline/physical human action not managed by the workflow engine."@en;
+  skos:inScheme :BpmnTaskTypeScheme;
+  skos:topConceptOf :BpmnTaskTypeScheme;
+  skos:prefLabel "Manual Task"@en;
+  skos:notation "manual_task";
+  skos:exactMatch bpmn:ManualTask .
+
+:service_task a skos:Concept;
+  skos:definition "Automated software execution specialized by ServiceTaskImplementation."@en;
+  skos:inScheme :BpmnTaskTypeScheme;
+  skos:topConceptOf :BpmnTaskTypeScheme;
+  skos:prefLabel "Service Task"@en;
+  skos:notation "service_task";
+  skos:exactMatch bpmn:ServiceTask .
+
+:script_task a skos:Concept;
+  skos:definition "Built-in script executed directly inside workflow engine RestrictedPython sandbox."@en;
+  skos:inScheme :BpmnTaskTypeScheme;
+  skos:topConceptOf :BpmnTaskTypeScheme;
+  skos:prefLabel "Script Task"@en;
+  skos:notation "script_task";
+  skos:exactMatch bpmn:ScriptTask .
+
+:business_rule_task a skos:Concept;
+  skos:definition "Evaluates structured business rules or decision tables."@en;
+  skos:inScheme :BpmnTaskTypeScheme;
+  skos:topConceptOf :BpmnTaskTypeScheme;
+  skos:prefLabel "Business Rule Task"@en;
+  skos:notation "business_rule_task";
+  skos:exactMatch bpmn:BusinessRuleTask .
+
+:send_task a skos:Concept;
+  skos:definition "Dispatches an outbound message/notification to an external system or participant."@en;
+  skos:inScheme :BpmnTaskTypeScheme;
+  skos:topConceptOf :BpmnTaskTypeScheme;
+  skos:prefLabel "Send Task"@en;
+  skos:notation "send_task";
+  skos:exactMatch bpmn:SendTask .
+
+:receive_task a skos:Concept;
+  skos:definition "Pauses and waits for an inbound external message before continuing."@en;
+  skos:inScheme :BpmnTaskTypeScheme;
+  skos:topConceptOf :BpmnTaskTypeScheme;
+  skos:prefLabel "Receive Task"@en;
+  skos:notation "receive_task";
+  skos:exactMatch bpmn:ReceiveTask .
+
+:milestone a skos:Concept;
+  skos:definition "Zero-duration production schedule milestone."@en;
+  skos:inScheme :BpmnTaskTypeScheme;
+  skos:topConceptOf :BpmnTaskTypeScheme;
+  skos:prefLabel "Milestone"@en;
+  skos:notation "milestone";
+  skos:closeMatch bpmn:IntermediateThrowEvent .
+
+:ServiceTaskImplementationScheme a skos:ConceptScheme;
+  skos:definition "Studio-extended execution implementations for BPMN ServiceTask (aligned to BPMN 2.0 serviceTask/@implementation)."@en;
+  skos:hasTopConcept :mail, :http, :shell, :dmn_decision, :case, :send_event, :external_worker,
+    :ai_agent, :rag_vector, :a2a_agent;
+  skos:prefLabel "Service Task Implementation"@en .
+
+:mail a skos:Concept;
+  skos:inScheme :ServiceTaskImplementationScheme;
+  skos:topConceptOf :ServiceTaskImplementationScheme;
+  skos:prefLabel "Mail Task"@en;
+  skos:notation "mail";
+  :implementationGroup "integration" .
+
+:http a skos:Concept;
+  skos:inScheme :ServiceTaskImplementationScheme;
+  skos:topConceptOf :ServiceTaskImplementationScheme;
+  skos:prefLabel "HTTP Task"@en;
+  skos:notation "http";
+  :implementationGroup "integration" .
+
+:shell a skos:Concept;
+  skos:inScheme :ServiceTaskImplementationScheme;
+  skos:topConceptOf :ServiceTaskImplementationScheme;
+  skos:prefLabel "Shell Task"@en;
+  skos:notation "shell";
+  :implementationGroup "integration" .
+
+:dmn_decision a skos:Concept;
+  skos:inScheme :ServiceTaskImplementationScheme;
+  skos:topConceptOf :ServiceTaskImplementationScheme;
+  skos:prefLabel "DMN / Decision Task"@en;
+  skos:notation "dmn_decision";
+  :implementationGroup "orchestration" .
+
+:case a skos:Concept;
+  skos:inScheme :ServiceTaskImplementationScheme;
+  skos:topConceptOf :ServiceTaskImplementationScheme;
+  skos:prefLabel "Case Task"@en;
+  skos:notation "case";
+  :implementationGroup "orchestration" .
+
+:send_event a skos:Concept;
+  skos:inScheme :ServiceTaskImplementationScheme;
+  skos:topConceptOf :ServiceTaskImplementationScheme;
+  skos:prefLabel "Send Event Task"@en;
+  skos:notation "send_event";
+  :implementationGroup "messaging" .
+
+:external_worker a skos:Concept;
+  skos:inScheme :ServiceTaskImplementationScheme;
+  skos:topConceptOf :ServiceTaskImplementationScheme;
+  skos:prefLabel "External Worker Task"@en;
+  skos:notation "external_worker";
+  :implementationGroup "async_compute" .
+
+:ai_agent a skos:Concept;
+  skos:inScheme :ServiceTaskImplementationScheme;
+  skos:topConceptOf :ServiceTaskImplementationScheme;
+  skos:prefLabel "AI Agent Task"@en;
+  skos:notation "ai_agent";
+  :implementationGroup "ai_llm" .
+
+:rag_vector a skos:Concept;
+  skos:inScheme :ServiceTaskImplementationScheme;
+  skos:topConceptOf :ServiceTaskImplementationScheme;
+  skos:prefLabel "RAG / Vector DB Task"@en;
+  skos:notation "rag_vector";
+  :implementationGroup "ai_llm" .
+
+:a2a_agent a skos:Concept;
+  skos:inScheme :ServiceTaskImplementationScheme;
+  skos:topConceptOf :ServiceTaskImplementationScheme;
+  skos:prefLabel "A2A Agent Task"@en;
+  skos:notation "a2a_agent";
+  :implementationGroup "ai_llm" .
+
+:TaskStatusScheme a skos:ConceptScheme;
+  skos:definition "Lifecycle states for production tasks aligned to WS-HumanTask 1.1."@en;
+  skos:hasTopConcept :task_status_created, :task_status_ready, :task_status_reserved,
+    :task_status_in_progress, :task_status_suspended_ready, :task_status_suspended_reserved,
+    :task_status_suspended_in_progress, :task_status_completed, :task_status_failed, :task_status_error,
+    :task_status_exited, :task_status_obsolete;
+  skos:prefLabel "Task Status"@en .
+
+:task_status_created a skos:Concept;
+  skos:inScheme :TaskStatusScheme;
+  skos:topConceptOf :TaskStatusScheme;
+  skos:prefLabel "Created"@en;
+  skos:notation "created" .
+
+:task_status_ready a skos:Concept;
+  skos:inScheme :TaskStatusScheme;
+  skos:topConceptOf :TaskStatusScheme;
+  skos:prefLabel "Ready"@en;
+  skos:notation "ready" .
+
+:task_status_reserved a skos:Concept;
+  skos:inScheme :TaskStatusScheme;
+  skos:topConceptOf :TaskStatusScheme;
+  skos:prefLabel "Reserved"@en;
+  skos:notation "reserved" .
+
+:task_status_in_progress a skos:Concept;
+  skos:inScheme :TaskStatusScheme;
+  skos:topConceptOf :TaskStatusScheme;
+  skos:prefLabel "In Progress"@en;
+  skos:notation "in_progress" .
+
+:task_status_suspended_ready a skos:Concept;
+  skos:inScheme :TaskStatusScheme;
+  skos:topConceptOf :TaskStatusScheme;
+  skos:prefLabel "Suspended (Ready)"@en;
+  skos:notation "suspended_ready" .
+
+:task_status_suspended_reserved a skos:Concept;
+  skos:inScheme :TaskStatusScheme;
+  skos:topConceptOf :TaskStatusScheme;
+  skos:prefLabel "Suspended (Reserved)"@en;
+  skos:notation "suspended_reserved" .
+
+:task_status_suspended_in_progress a skos:Concept;
+  skos:inScheme :TaskStatusScheme;
+  skos:topConceptOf :TaskStatusScheme;
+  skos:prefLabel "Suspended (In Progress)"@en;
+  skos:notation "suspended_in_progress" .
+
+:task_status_completed a skos:Concept;
+  skos:inScheme :TaskStatusScheme;
+  skos:topConceptOf :TaskStatusScheme;
+  skos:prefLabel "Completed"@en;
+  skos:notation "completed" .
+
+:task_status_failed a skos:Concept;
+  skos:inScheme :TaskStatusScheme;
+  skos:topConceptOf :TaskStatusScheme;
+  skos:prefLabel "Failed"@en;
+  skos:notation "failed" .
+
+:task_status_error a skos:Concept;
+  skos:inScheme :TaskStatusScheme;
+  skos:topConceptOf :TaskStatusScheme;
+  skos:prefLabel "Error"@en;
+  skos:notation "error" .
+
+:task_status_exited a skos:Concept;
+  skos:inScheme :TaskStatusScheme;
+  skos:topConceptOf :TaskStatusScheme;
+  skos:prefLabel "Exited"@en;
+  skos:notation "exited" .
+
+:task_status_obsolete a skos:Concept;
+  skos:inScheme :TaskStatusScheme;
+  skos:topConceptOf :TaskStatusScheme;
+  skos:prefLabel "Obsolete"@en;
+  skos:notation "obsolete" .
+
+:ContextTypeScheme a skos:ConceptScheme;
+  skos:definition "Controlled vocabulary of production Context types strictly aligned with MovieLabs OMC v2.8 MediaCreationContext subclasses."@en;
+  skos:hasTopConcept :concept_context, :narrative_context, :production_context, :shoot_day_context;
+  skos:prefLabel "Context Type"@en;
+  skos:exactMatch omc:MediaCreationContext .
+
+:hasAssetFunctionalCharacteristic a owl:ObjectProperty;
+  rdfs:domain :Asset;
+  rdfs:subPropertyOf omc:hasAssetFunctionalCharacteristic;
+  skos:definition "Grouping super-property for OMC Asset Functional Characteristic (FC) object properties."@en;
+  skos:prefLabel "has asset functional characteristic"@en .
+
+:hasAssetFunctionalClass a owl:ObjectProperty;
+  rdfs:range skos:Concept;
+  rdfs:domain :Asset;
+  rdfs:subPropertyOf :hasAssetFunctionalCharacteristic;
+  skos:definition "Links an Asset to its OMC v2.8 AssetAsFunction functional classification concept."@en;
+  skos:prefLabel "has asset functional class"@en .
+
+:hasAssetStructuralCharacteristic a owl:ObjectProperty;
+  rdfs:domain :Asset;
+  rdfs:subPropertyOf omc:hasAssetStructuralCharacteristic;
+  skos:definition "Grouping super-property for OMC Asset Structural Characteristic (SC) object properties."@en;
+  skos:prefLabel "has asset structural characteristic"@en .
+
+:hasAssetStructuralClass a owl:ObjectProperty;
+  rdfs:range skos:Concept;
+  rdfs:domain :Asset;
+  rdfs:subPropertyOf :hasAssetStructuralCharacteristic;
+  skos:definition "Links an Asset to its OMC v2.8 AssetAsStructure structural classification concept."@en;
+  skos:prefLabel "has asset structural class"@en .
+
+:AssetFunctionalClassScheme a skos:ConceptScheme;
+  skos:definition "Controlled vocabulary of Asset functional roles aligned with MovieLabs OMC v2.8 AssetAsFunction."@en;
+  skos:hasTopConcept :fc_artwork, :fc_script, :fc_creative_reference_material, :fc_technical_reference_material,
+    :fc_cg_model, :fc_cg_rig, :fc_cg_volume, :fc_cg_point_cloud, :fc_material, :fc_map,
+    :fc_udim_tile, :fc_production_character, :fc_production_prop, :fc_production_set_dressing,
+    :fc_costume, :fc_shot, :fc_proxy, :fc_capture, :fc_audio_mix, :fc_audio_track, :fc_color_lut,
+    :fc_color_cdl;
+  skos:prefLabel "Asset Functional Class"@en;
+  skos:exactMatch omc:AssetAsFunction .
+
+:fc_artwork a skos:Concept;
+  skos:definition "Illustrations, photographs, or other materials that illustrate some aspect of a Creative Work."@en;
+  skos:inScheme :AssetFunctionalClassScheme;
+  skos:topConceptOf :AssetFunctionalClassScheme;
+  skos:prefLabel "Artwork"@en;
+  skos:notation "artwork";
+  skos:exactMatch omc:Artwork;
+  :activeInRealm true .
+
+:fc_script a skos:Concept;
+  skos:definition "A structured document written as a blueprint to convey the creative intent for the Creative Work."@en;
+  skos:inScheme :AssetFunctionalClassScheme;
+  skos:topConceptOf :AssetFunctionalClassScheme;
+  skos:prefLabel "Script"@en;
+  skos:notation "script";
+  skos:exactMatch omc:Script;
+  :activeInRealm true .
+
+:fc_creative_reference_material a skos:Concept;
+  skos:definition "Images or other material used to inform the creation of a production element, conveying tone or look."@en;
+  skos:inScheme :AssetFunctionalClassScheme;
+  skos:topConceptOf :AssetFunctionalClassScheme;
+  skos:prefLabel "Creative Reference Material"@en;
+  skos:notation "creativeReferenceMaterial";
+  skos:exactMatch omc:CreativeReferenceMaterial;
+  :activeInRealm true .
+
+:fc_technical_reference_material a skos:Concept;
+  skos:definition "Images or other material used to inform the technical execution of the production."@en;
+  skos:inScheme :AssetFunctionalClassScheme;
+  skos:topConceptOf :AssetFunctionalClassScheme;
+  skos:prefLabel "Technical Reference Material"@en;
+  skos:notation "technicalReferenceMaterial";
+  skos:exactMatch omc:TechnicalReferenceMaterial;
+  :activeInRealm true .
+
+:fc_cg_model a skos:Concept;
+  skos:definition "A generic functional use for Geometry in a computer graphics pipeline."@en;
+  skos:inScheme :AssetFunctionalClassScheme;
+  skos:topConceptOf :AssetFunctionalClassScheme;
+  skos:prefLabel "CG Model"@en;
+  skos:notation "cgModel";
+  skos:exactMatch omc:CGModel;
+  :activeInRealm true .
+
+:fc_cg_rig a skos:Concept;
+  skos:definition "A computer graphics rig providing skeletal and deformation controls for animation."@en;
+  skos:inScheme :AssetFunctionalClassScheme;
+  skos:topConceptOf :AssetFunctionalClassScheme;
+  skos:prefLabel "CG Rig"@en;
+  skos:notation "cgRig";
+  skos:exactMatch omc:CG_Rig;
+  :activeInRealm true .
+
+:fc_cg_volume a skos:Concept;
+  skos:definition "A Volume used in a computer graphics pipeline (e.g., FX simulations, clouds, fire)."@en;
+  skos:inScheme :AssetFunctionalClassScheme;
+  skos:topConceptOf :AssetFunctionalClassScheme;
+  skos:prefLabel "CG Volume"@en;
+  skos:notation "cgVolume";
+  skos:exactMatch omc:CGVolume;
+  :activeInRealm true .
+
+:fc_cg_point_cloud a skos:Concept;
+  skos:definition "A Point Cloud used in a computer graphics pipeline."@en;
+  skos:inScheme :AssetFunctionalClassScheme;
+  skos:topConceptOf :AssetFunctionalClassScheme;
+  skos:prefLabel "CG Point Cloud"@en;
+  skos:notation "cgPointCloud";
+  skos:exactMatch omc:CGPointCloud;
+  :activeInRealm true .
+
+:fc_material a skos:Concept;
+  skos:definition "Data values and relationships required to describe the look of a CG Asset."@en;
+  skos:inScheme :AssetFunctionalClassScheme;
+  skos:topConceptOf :AssetFunctionalClassScheme;
+  skos:prefLabel "Material"@en;
+  skos:notation "material";
+  skos:exactMatch omc:Material;
+  :activeInRealm true .
+
+:fc_map a skos:Concept;
+  skos:definition "An image intended to drive or influence a behavior or value within a CG workflow."@en;
+  skos:inScheme :AssetFunctionalClassScheme;
+  skos:topConceptOf :AssetFunctionalClassScheme;
+  skos:prefLabel "Map"@en;
+  skos:notation "map";
+  skos:exactMatch omc:Map;
+  :activeInRealm true .
+
+:fc_udim_tile a skos:Concept;
+  skos:definition "A numbered sub-piece of a UV Map."@en;
+  skos:inScheme :AssetFunctionalClassScheme;
+  skos:topConceptOf :AssetFunctionalClassScheme;
+  skos:prefLabel "UDIM Tile"@en;
+  skos:notation "udimTile";
+  skos:exactMatch omc:UDIM_Tile;
+  :activeInRealm true .
+
+:fc_production_character a skos:Concept;
+  skos:definition "An Asset used in the portrayal of a Character."@en;
+  skos:inScheme :AssetFunctionalClassScheme;
+  skos:topConceptOf :AssetFunctionalClassScheme;
+  skos:prefLabel "Production Character"@en;
+  skos:notation "productionCharacter";
+  skos:broadMatch omc:AssetAsFunction;
+  :activeInRealm true .
+
+:fc_production_prop a skos:Concept;
+  skos:definition "An Asset used as a depiction of a Narrative Prop."@en;
+  skos:inScheme :AssetFunctionalClassScheme;
+  skos:topConceptOf :AssetFunctionalClassScheme;
+  skos:prefLabel "Production Prop"@en;
+  skos:notation "productionProp";
+  skos:exactMatch omc:ProductionProp;
+  :activeInRealm true .
+
+:fc_production_set_dressing a skos:Concept;
+  skos:definition "Assets used in the depiction of Narrative Set Dressing."@en;
+  skos:inScheme :AssetFunctionalClassScheme;
+  skos:topConceptOf :AssetFunctionalClassScheme;
+  skos:prefLabel "Production Set Dressing"@en;
+  skos:notation "productionSetDressing";
+  skos:exactMatch omc:ProductionSetDressing;
+  :activeInRealm true .
+
+:fc_costume a skos:Concept;
+  skos:definition "An Asset used to depict the Narrative Wardrobe of a Character."@en;
+  skos:inScheme :AssetFunctionalClassScheme;
+  skos:topConceptOf :AssetFunctionalClassScheme;
+  skos:prefLabel "Costume"@en;
+  skos:notation "costume";
+  skos:exactMatch omc:Costume;
+  :activeInRealm true .
+
+:fc_shot a skos:Concept;
+  skos:definition "A discrete unit of visual narrative with a specified beginning and end."@en;
+  skos:inScheme :AssetFunctionalClassScheme;
+  skos:topConceptOf :AssetFunctionalClassScheme;
+  skos:prefLabel "Shot"@en;
+  skos:notation "shot";
+  skos:exactMatch omc:Shot;
+  :activeInRealm true .
+
+:fc_proxy a skos:Concept;
+  skos:definition "A lower quality representation of an Asset (e.g., daily or editorial proxy)."@en;
+  skos:inScheme :AssetFunctionalClassScheme;
+  skos:topConceptOf :AssetFunctionalClassScheme;
+  skos:prefLabel "Proxy"@en;
+  skos:notation "proxy";
+  skos:exactMatch omc:Proxy;
+  :activeInRealm true .
+
+:fc_capture a skos:Concept;
+  skos:definition "The result of recording an event by any means (e.g., OCF, mocap, LiDAR)."@en;
+  skos:inScheme :AssetFunctionalClassScheme;
+  skos:topConceptOf :AssetFunctionalClassScheme;
+  skos:prefLabel "Capture"@en;
+  skos:notation "capture";
+  skos:exactMatch omc:Capture;
+  :activeInRealm true .
+
+:fc_audio_mix a skos:Concept;
+  skos:definition "A combination of multiple Audio Assets and Compositions into a particular format."@en;
+  skos:inScheme :AssetFunctionalClassScheme;
+  skos:topConceptOf :AssetFunctionalClassScheme;
+  skos:prefLabel "Audio Mix"@en;
+  skos:notation "audio.mix";
+  skos:exactMatch omc:AudioMix;
+  :activeInRealm true .
+
+:fc_audio_track a skos:Concept;
+  skos:definition "A temporally continuous sequence of related audio samples."@en;
+  skos:inScheme :AssetFunctionalClassScheme;
+  skos:topConceptOf :AssetFunctionalClassScheme;
+  skos:prefLabel "Audio Track"@en;
+  skos:notation "audio.track";
+  skos:exactMatch omc:AudioTrack;
+  :activeInRealm true .
+
+:fc_color_lut a skos:Concept;
+  skos:definition "A Color Look-Up Table Asset containing color transformation data."@en;
+  skos:inScheme :AssetFunctionalClassScheme;
+  skos:topConceptOf :AssetFunctionalClassScheme;
+  skos:prefLabel "Color LUT"@en;
+  skos:notation "color.lut";
+  skos:broadMatch omc:AssetAsFunction;
+  :activeInRealm true .
+
+:fc_color_cdl a skos:Concept;
+  skos:definition "Color Decision List describing suggested color correction for each shot."@en;
+  skos:inScheme :AssetFunctionalClassScheme;
+  skos:topConceptOf :AssetFunctionalClassScheme;
+  skos:prefLabel "Color CDL"@en;
+  skos:notation "color.cdl";
+  skos:broadMatch omc:AssetAsFunction;
+  :activeInRealm true .
+
+:fc_concept_art a skos:Concept;
+  skos:definition "Images that illustrate ideas for potential depictions of elements of the creative intent."@en;
+  skos:inScheme :AssetFunctionalClassScheme;
+  skos:prefLabel "Concept Art"@en;
+  skos:notation "artwork.conceptArt";
+  skos:broader :fc_artwork;
+  skos:exactMatch omc:ConceptArt;
+  :activeInRealm true .
+
+:fc_storyboard a skos:Concept;
+  skos:definition "A series of images that forms a visual representation of some part of the narrative."@en;
+  skos:inScheme :AssetFunctionalClassScheme;
+  skos:prefLabel "Storyboard"@en;
+  skos:notation "artwork.storyboard";
+  skos:broader :fc_artwork;
+  skos:exactMatch omc:Storyboard;
+  :activeInRealm true .
+
+:fc_animated_storyboard a skos:Concept;
+  skos:definition "A moving image produced from the individual images of a Storyboard."@en;
+  skos:inScheme :AssetFunctionalClassScheme;
+  skos:prefLabel "Animated Storyboard"@en;
+  skos:notation "artwork.animatedStoryboard";
+  skos:broader :fc_artwork;
+  skos:exactMatch omc:AnimatedStoryboard;
+  :activeInRealm true .
+
+:fc_shader a skos:Concept;
+  skos:definition "A programmable or software-defined material."@en;
+  skos:inScheme :AssetFunctionalClassScheme;
+  skos:prefLabel "Shader"@en;
+  skos:notation "material.shader";
+  skos:broader :fc_material;
+  skos:exactMatch omc:Shader;
+  :activeInRealm true .
+
+:fc_animation_shot a skos:Concept;
+  skos:definition "A Shot that has been identified as requiring Animation work."@en;
+  skos:inScheme :AssetFunctionalClassScheme;
+  skos:prefLabel "Animation Shot"@en;
+  skos:notation "shot.animation";
+  skos:broader :fc_shot;
+  skos:exactMatch omc:AnimationShot;
+  :activeInRealm true .
+
+:fc_editorial_shot a skos:Concept;
+  skos:definition "A Shot that has been marked for editorial use."@en;
+  skos:inScheme :AssetFunctionalClassScheme;
+  skos:prefLabel "Editorial Shot"@en;
+  skos:notation "shot.editorial";
+  skos:broader :fc_shot;
+  skos:exactMatch omc:EditorialShot;
+  :activeInRealm true .
+
+:fc_vfx_shot a skos:Concept;
+  skos:definition "A Shot that has been identified as requiring VFX work."@en;
+  skos:inScheme :AssetFunctionalClassScheme;
+  skos:prefLabel "VFX Shot"@en;
+  skos:notation "shot.vfx";
+  skos:broader :fc_shot;
+  skos:exactMatch omc:VFX_Shot;
+  :activeInRealm true .
+
+:AssetStructuralClassScheme a skos:ConceptScheme;
+  skos:definition "Controlled vocabulary of Asset structural forms aligned with MovieLabs OMC v2.8 AssetAsStructure."@en;
+  skos:hasTopConcept :sc_asset_group, :sc_digital_image, :sc_digital_image_sequence,
+    :sc_digital_moving_image, :sc_digital_audio, :sc_digital_audio_visual, :sc_digital_volume,
+    :sc_digital_point_cloud, :sc_digital_procedural, :sc_digital_document, :sc_digital_structured_document,
+    :sc_digital_data, :sc_geometry;
+  skos:prefLabel "Asset Structural Class"@en;
+  skos:exactMatch omc:AssetAsStructure .
+
+:sc_asset_group a skos:Concept;
+  skos:definition "Signifies this Asset represents a composite Asset Group."@en;
+  skos:inScheme :AssetStructuralClassScheme;
+  skos:topConceptOf :AssetStructuralClassScheme;
+  skos:prefLabel "Asset Group"@en;
+  skos:notation "assetGroup";
+  skos:exactMatch omc:AssetGroup;
+  :activeInRealm true .
+
+:sc_digital_image a skos:Concept;
+  skos:definition "A two-dimensional digital visual representation."@en;
+  skos:inScheme :AssetStructuralClassScheme;
+  skos:topConceptOf :AssetStructuralClassScheme;
+  skos:prefLabel "Digital Image"@en;
+  skos:notation "digital.image";
+  skos:exactMatch omc:DigitalImage;
+  :activeInRealm true .
+
+:sc_digital_image_sequence a skos:Concept;
+  skos:definition "A temporally ordered sequence of individual digital images."@en;
+  skos:inScheme :AssetStructuralClassScheme;
+  skos:topConceptOf :AssetStructuralClassScheme;
+  skos:prefLabel "Digital Image Sequence"@en;
+  skos:notation "digital.imageSequence";
+  skos:exactMatch omc:ImageSequence;
+  :activeInRealm true .
+
+:sc_digital_moving_image a skos:Concept;
+  skos:definition "A temporally ordered digital sequence of images encoded as a moving image stream."@en;
+  skos:inScheme :AssetStructuralClassScheme;
+  skos:topConceptOf :AssetStructuralClassScheme;
+  skos:prefLabel "Digital Moving Image"@en;
+  skos:notation "digital.movingImage";
+  skos:exactMatch omc:DigitalMovingImage;
+  :activeInRealm true .
+
+:sc_digital_audio a skos:Concept;
+  skos:definition "A digital representation of sound."@en;
+  skos:inScheme :AssetStructuralClassScheme;
+  skos:topConceptOf :AssetStructuralClassScheme;
+  skos:prefLabel "Digital Audio"@en;
+  skos:notation "digital.audio";
+  skos:exactMatch omc:DigitalAudio;
+  :activeInRealm true .
+
+:sc_digital_audio_visual a skos:Concept;
+  skos:definition "A digital Moving Image with Audio synchronized to the images."@en;
+  skos:inScheme :AssetStructuralClassScheme;
+  skos:topConceptOf :AssetStructuralClassScheme;
+  skos:prefLabel "Digital Audio-Visual"@en;
+  skos:notation "digital.audioVisual";
+  skos:exactMatch omc:DigitalAudioVisual;
+  :activeInRealm true .
+
+:sc_digital_volume a skos:Concept;
+  skos:definition "A non-mesh digital representation of 3D volumetric data (e.g., OpenVDB)."@en;
+  skos:inScheme :AssetStructuralClassScheme;
+  skos:topConceptOf :AssetStructuralClassScheme;
+  skos:prefLabel "Digital Volume"@en;
+  skos:notation "digital.volume";
+  skos:exactMatch omc:Volume;
+  :activeInRealm true .
+
+:sc_digital_point_cloud a skos:Concept;
+  skos:definition "A digital set of data points in 3D space."@en;
+  skos:inScheme :AssetStructuralClassScheme;
+  skos:topConceptOf :AssetStructuralClassScheme;
+  skos:prefLabel "Digital Point Cloud"@en;
+  skos:notation "digital.pointCloud";
+  skos:exactMatch omc:PointCloud;
+  :activeInRealm true .
+
+:sc_digital_procedural a skos:Concept;
+  skos:definition "A digital Asset that produces data dynamically via procedural rules."@en;
+  skos:inScheme :AssetStructuralClassScheme;
+  skos:topConceptOf :AssetStructuralClassScheme;
+  skos:prefLabel "Digital Procedural"@en;
+  skos:notation "digital.procedural";
+  skos:exactMatch omc:ProceduralAsset;
+  :activeInRealm true .
+
+:sc_digital_document a skos:Concept;
+  skos:definition "A human-readable digital object containing text and/or images."@en;
+  skos:inScheme :AssetStructuralClassScheme;
+  skos:topConceptOf :AssetStructuralClassScheme;
+  skos:prefLabel "Digital Document"@en;
+  skos:notation "digital.document";
+  skos:exactMatch omc:DigitalDocument;
+  :activeInRealm true .
+
+:sc_digital_structured_document a skos:Concept;
+  skos:definition "A digital Document structured according to formal rules (e.g., USD, MaterialX, JSON, OTIO)."@en;
+  skos:inScheme :AssetStructuralClassScheme;
+  skos:topConceptOf :AssetStructuralClassScheme;
+  skos:prefLabel "Digital Structured Document"@en;
+  skos:notation "digital.structuredDocument";
+  skos:exactMatch omc:DigitalStructuredDocument;
+  :activeInRealm true .
+
+:sc_digital_data a skos:Concept;
+  skos:definition "An Asset composed of generic digital data (e.g., caches, LUTs, calibration data)."@en;
+  skos:inScheme :AssetStructuralClassScheme;
+  skos:topConceptOf :AssetStructuralClassScheme;
+  skos:prefLabel "Digital Data"@en;
+  skos:notation "digital.data";
+  skos:exactMatch omc:DigitalData;
+  :activeInRealm true .
+
+:sc_geometry a skos:Concept;
+  skos:definition "A shape defined in three dimensions (mesh, NURBS, curves, etc.)."@en;
+  skos:inScheme :AssetStructuralClassScheme;
+  skos:topConceptOf :AssetStructuralClassScheme;
+  skos:prefLabel "Geometry"@en;
+  skos:notation "geometry";
+  skos:exactMatch omc:Geometry;
+  :activeInRealm true .
+
+:concept_context a skos:Concept;
+  skos:definition "An exploratory representation of something from the narrative (OMC Context.md contextType = concept)."@en;
+  skos:inScheme :ContextTypeScheme;
+  skos:topConceptOf :ContextTypeScheme;
+  skos:prefLabel "Concept Context"@en;
+  skos:notation "concept";
+  skos:broadMatch omc:MediaCreationContext;
+  :activeInRealm true .
+
+:narrative_context a skos:Concept;
+  skos:definition "Informs scope for realizing creative intent and aligns creative decisions within a Creative Work."@en;
+  skos:inScheme :ContextTypeScheme;
+  skos:topConceptOf :ContextTypeScheme;
+  skos:prefLabel "Narrative Context"@en;
+  skos:notation "narrative";
+  skos:exactMatch omc:NarrativeContext;
+  :activeInRealm true .
+
+:production_context a skos:Concept;
+  skos:definition "Scope for realizing production work, locations, and scenes in creating a Creative Work."@en;
+  skos:inScheme :ContextTypeScheme;
+  skos:topConceptOf :ContextTypeScheme;
+  skos:prefLabel "Production Context"@en;
+  skos:notation "production";
+  skos:exactMatch omc:ProductionContext;
+  :activeInRealm true .
+
+:shoot_day_context a skos:Concept;
+  skos:definition "A MediaCreationContext representing a scheduled shoot day."@en;
+  skos:inScheme :ContextTypeScheme;
+  skos:topConceptOf :ContextTypeScheme;
+  skos:prefLabel "Shoot Day Context"@en;
+  skos:notation "shootDay";
+  skos:exactMatch omc:ShootDayContext;
+  :activeInRealm true .
+
+:narrative_scene_context a skos:Concept;
+  skos:definition "A Narrative Context representing a single narrative scene."@en;
+  skos:inScheme :ContextTypeScheme;
+  skos:prefLabel "Narrative Scene Context"@en;
+  skos:notation "narrative.scene";
+  skos:broader :narrative_context;
+  skos:exactMatch omc:NarrativeSceneContext;
+  :activeInRealm true .
+
+:production_scene_context a skos:Concept;
+  skos:definition "A Production Context representing a production scene."@en;
+  skos:inScheme :ContextTypeScheme;
+  skos:prefLabel "Production Scene Context"@en;
+  skos:notation "production.scene";
+  skos:broader :production_context;
+  skos:exactMatch omc:ProductionSceneContext;
+  :activeInRealm true .
+
+:editorial_sequence_context a skos:Concept;
+  skos:definition "A Production Scene Context representing an editorial sequence."@en;
+  skos:inScheme :ContextTypeScheme;
+  skos:prefLabel "Editorial Sequence Context"@en;
+  skos:notation "production.editorialSequence";
+  skos:broader :production_scene_context;
+  skos:exactMatch omc:EditorialSequenceContext;
+  :activeInRealm true .
+
+:realmRelation a owl:ObjectProperty;
+  rdfs:range :Entity;
+  rdfs:domain :Entity;
+  skos:definition "Super-property for all typed entity-to-entity relationships in Studio Lynmio Realm."@en;
+  skos:prefLabel "realm relation"@en .
+
+:dependsOn a owl:ObjectProperty;
+  rdfs:range :Entity;
+  rdfs:domain :Entity;
+  rdfs:subPropertyOf :realmRelation;
+  skos:definition "Indicates that the subject entity depends on the target entity for execution or completion."@en;
+  skos:prefLabel "depends on"@en;
+  skos:notation "DEPENDS_ON" .
+
+:partOf a owl:ObjectProperty;
+  rdfs:range :Entity;
+  rdfs:domain :Entity;
+  rdfs:subPropertyOf :realmRelation, dct:isPartOf;
+  skos:definition "Indicates structural or compositional containment of the subject entity within the target entity."@en;
+  skos:prefLabel "part of"@en;
+  skos:notation "PART_OF" .
+
+:instanceOf a owl:ObjectProperty;
+  rdfs:range :Entity;
+  rdfs:domain :Entity;
+  rdfs:subPropertyOf :realmRelation;
+  skos:definition "Indicates that the subject entity is an instantiation of a template, definition, or prototype entity."@en;
+  skos:prefLabel "instance of"@en;
+  skos:notation "INSTANCE_OF" .
+
+:derivedFrom a owl:ObjectProperty;
+  rdfs:range :Entity;
+  rdfs:domain :Entity;
+  owl:equivalentProperty prov:wasDerivedFrom;
+  rdfs:subPropertyOf :realmRelation;
+  skos:definition "Indicates provenance derivation from a source entity (aligned with prov:wasDerivedFrom)."@en;
+  skos:prefLabel "derived from"@en;
+  skos:notation "DERIVED_FROM" .
+
+:inputTo a owl:ObjectProperty;
+  rdfs:range :Entity;
+  rdfs:domain :Entity;
+  rdfs:subPropertyOf :realmRelation;
+  skos:definition "Indicates that an Asset or Entity is consumed as an input to a Task or Activity (inverse direction of prov:used)."@en;
+  skos:prefLabel "input to"@en;
+  skos:notation "INPUT_TO" .
+
+:outputOf a owl:ObjectProperty;
+  rdfs:range :Entity;
+  rdfs:domain :Entity;
+  owl:equivalentProperty prov:wasGeneratedBy;
+  rdfs:subPropertyOf :realmRelation;
+  skos:definition "Indicates that an Asset or Entity was produced as an output of a Task or Activity (aligned with prov:wasGeneratedBy)."@en;
+  skos:prefLabel "output of"@en;
+  skos:notation "OUTPUT_OF" .
+
+:assignedTo a owl:ObjectProperty;
+  rdfs:range :Entity;
+  rdfs:domain :Entity;
+  rdfs:subPropertyOf prov:wasAssociatedWith, :realmRelation;
+  skos:definition "Assigns a Task or responsibility to a Participant (aligned with prov:wasAssociatedWith)."@en;
+  skos:prefLabel "assigned to"@en;
+  skos:notation "ASSIGNED_TO" .
+
+:inContext a owl:ObjectProperty;
+  rdfs:range :Entity;
+  rdfs:domain :Entity;
+  rdfs:subPropertyOf :realmRelation;
+  skos:definition "Scopes an Entity within a MediaCreationContext."@en;
+  skos:prefLabel "in context"@en;
+  skos:notation "IN_CONTEXT" .
+
+:deliveredTo a owl:ObjectProperty;
+  rdfs:range :Entity;
+  rdfs:domain :Entity;
+  rdfs:subPropertyOf :realmRelation;
+  skos:definition "Indicates delivery of an Asset or package to a DistributionChannel or recipient."@en;
+  skos:prefLabel "delivered to"@en;
+  skos:notation "DELIVERED_TO" .
+
+:documents a owl:ObjectProperty;
+  rdfs:range :Entity;
+  rdfs:domain :Entity;
+  rdfs:subPropertyOf :realmRelation;
+  skos:definition "Indicates that a Document describes, specifies, or documents another Entity."@en;
+  skos:prefLabel "documents"@en;
+  skos:notation "DOCUMENTS" .
+
+:references a owl:ObjectProperty;
+  rdfs:range :Entity;
+  rdfs:domain :Entity;
+  rdfs:subPropertyOf :realmRelation, dct:references;
+  skos:definition "Indicates a non-containment reference from one Entity to another (aligned with dct:references)."@en;
+  skos:prefLabel "references"@en;
+  skos:notation "REFERENCES" .
+
+:potentialOwner a owl:ObjectProperty;
+  rdfs:range :Entity;
+  rdfs:domain :Entity;
+  rdfs:subPropertyOf :realmRelation;
+  skos:definition "WS-HumanTask 1.1 potential owner eligible to claim and execute a human Task."@en;
+  skos:prefLabel "potential owner"@en;
+  skos:notation "POTENTIAL_OWNER" .
+
+:excludedOwner a owl:ObjectProperty;
+  rdfs:range :Entity;
+  rdfs:domain :Entity;
+  rdfs:subPropertyOf :realmRelation;
+  skos:definition "WS-HumanTask 1.1 excluded owner prohibited from claiming or executing a human Task (four-eyes principle)."@en;
+  skos:prefLabel "excluded owner"@en;
+  skos:notation "EXCLUDED_OWNER" .

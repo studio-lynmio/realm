@@ -5,7 +5,7 @@
 | 阶段 | 核心主题 | 关键技术栈 | 你的核心角色 | 阶段放行硬门禁（Exit Gate） |
 | :---- | :---- | :---- | :---- | :---- |
 | **Phase 0** | 仓库基线与 Agent 治理 | Forgejo, pnpm, Turborepo, Biome, Antigravity | 制定仓库铁律与架构边界 | pnpm verify 骨架流水线全绿 |
-| **Phase 1** | OMC 裁剪扩展与本体 SSOT | LinkML, MovieLabs OMC, W3C PROV-O, JSON-LD | 主导本体建模与词表映射 | linkml-lint 零报错且生成全套契约 |
+| **Phase 1** | OMC 裁剪扩展与本体 SSOT | VocBench 3, MovieLabs OMC/OMD, W3C OWL/SKOS/SHACL/PROV-O, ROBOT, pySHACL, SHACL Play! CLI | 主导本体建模与词表映射 | ROBOT + pySHACL 零报错且 omc:Task 最小闭环通过整行校验实测 |
 | **Phase 2** | 双 Schema 内核与数据库测试 | PostgreSQL, pg\_jsonschema, Atlas, pgTAP | 审阅表继承、RLS 与状态机 RPC | pgTAP 越权与事务测试 100% 通过 |
 | **Phase 3** | API 引擎、SSO 鉴权与薄边车 | PostGraphile v5, Hono, Authentik, jose, R2 | 配置 Authentik OIDC 与权限角色映射 | 带 JWT 验签与 RLS 隔离的 /graphql 可调通 |
 | **Phase 4** | 强类型前端基座与核心工作台 | React 19, Ant Design v6, graphql-codegen, TanStack | 验收交互流、动态表单与持久化视图 | 多维列表 \+ 侧边检查器 \+ 乐观更新闭环可用 |
@@ -27,28 +27,30 @@
   * **ADR（架构决策记录）：** 学习用简短的 Markdown 文档记录“为什么选 X 不选 Y”，防止后续 Agent 迭代时反复推翻早期架构设计。  
 > * **交付物：** realm 初始仓库、AGENTS.md 治理规范、docs/adr/001-architecture-baseline.md、本地一键启动数据库脚本及可运行的 pnpm verify 命令。
 
-## **Phase 1：MovieLabs OMC 裁剪扩展与本体 SSOT 编译管道**
+## **Phase 1：纯 W3C 本体 SSOT（VocBench 3 + SHACL）与确定性编译管道**
 
-> * **前置需求：** Phase 0 完成；盘点完现有 Notion（如 DB \- Application Distribution Channels）及 Studio Lynmio 资产/任务管理的核心实体与状态流转规则。  
-> * **目标：** 以 LinkML 为单一事实来源（SSOT），完成 MovieLabs OMC 的业务裁剪与 lynmio: 命名空间扩展，打通“修改本体 YAML → 自动生成下游契约”的确定性编译链。  
+> * **前置需求：** Phase 0 完成；VocBench 3（`lynmio-ontology`）已导入官方 MovieLabs OMC v2.8；盘点完现有 Notion（如 DB \- Application Distribution Channels）及 Studio Lynmio 资产/任务管理的核心实体与状态流转规则。  
+> * **目标：** 遵循 [ADR 002](./adr/002-pure-w3c-ontology-ssot.md)，建立纯 W3C OWL/SKOS/SHACL 双文件单一事实来源（SSOT），完成原生 OMC/OMD 类复用与 `lynmio:` 语义扩展，打通“VocBench 3 增量维护 + SHACL 约束 → 容器化编译下游契约”的确定性流水线，并通过 `omc:Task` 最小闭环实测。  
 > * **做什么：**  
-  1. 编写 ontology/omc-profile.yaml：引入所需 OMC 核心类（如 Asset、Task、Context、Participant），禁用无关冗余属性；在 lynmio: 命名空间下定义工作室专属扩展属性与受控词表（Enums）。  
-  2. 在本体中集成 **W3C PROV-O** 模型（prov:Entity、prov:Activity、prov:Agent），为后续操作审计建立标准语义结构。  
-  3. 编写确定性编译脚本（纳入 pnpm generate:ontology），从 YAML 单向输出三份产物至 ontology/generated/：建表 SQL 参考骨架、校验 custom\_attrs 的 JSON Schema、对外导出的 JSON-LD @context。  
-  4. 将 linkml-lint 接入 pnpm verify，确保任何断裂引用或命名不规范在提交前被拦截。  
-> * **工具与架构落点：** LinkML（gen-sqlddl、gen-json-schema、gen-jsonld-context）、MovieLabs OMC Schema、W3C PROV-O / SKOS。  
+  1. **拆壳并直接复用原生 OMC/OMD 类：** 删除冗余的 `lynmio:Entity` 与 6 个包装子类，直接复用原生类（`omc:Task`、`omc:Asset`、`omc:Participant`、`omc:MediaCreationContext`、`omc:DigitalDocument`、`omd:DistributionChannel`、`prov:Activity`）；移除不存在的 `omc:Entity`，通用关系属性改用多值 `schema:domainIncludes` / `schema:rangeIncludes`；修复 `omd:` 与 `schema:` 前缀冲突，以 `rdfs:subPropertyOf` 对齐 `prov:`，`htd:` 仅作 provenance 注解（`rdfs:seeAlso`）；将 `SavedView`、`WorkflowDefinition`、`WorkflowInstance` 与 `omc_core.entities` 下沉至 Phase 2 PostgreSQL 迁移层。  
+  2. **维护纯 W3C 双文件 SSOT：**  
+     * `ontology/lynmio-profile.ttl`：由 VocBench 3 作为唯一写入真理源，单向增量导出（`includeInferred=false`），仅保留 `lynmio:*` OWL 扩展属性（含 `lynmio:realmRelation` 下 13 个 `owl:ObjectProperty`）与 7 套纯英文（`@en`）SKOS `ConceptScheme`。  
+     * `ontology/lynmio-shapes.shacl.ttl`：前移至 Phase 1 并由 Git 托管（可在 VocBench 加载），通过 `sh:NodeShape` + `sh:targetClass omc:*` 声明数据约束、必填项、基数（如 `sh:maxCount 1`）与受控词表绑定。  
+  3. **容器化校验与编译链：** 将容器化 **ROBOT**（`robot reason` + `robot report`）与 **pySHACL**（`pyshacl -m` 元校验及测试实例校验）接入 `pnpm verify`；通过 `pnpm generate:ontology` 调用容器化 **SHACL Play! CLI** 将 `lynmio-shapes.shacl.ttl` 直接编译为 `ontology/generated/context.jsonld`（JSON-LD `@context`）与 `ontology/generated/entity-validation.schema.json`（或按类拆分的 `*.validation.schema.json`，Draft 2020-12），并用 `robot query`（SPARQL）从 7 套 SKOS `ConceptScheme` 导出受控词表清单供 Phase 2 字典表（`omc_meta.skos_concepts`）初始化。  
+  4. **执行最小闭环门禁实测：** 在全量铺开前，先以 `omc:Task` + 1 个 SKOS `ConceptScheme`（如 `TaskStatusScheme`）跑通最小闭环：验证 SHACL Play! CLI 输出质量，并在目标 PostgreSQL 实例实测 `pg_jsonschema` 对 Draft 2020-12 的支持及整行 JSON-LD 触发器校验效果。  
+> * **工具与架构落点：** VocBench 3、MovieLabs OMC/OMD、W3C OWL/SKOS/SHACL/PROV-O、ROBOT（容器化）、pySHACL、SHACL Play! CLI（容器化）。  
 > * **你需要补习/把关的知识：**  
-  * **LinkML 建模原语：** 掌握 prefixes（短前缀 CURIE 与完整 URL 解耦，保证未来域名变更不伤数据库）、is\_a（类继承）、slot\_usage（覆写父类字段约束）以及 exact\_mappings（语义对齐）。  
-  * **JSON Schema 约束机制：** 理解如何用生成的 JSON Schema 在数据库层强制校验半结构化 JSONB 字段的类型与必填项。  
-> * **交付物：** ontology/omc-profile.yaml、自动化编译脚本、ontology/generated/\* 初始契约产物、linkml-lint 校验零警告输出。
+  * **OWL 与 SHACL 职责分离：** 理解为何用 OWL/SKOS 描述开放世界概念与词表、用 SHACL（`sh:NodeShape`）声明封闭世界数据校验约束，而非把校验规则硬塞进 OWL 父类限制。  
+  * **JSON Schema Draft 2020-12 与整行校验：** 理解如何由 SHACL Play! CLI 直接生成完整实体 JSON Schema，为 Phase 2 数据库整行合体 JSON-LD 校验提供零手写切片的契约基础。  
+> * **交付物：** `ontology/lynmio-profile.ttl`、`ontology/lynmio-shapes.shacl.ttl`、`ontology/generated/context.jsonld`、`ontology/generated/entity-validation.schema.json`、SKOS 词表导出清单、`ROBOT + pySHACL` 零报错输出及 `omc:Task` 最小闭环实测报告。
 
 ## **Phase 2：PostgreSQL 双 Schema 内核、RLS 权限与数据库单元测试**
 
-> * **前置需求：** Phase 1 输出的建表骨架与 JSON Schema 就绪。  
+> * **前置需求：** Phase 1 输出的 JSON-LD `@context`、完整 JSON Schema 与 SKOS 词表导出清单就绪。  
 > * **目标：** 建立物理存储与对外契约彻底解耦的 PostgreSQL 数据库内核，落地类表继承、行级安全（RLS）、事务型业务 RPC 及数据库级自动化单元测试。  
 > * **做什么：**  
   1. 选定版本化迁移工具（**Atlas** 或 **dbmate**），编写 db/migrations/ 初始迁移脚本：  
-     * **omc\_core Schema（私有存储）：** 建立全局基表 entities、各类具体实体子表（类表继承，共享 entity\_id 主键）、通用关联边表 relationships、prov\_activities 审计表及 saved\_views 视图配置表；启用 pg\_jsonschema 扩展约束 custom\_attrs。  
+     * **omc\_core Schema（私有存储）：** 采用 **方式 B 表结构**（高频可索引固定列 + 版本化 `jsonld_context_iri` 列 + 纯净 `extra_properties` `JSONB` 列 + 可选自由扩展 `custom_data` `JSONB` 列，不在 `extra_properties` 内冗余固定列或 `@context`），建立全局基表 `entities`、各类具体实体子表（类表继承，共享 `entity_id` 主键）、通用关联边表 `relationships`、`prov_activities` 审计表，以及 `app.saved_views` / `workflow.*` 与按实体类型和 `jsonld_context_iri` 版本存储 JSON Schema 的 `omc_meta.validation_schemas` 表；通过 **`BEFORE INSERT OR UPDATE` 整行合体 JSON-LD 触发器** 将 `固定列 + jsonld_context_iri + extra_properties` 组装为完整 JSON-LD 对象后调用 `pg_jsonschema` 校验（若目标库 `pg_jsonschema` 出现 Draft 2020-12 等兼容卡壳，则保持方式 B 表结构不变，仅替换校验执行器为应用层校验器或 `pyshacl`）。  
      * **api Schema（对外契约）：** 编写版本化视图（api.v1\_\*）封装多表连接逻辑，编写 VOLATILE PL/pgSQL 函数（如状态流转、资产子树克隆）并自动写入 PROV-O 审计记录。  
   2. 定义数据库角色层级（studio\_anon、studio\_artist、studio\_director、studio\_admin），配置精确的列级 GRANT 与行级 RLS 策略。  
   3. 编写 db/tests/\*.sql（基于 **pgTAP**），覆盖所有角色的越权读写拦截、非法状态跳转拒绝及事务原子性回滚测试，并将 pg\_prove 接入 pnpm verify。  
@@ -85,7 +87,7 @@
   4. 实现超越 Coda 的核心工作台功能：  
      * **多维数据列表：** 基于 TanStack Table 虚拟滚动 \+ TanStack Query 乐观更新（行内秒改状态、失败无感回滚）。  
      * **持久化自定义视图：** URL Query 参数与数据库 saved\_views 表双向同步，支持保存筛选条件、排序、列显隐与团队共享视图。  
-     * **侧边详情检查器（Inspector Drawer）：** 点击行滑出右侧 Drawer，基础字段使用受控表单，扩展 custom\_attrs 根据 LinkML 生成的 JSON Schema 动态渲染对应控件，底部挂载 PROV-O 修改溯源时间线；集成 R2 附件拖拽直传。  
+     * **侧边详情检查器（Inspector Drawer）：** 点击行滑出右侧 Drawer，基础字段使用受控表单，扩展 `extra_properties` 根据 SHACL（SHACL Play! CLI）生成的 JSON Schema 动态渲染对应控件，底部挂载 PROV-O 修改溯源时间线；集成 R2 附件拖拽直传。  
      * **全局命令面板：** 基于 cmdk 实现 Cmd+K 全局检索实体与快捷动作。  
 > * **工具与架构落点：** React 19、Vite、Ant Design v6、graphql-codegen、TanStack Query、TanStack Table、cmdk、oidc-client-ts。  
 > * **你需要补习/把关的知识：**  

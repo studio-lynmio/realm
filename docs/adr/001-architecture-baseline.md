@@ -24,6 +24,8 @@ We establish the following architectural baseline for `realm`:
    - `LinkML` serves as the single source of truth in `ontology/`, profiling MovieLabs OMC with `lynmio:` extensions and W3C PROV-O provenance primitives.
    - Compilation deterministically outputs SQL DDL skeletons, JSON Schemas (for `custom_attrs`), and JSON-LD `@context` into `ontology/generated/`.
 
+   > **Superseded by [ADR 002](./002-pure-w3c-ontology-ssot.md)**: Replaced LinkML with pure W3C OWL/SKOS/SHACL toolchain (VocBench 3 + ROBOT + pySHACL + SHACL Play! CLI) and Method B whole-row JSON-LD trigger validation.
+
 4. **PostgreSQL Dual-Schema Kernel + RLS**
    - Physical storage resides in private `omc_core` schema (class-table inheritance, relationships, `prov_activities`, `saved_views`, `pg_jsonschema` constraints).
    - Public contract resides in `api` schema (versioned views and `VOLATILE` PL/pgSQL state-machine RPCs), protected by role-based `GRANT`s and Row-Level Security (`RLS`).
