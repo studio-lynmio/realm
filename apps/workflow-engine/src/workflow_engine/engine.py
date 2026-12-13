@@ -430,22 +430,10 @@ def cancel_instance(conn: Any, instance_id: uuid.UUID | str) -> dict[str, Any] |
         )
         bound_tasks = [r["realm_task_id"] for r in cur.fetchall()]
 
-        if bound_tasks:
+        for task_id in bound_tasks:
             cur.execute(
-                """
-                UPDATE omc_core.entities
-                SET status = 'exited'
-                WHERE id = ANY(%s) AND status NOT IN ('completed', 'failed', 'exited')
-                """,
-                (bound_tasks,),
-            )
-            cur.execute(
-                """
-                UPDATE omc_core.tasks
-                SET completed_at = now()
-                WHERE entity_id = ANY(%s) AND completed_at IS NULL
-                """,
-                (bound_tasks,),
+                "SELECT omc_core.ht_system_exit_task(%s::uuid, 'exit', %s, %s::uuid)",
+                (str(task_id), "Workflow instance cancelled", inst_uuid),
             )
 
         # Cancel pending timers
@@ -680,22 +668,10 @@ def _project_workflow_state(
             )
             cancelled_task_ids.append(str(b["realm_task_id"]))
 
-    if cancelled_task_ids:
+    for task_id in cancelled_task_ids:
         cur.execute(
-            """
-            UPDATE omc_core.entities
-            SET status = 'exited'
-            WHERE id = ANY(%s) AND status NOT IN ('completed', 'failed', 'exited')
-            """,
-            (cancelled_task_ids,),
-        )
-        cur.execute(
-            """
-            UPDATE omc_core.tasks
-            SET completed_at = now()
-            WHERE entity_id = ANY(%s) AND completed_at IS NULL
-            """,
-            (cancelled_task_ids,),
+            "SELECT omc_core.ht_system_exit_task(%s::uuid, 'exit', %s, %s::uuid)",
+            (str(task_id), "BPMN task cancelled", inst_uuid),
         )
 
     # 3. Project WAITING Timers -> workflow_timers

@@ -1002,3 +1002,166 @@ def test_timer_crash_safe_leasing_and_firing_atomic_phase_b(avatar_autofit_def_i
             final_row = cur.fetchone()
             assert final_row["status"] == "fired"
             assert final_row["leased_until"] is None
+
+
+class TestPhase4BSSOTGuardAndSystemExit:
+    """Verifies engine.py routes task cancellations through omc_core.ht_system_exit_task."""
+
+    def test_cancel_instance_uses_ht_system_exit_task_and_preserves_terminal_states(
+        self, db_conn, avatar_autofit_def_id
+    ):
+        import uuid
+        from workflow_engine.engine import cancel_instance, start_instance
+
+        inst = start_instance(
+            conn=db_conn,
+            definition_id=avatar_autofit_def_id,
+            initial_data={"geometry_loop_count": 0, "max_geometry_loops": 2},
+            started_by="test-cancel",
+        )
+        inst_id = str(inst["id"])
+
+        with db_conn.cursor() as cur:
+            # Create an active bound UserTask
+            cur.execute(
+                """
+                INSERT INTO omc_core.entities (entity_kind, code, name, status, created_by)
+                VALUES ('task', 'TSK-WF-ACT-1', 'WF Active Task', 'ready', 'workflow-engine')
+                RETURNING id
+                """
+            )
+            active_task_id = str(cur.fetchone()["id"])
+            cur.execute(
+                """
+                INSERT INTO omc_core.tasks (
+                  entity_id, task_functional_class, task_structural_class,
+                  has_task_type, has_task_status
+                )
+                VALUES (
+                  %s, 'review', 'user_task',
+                  'https://lynmio.com/ontology/user_task',
+                  'https://lynmio.com/ontology/task_status_ready'
+                )
+                """,
+                (active_task_id,),
+            )
+            cur.execute(
+                """
+                INSERT INTO omc_core.workflow_task_bindings (
+                  instance_id, spiff_task_id, bpmn_element_id, realm_task_id, binding_status
+                )
+                VALUES (%s, %s, 'User_Active', %s, 'active')
+                """,
+                (inst_id, str(uuid.uuid4()), active_task_id),
+            )
+
+            # Create a PART_OF child subtask under the active task
+            cur.execute(
+                """
+                INSERT INTO omc_core.entities (entity_kind, code, name, status, created_by)
+                VALUES ('task', 'TSK-WF-SUB-1', 'WF Child Subtask', 'ready', 'workflow-engine')
+                RETURNING id
+                """
+            )
+            sub_id = str(cur.fetchone()["id"])
+            cur.execute(
+                """
+                INSERT INTO omc_core.tasks (
+                  entity_id, task_functional_class, task_structural_class,
+                  has_task_type, has_task_status
+                )
+                VALUES (
+                  %s, 'review', 'user_task',
+                  'https://lynmio.com/ontology/user_task',
+                  'https://lynmio.com/ontology/task_status_ready'
+                )
+                """,
+                (sub_id,),
+            )
+            cur.execute(
+                """
+                INSERT INTO omc_core.relationships (source_id, target_id, relationship_type, created_by)
+                VALUES (%s, %s, 'PART_OF', 'workflow-engine')
+                """,
+                (sub_id, active_task_id),
+            )
+
+            # Create another bound task already in terminal 'error' state
+            cur.execute(
+                """
+                INSERT INTO omc_core.entities (entity_kind, code, name, status, created_by)
+                VALUES ('task', 'TSK-WF-ERR-1', 'WF Terminal Error Task', 'ready', 'workflow-engine')
+                RETURNING id
+                """
+            )
+            err_task_id = str(cur.fetchone()["id"])
+            cur.execute(
+                """
+                INSERT INTO omc_core.tasks (
+                  entity_id, task_functional_class, task_structural_class,
+                  has_task_type, has_task_status
+                )
+                VALUES (
+                  %s, 'review', 'user_task',
+                  'https://lynmio.com/ontology/user_task',
+                  'https://lynmio.com/ontology/task_status_ready'
+                )
+                """,
+                (err_task_id,),
+            )
+            cur.execute(
+                "SELECT omc_core.ht_system_exit_task(%s::uuid, 'error', 'PREEXISTING_ERR', %s::uuid)",
+                (err_task_id, inst_id),
+            )
+            cur.execute(
+                """
+                INSERT INTO omc_core.workflow_task_bindings (
+                  instance_id, spiff_task_id, bpmn_element_id, realm_task_id, binding_status
+                )
+                VALUES (%s, %s, 'User_Err', %s, 'active')
+                """,
+                (inst_id, str(uuid.uuid4()), err_task_id),
+            )
+        db_conn.commit()
+
+        cancelled = cancel_instance(db_conn, inst_id)
+        assert cancelled is not None
+        assert cancelled["status"] == "cancelled"
+
+        with db_conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT e.status, t.has_task_status
+                FROM omc_core.entities e
+                JOIN omc_core.tasks t ON t.entity_id = e.id
+                WHERE e.id = %s
+                """,
+                (active_task_id,),
+            )
+            active_after = cur.fetchone()
+            assert active_after["status"] == "exited"
+            assert active_after["has_task_status"] == "https://lynmio.com/ontology/task_status_exited"
+
+            cur.execute(
+                "SELECT status FROM omc_core.entities WHERE id = %s",
+                (sub_id,),
+            )
+            assert cur.fetchone()["status"] == "exited"
+
+            cur.execute(
+                "SELECT status FROM omc_core.entities WHERE id = %s",
+                (err_task_id,),
+            )
+            assert cur.fetchone()["status"] == "error"
+
+            cur.execute(
+                """
+                SELECT payload->>'operation' AS op
+                FROM omc_core.prov_activities
+                WHERE entity_id = %s AND activity_type = 'status_transition'
+                ORDER BY started_at DESC, id DESC
+                LIMIT 1
+                """,
+                (active_task_id,),
+            )
+            assert cur.fetchone()["op"] == "exit"

@@ -1393,6 +1393,12 @@ type Mutation {
     """
     input: TaskErrorInput!
   ): TaskErrorPayload
+  taskExecuteOperation(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: TaskExecuteOperationInput!
+  ): TaskExecuteOperationPayload
   taskExit(
     """
     The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
@@ -1815,6 +1821,30 @@ type Query implements Node {
   which can only query top level fields if they are in a particular form.
   """
   query: Query!
+
+  """Reads and enables pagination through a set of `V1TaskTransitionRule`."""
+  taskAvailableOperations(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+    pTaskId: UUID
+  ): V1TaskTransitionRuleConnection
+  taskAvailableOperationsList(
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Skip the first `n` values."""
+    offset: Int
+    pTaskId: UUID
+  ): [V1TaskTransitionRule]
 
   """Get a single `V1Asset`."""
   v1Asset(rowId: UUID!): V1Asset
@@ -2388,6 +2418,52 @@ type Query implements Node {
     """The globally unique `ID` to be used in selecting a single `V1Task`."""
     id: ID!
   ): V1Task
+
+  """Reads and enables pagination through a set of `V1TaskTransitionRule`."""
+  v1TaskTransitionRules(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """
+    A condition to be used in determining which values should be returned by the collection.
+    """
+    condition: V1TaskTransitionRuleCondition
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `V1TaskTransitionRule`."""
+    orderBy: [V1TaskTransitionRuleOrderBy!] = [NATURAL]
+  ): V1TaskTransitionRuleConnection
+
+  """Reads a set of `V1TaskTransitionRule`."""
+  v1TaskTransitionRulesList(
+    """
+    A condition to be used in determining which values should be returned by the collection.
+    """
+    condition: V1TaskTransitionRuleCondition
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Skip the first `n` values."""
+    offset: Int
+
+    """The method to use when ordering `V1TaskTransitionRule`."""
+    orderBy: [V1TaskTransitionRuleOrderBy!]
+  ): [V1TaskTransitionRule!]
 
   """Reads and enables pagination through a set of `V1Task`."""
   v1Tasks(
@@ -3061,6 +3137,39 @@ input TaskErrorInput {
 
 """The output of our `taskError` mutation."""
 type TaskErrorPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+  result: V1Task
+
+  """An edge for our `V1Task`. May be used by Relay 1."""
+  v1TaskEdge(
+    """The method to use when ordering `V1Task`."""
+    orderBy: [V1TaskOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): V1TaskEdge
+}
+
+"""All input for the `taskExecuteOperation` mutation."""
+input TaskExecuteOperationInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  pOperation: String
+  pPayload: JSON
+  pTaskId: UUID
+}
+
+"""The output of our `taskExecuteOperation` mutation."""
+type TaskExecuteOperationPayload {
   """
   The exact same `clientMutationId` that was provided in the mutation input,
   unchanged and unused. May be used by a client to track mutations.
@@ -6472,6 +6581,127 @@ enum V1TaskOrderBy {
   TASK_STRUCTURAL_CLASS_DESC
   UPDATED_AT_ASC
   UPDATED_AT_DESC
+}
+
+type V1TaskTransitionRule {
+  actorKind: String
+  allowedRoles: [String]
+  cascadesSubtasks: String
+  emitsWorkflowEvent: Boolean
+  fromStatus: String
+  fromStatusIri: String
+  operationCode: String
+  payloadSchemaHint: String
+  requiresPayload: Boolean
+  requiresSkipable: Boolean
+  specRef: String
+  targetResolver: String
+  toStatus: String
+  toStatusIri: String
+}
+
+"""
+A condition to be used against `V1TaskTransitionRule` object types. All fields
+are tested for equality and combined with a logical ‘and.’
+"""
+input V1TaskTransitionRuleCondition {
+  """Checks for equality with the object’s `actorKind` field."""
+  actorKind: String
+
+  """Checks for equality with the object’s `cascadesSubtasks` field."""
+  cascadesSubtasks: String
+
+  """Checks for equality with the object’s `emitsWorkflowEvent` field."""
+  emitsWorkflowEvent: Boolean
+
+  """Checks for equality with the object’s `fromStatus` field."""
+  fromStatus: String
+
+  """Checks for equality with the object’s `fromStatusIri` field."""
+  fromStatusIri: String
+
+  """Checks for equality with the object’s `operationCode` field."""
+  operationCode: String
+
+  """Checks for equality with the object’s `payloadSchemaHint` field."""
+  payloadSchemaHint: String
+
+  """Checks for equality with the object’s `requiresPayload` field."""
+  requiresPayload: Boolean
+
+  """Checks for equality with the object’s `requiresSkipable` field."""
+  requiresSkipable: Boolean
+
+  """Checks for equality with the object’s `specRef` field."""
+  specRef: String
+
+  """Checks for equality with the object’s `targetResolver` field."""
+  targetResolver: String
+
+  """Checks for equality with the object’s `toStatus` field."""
+  toStatus: String
+
+  """Checks for equality with the object’s `toStatusIri` field."""
+  toStatusIri: String
+}
+
+"""A connection to a list of `V1TaskTransitionRule` values."""
+type V1TaskTransitionRuleConnection {
+  """
+  A list of edges which contains the `V1TaskTransitionRule` and cursor to aid in pagination.
+  """
+  edges: [V1TaskTransitionRuleEdge]!
+
+  """A list of `V1TaskTransitionRule` objects."""
+  nodes: [V1TaskTransitionRule]!
+
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+
+  """
+  The count of *all* `V1TaskTransitionRule` you could get from the connection.
+  """
+  totalCount: Int!
+}
+
+"""A `V1TaskTransitionRule` edge in the connection."""
+type V1TaskTransitionRuleEdge {
+  """A cursor for use in pagination."""
+  cursor: Cursor
+
+  """The `V1TaskTransitionRule` at the end of the edge."""
+  node: V1TaskTransitionRule
+}
+
+"""Methods to use when ordering `V1TaskTransitionRule`."""
+enum V1TaskTransitionRuleOrderBy {
+  ACTOR_KIND_ASC
+  ACTOR_KIND_DESC
+  CASCADES_SUBTASKS_ASC
+  CASCADES_SUBTASKS_DESC
+  EMITS_WORKFLOW_EVENT_ASC
+  EMITS_WORKFLOW_EVENT_DESC
+  FROM_STATUS_ASC
+  FROM_STATUS_DESC
+  FROM_STATUS_IRI_ASC
+  FROM_STATUS_IRI_DESC
+  NATURAL
+  OPERATION_CODE_ASC
+  OPERATION_CODE_DESC
+  PAYLOAD_SCHEMA_HINT_ASC
+  PAYLOAD_SCHEMA_HINT_DESC
+  REQUIRES_PAYLOAD_ASC
+  REQUIRES_PAYLOAD_DESC
+  REQUIRES_SKIPABLE_ASC
+  REQUIRES_SKIPABLE_DESC
+  SPEC_REF_ASC
+  SPEC_REF_DESC
+  TARGET_RESOLVER_ASC
+  TARGET_RESOLVER_DESC
+  TO_STATUS_ASC
+  TO_STATUS_DESC
+  TO_STATUS_IRI_ASC
+  TO_STATUS_IRI_DESC
 }
 
 type V1ViewConfig implements Node {
