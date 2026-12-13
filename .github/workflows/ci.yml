@@ -1,14 +1,8 @@
 name: realm CI & Image Packaging
 
+# Automatic push/PR triggers paused while Forgejo CI is primary (mirror target).
+# Re-enable when ready, or trigger manually via workflow_dispatch.
 on:
-  push:
-    branches:
-      - main
-      - "feat/**"
-      - "fix/**"
-  pull_request:
-    branches:
-      - main
   workflow_dispatch:
     inputs:
       skip_tests:
