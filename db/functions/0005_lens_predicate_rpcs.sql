@@ -438,7 +438,14 @@ SELECT
   e.external_links,
   c.sort_order,
   e.notes,
-  omc_core.compute_entity_lenses(e.id) AS lens_keys
+  omc_core.compute_entity_lenses(e.id) AS lens_keys,
+  e.entity_iri,
+  e.entity_type,
+  e.jsonld_context_iri,
+  e.extra_properties,
+  e.custom_data,
+  c.has_context_type,
+  omc_core.context_to_jsonld(c) AS as_jsonld
 FROM omc_core.entities e
 JOIN omc_core.contexts c ON c.entity_id = e.id;
 
@@ -474,7 +481,15 @@ SELECT
   e.archived_at,
   e.external_links,
   e.notes,
-  omc_core.compute_entity_lenses(e.id) AS lens_keys
+  omc_core.compute_entity_lenses(e.id) AS lens_keys,
+  e.entity_iri,
+  e.entity_type,
+  e.jsonld_context_iri,
+  e.extra_properties,
+  e.custom_data,
+  a.has_asset_functional_class,
+  a.has_asset_structural_class,
+  omc_core.asset_to_jsonld(a) AS as_jsonld
 FROM omc_core.entities e
 JOIN omc_core.assets a ON a.entity_id = e.id;
 
@@ -521,7 +536,17 @@ SELECT
   t.output_data,
   t.fault_name,
   t.fault_data,
-  omc_core.compute_entity_lenses(e.id) AS lens_keys
+  omc_core.compute_entity_lenses(e.id) AS lens_keys,
+  e.entity_iri,
+  e.entity_type,
+  e.jsonld_context_iri,
+  e.extra_properties,
+  e.custom_data,
+  t.has_task_type,
+  t.has_task_status,
+  t.has_task_functional_class,
+  t.has_service_task_implementation,
+  omc_core.task_to_jsonld(t) AS as_jsonld
 FROM omc_core.entities e
 JOIN omc_core.tasks t ON t.entity_id = e.id;
 
@@ -555,7 +580,26 @@ SELECT
   e.archived_at,
   e.external_links,
   e.notes,
-  omc_core.compute_entity_lenses(e.id) AS lens_keys
+  omc_core.compute_entity_lenses(e.id) AS lens_keys,
+  e.entity_iri,
+  e.entity_type,
+  e.jsonld_context_iri,
+  e.extra_properties,
+  e.custom_data,
+  omc_core.document_to_jsonld(
+    ROW(
+      d.entity_id,
+      d.entity_kind,
+      d.doc_type,
+      d.parent_doc_id,
+      d.context_id,
+      d.sort_order,
+      d.icon,
+      d.content_json,
+      d.content_md,
+      NULL::bytea
+    )::omc_core.documents
+  ) AS as_jsonld
 FROM omc_core.entities e
 JOIN omc_core.documents d ON d.entity_id = e.id;
 
@@ -585,7 +629,13 @@ SELECT
   d.target_region,
   d.owner_id,
   e.archived_at,
-  omc_core.compute_entity_lenses(e.id) AS lens_keys
+  omc_core.compute_entity_lenses(e.id) AS lens_keys,
+  e.entity_iri,
+  e.entity_type,
+  e.jsonld_context_iri,
+  e.extra_properties,
+  e.custom_data,
+  omc_core.distribution_channel_to_jsonld(d) AS as_jsonld
 FROM omc_core.entities e
 JOIN omc_core.distribution_channels d ON d.entity_id = e.id;
 

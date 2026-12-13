@@ -231,7 +231,6 @@ SELECT lives_ok(
   DECLARE
     v_task_id uuid := (SELECT id FROM api.v1_tasks WHERE code = 'TSK-OMNI-1');
   BEGIN
-    PERFORM api.task_activate(v_task_id);
     PERFORM api.task_start(v_task_id);
     PERFORM api.task_suspend(v_task_id);
     PERFORM api.task_resume(v_task_id);

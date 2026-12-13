@@ -22,6 +22,7 @@
 <https://lynmio.com/entities/task/rig-001> a omc:Task ;
   rdfs:label "Rig Hero Character" ;
   lynmio:hasTaskType lynmio:user_task ;
+  lynmio:hasTaskStatus lynmio:task_status_ready ;
   lynmio:hasTaskFunctionalClass lynmio:create_visual_effects ;
   lynmio:isSkipable true ;
   lynmio:estimatedHours "12.5"^^xsd:decimal ;

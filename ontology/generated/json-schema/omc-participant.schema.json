@@ -225,6 +225,7 @@
       "title": "Task",
       "required": [
         "id",
+        "hasTaskStatus",
         "hasTaskType",
         "label"
       ],
@@ -331,6 +332,11 @@
           "format": "iri-reference",
           "type": "string",
           "title": "Functional Class"
+        },
+        "hasTaskStatus": {
+          "format": "iri-reference",
+          "type": "string",
+          "title": "Status"
         },
         "estimatedHours": {
           "type": "number",

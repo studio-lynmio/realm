@@ -1111,3 +1111,10 @@ lynmio:TaskTypeScheme a skos:ConceptScheme;
     lynmio:script_task, lynmio:business_rule_task, lynmio:send_task, lynmio:receive_task,
     lynmio:milestone;
   skos:prefLabel "Task Type"@en .
+
+lynmio:hasTaskStatus a owl:ObjectProperty;
+  rdfs:seeAlso <http://docs.oasis-open.org/bpel4people/ws-humantask/200803>;
+  skos:definition "Links a Task to its WS-HumanTask 1.1 lifecycle status concept in lynmio:TaskStatusScheme."@en;
+  skos:prefLabel "has task status"@en;
+  schema:domainIncludes omc:Task;
+  schema:rangeIncludes skos:Concept .

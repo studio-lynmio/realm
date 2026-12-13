@@ -46,6 +46,7 @@
     "hasParticipantType": {"@id":"lynmio:hasParticipantType", "@type":"@id"},
     "hasServiceTaskImplementation": {"@id":"lynmio:hasServiceTaskImplementation", "@type":"@id"},
     "hasTaskFunctionalClass": {"@id":"lynmio:hasTaskFunctionalClass", "@type":"@id"},
+    "hasTaskStatus": {"@id":"lynmio:hasTaskStatus", "@type":"@id"},
     "hasTaskType": {"@id":"lynmio:hasTaskType", "@type":"@id"},
     "inContext": {"@id":"lynmio:inContext", "@type":"@id", "@container":"@set"},
     "instanceOf": {"@id":"lynmio:instanceOf", "@type":"@id", "@container":"@set"},

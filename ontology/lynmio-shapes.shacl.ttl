@@ -38,6 +38,14 @@ lynmio:TaskShape a sh:NodeShape ;
   ] ;
 
   sh:property [
+    sh:path lynmio:hasTaskStatus ;
+    sh:name "Status"@en ;
+    sh:nodeKind sh:IRI ;
+    sh:minCount 1 ;
+    sh:maxCount 1
+  ] ;
+
+  sh:property [
     sh:path lynmio:hasTaskFunctionalClass ;
     sh:name "Functional Class"@en ;
     sh:nodeKind sh:IRI ;

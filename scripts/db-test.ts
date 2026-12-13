@@ -3,6 +3,7 @@ import { readdir } from "node:fs/promises";
 import path from "node:path";
 import { Client } from "pg";
 import { runMigrations } from "./db-migrate.ts";
+import { seedOntology } from "./db-seed-ontology.ts";
 
 const DEFAULT_TEST_URL =
   "postgres://realm:realm_local_dev_only@127.0.0.1:5432/realm_test";
@@ -14,6 +15,9 @@ async function resetAndMigrateTestDb(testDatabaseUrl: string): Promise<void> {
     await client.query(`
       DROP SCHEMA IF EXISTS api CASCADE;
       DROP SCHEMA IF EXISTS omc_core CASCADE;
+      DROP SCHEMA IF EXISTS omc_meta CASCADE;
+      DROP SCHEMA IF EXISTS workflow CASCADE;
+      DROP SCHEMA IF EXISTS app CASCADE;
       DROP TABLE IF EXISTS public.schema_migrations;
       CREATE EXTENSION IF NOT EXISTS pgtap;
     `);
@@ -22,6 +26,7 @@ async function resetAndMigrateTestDb(testDatabaseUrl: string): Promise<void> {
   }
 
   await runMigrations(testDatabaseUrl);
+  await seedOntology(testDatabaseUrl);
 }
 
 function hasLocalPgProve(): boolean {
