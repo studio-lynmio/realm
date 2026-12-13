@@ -39,6 +39,7 @@
     "faultData": "lynmio:faultData",
     "faultName": "lynmio:faultName",
     "frameRange": "lynmio:frameRange",
+    "generated": {"@id":"prov:generated", "@type":"@id", "@container":"@set"},
     "hasAssetFunctionalClass": {"@id":"lynmio:hasAssetFunctionalClass", "@type":"@id"},
     "hasAssetStructuralClass": {"@id":"lynmio:hasAssetStructuralClass", "@type":"@id"},
     "hasContextType": {"@id":"lynmio:hasContextType", "@type":"@id"},

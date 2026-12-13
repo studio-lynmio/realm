@@ -1033,22 +1033,6 @@ lynmio:derivedFrom a owl:ObjectProperty;
   schema:domainIncludes omc:Asset, omc:DigitalDocument;
   schema:rangeIncludes omc:Asset, omc:DigitalDocument .
 
-lynmio:inputTo a owl:ObjectProperty;
-  rdfs:subPropertyOf lynmio:realmRelation;
-  skos:definition "Indicates that an Asset or Entity is consumed as an input to a Task or Activity (inverse direction of prov:used)."@en;
-  skos:prefLabel "input to"@en;
-  skos:notation "INPUT_TO";
-  schema:domainIncludes omc:Asset, omc:DigitalDocument;
-  schema:rangeIncludes omc:Task .
-
-lynmio:outputOf a owl:ObjectProperty;
-  rdfs:subPropertyOf prov:wasGeneratedBy, lynmio:realmRelation;
-  skos:definition "Indicates that an Asset or Entity was produced as an output of a Task or Activity (aligned with prov:wasGeneratedBy)."@en;
-  skos:prefLabel "output of"@en;
-  skos:notation "OUTPUT_OF";
-  schema:domainIncludes omc:Asset, omc:DigitalDocument;
-  schema:rangeIncludes omc:Task .
-
 lynmio:assignedTo a owl:ObjectProperty;
   rdfs:subPropertyOf prov:wasAssociatedWith, lynmio:realmRelation;
   skos:definition "Assigns a Task or responsibility to a Participant (aligned with prov:wasAssociatedWith)."@en;
