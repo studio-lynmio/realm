@@ -86,8 +86,8 @@ export const DEFAULT_TASK_FILTER_FIELDS: readonly Field[] = [
     ],
   },
   {
-    name: "taskKind",
-    label: "Task Kind",
+    name: "hasTaskType",
+    label: "Task Type",
     operators: [
       { name: "=", label: "=" },
       { name: "!=", label: "!=" },
@@ -95,13 +95,25 @@ export const DEFAULT_TASK_FILTER_FIELDS: readonly Field[] = [
     ],
   },
   {
-    name: "taskType",
-    label: "Discipline / Type",
+    name: "hasTaskFunctionalClass",
+    label: "Functional Class",
     operators: [
       { name: "=", label: "=" },
       { name: "!=", label: "!=" },
       { name: "in", label: "in" },
       { name: "notIn", label: "not in" },
+    ],
+  },
+  {
+    name: "hasServiceTaskImplementation",
+    label: "Implementation",
+    operators: [
+      { name: "=", label: "=" },
+      { name: "!=", label: "!=" },
+      { name: "in", label: "in" },
+      { name: "notIn", label: "not in" },
+      { name: "null", label: "is empty" },
+      { name: "notNull", label: "is not empty" },
     ],
   },
   {

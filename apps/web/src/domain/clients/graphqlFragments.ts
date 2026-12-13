@@ -18,6 +18,12 @@ export const ENTITY_BASE_FIELDS = `
   updatedAt
   deletedAt
   archivedAt
+  entityIri
+  entityType
+  jsonldContextIri
+  extraProperties
+  customData
+  asJsonld
 `;
 
 export const ASSET_FIELDS = `
@@ -42,6 +48,10 @@ export const TASK_FIELDS = `
   taskFunctionalClass
   taskStructuralClass
   serviceConnectorType
+  hasTaskType
+  hasTaskStatus
+  hasTaskFunctionalClass
+  hasServiceTaskImplementation
   priority
   assigneeId
   contextId

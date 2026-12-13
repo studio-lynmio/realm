@@ -29,11 +29,9 @@ import type {
   SoftDeleteBatchResult,
   Task,
   TaskFunctionalClass,
-  TaskKind,
   TaskOperationPayload,
   TaskPriority,
   TaskStructuralClass,
-  TaskType,
   TrashEntityItem,
   ViewConfigRecord,
 } from "../types";
@@ -63,8 +61,12 @@ export interface CreateTaskInput {
   taskFunctionalClass?: TaskFunctionalClass;
   taskStructuralClass?: TaskStructuralClass;
   serviceConnectorType?: ServiceConnectorType | null;
-  /** @deprecated Use taskFunctionalClass */
-  taskType?: TaskType;
+  hasTaskType?: string | null;
+  hasTaskStatus?: string | null;
+  hasTaskFunctionalClass?: string | null;
+  hasServiceTaskImplementation?: string | null;
+  extraProperties?: Record<string, unknown>;
+  customData?: Record<string, unknown>;
   priority?: TaskPriority;
   assigneeId?: string | null;
   contextId?: string | null;
@@ -76,8 +78,6 @@ export interface CreateTaskInput {
   frameRange?: string | null;
   customAttrs?: Record<string, unknown>;
   parentTaskId?: string | null;
-  /** @deprecated Use taskStructuralClass */
-  taskKind?: TaskKind;
   lensKeys?: readonly string[];
   isSkipable?: boolean;
 }
@@ -138,9 +138,13 @@ export interface UpdateEntityInput {
   taskFunctionalClass?: TaskFunctionalClass;
   taskStructuralClass?: TaskStructuralClass;
   serviceConnectorType?: ServiceConnectorType | null;
+  hasTaskType?: string | null;
+  hasTaskStatus?: string | null;
+  hasTaskFunctionalClass?: string | null;
+  hasServiceTaskImplementation?: string | null;
+  extraProperties?: Record<string, unknown>;
+  customData?: Record<string, unknown>;
   clearServiceConnectorType?: boolean;
-  /** @deprecated Use taskFunctionalClass */
-  taskType?: TaskType;
   priority?: TaskPriority;
   assigneeId?: string | null;
   startAt?: string | null;
@@ -150,8 +154,6 @@ export interface UpdateEntityInput {
   estimatedHours?: number | null;
   actualHours?: number | null;
   frameRange?: string | null;
-  /** @deprecated Use taskStructuralClass */
-  taskKind?: TaskKind;
   isSkipable?: boolean;
   clearDeferUntil?: boolean;
   clearPlannedAt?: boolean;

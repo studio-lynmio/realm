@@ -184,8 +184,6 @@ export function EntityDetailView(props: EntityDetailViewProps) {
     handleAutoSaveDescription,
     handleTransition,
     handlePriorityChange,
-    handleTaskTypeChange,
-    handleTaskKindChange,
     handleTaskFunctionalClassChange,
     handleTaskStructuralClassChange,
     handleServiceConnectorTypeChange,
@@ -359,10 +357,8 @@ export function EntityDetailView(props: EntityDetailViewProps) {
           entity={entity}
           editable={editable}
           onChangeTaskStructuralClass={handleTaskStructuralClassChange}
-          onChangeTaskKind={handleTaskKindChange}
           onChangeServiceConnectorType={handleServiceConnectorTypeChange}
           onChangeTaskFunctionalClass={handleTaskFunctionalClassChange}
-          onChangeTaskType={handleTaskTypeChange}
           {...(entity.entityKind === "task"
             ? {
                 onToggleSkipable: (next: boolean) =>

@@ -16,7 +16,7 @@ import {
   type ContextType,
   type LensDefinition,
   type RoleTier,
-  TASK_TYPES,
+  TASK_FUNCTIONAL_CLASSES,
   type Task,
   type TaskPriority,
 } from "../domain/types";
@@ -1478,7 +1478,7 @@ function WorkbenchPageInner({
         composerVisibleFields={composerFields}
         composerFieldOptions={QUICK_TASK_FIELD_REGISTRY}
         onChangeComposerFields={updateComposerFields}
-        taskTypeOptions={TASK_TYPES}
+        taskTypeOptions={TASK_FUNCTIONAL_CLASSES}
       />
 
       <WorkbenchModals

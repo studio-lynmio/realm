@@ -27,7 +27,6 @@ function makeTask(overrides: Partial<Task> = {}): Task {
     taskFunctionalClass: "animation",
     taskStructuralClass: "abstract_task",
     serviceConnectorType: null,
-    taskType: "animation",
     priority: "medium",
     assigneeId: null,
     contextId: null,
@@ -40,7 +39,6 @@ function makeTask(overrides: Partial<Task> = {}): Task {
     actualHours: null,
     frameRange: null,
     sortOrder: 1000,
-    taskKind: "abstract_task",
     isSkipable: false,
     suspendUntil: null,
     outputData: null,
@@ -240,8 +238,8 @@ describe("calendarProjection domain engine", () => {
   it("does not allocate multi-day blocks for milestones and supports composite ID parsing", () => {
     const milestone = makeTask({
       id: "task-ms",
-      taskKind: "milestone",
       status: "ready",
+      taskStructuralClass: "milestone",
       plannedAt: "2026-12-10T02:00:00Z",
       dueAt: "2026-12-10T10:00:00Z",
       deferUntil: "2026-12-09T02:00:00Z",

@@ -46,8 +46,6 @@ function makeTask(overrides: Partial<Task> = {}): Task {
     taskFunctionalClass: "animation",
     taskStructuralClass: "abstract_task",
     serviceConnectorType: null,
-    taskType: "animation",
-    taskKind: "abstract_task",
     assigneeId: null,
     contextId: null,
     startAt: null,
@@ -408,12 +406,12 @@ describe("Spec 010 Phase 3: Filter Engine evaluation for serviceConnectorType", 
 
     const normalized = normalizeRuleGroup(legacyGroup);
     expect(normalized.rules[0]).toEqual({
-      field: "taskStructuralClass",
+      field: "hasTaskType",
       operator: "=",
       value: "abstract_task",
     });
     expect(normalized.rules[1]).toEqual({
-      field: "taskFunctionalClass",
+      field: "hasTaskFunctionalClass",
       operator: "=",
       value: "animation",
     });
@@ -421,13 +419,13 @@ describe("Spec 010 Phase 3: Filter Engine evaluation for serviceConnectorType", 
 });
 
 describe("Spec 010 Phase 3: InlineTaskComposer", () => {
-  it("defaults to abstract_task and submits taskStructuralClass", async () => {
+  it("defaults to abstract_task and submits hasTaskType", async () => {
     const submitSpy = vi.fn();
 
     render(
       <InlineTaskComposer
-        visibleFields={["taskKind"]}
-        fieldOptions={[{ key: "taskKind", label: "Task Structure" }]}
+        visibleFields={["hasTaskType"]}
+        fieldOptions={[{ key: "hasTaskType", label: "Task Type" }]}
         onSubmit={submitSpy}
         onCancel={vi.fn()}
       />,
@@ -442,8 +440,7 @@ describe("Spec 010 Phase 3: InlineTaskComposer", () => {
     expect(submitSpy).toHaveBeenCalledWith(
       expect.objectContaining({
         title: "New BPMN Task",
-        taskStructuralClass: "abstract_task",
-        taskKind: "abstract_task",
+        hasTaskType: "abstract_task",
       }),
     );
   });

@@ -373,12 +373,14 @@ export function useWorkbenchData(params: {
         }
       }
       if (target?.taskTypes && entity.entityKind === "task") {
-        if (!target.taskTypes.includes(entity.taskType)) {
+        if (!target.taskTypes.includes(entity.taskFunctionalClass)) {
           return false;
         }
       }
-      if (target?.taskKinds && entity.entityKind === "task") {
-        if (!target.taskKinds.includes(entity.taskKind)) {
+      if (target?.taskStructuralClasses && entity.entityKind === "task") {
+        if (
+          !target.taskStructuralClasses.includes(entity.taskStructuralClass)
+        ) {
           return false;
         }
       }
@@ -736,7 +738,7 @@ export function useWorkbenchData(params: {
         };
         cur.total += 1;
         if (isDone) cur.done += 1;
-        const tType = task.taskType || "general";
+        const tType = task.taskFunctionalClass || "general";
         const typeEntry = cur.byType.get(tType) ?? {
           total: 0,
           done: 0,

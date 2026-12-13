@@ -1,3 +1,10 @@
+import {
+  fromSkosConceptIri,
+  fromTaskTypeIri,
+  toServiceTaskImplementationIri,
+  toTaskFunctionalClassIri,
+  toTaskTypeIri,
+} from "../taskTaxonomy";
 import type {
   Asset,
   Context,
@@ -39,19 +46,27 @@ import {
 } from "./graphqlFragments";
 
 function normalizeTask(raw: Record<string, unknown>): Task {
+  const hasTaskType = (raw.hasTaskType as string | null | undefined) ?? null;
+  const hasTaskStatus =
+    (raw.hasTaskStatus as string | null | undefined) ?? null;
+  const hasTaskFunctionalClass =
+    (raw.hasTaskFunctionalClass as string | null | undefined) ?? null;
+  const hasServiceTaskImplementation =
+    (raw.hasServiceTaskImplementation as string | null | undefined) ?? null;
+
   const taskFunctionalClass: TaskFunctionalClass =
+    ((hasTaskFunctionalClass
+      ? fromSkosConceptIri(hasTaskFunctionalClass)
+      : undefined) as TaskFunctionalClass | undefined) ??
     (raw.taskFunctionalClass as TaskFunctionalClass | undefined) ??
-    (raw.taskType as TaskFunctionalClass | undefined) ??
     "modeling";
-  const rawStructural =
-    (raw.taskStructuralClass as string | undefined) ??
-    (raw.taskKind as string | undefined) ??
-    "abstract_task";
-  const taskStructuralClass: TaskStructuralClass =
-    rawStructural === "task"
-      ? "abstract_task"
-      : (rawStructural as TaskStructuralClass);
+  const taskStructuralClass: TaskStructuralClass = hasTaskType
+    ? fromTaskTypeIri(hasTaskType)
+    : fromTaskTypeIri(raw.taskStructuralClass as string | undefined);
   const serviceConnectorType: ServiceConnectorType | null =
+    ((hasServiceTaskImplementation
+      ? fromSkosConceptIri(hasServiceTaskImplementation)
+      : undefined) as ServiceConnectorType | null | undefined) ??
     (raw.serviceConnectorType as ServiceConnectorType | null | undefined) ??
     null;
 
@@ -60,8 +75,13 @@ function normalizeTask(raw: Record<string, unknown>): Task {
     taskFunctionalClass,
     taskStructuralClass,
     serviceConnectorType,
-    taskType: taskFunctionalClass,
-    taskKind: taskStructuralClass,
+    hasTaskType: hasTaskType ?? toTaskTypeIri(taskStructuralClass),
+    hasTaskStatus,
+    hasTaskFunctionalClass:
+      hasTaskFunctionalClass ?? toTaskFunctionalClassIri(taskFunctionalClass),
+    hasServiceTaskImplementation:
+      hasServiceTaskImplementation ??
+      toServiceTaskImplementationIri(serviceConnectorType),
   } as unknown as Task;
 }
 
@@ -254,32 +274,26 @@ export class GraphqlRealmClient implements RealmDataClient {
     input: CreateTaskInput,
     auth: AuthSessionContext,
   ): Promise<Task> {
-    const rawTaskType = input.taskType as string | undefined;
-    const rawTaskKind = input.taskKind as string | undefined;
-    const rawStructural =
-      input.taskStructuralClass ??
-      (rawTaskKind === "task" ? "abstract_task" : input.taskKind) ??
-      (rawTaskType === "task"
-        ? "abstract_task"
-        : rawTaskType === "milestone"
-          ? "milestone"
-          : "abstract_task");
-    const structuralClass: TaskStructuralClass =
-      (rawStructural as string) === "task"
-        ? "abstract_task"
-        : (rawStructural as TaskStructuralClass);
-
-    const rawFunctional =
-      input.taskFunctionalClass ??
-      (rawTaskType === "task" || rawTaskType === "milestone"
-        ? "modeling"
-        : input.taskType) ??
-      "modeling";
+    const structuralClass: TaskStructuralClass = input.hasTaskType
+      ? fromTaskTypeIri(input.hasTaskType)
+      : (input.taskStructuralClass ?? "abstract_task");
     const functionalClass: TaskFunctionalClass =
-      rawFunctional as TaskFunctionalClass;
+      (input.hasTaskFunctionalClass
+        ? (fromSkosConceptIri(
+            input.hasTaskFunctionalClass,
+          ) as TaskFunctionalClass)
+        : undefined) ??
+      input.taskFunctionalClass ??
+      "modeling";
+    const hasTaskType = input.hasTaskType ?? toTaskTypeIri(structuralClass);
+    const hasTaskFunctionalClass =
+      input.hasTaskFunctionalClass ?? toTaskFunctionalClassIri(functionalClass);
+    const hasServiceTaskImplementation =
+      input.hasServiceTaskImplementation ??
+      toServiceTaskImplementationIri(input.serviceConnectorType ?? null);
 
     const data = await this.execute<{
-      createTask: { result: any };
+      createTask: { result: Record<string, unknown> };
     }>(
       `mutation CreateTask($input: CreateTaskInput!) {
         createTask(input: $input) {
@@ -293,6 +307,12 @@ export class GraphqlRealmClient implements RealmDataClient {
           pTaskFunctionalClass: functionalClass,
           pTaskStructuralClass: structuralClass,
           pServiceConnectorType: input.serviceConnectorType ?? null,
+          pHasTaskType: hasTaskType,
+          pHasTaskStatus: input.hasTaskStatus ?? null,
+          pHasTaskFunctionalClass: hasTaskFunctionalClass,
+          pHasServiceTaskImplementation: hasServiceTaskImplementation,
+          pExtraProperties: input.extraProperties ?? {},
+          pCustomData: input.customData ?? {},
           pPriority: input.priority ?? "none",
           pAssigneeId: input.assigneeId ?? null,
           pContextId: input.contextId ?? null,
@@ -397,25 +417,39 @@ export class GraphqlRealmClient implements RealmDataClient {
         return data.updateAsset.result;
       }
       case "task": {
-        const structuralClass =
-          input.taskStructuralClass !== undefined
+        const structuralClass = input.hasTaskType
+          ? fromTaskTypeIri(input.hasTaskType)
+          : input.taskStructuralClass !== undefined
             ? input.taskStructuralClass
-            : input.taskKind !== undefined
-              ? input.taskKind === "task"
-                ? "abstract_task"
-                : input.taskKind
-              : null;
-        const functionalClass =
-          input.taskFunctionalClass !== undefined
+            : null;
+        const functionalClass = input.hasTaskFunctionalClass
+          ? (fromSkosConceptIri(
+              input.hasTaskFunctionalClass,
+            ) as TaskFunctionalClass)
+          : input.taskFunctionalClass !== undefined
             ? input.taskFunctionalClass
-            : input.taskType !== undefined
-              ? input.taskType
-              : null;
+            : null;
         const clearServiceConnector =
           input.clearServiceConnectorType ??
           (structuralClass !== null && structuralClass !== "service_task");
+        const hasTaskType =
+          input.hasTaskType ??
+          (structuralClass !== null ? toTaskTypeIri(structuralClass) : null);
+        const hasTaskFunctionalClass =
+          input.hasTaskFunctionalClass ??
+          (functionalClass !== null
+            ? toTaskFunctionalClassIri(functionalClass)
+            : null);
+        const hasServiceTaskImplementation = clearServiceConnector
+          ? null
+          : (input.hasServiceTaskImplementation ??
+            (input.serviceConnectorType !== undefined
+              ? toServiceTaskImplementationIri(input.serviceConnectorType)
+              : null));
 
-        const data = await this.execute<{ updateTask: { result: any } }>(
+        const data = await this.execute<{
+          updateTask: { result: Record<string, unknown> };
+        }>(
           `mutation UpdateTask($input: UpdateTaskInput!) {
             updateTask(input: $input) { result { ${TASK_FIELDS} } }
           }`,
@@ -439,6 +473,12 @@ export class GraphqlRealmClient implements RealmDataClient {
               pTaskFunctionalClass: functionalClass,
               pServiceConnectorType: input.serviceConnectorType ?? null,
               pClearServiceConnectorType: clearServiceConnector,
+              pHasTaskType: hasTaskType,
+              pHasTaskStatus: input.hasTaskStatus ?? null,
+              pHasTaskFunctionalClass: hasTaskFunctionalClass,
+              pHasServiceTaskImplementation: hasServiceTaskImplementation,
+              pExtraProperties: input.extraProperties ?? null,
+              pCustomData: input.customData ?? null,
               pClearDeferUntil: input.clearDeferUntil ?? false,
               pClearPlannedAt: input.clearPlannedAt ?? false,
               pClearDueAt: input.clearDueAt ?? false,

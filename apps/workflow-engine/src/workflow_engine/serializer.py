@@ -22,7 +22,7 @@ from SpiffWorkflow.bpmn.specs.defaults import (
 from SpiffWorkflow.bpmn.specs.mixins.events.event_types import CatchingEvent
 from SpiffWorkflow.task import Task, TaskState
 
-from workflow_engine.parser import AsyncServiceTask
+from workflow_engine.parser import AsyncServiceTask, apply_lynmio_extensions_to_spec
 
 
 class LynmioTaskSpecMixin:
@@ -32,6 +32,8 @@ class LynmioTaskSpecMixin:
         dct = super().to_dict(spec)
         ext = dct.get("extensions", {}) or {}
         attr_map = {
+            "has_task_functional_class": "hasTaskFunctionalClass",
+            "has_service_task_implementation": "hasServiceTaskImplementation",
             "task_functional_class": "taskFunctionalClass",
             "service_connector_type": "serviceConnectorType",
             "action_key": "actionKey",
@@ -54,22 +56,7 @@ class LynmioTaskSpecMixin:
     def from_dict(self, dct: dict[str, Any]) -> Any:
         spec = super().from_dict(dct)
         ext = getattr(spec, "extensions", {}) or {}
-        key_map = {
-            "taskFunctionalClass": "task_functional_class",
-            "serviceConnectorType": "service_connector_type",
-            "actionKey": "action_key",
-            "maxAttempts": "max_attempts",
-            "assigneeId": "assignee_id",
-            "isSkipable": "is_skipable",
-            "formSchemaKey": "form_schema_key",
-            "instructions": "instructions",
-            "potentialOwners": "potential_owners",
-            "formSchema": "form_schema",
-            "payloadTemplate": "payload_template",
-        }
-        for ext_key, attr in key_map.items():
-            if ext_key in ext:
-                setattr(spec, attr, ext[ext_key])
+        apply_lynmio_extensions_to_spec(spec, ext)
         if isinstance(spec, (ServiceTask, AsyncServiceTask)):
             spec.manual = True
         return spec

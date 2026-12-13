@@ -124,13 +124,6 @@ export const DCC_SOFTWARES: readonly DccSoftware[] = [
   "other",
 ] as const;
 
-/** @deprecated Use TaskFunctionalClass */
-export type TaskType = TaskFunctionalClass;
-
-/** @deprecated Use TASK_FUNCTIONAL_CLASSES */
-export const TASK_TYPES: readonly TaskFunctionalClass[] =
-  TASK_FUNCTIONAL_CLASSES;
-
 export type TaskPriority = "urgent" | "high" | "medium" | "low" | "none";
 
 export const TASK_PRIORITIES: readonly TaskPriority[] = [
@@ -254,15 +247,6 @@ export type AssetStatus =
   | "published"
   | "archived";
 
-/** @deprecated Use TaskStructuralClass */
-export type TaskKind = "task" | TaskStructuralClass;
-
-/** @deprecated Use TASK_STRUCTURAL_CLASSES */
-export const TASK_KINDS: readonly ("task" | TaskStructuralClass)[] = [
-  "task",
-  ...TASK_STRUCTURAL_CLASSES,
-] as const;
-
 export type TaskStatus =
   | "created"
   | "ready"
@@ -342,6 +326,12 @@ export interface BaseEntity {
   archivedAt?: string | null;
   externalLinks?: EntityExternalLink[];
   notes?: string;
+  entityIri?: string | null;
+  entityType?: string | null;
+  jsonldContextIri?: string | null;
+  extraProperties?: Record<string, unknown> | null;
+  customData?: Record<string, unknown> | null;
+  asJsonld?: Record<string, unknown> | null;
 }
 
 export type LensGroupKind = "core" | "extensible";
@@ -385,10 +375,10 @@ export interface Task extends BaseEntity {
   taskFunctionalClass: TaskFunctionalClass;
   taskStructuralClass: TaskStructuralClass;
   serviceConnectorType: ServiceConnectorType | null;
-  /** @deprecated Backward-compatible alias for taskFunctionalClass */
-  taskType: TaskFunctionalClass;
-  /** @deprecated Backward-compatible alias for taskStructuralClass */
-  taskKind: TaskStructuralClass;
+  hasTaskType?: string | null;
+  hasTaskStatus?: string | null;
+  hasTaskFunctionalClass?: string | null;
+  hasServiceTaskImplementation?: string | null;
   priority: TaskPriority;
   assigneeId: string | null;
   contextId: string | null;
@@ -712,7 +702,7 @@ export function getEntitySubtype(entity: RealmEntity): string {
     case "asset":
       return entity.assetType;
     case "task":
-      return entity.taskType;
+      return entity.taskFunctionalClass;
     case "context":
       return entity.contextType;
     case "participant":

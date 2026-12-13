@@ -33,7 +33,8 @@ describe("batchImport domain logic", () => {
       expect(result.summary.errorCount).toBe(0);
       expect(result.rows[0]!.name).toBe("Refactor Auth");
       expect(result.rows[0]!.entityKind).toBe("task");
-      expect(result.rows[0]!.taskType).toBe("task");
+      expect(result.rows[0]!.taskStructuralClass).toBe("abstract_task");
+      expect(result.rows[0]!.taskFunctionalClass).toBe("modeling");
       expect(result.rows[0]!.priority).toBe("high");
       expect(result.rows[0]!.estimatedHours).toBe(4.5);
       expect(result.rows[0]!.dueAt).toBe(
@@ -41,7 +42,8 @@ describe("batchImport domain logic", () => {
       );
 
       expect(result.rows[1]!.name).toBe("Deploy Pipeline");
-      expect(result.rows[1]!.taskType).toBe("milestone");
+      expect(result.rows[1]!.taskStructuralClass).toBe("milestone");
+      expect(result.rows[1]!.taskFunctionalClass).toBe("modeling");
       expect(result.rows[1]!.priority).toBe("urgent");
     });
 

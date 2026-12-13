@@ -18,9 +18,8 @@ import {
   PRIORITY_FLAG_COLORS,
 } from "./theme";
 
-export type InlineTaskKind =
+export type InlineTaskType =
   | "abstract_task"
-  | "task"
   | "user_task"
   | "manual_task"
   | "service_task"
@@ -37,9 +36,8 @@ export interface InlineTaskDraft {
   plannedAt: string | null;
   dueAt: string | null;
   estimatedHours: number | null;
-  taskType: string;
-  taskKind: InlineTaskKind;
-  taskStructuralClass?: InlineTaskKind;
+  hasTaskFunctionalClass: string;
+  hasTaskType: InlineTaskType;
   contextId?: string | null | undefined;
 }
 
@@ -63,7 +61,7 @@ export interface InlineTaskComposerProps {
 const PRIORITY_VALUES = ["urgent", "high", "medium", "low", "none"] as const;
 
 export const TASK_STRUCTURAL_OPTIONS: ReadonlyArray<{
-  value: InlineTaskKind;
+  value: InlineTaskType;
   label: string;
 }> = [
   { value: "abstract_task", label: "Abstract Task" },
@@ -76,8 +74,6 @@ export const TASK_STRUCTURAL_OPTIONS: ReadonlyArray<{
   { value: "receive_task", label: "Receive Task" },
   { value: "milestone", label: "Milestone" },
 ];
-
-export const TASK_KIND_OPTIONS = TASK_STRUCTURAL_OPTIONS;
 
 function formatSlotLabel(raw: string): string {
   return raw
@@ -129,8 +125,10 @@ export function InlineTaskComposer({
   const [contextId, setContextId] = useState<string | null>(
     defaultContextId ?? null,
   );
-  const [taskType, setTaskType] = useState(defaultTaskType);
-  const [taskKind, setTaskKind] = useState<InlineTaskKind>("abstract_task");
+  const [hasTaskFunctionalClass, setHasTaskFunctionalClass] =
+    useState(defaultTaskType);
+  const [hasTaskType, setHasTaskType] =
+    useState<InlineTaskType>("abstract_task");
   const [submitting, setSubmitting] = useState(false);
 
   const handleSave = async () => {
@@ -147,9 +145,8 @@ export function InlineTaskComposer({
         plannedAt,
         dueAt,
         estimatedHours,
-        taskType,
-        taskKind,
-        taskStructuralClass: taskKind,
+        hasTaskFunctionalClass,
+        hasTaskType,
         contextId,
       });
       if (keepOpenOnSubmit) {
@@ -393,38 +390,38 @@ export function InlineTaskComposer({
           );
         }
 
-        if (fieldKey === "taskType") {
+        if (
+          fieldKey === "hasTaskFunctionalClass" ||
+          fieldKey === "taskFunctionalClass"
+        ) {
           return (
             <Dropdown
-              key="taskType"
+              key={fieldKey}
               trigger={["click"]}
               menu={{
                 items: taskTypeOptions.map((tt) => ({
                   key: tt,
                   label: formatSlotLabel(tt),
                 })),
-                onClick: ({ key }) => setTaskType(key),
+                onClick: ({ key }) => setHasTaskFunctionalClass(key),
               }}
             >
               <button type="button" style={slotBtnBase}>
                 <FIELD_ICONS.subtype size={13} />
-                <span>{formatSlotLabel(taskType)}</span>
+                <span>{formatSlotLabel(hasTaskFunctionalClass)}</span>
               </button>
             </Dropdown>
           );
         }
 
-        if (fieldKey === "taskKind" || fieldKey === "taskStructuralClass") {
+        if (fieldKey === "hasTaskType" || fieldKey === "taskStructuralClass") {
           const defaultOpt = TASK_STRUCTURAL_OPTIONS[0] ?? {
-            value: "abstract_task" as InlineTaskKind,
+            value: "abstract_task" as InlineTaskType,
             label: "Abstract Task",
           };
           const kindOpt =
-            TASK_STRUCTURAL_OPTIONS.find(
-              (k) =>
-                k.value === taskKind ||
-                (taskKind === "task" && k.value === "abstract_task"),
-            ) ?? defaultOpt;
+            TASK_STRUCTURAL_OPTIONS.find((k) => k.value === hasTaskType) ??
+            defaultOpt;
           const kindLabel = kindOpt.label;
           const icon = getTaskStructuralIcon(kindOpt.value, 13) ?? (
             <KIND_ICONS.task size={13} />
@@ -441,7 +438,7 @@ export function InlineTaskComposer({
                     <KIND_ICONS.task size={13} />
                   ),
                 })),
-                onClick: ({ key }) => setTaskKind(key as InlineTaskKind),
+                onClick: ({ key }) => setHasTaskType(key as InlineTaskType),
               }}
             >
               <button type="button" style={slotBtnBase}>

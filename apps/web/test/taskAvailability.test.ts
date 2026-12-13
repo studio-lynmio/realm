@@ -16,7 +16,6 @@ function makeTask(id: string, overrides: Partial<Task> = {}): Task {
     taskFunctionalClass: "animation",
     taskStructuralClass: "abstract_task",
     serviceConnectorType: null,
-    taskType: "animation",
     priority: "medium",
     assigneeId: null,
     contextId: null,
@@ -29,7 +28,6 @@ function makeTask(id: string, overrides: Partial<Task> = {}): Task {
     actualHours: null,
     frameRange: null,
     sortOrder: 1000,
-    taskKind: "abstract_task",
     isSkipable: false,
     suspendUntil: null,
     outputData: null,
@@ -105,9 +103,9 @@ describe("taskAvailability OmniFocus engine", () => {
       makeRel(childUnderDeferred.id, deferredParent.id, "PART_OF"),
     ];
 
-    expect(getTaskAvailability(doneTask, allTasks, rels, now)).toBe("closed");
+    expect(getTaskAvailability(doneTask, allTasks, rels, now)).toBe("final");
     expect(getTaskAvailability(cancelledTask, allTasks, rels, now)).toBe(
-      "closed",
+      "final",
     );
     expect(getTaskAvailability(pausedTask, allTasks, rels, now)).toBe(
       "suspended",

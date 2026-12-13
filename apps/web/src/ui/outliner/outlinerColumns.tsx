@@ -116,7 +116,7 @@ export interface BuildOutlinerNameColumnParams<TTask extends OutlinerTaskItem> {
   getTaskAvailability?:
     | ((
         task: TTask,
-      ) => "available" | "deferred" | "blocked" | "suspended" | "closed")
+      ) => "available" | "deferred" | "blocked" | "suspended" | "final")
     | undefined;
   getTaskDependencies?:
     | ((task: TTask) => { waitingOn: string[]; blocking: string[] })
@@ -459,7 +459,7 @@ export function buildOutlinerNameColumn<TTask extends OutlinerTaskItem>(
             )}
 
             <TaskStructuralMarker
-              structuralClass={task.taskStructuralClass ?? task.taskKind}
+              structuralClass={task.hasTaskType ?? task.taskStructuralClass}
               size={13}
             />
 
@@ -499,7 +499,7 @@ export function buildOutlinerNameColumn<TTask extends OutlinerTaskItem>(
                   availability === "deferred" ||
                   availability === "blocked" ||
                   availability === "suspended";
-                const isClosed = availability === "closed";
+                const isFinal = availability === "final";
                 const isFinalStatus =
                   task.status === "completed" ||
                   task.status === "failed" ||
@@ -509,8 +509,7 @@ export function buildOutlinerNameColumn<TTask extends OutlinerTaskItem>(
                 const shouldDim =
                   (dimUnavailable && isUnavailable) ||
                   (dimFinalized && isFinalStatus);
-                const shouldStrike =
-                  isClosed || (dimFinalized && isFinalStatus);
+                const shouldStrike = isFinal || (dimFinalized && isFinalStatus);
                 return (
                   <button
                     type="button"

@@ -31,7 +31,7 @@ describe("MockRealmClient WS-HumanTask 1.1 Operation Execution", () => {
       {
         name: "Modeling hero prop",
         code: "TSK-PROP-01",
-        taskType: "modeling",
+        taskFunctionalClass: "modeling",
       },
       ARTIST_AUTH,
     );
@@ -111,7 +111,11 @@ describe("MockRealmClient WS-HumanTask 1.1 Operation Execution", () => {
 
     // Fail
     const tFail = await client.createTask(
-      { name: "Rigging test", code: "TSK-RIG-01", taskType: "rigging" },
+      {
+        name: "Rigging test",
+        code: "TSK-RIG-01",
+        taskFunctionalClass: "rigging",
+      },
       ARTIST_AUTH,
     );
     await client.executeTaskOperation(
@@ -137,7 +141,7 @@ describe("MockRealmClient WS-HumanTask 1.1 Operation Execution", () => {
       {
         name: "Optional polish",
         code: "TSK-POL-01",
-        taskType: "animation",
+        taskFunctionalClass: "animation",
         isSkipable: true,
       },
       ARTIST_AUTH,
@@ -154,7 +158,7 @@ describe("MockRealmClient WS-HumanTask 1.1 Operation Execution", () => {
       {
         name: "Dead branch task",
         code: "TSK-DEAD-01",
-        taskType: "layout",
+        taskFunctionalClass: "layout",
       },
       ADMIN_AUTH,
     );
@@ -170,7 +174,7 @@ describe("MockRealmClient WS-HumanTask 1.1 Operation Execution", () => {
       {
         name: "Orphaned service task",
         code: "TSK-SRV-01",
-        taskType: "rendering",
+        taskFunctionalClass: "rendering",
       },
       ADMIN_AUTH,
     );
@@ -189,7 +193,7 @@ describe("MockRealmClient WS-HumanTask 1.1 Operation Execution", () => {
       {
         name: "Animation blocking",
         code: "TSK-ANIM-01",
-        taskType: "animation",
+        taskFunctionalClass: "animation",
       },
       ADMIN_AUTH,
     );
@@ -245,7 +249,7 @@ describe("MockRealmClient WS-HumanTask 1.1 Operation Execution", () => {
         {
           name: "Character Shading",
           code: "TSK-SHD-01",
-          taskType: "lookdev",
+          taskFunctionalClass: "lookdev",
         },
         ARTIST_AUTH,
       );
@@ -271,7 +275,7 @@ describe("MockRealmClient WS-HumanTask 1.1 Operation Execution", () => {
 
       // Check review task attributes
       expect(reviewTask.entityKind).toBe("task");
-      expect(reviewTask.taskType).toBe("review");
+      expect(reviewTask.taskFunctionalClass).toBe("review");
       expect(reviewTask.name).toContain("[Review #1]");
       expect(reviewTask.code).toContain("-REV-1");
       expect(reviewTask.status).toBe("reserved");
@@ -308,7 +312,11 @@ describe("MockRealmClient WS-HumanTask 1.1 Operation Execution", () => {
     it("complete_review with approved completes review task and produces no rework", async () => {
       const client = new MockRealmClient();
       const execTask = await client.createTask(
-        { name: "Hair Groom", code: "TSK-GRM-01", taskType: "lookdev" },
+        {
+          name: "Hair Groom",
+          code: "TSK-GRM-01",
+          taskFunctionalClass: "lookdev",
+        },
         ARTIST_AUTH,
       );
       await client.executeTaskOperation(
@@ -363,7 +371,11 @@ describe("MockRealmClient WS-HumanTask 1.1 Operation Execution", () => {
     it("complete_review with rejected completes review task and auto-spawns rework task assigned to original maker", async () => {
       const client = new MockRealmClient();
       const execTask = await client.createTask(
-        { name: "Lighting Shot 010", code: "TSK-LGT-01", taskType: "lighting" },
+        {
+          name: "Lighting Shot 010",
+          code: "TSK-LGT-01",
+          taskFunctionalClass: "lighting",
+        },
         ARTIST_AUTH,
       );
       await client.executeTaskOperation(
@@ -405,7 +417,7 @@ describe("MockRealmClient WS-HumanTask 1.1 Operation Execution", () => {
       expect(reworkTask.description).toBe(
         "Key light is blown out on character forehead",
       );
-      expect(reworkTask.taskType).toBe("lighting");
+      expect(reworkTask.taskFunctionalClass).toBe("lighting");
       expect(reworkTask.status).toBe("reserved");
       expect(reworkTask.assigneeId).toBe(ARTIST_AUTH.actorId);
 
@@ -437,7 +449,11 @@ describe("MockRealmClient WS-HumanTask 1.1 Operation Execution", () => {
     it("rejects non-owner admin on execution operations (start, stop, complete, fail)", async () => {
       const client = new MockRealmClient();
       const task = await client.createTask(
-        { name: "Rigging Hero", code: "TSK-RIG-01", taskType: "rigging" },
+        {
+          name: "Rigging Hero",
+          code: "TSK-RIG-01",
+          taskFunctionalClass: "rigging",
+        },
         ARTIST_AUTH,
       );
 
@@ -514,7 +530,11 @@ describe("MockRealmClient WS-HumanTask 1.1 Operation Execution", () => {
       const client = new MockRealmClient();
       // Parent task
       const parent = await client.createTask(
-        { name: "Parent Epic", code: "TSK-PAR-01", taskType: "modeling" },
+        {
+          name: "Parent Epic",
+          code: "TSK-PAR-01",
+          taskFunctionalClass: "modeling",
+        },
         ARTIST_AUTH,
       );
       await client.executeTaskOperation(
@@ -525,7 +545,11 @@ describe("MockRealmClient WS-HumanTask 1.1 Operation Execution", () => {
 
       // Child 1: ready (non-final)
       const child1 = await client.createTask(
-        { name: "Child Subtask 1", code: "TSK-CH1-01", taskType: "modeling" },
+        {
+          name: "Child Subtask 1",
+          code: "TSK-CH1-01",
+          taskFunctionalClass: "modeling",
+        },
         ARTIST_AUTH,
       );
       await client.executeTaskOperation(
@@ -536,7 +560,11 @@ describe("MockRealmClient WS-HumanTask 1.1 Operation Execution", () => {
 
       // Child 2: completed (already final)
       const child2 = await client.createTask(
-        { name: "Child Subtask 2", code: "TSK-CH2-01", taskType: "modeling" },
+        {
+          name: "Child Subtask 2",
+          code: "TSK-CH2-01",
+          taskFunctionalClass: "modeling",
+        },
         ARTIST_AUTH,
       );
       await client.executeTaskOperation(
@@ -552,7 +580,11 @@ describe("MockRealmClient WS-HumanTask 1.1 Operation Execution", () => {
 
       // Grandchild under child 1: in_progress (non-final)
       const grandChild = await client.createTask(
-        { name: "Grandchild Subtask", code: "TSK-GC-01", taskType: "modeling" },
+        {
+          name: "Grandchild Subtask",
+          code: "TSK-GC-01",
+          taskFunctionalClass: "modeling",
+        },
         ARTIST_AUTH,
       );
       await client.executeTaskOperation(
@@ -597,7 +629,11 @@ describe("MockRealmClient WS-HumanTask 1.1 Operation Execution", () => {
     it("cascades parent suspend to active non-final PART_OF descendants", async () => {
       const client = new MockRealmClient();
       const parent = await client.createTask(
-        { name: "Parent Suspend", code: "TSK-PS-01", taskType: "modeling" },
+        {
+          name: "Parent Suspend",
+          code: "TSK-PS-01",
+          taskFunctionalClass: "modeling",
+        },
         ARTIST_AUTH,
       );
       await client.executeTaskOperation(
@@ -607,7 +643,11 @@ describe("MockRealmClient WS-HumanTask 1.1 Operation Execution", () => {
       );
 
       const childReady = await client.createTask(
-        { name: "Child Ready", code: "TSK-CR-01", taskType: "modeling" },
+        {
+          name: "Child Ready",
+          code: "TSK-CR-01",
+          taskFunctionalClass: "modeling",
+        },
         ARTIST_AUTH,
       );
       await client.executeTaskOperation(
@@ -617,7 +657,11 @@ describe("MockRealmClient WS-HumanTask 1.1 Operation Execution", () => {
       );
 
       const childInProgress = await client.createTask(
-        { name: "Child InProgress", code: "TSK-CIP-01", taskType: "modeling" },
+        {
+          name: "Child InProgress",
+          code: "TSK-CIP-01",
+          taskFunctionalClass: "modeling",
+        },
         ARTIST_AUTH,
       );
       await client.executeTaskOperation(
@@ -682,7 +726,7 @@ describe("MockRealmClient WS-HumanTask 1.1 Operation Execution", () => {
         {
           name: "Director Directed Task",
           code: "TSK-DIR-01",
-          taskType: "modeling",
+          taskFunctionalClass: "modeling",
         },
         directorAuth,
       );

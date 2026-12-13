@@ -6,7 +6,7 @@ export type TaskAvailability =
   | "deferred"
   | "blocked"
   | "suspended"
-  | "closed";
+  | "final";
 
 export type TaskVisibilityFilter =
   | "available"
@@ -21,7 +21,7 @@ export function getTaskAvailability(
   now: Date = new Date(),
 ): TaskAvailability {
   if (isTerminalTaskStatus(task.status)) {
-    return "closed";
+    return "final";
   }
 
   const taskById = new Map<string, Task>();
@@ -163,6 +163,6 @@ export function filterTasksByVisibility(
     if (filter === "available") {
       return availability === "available";
     }
-    return availability !== "closed";
+    return availability !== "final";
   });
 }

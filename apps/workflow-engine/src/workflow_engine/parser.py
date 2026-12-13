@@ -29,6 +29,8 @@ class AsyncServiceTask(ServiceTask):
         self.manual: bool = True
         self.task_functional_class: str | None = kwargs.get("task_functional_class")
         self.service_connector_type: str | None = kwargs.get("service_connector_type")
+        self.has_task_functional_class: str | None = kwargs.get("has_task_functional_class")
+        self.has_service_task_implementation: str | None = kwargs.get("has_service_task_implementation")
         self.action_key: str | None = kwargs.get("action_key")
         self.max_attempts: int = kwargs.get("max_attempts", 3)
         self.instructions: str | None = kwargs.get("instructions")
@@ -106,27 +108,49 @@ class LynmioTaskParserMixin:
         else:
             extensions.update(self.parse_extensions())
 
-        # Map camelCase extension keys to snake_case task attributes
-        key_map = {
-            "taskFunctionalClass": "task_functional_class",
-            "serviceConnectorType": "service_connector_type",
-            "actionKey": "action_key",
-            "maxAttempts": "max_attempts",
-            "assigneeId": "assignee_id",
-            "isSkipable": "is_skipable",
-            "formSchemaKey": "form_schema_key",
-            "instructions": "instructions",
-            "potentialOwners": "potential_owners",
-            "formSchema": "form_schema",
-            "payloadTemplate": "payload_template",
-        }
-        for ext_key, attr_name in key_map.items():
-            if ext_key in extensions:
-                setattr(task, attr_name, extensions[ext_key])
+        apply_lynmio_extensions_to_spec(task, extensions)
 
         # ServiceTask suspension invariant: any ServiceTask or AsyncServiceTask halts
         if isinstance(task, (ServiceTask, AsyncServiceTask)):
             task.manual = True
+
+
+def _strip_ontology_prefix(val: str) -> str:
+    prefix = "https://lynmio.com/ontology/"
+    return val[len(prefix) :] if val.startswith(prefix) else val
+
+
+def apply_lynmio_extensions_to_spec(spec: Any, extensions: dict[str, Any]) -> None:
+    """Apply lynmio:* BPMN XML extensions onto a SpiffWorkflow task spec.
+
+    Prioritizes canonical Method B attributes (hasTaskFunctionalClass,
+    hasServiceTaskImplementation) while preserving backward-compatible fallbacks
+    for legacy XML attributes (taskFunctionalClass, serviceConnectorType).
+    """
+    key_map = {
+        "actionKey": "action_key",
+        "maxAttempts": "max_attempts",
+        "assigneeId": "assignee_id",
+        "isSkipable": "is_skipable",
+        "formSchemaKey": "form_schema_key",
+        "instructions": "instructions",
+        "potentialOwners": "potential_owners",
+        "formSchema": "form_schema",
+        "payloadTemplate": "payload_template",
+    }
+    for ext_key, attr_name in key_map.items():
+        if ext_key in extensions:
+            setattr(spec, attr_name, extensions[ext_key])
+
+    raw_func = extensions.get("hasTaskFunctionalClass") or extensions.get("taskFunctionalClass")
+    if raw_func is not None:
+        spec.has_task_functional_class = raw_func
+        spec.task_functional_class = _strip_ontology_prefix(str(raw_func))
+
+    raw_impl = extensions.get("hasServiceTaskImplementation") or extensions.get("serviceConnectorType")
+    if raw_impl is not None:
+        spec.has_service_task_implementation = raw_impl
+        spec.service_connector_type = _strip_ontology_prefix(str(raw_impl))
 
 
 class LynmioTaskParser(LynmioTaskParserMixin, TaskParser):

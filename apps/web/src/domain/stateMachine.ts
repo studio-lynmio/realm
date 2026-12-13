@@ -941,7 +941,7 @@ export function getAvailableTaskOperations(
     }
 
     case "in_progress": {
-      if (task.taskType === "review") {
+      if (task.taskFunctionalClass === "review") {
         if (isActualOwner) {
           addOp({
             key: "complete_review_approve",

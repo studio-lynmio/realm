@@ -12,7 +12,7 @@ import {
   type TaskFunctionalClass,
   type TaskStructuralClass,
 } from "../../domain/taskTaxonomy";
-import type { RealmEntity, Task, TaskKind, TaskType } from "../../domain/types";
+import type { RealmEntity, Task } from "../../domain/types";
 import {
   FIELD_ICONS,
   IconChevronDown,
@@ -37,14 +37,12 @@ export interface EntityIdentityBarProps {
   onChangeTaskStructuralClass?: (
     nextClass: TaskStructuralClass,
   ) => Promise<void> | void;
-  onChangeTaskKind?: (nextKind: TaskKind) => Promise<void> | void;
   onChangeServiceConnectorType?: (
     nextConnector: ServiceConnectorType | null,
   ) => Promise<void> | void;
   onChangeTaskFunctionalClass?: (
     nextClass: TaskFunctionalClass,
   ) => Promise<void> | void;
-  onChangeTaskType?: (nextType: TaskType) => Promise<void> | void;
   onToggleSkipable?: (nextSkipable: boolean) => Promise<void> | void;
   onCopyId: () => void;
 }
@@ -53,17 +51,15 @@ export function EntityIdentityBar({
   entity,
   editable,
   onChangeTaskStructuralClass,
-  onChangeTaskKind,
   onChangeServiceConnectorType,
   onChangeTaskFunctionalClass,
-  onChangeTaskType,
   onToggleSkipable,
   onCopyId,
 }: EntityIdentityBarProps) {
   const task: Task | null = entity.entityKind === "task" ? entity : null;
 
   const rawStructural = task
-    ? (task.taskStructuralClass ?? task.taskKind ?? "abstract_task")
+    ? (task.taskStructuralClass ?? "abstract_task")
     : "abstract_task";
   const currentStructural: TaskStructuralClass =
     (rawStructural as string) === "task"
@@ -71,9 +67,7 @@ export function EntityIdentityBar({
       : (rawStructural as TaskStructuralClass);
 
   const currentFunctional: TaskFunctionalClass = task
-    ? ((task.taskFunctionalClass ??
-        task.taskType ??
-        "modeling") as TaskFunctionalClass)
+    ? ((task.taskFunctionalClass ?? "modeling") as TaskFunctionalClass)
     : "modeling";
 
   const structuralItems: MenuProps["items"] = TASK_STRUCTURAL_CLASSES.map(
@@ -111,8 +105,6 @@ export function EntityIdentityBar({
           if (!isCurrent) {
             if (onChangeTaskStructuralClass) {
               void onChangeTaskStructuralClass(opt);
-            } else if (onChangeTaskKind) {
-              void onChangeTaskKind(opt);
             }
           }
         },
@@ -218,8 +210,6 @@ export function EntityIdentityBar({
           if (!isCurrent) {
             if (onChangeTaskFunctionalClass) {
               void onChangeTaskFunctionalClass(tt);
-            } else if (onChangeTaskType) {
-              void onChangeTaskType(tt);
             }
           }
         },

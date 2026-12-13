@@ -92,7 +92,21 @@ const taskFunctionalLabels = new Map<string, string>();
 const taskStructuralLabels = new Map<string, string>();
 const serviceConnectorLabels = new Map<string, string>();
 
+const iriBySchemeAndNotation = new Map<string, Map<string, string>>();
+const notationByIri = new Map<string, string>();
+const prefLabelByIri = new Map<string, string>();
+
 for (const item of skosConcepts) {
+  notationByIri.set(item.concept_iri, item.notation);
+  prefLabelByIri.set(item.concept_iri, item.pref_label);
+
+  let schemeMap = iriBySchemeAndNotation.get(item.scheme_iri);
+  if (!schemeMap) {
+    schemeMap = new Map<string, string>();
+    iriBySchemeAndNotation.set(item.scheme_iri, schemeMap);
+  }
+  schemeMap.set(item.notation, item.concept_iri);
+
   if (
     item.scheme_iri === "https://lynmio.com/ontology/TaskFunctionalClassScheme"
   ) {
@@ -107,13 +121,86 @@ for (const item of skosConcepts) {
   }
 }
 
+export const TASK_TYPE_SCHEME_IRI =
+  "https://lynmio.com/ontology/TaskTypeScheme";
+export const TASK_STATUS_SCHEME_IRI =
+  "https://lynmio.com/ontology/TaskStatusScheme";
+export const TASK_FUNCTIONAL_CLASS_SCHEME_IRI =
+  "https://lynmio.com/ontology/TaskFunctionalClassScheme";
+export const SERVICE_TASK_IMPLEMENTATION_SCHEME_IRI =
+  "https://lynmio.com/ontology/ServiceTaskImplementationScheme";
+
+export function fromSkosConceptIri(value?: string | null): string {
+  if (!value) return "";
+  return notationByIri.get(value) ?? value;
+}
+
+export function toTaskTypeIri(value?: string | null): string {
+  if (!value || value === "task") {
+    return "https://lynmio.com/ontology/abstract_task";
+  }
+  if (value.startsWith("https://") || value.startsWith("http://")) {
+    return value;
+  }
+  return (
+    iriBySchemeAndNotation.get(TASK_TYPE_SCHEME_IRI)?.get(value) ??
+    "https://lynmio.com/ontology/abstract_task"
+  );
+}
+
+export function toTaskStatusIri(value?: string | null): string {
+  if (!value) {
+    return "https://lynmio.com/ontology/task_status_created";
+  }
+  if (value.startsWith("https://") || value.startsWith("http://")) {
+    return value;
+  }
+  return (
+    iriBySchemeAndNotation.get(TASK_STATUS_SCHEME_IRI)?.get(value) ??
+    `https://lynmio.com/ontology/task_status_${value}`
+  );
+}
+
+export function toTaskFunctionalClassIri(value?: string | null): string | null {
+  if (!value) return null;
+  if (value.startsWith("https://") || value.startsWith("http://")) {
+    return value;
+  }
+  return (
+    iriBySchemeAndNotation.get(TASK_FUNCTIONAL_CLASS_SCHEME_IRI)?.get(value) ??
+    null
+  );
+}
+
+export function toServiceTaskImplementationIri(
+  value?: string | null,
+): string | null {
+  if (!value) return null;
+  if (value.startsWith("https://") || value.startsWith("http://")) {
+    return value;
+  }
+  return (
+    iriBySchemeAndNotation
+      .get(SERVICE_TASK_IMPLEMENTATION_SCHEME_IRI)
+      ?.get(value) ?? null
+  );
+}
+
+export function fromTaskTypeIri(value?: string | null): TaskStructuralClass {
+  const notation = fromSkosConceptIri(value);
+  if (!notation || notation === "task") return "abstract_task";
+  return notation as TaskStructuralClass;
+}
+
 export function getTaskFunctionalClassPrefLabel(value?: string | null): string {
   if (!value) return "";
+  if (prefLabelByIri.has(value)) return prefLabelByIri.get(value) ?? value;
   return taskFunctionalLabels.get(value) ?? value;
 }
 
 export function getTaskStructuralClassPrefLabel(value?: string | null): string {
   if (!value) return "";
+  if (prefLabelByIri.has(value)) return prefLabelByIri.get(value) ?? value;
   if (value === "task")
     return taskStructuralLabels.get("abstract_task") ?? "Abstract Task";
   return taskStructuralLabels.get(value) ?? value;
@@ -121,6 +208,7 @@ export function getTaskStructuralClassPrefLabel(value?: string | null): string {
 
 export function getServiceConnectorPrefLabel(value?: string | null): string {
   if (!value) return "";
+  if (prefLabelByIri.has(value)) return prefLabelByIri.get(value) ?? value;
   return serviceConnectorLabels.get(value) ?? value;
 }
 

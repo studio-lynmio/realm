@@ -30,8 +30,8 @@ import {
   type Participant,
   type RealmEntity,
   type Relationship,
+  TASK_FUNCTIONAL_CLASSES,
   TASK_PRIORITIES,
-  TASK_TYPES,
   type Task,
   type TaskOperationPayload,
   type TaskPriority,
@@ -767,7 +767,7 @@ export function WorkbenchContent({
               composerVisibleFields={composerFields}
               composerFieldOptions={QUICK_TASK_FIELD_REGISTRY}
               onChangeComposerFields={onChangeComposerFields}
-              taskTypeOptions={TASK_TYPES}
+              taskTypeOptions={TASK_FUNCTIONAL_CLASSES}
               defaultContextId={defaultContextId ?? selectedContextId}
               contextOptions={contextOptions}
               isDescendant={(ancestorId, candidateId) =>

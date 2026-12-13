@@ -1,4 +1,5 @@
 import { getTaskLifecyclePhase, isTerminalTaskStatus } from "./stateMachine";
+import { fromSkosConceptIri } from "./taskTaxonomy";
 import type { Relationship, Task } from "./types";
 
 export interface RuleType {
@@ -401,12 +402,18 @@ export function evaluateTaskFilterRule(
       }
     }
 
+    case "hasTaskType":
     case "taskStructuralClass":
     case "taskKind": {
-      const rawActual = task.taskStructuralClass ?? task.taskKind;
-      const actual =
-        (rawActual as string) === "task" ? "abstract_task" : rawActual;
-      const normalizeVal = (v: unknown) => (v === "task" ? "abstract_task" : v);
+      const rawActual = fromSkosConceptIri(
+        task.hasTaskType ?? task.taskStructuralClass,
+      );
+      const actual = rawActual === "task" ? "abstract_task" : rawActual;
+      const normalizeVal = (v: unknown) => {
+        if (typeof v !== "string") return v;
+        const n = fromSkosConceptIri(v);
+        return n === "task" ? "abstract_task" : n;
+      };
       const normalizedValue = Array.isArray(value)
         ? value.map(normalizeVal)
         : normalizeVal(value);
@@ -424,34 +431,50 @@ export function evaluateTaskFilterRule(
       }
     }
 
+    case "hasTaskFunctionalClass":
     case "taskFunctionalClass":
     case "taskType": {
-      const actual = task.taskFunctionalClass ?? task.taskType;
+      const actual = fromSkosConceptIri(
+        task.hasTaskFunctionalClass ?? task.taskFunctionalClass,
+      );
+      const normalizeVal = (v: unknown) =>
+        typeof v === "string" ? fromSkosConceptIri(v) : v;
+      const normalizedValue = Array.isArray(value)
+        ? value.map(normalizeVal)
+        : normalizeVal(value);
       switch (operator) {
         case "=":
-          return actual === value;
+          return actual === normalizedValue;
         case "!=":
-          return actual !== value;
+          return actual !== normalizedValue;
         case "in":
-          return compareValuesIn(actual, value, false);
+          return compareValuesIn(actual, normalizedValue, false);
         case "notIn":
-          return compareValuesIn(actual, value, true);
+          return compareValuesIn(actual, normalizedValue, true);
         default:
           return true;
       }
     }
 
+    case "hasServiceTaskImplementation":
     case "serviceConnectorType": {
-      const actual = task.serviceConnectorType ?? null;
+      const rawActual =
+        task.hasServiceTaskImplementation ?? task.serviceConnectorType ?? null;
+      const actual = rawActual ? fromSkosConceptIri(rawActual) : null;
+      const normalizeVal = (v: unknown) =>
+        typeof v === "string" ? fromSkosConceptIri(v) : v;
+      const normalizedValue = Array.isArray(value)
+        ? value.map(normalizeVal)
+        : normalizeVal(value);
       switch (operator) {
         case "=":
-          return actual === value;
+          return actual === normalizedValue;
         case "!=":
-          return actual !== value;
+          return actual !== normalizedValue;
         case "in":
-          return compareValuesIn(actual, value, false);
+          return compareValuesIn(actual, normalizedValue, false);
         case "notIn":
-          return compareValuesIn(actual, value, true);
+          return compareValuesIn(actual, normalizedValue, true);
         case "null":
           return actual === null;
         case "notNull":
@@ -650,12 +673,14 @@ export function normalizeRuleGroup(group: RuleGroupType): RuleGroupType {
     let value = r.value;
     if (field === "stateGroup") {
       field = "lifecyclePhase";
-    } else if (field === "taskType") {
-      field = "taskFunctionalClass";
-    } else if (field === "taskKind") {
-      field = "taskStructuralClass";
+    } else if (field === "taskType" || field === "taskFunctionalClass") {
+      field = "hasTaskFunctionalClass";
+    } else if (field === "taskKind" || field === "taskStructuralClass") {
+      field = "hasTaskType";
+    } else if (field === "serviceConnectorType") {
+      field = "hasServiceTaskImplementation";
     }
-    if (field === "taskStructuralClass") {
+    if (field === "hasTaskType") {
       if (value === "task") {
         value = "abstract_task";
       } else if (Array.isArray(value)) {

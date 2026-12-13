@@ -18,6 +18,10 @@ import {
   parseBatchImport,
 } from "../../domain/batchImport";
 import type { AuthSessionContext, RealmDataClient } from "../../domain/client";
+import {
+  toTaskFunctionalClassIri,
+  toTaskTypeIri,
+} from "../../domain/taskTaxonomy";
 import type { Context, EntityKind, RealmEntity } from "../../domain/types";
 
 export interface BatchImportModalProps {
@@ -76,7 +80,16 @@ export function BatchImportModal({
             {
               code,
               name: row.name,
-              taskType: (row.taskType as any) || "task",
+              taskFunctionalClass:
+                (row.taskFunctionalClass as any) || "modeling",
+              taskStructuralClass:
+                (row.taskStructuralClass as any) || "abstract_task",
+              hasTaskType: toTaskTypeIri(
+                row.taskStructuralClass || "abstract_task",
+              ),
+              hasTaskFunctionalClass: toTaskFunctionalClassIri(
+                row.taskFunctionalClass || "modeling",
+              ),
               priority: row.priority || "medium",
               contextId: targetContextId || null,
               estimatedHours: row.estimatedHours ?? null,
@@ -181,7 +194,7 @@ export function BatchImportModal({
       key: "type",
       width: 100,
       render: (_: unknown, r: (typeof parseResult.rows)[0]) =>
-        r.taskType || r.assetType || r.contextType || "—",
+        r.taskFunctionalClass || r.assetType || r.contextType || "—",
     },
     {
       title: "Priority",
@@ -274,15 +287,16 @@ export function BatchImportModal({
                 >
                   <TextArea
                     rows={8}
-                    placeholder={`Paste RFC-4180 CSV or JSON array:\nname,taskType,priority,estimatedHours,dueAt\n"Task 1",task,high,4,2026-12-15\n"Task 2",milestone,urgent,8,2026-12-20`}
+                    placeholder={`Paste RFC-4180 CSV or JSON array:\nname,taskFunctionalClass,taskStructuralClass,priority,estimatedHours,dueAt\n"Task 1",modeling,abstract_task,high,4,2026-12-15\n"Task 2",conform_finish,milestone,urgent,8,2026-12-20`}
                     value={inputText}
                     onChange={(e) => setInputText(e.target.value)}
                     style={{ fontFamily: "monospace", fontSize: 12 }}
                   />
                   <div style={{ fontSize: 11, color: "var(--text-3)" }}>
-                    Supported CSV headers: name (required), code, taskType,
-                    priority, estimatedHours, dueAt, deferUntil, description,
-                    parentCode, contextCode.
+                    Supported CSV headers: name (required), code,
+                    taskFunctionalClass, taskStructuralClass, priority,
+                    estimatedHours, dueAt, deferUntil, description, parentCode,
+                    contextCode.
                   </div>
                 </div>
               ),

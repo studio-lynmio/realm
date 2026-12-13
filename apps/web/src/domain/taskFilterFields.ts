@@ -6,8 +6,11 @@ import {
   SERVICE_CONNECTOR_TYPES,
   TASK_FUNCTIONAL_CLASSES,
   TASK_STRUCTURAL_CLASSES,
+  toServiceTaskImplementationIri,
+  toTaskFunctionalClassIri,
+  toTaskTypeIri,
 } from "./taskTaxonomy";
-import { TASK_KINDS, TASK_PRIORITIES, TASK_TYPES } from "./types";
+import { TASK_PRIORITIES } from "./types";
 
 export interface FieldOption<V = string> {
   name?: string;
@@ -166,35 +169,41 @@ export const TASK_FILTER_FIELDS: readonly Field[] = [
     defaultValue: "medium",
   },
   {
-    name: "taskStructuralClass",
-    label: "Task Structural Class",
+    name: "hasTaskType",
+    label: "Task Type",
     operators: [OPERATORS.EQUAL, OPERATORS.NOT_EQUAL, OPERATORS.IN],
-    values: TASK_STRUCTURAL_CLASSES.map((k) => ({
-      name: k,
-      value: k,
-      label: getTaskStructuralClassPrefLabel(k),
-    })),
-    defaultValue: "abstract_task",
+    values: TASK_STRUCTURAL_CLASSES.map((k) => {
+      const iri = toTaskTypeIri(k);
+      return {
+        name: iri,
+        value: iri,
+        label: getTaskStructuralClassPrefLabel(k),
+      };
+    }),
+    defaultValue: toTaskTypeIri("abstract_task"),
   },
   {
-    name: "taskFunctionalClass",
-    label: "Task Functional Class",
+    name: "hasTaskFunctionalClass",
+    label: "Functional Class",
     operators: [
       OPERATORS.EQUAL,
       OPERATORS.NOT_EQUAL,
       OPERATORS.IN,
       OPERATORS.NOT_IN,
     ],
-    values: TASK_FUNCTIONAL_CLASSES.map((t) => ({
-      name: t,
-      value: t,
-      label: getTaskFunctionalClassPrefLabel(t),
-    })),
-    defaultValue: "modeling",
+    values: TASK_FUNCTIONAL_CLASSES.map((t) => {
+      const val = toTaskFunctionalClassIri(t) ?? t;
+      return {
+        name: val,
+        value: val,
+        label: getTaskFunctionalClassPrefLabel(t),
+      };
+    }),
+    defaultValue: toTaskFunctionalClassIri("conform_finish") ?? "modeling",
   },
   {
-    name: "serviceConnectorType",
-    label: "Service Connector",
+    name: "hasServiceTaskImplementation",
+    label: "Implementation",
     operators: [
       OPERATORS.EQUAL,
       OPERATORS.NOT_EQUAL,
@@ -203,39 +212,15 @@ export const TASK_FILTER_FIELDS: readonly Field[] = [
       OPERATORS.NULL,
       OPERATORS.NOT_NULL,
     ],
-    values: SERVICE_CONNECTOR_TYPES.map((c) => ({
-      name: c,
-      value: c,
-      label: getServiceConnectorPrefLabel(c),
-    })),
-    defaultValue: "mail",
-  },
-  {
-    name: "taskKind",
-    label: "Task Kind",
-    operators: [OPERATORS.EQUAL, OPERATORS.NOT_EQUAL, OPERATORS.IN],
-    values: TASK_KINDS.map((k) => ({
-      name: k,
-      value: k,
-      label: k,
-    })),
-    defaultValue: "task",
-  },
-  {
-    name: "taskType",
-    label: "Discipline / Type",
-    operators: [
-      OPERATORS.EQUAL,
-      OPERATORS.NOT_EQUAL,
-      OPERATORS.IN,
-      OPERATORS.NOT_IN,
-    ],
-    values: TASK_TYPES.map((t) => ({
-      name: t,
-      value: t,
-      label: t,
-    })),
-    defaultValue: "modeling",
+    values: SERVICE_CONNECTOR_TYPES.map((c) => {
+      const val = toServiceTaskImplementationIri(c) ?? c;
+      return {
+        name: val,
+        value: val,
+        label: getServiceConnectorPrefLabel(c),
+      };
+    }),
+    defaultValue: toServiceTaskImplementationIri("mail") ?? "mail",
   },
   {
     name: "contextId",

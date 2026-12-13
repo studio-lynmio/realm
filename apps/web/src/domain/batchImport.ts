@@ -4,10 +4,12 @@ import {
   CONTEXT_TYPES,
   type ContextType,
   type EntityKind,
+  TASK_FUNCTIONAL_CLASSES,
   TASK_PRIORITIES,
-  TASK_TYPES,
+  TASK_STRUCTURAL_CLASSES,
+  type TaskFunctionalClass,
   type TaskPriority,
-  type TaskType,
+  type TaskStructuralClass,
 } from "./types";
 
 export interface BatchImportRow {
@@ -15,7 +17,8 @@ export interface BatchImportRow {
   code?: string | undefined;
   name: string;
   entityKind: EntityKind;
-  taskType?: TaskType | string | undefined;
+  taskFunctionalClass?: TaskFunctionalClass | string | undefined;
+  taskStructuralClass?: TaskStructuralClass | string | undefined;
   assetType?: AssetType | string | undefined;
   contextType?: ContextType | string | undefined;
   priority?: TaskPriority | undefined;
@@ -46,14 +49,8 @@ export interface BatchImportResult {
 
 const VALID_ENTITY_KINDS = new Set<EntityKind>(["task", "asset", "context"]);
 const VALID_PRIORITIES = new Set<TaskPriority>(TASK_PRIORITIES);
-const KNOWN_TASK_TYPES = new Set<string>([
-  ...TASK_TYPES,
-  "milestone",
-  "project",
-  "task",
-  "subtask",
-  "review",
-]);
+const KNOWN_TASK_FUNCTIONAL_CLASSES = new Set<string>(TASK_FUNCTIONAL_CLASSES);
+const KNOWN_TASK_STRUCTURAL_CLASSES = new Set<string>(TASK_STRUCTURAL_CLASSES);
 const KNOWN_ASSET_TYPES = new Set<string>([
   ...ASSET_TYPES,
   "shot",
@@ -170,7 +167,11 @@ const HEADER_MAP: Record<string, string> = {
   entitykind: "entityKind",
 
   type: "type",
-  tasktype: "taskType",
+  taskfunctionalclass: "taskFunctionalClass",
+  taskstructuralclass: "taskStructuralClass",
+  hastasktype: "taskStructuralClass",
+  hastaskfunctionalclass: "taskFunctionalClass",
+  tasktype: "taskFunctionalClass",
   assettype: "assetType",
   contexttype: "contextType",
 
@@ -377,32 +378,57 @@ function validateAndPushRow(
   }
 
   // Sub-type resolution
-  let taskType: TaskType | string | undefined;
+  let taskFunctionalClass: TaskFunctionalClass | string | undefined;
+  let taskStructuralClass: TaskStructuralClass | string | undefined;
   let assetType: AssetType | string | undefined;
   let contextType: ContextType | string | undefined;
 
   const rawType = (
-    normalized.taskType ||
+    normalized.taskFunctionalClass ||
     normalized.assetType ||
     normalized.contextType ||
     normalized.type ||
     ""
   ).toLowerCase();
+  const rawStructural = (normalized.taskStructuralClass || "").toLowerCase();
 
   if (entityKind === "task") {
-    if (rawType) {
-      if (KNOWN_TASK_TYPES.has(rawType)) {
-        taskType = rawType;
+    if (rawStructural) {
+      if (rawStructural === "task") {
+        taskStructuralClass = "abstract_task";
+      } else if (KNOWN_TASK_STRUCTURAL_CLASSES.has(rawStructural)) {
+        taskStructuralClass = rawStructural;
       } else {
         errors.push({
           rowIndex,
-          field: "taskType",
-          message: `Invalid taskType '${rawType}'. Expected modeling, rigging, animation, task, milestone, or review.`,
+          field: "taskStructuralClass",
+          message: `Invalid hasTaskType '${rawStructural}'. Expected abstract_task, user_task, service_task, milestone, etc.`,
+        });
+        return;
+      }
+    }
+
+    if (rawType) {
+      if (rawType === "task") {
+        taskStructuralClass = taskStructuralClass ?? "abstract_task";
+        taskFunctionalClass = "modeling";
+      } else if (KNOWN_TASK_STRUCTURAL_CLASSES.has(rawType)) {
+        taskStructuralClass = taskStructuralClass ?? rawType;
+        taskFunctionalClass = "modeling";
+      } else if (KNOWN_TASK_FUNCTIONAL_CLASSES.has(rawType)) {
+        taskFunctionalClass = rawType;
+        taskStructuralClass = taskStructuralClass ?? "abstract_task";
+      } else {
+        errors.push({
+          rowIndex,
+          field: "taskFunctionalClass",
+          message: `Invalid taskFunctionalClass '${rawType}'. Expected modeling, rigging, animation, conform_finish, or review.`,
         });
         return;
       }
     } else {
-      taskType = "task";
+      taskFunctionalClass = "modeling";
+      taskStructuralClass = taskStructuralClass ?? "abstract_task";
     }
   } else if (entityKind === "asset") {
     if (rawType) {
@@ -503,7 +529,8 @@ function validateAndPushRow(
     code: normalized.code || undefined,
     name,
     entityKind,
-    taskType,
+    taskFunctionalClass,
+    taskStructuralClass,
     assetType,
     contextType,
     priority,

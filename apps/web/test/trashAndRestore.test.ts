@@ -74,11 +74,11 @@ describe("MockRealmClient Trash and Restore", () => {
     const client = new MockRealmClient();
 
     const t1 = await client.createTask(
-      { code: "TSK-1", name: "Task 1", taskType: "modeling" },
+      { code: "TSK-1", name: "Task 1", taskFunctionalClass: "modeling" },
       ARTIST1_AUTH,
     );
     const t2 = await client.createTask(
-      { code: "TSK-2", name: "Task 2", taskType: "modeling" },
+      { code: "TSK-2", name: "Task 2", taskFunctionalClass: "modeling" },
       ARTIST1_AUTH,
     );
 
@@ -95,7 +95,7 @@ describe("MockRealmClient Trash and Restore", () => {
       DIRECTOR_AUTH,
     );
     const t3 = await client.createTask(
-      { code: "TSK-3", name: "Task 3", taskType: "modeling" },
+      { code: "TSK-3", name: "Task 3", taskFunctionalClass: "modeling" },
       ARTIST1_AUTH,
     );
 
@@ -181,7 +181,11 @@ describe("MockRealmClient Trash and Restore", () => {
 
     // Artist 2 task
     const tA2 = await client.createTask(
-      { code: "TSK-A2", name: "Artist 2 Task", taskType: "modeling" },
+      {
+        code: "TSK-A2",
+        name: "Artist 2 Task",
+        taskFunctionalClass: "modeling",
+      },
       ARTIST2_AUTH,
     );
     await client.deleteEntity(tA2.id, ARTIST2_AUTH);
@@ -216,7 +220,11 @@ describe("MockRealmClient Trash and Restore", () => {
     const client = new MockRealmClient();
 
     const t = await client.createTask(
-      { code: "TSK-PURGE", name: "Task Purge", taskType: "modeling" },
+      {
+        code: "TSK-PURGE",
+        name: "Task Purge",
+        taskFunctionalClass: "modeling",
+      },
       ARTIST1_AUTH,
     );
 

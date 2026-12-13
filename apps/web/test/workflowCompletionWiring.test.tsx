@@ -39,8 +39,6 @@ describe("WorkflowTaskCompletionDrawer Wiring", () => {
     updatedAt: "2026-01-01T00:00:00Z",
     contextId: null,
     description: "Test task description",
-    taskType: "modeling",
-    taskKind: "user_task",
     taskFunctionalClass: "modeling",
     taskStructuralClass: "user_task",
     serviceConnectorType: null,

@@ -24,9 +24,8 @@ export const DEFAULT_COMPOSER_FIELD_OPTIONS: ReadonlyArray<{
   { key: "dates", label: "Dates" },
   { key: "priority", label: "Priority" },
   { key: "context", label: "Context" },
-  { key: "taskType", label: "Task Type" },
-  { key: "taskKind", label: "Task Kind" },
-  { key: "taskStructuralClass", label: "Structural Class" },
+  { key: "hasTaskType", label: "Task Type" },
+  { key: "hasTaskFunctionalClass", label: "Functional Class" },
 ];
 
 export interface OutlinerTaskItem {
@@ -48,10 +47,12 @@ export interface OutlinerTaskItem {
   faultName?: string | null | undefined;
   faultData?: Record<string, unknown> | null | undefined;
   taskStructuralClass?: string | null | undefined;
-  taskKind?: string | null | undefined;
   taskFunctionalClass?: string | null | undefined;
-  taskType?: string | null | undefined;
   serviceConnectorType?: string | null | undefined;
+  hasTaskType?: string | null | undefined;
+  hasTaskStatus?: string | null | undefined;
+  hasTaskFunctionalClass?: string | null | undefined;
+  hasServiceTaskImplementation?: string | null | undefined;
 }
 
 export interface OutlinerTreeNode<
@@ -117,7 +118,7 @@ export interface TaskOutlinerTableProps<
   getStatusStage?: (status: string) => { key: string; label: string };
   getTaskAvailability?: (
     task: TTask,
-  ) => "available" | "deferred" | "blocked" | "suspended" | "closed";
+  ) => "available" | "deferred" | "blocked" | "suspended" | "final";
   getTaskDependencies?: (task: TTask) => {
     waitingOn: string[];
     blocking: string[];

@@ -287,6 +287,20 @@ def test_timer_cleanup_sla_wakeup_non_interrupting(avatar_autofit_def_id):
             task_id = b_row["realm_task_id"]
             spiff_id = b_row["spiff_task_id"]
 
+            # Verify Phase 4A Method B columns are synchronized on projected UserTask
+            cur.execute(
+                """
+                SELECT has_task_type, has_task_status
+                FROM omc_core.tasks
+                WHERE entity_id = %s
+                """,
+                (task_id,),
+            )
+            t_row = cur.fetchone()
+            assert t_row is not None
+            assert t_row["has_task_type"] == "https://lynmio.com/ontology/user_task"
+            assert t_row["has_task_status"] == "https://lynmio.com/ontology/task_status_ready"
+
             # Emit human task completed event
             cur.execute(
                 """
@@ -846,6 +860,20 @@ def test_advance_instance_enforces_restricted_python_script_engine(avatar_autofi
             task_id = b_row["realm_task_id"]
             spiff_id = b_row["spiff_task_id"]
 
+            # Verify Phase 4A Method B columns are synchronized on projected UserTask
+            cur.execute(
+                """
+                SELECT has_task_type, has_task_status
+                FROM omc_core.tasks
+                WHERE entity_id = %s
+                """,
+                (task_id,),
+            )
+            t_row = cur.fetchone()
+            assert t_row is not None
+            assert t_row["has_task_type"] == "https://lynmio.com/ontology/user_task"
+            assert t_row["has_task_status"] == "https://lynmio.com/ontology/task_status_ready"
+
             cur.execute(
                 """
                 INSERT INTO omc_core.workflow_events_outbox (
@@ -907,6 +935,20 @@ def test_timer_crash_safe_leasing_and_firing_atomic_phase_b(avatar_autofit_def_i
             b_row = cur.fetchone()
             task_id = b_row["realm_task_id"]
             spiff_id = b_row["spiff_task_id"]
+
+            # Verify Phase 4A Method B columns are synchronized on projected UserTask
+            cur.execute(
+                """
+                SELECT has_task_type, has_task_status
+                FROM omc_core.tasks
+                WHERE entity_id = %s
+                """,
+                (task_id,),
+            )
+            t_row = cur.fetchone()
+            assert t_row is not None
+            assert t_row["has_task_type"] == "https://lynmio.com/ontology/user_task"
+            assert t_row["has_task_status"] == "https://lynmio.com/ontology/task_status_ready"
 
             cur.execute(
                 """

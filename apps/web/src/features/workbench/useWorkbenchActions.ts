@@ -2,6 +2,10 @@ import { useQueryClient } from "@tanstack/react-query";
 import { App as AntdApp } from "antd";
 import { useCallback } from "react";
 import type { AuthSessionContext, RealmDataClient } from "../../domain/client";
+import {
+  toTaskFunctionalClassIri,
+  toTaskTypeIri,
+} from "../../domain/taskTaxonomy";
 import type { TaskGroupBy } from "../../domain/taskTree";
 import type {
   ContextType,
@@ -79,12 +83,22 @@ export function useWorkbenchActions(params: {
       setErrorMsg(null);
       const suffix = Date.now().toString(36).toUpperCase().slice(-4);
       try {
+        const nextFunctionalClass =
+          (draft?.hasTaskFunctionalClass as
+            | Task["taskFunctionalClass"]
+            | undefined) ?? parentTask.taskFunctionalClass;
+        const nextStructuralClass =
+          (draft?.hasTaskType as Task["taskStructuralClass"] | undefined) ??
+          "abstract_task";
         const created = await client.createTask(
           {
             code: `${parentTask.code}-${suffix}`,
             name: title,
-            taskType:
-              (draft?.taskType as Task["taskType"]) ?? parentTask.taskType,
+            taskFunctionalClass: nextFunctionalClass,
+            taskStructuralClass: nextStructuralClass,
+            hasTaskType: toTaskTypeIri(nextStructuralClass),
+            hasTaskFunctionalClass:
+              toTaskFunctionalClassIri(nextFunctionalClass),
             priority: (draft?.priority as TaskPriority) ?? parentTask.priority,
             contextId:
               draft?.contextId !== undefined
@@ -95,7 +109,6 @@ export function useWorkbenchActions(params: {
             plannedAt: draft?.plannedAt ?? null,
             dueAt: draft?.dueAt ?? null,
             estimatedHours: draft?.estimatedHours ?? null,
-            taskKind: draft?.taskKind ?? "task",
           },
           auth,
         );
@@ -171,11 +184,22 @@ export function useWorkbenchActions(params: {
       setErrorMsg(null);
       const suffix = Date.now().toString(36).toUpperCase().slice(-5);
       try {
+        const nextFunctionalClass =
+          (draft?.hasTaskFunctionalClass as
+            | Task["taskFunctionalClass"]
+            | undefined) ?? "animation";
+        const nextStructuralClass =
+          (draft?.hasTaskType as Task["taskStructuralClass"] | undefined) ??
+          "abstract_task";
         const created = await client.createTask(
           {
             code: `TSK-${suffix}`,
             name: title,
-            taskType: (draft?.taskType as Task["taskType"]) ?? "animation",
+            taskFunctionalClass: nextFunctionalClass,
+            taskStructuralClass: nextStructuralClass,
+            hasTaskType: toTaskTypeIri(nextStructuralClass),
+            hasTaskFunctionalClass:
+              toTaskFunctionalClassIri(nextFunctionalClass),
             priority:
               groupBy === "priority"
                 ? (groupKey as TaskPriority)
@@ -190,7 +214,6 @@ export function useWorkbenchActions(params: {
             plannedAt: draft?.plannedAt ?? null,
             dueAt: draft?.dueAt ?? null,
             estimatedHours: draft?.estimatedHours ?? null,
-            taskKind: draft?.taskKind ?? "task",
           },
           auth,
         );

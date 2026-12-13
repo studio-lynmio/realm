@@ -87,13 +87,13 @@ describe("StatusGlyph algorithmic boolean-composed engine", () => {
       ring: "solid",
       op: "add",
       inner: { kind: "pie", progress: 0.55 },
-      color: "#eab308",
+      color: "#e7ca08",
     });
     expect(STATUS_GLYPH_REGISTRY.suspended_in_progress).toEqual({
       ring: "dashed",
       op: "add",
       inner: { kind: "pie", progress: 0.55 },
-      color: "#9c853f",
+      color: "#726a4d",
     });
     expect(STATUS_GLYPH_REGISTRY.in_review).toEqual({
       ring: "solid",
@@ -155,19 +155,19 @@ describe("StatusGlyph algorithmic boolean-composed engine", () => {
       ring: "filled",
       op: "add",
       inner: { kind: "none" },
-      color: "#ec4899",
+      color: "#b7436e",
     });
     expect(STATUS_GLYPH_REGISTRY.reserved).toEqual({
       ring: "filled",
       op: "add",
       inner: { kind: "none" },
-      color: "#f97316",
+      color: "#bf5427",
     });
     expect(STATUS_GLYPH_REGISTRY.in_progress).toEqual({
       ring: "solid",
       op: "add",
       inner: { kind: "pie", progress: 0.55 },
-      color: "#eab308",
+      color: "#e7ca08",
     });
 
     const readyMeta = STATUS_GLYPH_REGISTRY.ready;
@@ -182,19 +182,19 @@ describe("StatusGlyph algorithmic boolean-composed engine", () => {
       ring: "dashed",
       op: "add",
       inner: readyMeta?.inner,
-      color: "#9d6381",
+      color: "#7a5b62",
     });
     expect(STATUS_GLYPH_REGISTRY.suspended_reserved).toEqual({
       ring: "dashed",
       op: "add",
       inner: reservedMeta?.inner,
-      color: "#9a6b49",
+      color: "#736456",
     });
     expect(STATUS_GLYPH_REGISTRY.suspended_in_progress).toEqual({
       ring: "dashed",
       op: "add",
       inner: inProgressMeta?.inner,
-      color: "#9c853f",
+      color: "#726a4d",
     });
 
     // Final: ring="filled", op="subtract", 5 distinct cutout icons

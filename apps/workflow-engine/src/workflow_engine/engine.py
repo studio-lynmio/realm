@@ -568,9 +568,28 @@ def _project_workflow_state(
         description = getattr(t.task_spec, "instructions", "") or ""
         status = "reserved" if target_assignee_id else "ready"
 
-        func_class = getattr(t.task_spec, "task_functional_class", None) or "review"
+        raw_func = (
+            getattr(t.task_spec, "has_task_functional_class", None)
+            or getattr(t.task_spec, "task_functional_class", None)
+            or "review"
+        )
+        func_class = str(raw_func).removeprefix("https://lynmio.com/ontology/")
         if func_class not in VALID_FUNCTIONAL_CLASSES:
             func_class = "review"
+
+        cur.execute(
+            """
+            SELECT concept_iri
+            FROM omc_meta.skos_concepts
+            WHERE scheme_iri = 'https://lynmio.com/ontology/TaskFunctionalClassScheme'
+              AND (concept_iri = %s OR notation = %s)
+            LIMIT 1
+            """,
+            (str(raw_func), func_class),
+        )
+        fc_row = cur.fetchone()
+        has_task_func_iri = fc_row["concept_iri"] if fc_row else None
+        has_task_status_iri = f"https://lynmio.com/ontology/task_status_{status}"
 
         is_skipable = bool(getattr(t.task_spec, "is_skipable", False))
         form_schema = getattr(t.task_spec, "form_schema", None)
@@ -587,14 +606,18 @@ def _project_workflow_state(
             (str(entity_id), code, name, description, status),
         )
 
-        # Insert task
+        # Insert task (Method B Full-IRI columns + backward-compatible legacy columns)
         cur.execute(
             """
             INSERT INTO omc_core.tasks (
               entity_id, task_functional_class, task_structural_class,
-              priority, assignee_id, context_id, is_skipable
+              priority, assignee_id, context_id, is_skipable,
+              has_task_type, has_task_status, has_task_functional_class
             )
-            VALUES (%s, %s, 'user_task', 'medium', %s, %s, %s)
+            VALUES (
+              %s, %s, 'user_task', 'medium', %s, %s, %s,
+              'https://lynmio.com/ontology/user_task', %s, %s
+            )
             """,
             (
                 str(entity_id),
@@ -602,6 +625,8 @@ def _project_workflow_state(
                 target_assignee_id,
                 str(context_id) if context_id else None,
                 is_skipable,
+                has_task_status_iri,
+                has_task_func_iri,
             ),
         )
 
@@ -754,7 +779,12 @@ def _project_workflow_state(
             continue
 
         bpmn_id = getattr(spec, "bpmn_id", "ServiceTask")
-        conn_type = getattr(spec, "service_connector_type", None) or "external_worker"
+        raw_conn = (
+            getattr(spec, "has_service_task_implementation", None)
+            or getattr(spec, "service_connector_type", None)
+            or "external_worker"
+        )
+        conn_type = str(raw_conn).removeprefix("https://lynmio.com/ontology/")
         action_key = getattr(spec, "action_key", None) or "default.action"
         payload = getattr(spec, "payload_template", None) or getattr(t, "data", {}) or {}
         max_attempts = int(getattr(spec, "max_attempts", 3) or 3)

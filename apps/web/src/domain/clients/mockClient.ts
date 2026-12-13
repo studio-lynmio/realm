@@ -8,6 +8,14 @@ import {
 } from "../fixtures";
 import { canEditEntity, canTransitionStatus } from "../stateMachine";
 import {
+  fromSkosConceptIri,
+  fromTaskTypeIri,
+  toServiceTaskImplementationIri,
+  toTaskFunctionalClassIri,
+  toTaskStatusIri,
+  toTaskTypeIri,
+} from "../taskTaxonomy";
+import {
   type Asset,
   type Context,
   type DistributionChannel,
@@ -35,7 +43,6 @@ import {
   type TaskOperationPayload,
   type TaskStatus,
   type TaskStructuralClass,
-  type TaskType,
   type TrashEntityItem,
   type ViewConfigRecord,
 } from "../types";
@@ -254,33 +261,28 @@ export class MockRealmClient implements RealmDataClient {
       throw new Error("Permission denied: studio_anon cannot create tasks");
     }
     const customAttrs = input.customAttrs ?? {};
-    const rawTaskType = input.taskType as string | undefined;
-    const rawTaskKind = input.taskKind as string | undefined;
-    const rawStructural =
-      input.taskStructuralClass ??
-      (rawTaskKind === "task" ? "abstract_task" : input.taskKind) ??
-      (rawTaskType === "task"
-        ? "abstract_task"
-        : rawTaskType === "milestone"
-          ? "milestone"
-          : "abstract_task");
-    const structuralClass: TaskStructuralClass =
-      (rawStructural as string) === "task"
-        ? "abstract_task"
-        : (rawStructural as TaskStructuralClass);
+    const structuralClass: TaskStructuralClass = input.hasTaskType
+      ? fromTaskTypeIri(input.hasTaskType)
+      : (input.taskStructuralClass ?? "abstract_task");
 
-    const rawFunctional =
-      input.taskFunctionalClass ??
-      (rawTaskType === "task" || rawTaskType === "milestone"
-        ? "modeling"
-        : input.taskType) ??
-      "modeling";
     const functionalClass: TaskFunctionalClass =
-      rawFunctional as TaskFunctionalClass;
+      (input.hasTaskFunctionalClass
+        ? (fromSkosConceptIri(
+            input.hasTaskFunctionalClass,
+          ) as TaskFunctionalClass)
+        : undefined) ??
+      input.taskFunctionalClass ??
+      "modeling";
 
     const connectorType: ServiceConnectorType | null =
       structuralClass === "service_task"
-        ? (input.serviceConnectorType ?? null)
+        ? ((input.hasServiceTaskImplementation
+            ? (fromSkosConceptIri(
+                input.hasServiceTaskImplementation,
+              ) as ServiceConnectorType)
+            : undefined) ??
+          input.serviceConnectorType ??
+          null)
         : null;
 
     const errs = validateCustomAttrs("task", functionalClass, customAttrs);
@@ -305,8 +307,16 @@ export class MockRealmClient implements RealmDataClient {
       taskFunctionalClass: functionalClass,
       taskStructuralClass: structuralClass,
       serviceConnectorType: connectorType,
-      taskType: functionalClass,
-      taskKind: structuralClass,
+      hasTaskType: input.hasTaskType ?? toTaskTypeIri(structuralClass),
+      hasTaskStatus: input.hasTaskStatus ?? toTaskStatusIri(status),
+      hasTaskFunctionalClass:
+        input.hasTaskFunctionalClass ??
+        toTaskFunctionalClassIri(functionalClass),
+      hasServiceTaskImplementation:
+        input.hasServiceTaskImplementation ??
+        toServiceTaskImplementationIri(connectorType),
+      extraProperties: input.extraProperties ?? {},
+      customData: input.customData ?? {},
       priority: input.priority ?? "none",
       assigneeId: input.assigneeId ?? null,
       contextId: input.contextId ?? null,
@@ -486,28 +496,49 @@ export class MockRealmClient implements RealmDataClient {
       if (input.usdPath !== undefined) updated.usdPath = input.usdPath;
       if (input.contextId !== undefined) updated.contextId = input.contextId;
     } else if (updated.entityKind === "task") {
-      const newFunctional = input.taskFunctionalClass ?? input.taskType;
+      const newFunctional = input.hasTaskFunctionalClass
+        ? (fromSkosConceptIri(
+            input.hasTaskFunctionalClass,
+          ) as TaskFunctionalClass)
+        : input.taskFunctionalClass;
       if (newFunctional !== undefined) {
         updated.taskFunctionalClass = newFunctional;
-        updated.taskType = newFunctional;
+        updated.hasTaskFunctionalClass =
+          input.hasTaskFunctionalClass ??
+          toTaskFunctionalClassIri(newFunctional);
       }
-      const rawStructural = input.taskStructuralClass ?? input.taskKind;
+      const rawStructural = input.hasTaskType
+        ? fromTaskTypeIri(input.hasTaskType)
+        : input.taskStructuralClass;
       if (rawStructural !== undefined) {
         const newStructural: TaskStructuralClass =
           (rawStructural as string) === "task"
             ? "abstract_task"
             : (rawStructural as TaskStructuralClass);
         updated.taskStructuralClass = newStructural;
-        updated.taskKind = newStructural;
+        updated.hasTaskType = input.hasTaskType ?? toTaskTypeIri(newStructural);
         if (newStructural !== "service_task") {
           updated.serviceConnectorType = null;
+          updated.hasServiceTaskImplementation = null;
         }
       }
       if (input.clearServiceConnectorType) {
         updated.serviceConnectorType = null;
-      } else if (input.serviceConnectorType !== undefined) {
+        updated.hasServiceTaskImplementation = null;
+      } else if (
+        input.serviceConnectorType !== undefined ||
+        input.hasServiceTaskImplementation !== undefined
+      ) {
         if (updated.taskStructuralClass === "service_task") {
-          updated.serviceConnectorType = input.serviceConnectorType;
+          const nextConnector = input.hasServiceTaskImplementation
+            ? (fromSkosConceptIri(
+                input.hasServiceTaskImplementation,
+              ) as ServiceConnectorType)
+            : (input.serviceConnectorType ?? null);
+          updated.serviceConnectorType = nextConnector;
+          updated.hasServiceTaskImplementation =
+            input.hasServiceTaskImplementation ??
+            toServiceTaskImplementationIri(nextConnector);
         }
       }
       if (input.priority !== undefined) updated.priority = input.priority;
@@ -590,14 +621,12 @@ export class MockRealmClient implements RealmDataClient {
           from: existing.taskFunctionalClass,
           to: updated.taskFunctionalClass,
         };
-        changes.task_type = { from: existing.taskType, to: updated.taskType };
       }
       if (updated.taskStructuralClass !== existing.taskStructuralClass) {
         changes.task_structural_class = {
           from: existing.taskStructuralClass,
           to: updated.taskStructuralClass,
         };
-        changes.task_kind = { from: existing.taskKind, to: updated.taskKind };
       }
       if (updated.serviceConnectorType !== existing.serviceConnectorType) {
         changes.service_connector_type = {
@@ -1027,7 +1056,12 @@ export class MockRealmClient implements RealmDataClient {
           taskFunctionalClass: "review",
           taskStructuralClass: "abstract_task",
           serviceConnectorType: null,
-          taskType: "review",
+          hasTaskType: toTaskTypeIri("abstract_task"),
+          hasTaskStatus: toTaskStatusIri(
+            payload.reviewerId ? "reserved" : "ready",
+          ),
+          hasTaskFunctionalClass: toTaskFunctionalClassIri("review"),
+          hasServiceTaskImplementation: null,
           priority: task.priority,
           assigneeId: payload.reviewerId ?? null,
           contextId: task.contextId,
@@ -1040,7 +1074,6 @@ export class MockRealmClient implements RealmDataClient {
           actualHours: null,
           frameRange: task.frameRange,
           sortOrder: 1000,
-          taskKind: "abstract_task",
           isSkipable: false,
           suspendUntil: null,
           outputData: null,
@@ -1050,7 +1083,7 @@ export class MockRealmClient implements RealmDataClient {
             review_round: round,
             maker_id: makerId,
             source_task_id: task.id,
-            original_task_type: task.taskType,
+            original_task_type: task.taskFunctionalClass,
           },
           createdBy: auth.sub ?? `dev:${auth.role}`,
           createdAt: now,
@@ -1128,9 +1161,14 @@ export class MockRealmClient implements RealmDataClient {
               | undefined) ?? task.taskFunctionalClass,
           taskStructuralClass: "abstract_task",
           serviceConnectorType: null,
-          taskType:
-            (task.customAttrs?.original_task_type as TaskType | undefined) ??
-            task.taskType,
+          hasTaskType: toTaskTypeIri("abstract_task"),
+          hasTaskStatus: toTaskStatusIri(makerId ? "reserved" : "ready"),
+          hasTaskFunctionalClass: toTaskFunctionalClassIri(
+            (task.customAttrs?.original_task_type as
+              | TaskFunctionalClass
+              | undefined) ?? task.taskFunctionalClass,
+          ),
+          hasServiceTaskImplementation: null,
           priority: task.priority,
           assigneeId: makerId,
           contextId: task.contextId,
@@ -1143,7 +1181,6 @@ export class MockRealmClient implements RealmDataClient {
           actualHours: null,
           frameRange: task.frameRange,
           sortOrder: 1000,
-          taskKind: "abstract_task",
           isSkipable: false,
           suspendUntil: null,
           outputData: null,
@@ -1153,7 +1190,7 @@ export class MockRealmClient implements RealmDataClient {
             review_round: round,
             maker_id: makerId,
             source_task_id: task.id,
-            original_task_type: task.taskType,
+            original_task_type: task.taskFunctionalClass,
           },
           createdBy: auth.sub ?? `dev:${auth.role}`,
           createdAt: now,

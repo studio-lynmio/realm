@@ -574,7 +574,7 @@ export function projectTaskToCalendarEvents(
       const remaining = totalEstimate - elapsedWorkingHours;
       if (
         remaining > 0 &&
-        task.taskKind !== "milestone" &&
+        task.taskStructuralClass !== "milestone" &&
         (activeStartMs !== null ||
           mergedClosed.length > 0 ||
           Boolean(task.plannedAt) ||
@@ -613,7 +613,7 @@ export function projectTaskToCalendarEvents(
     }
   } else if (!isClosed) {
     // Path C: unstarted forecast
-    if (task.taskKind === "milestone") {
+    if (task.taskStructuralClass === "milestone") {
       if (!task.dueAt && task.plannedAt) {
         const s = new Date(task.plannedAt);
         pushEvent(

@@ -3,10 +3,8 @@ import type {
   RealmEntity,
   ServiceConnectorType,
   TaskFunctionalClass,
-  TaskKind,
   TaskPriority,
   TaskStructuralClass,
-  TaskType,
 } from "../../domain/types";
 import type { SchedulePatch } from "../../ui/SchedulePopover";
 
@@ -97,21 +95,6 @@ export function useEntityDetailMutations(params: {
     );
   };
 
-  const handleTaskTypeChange = async (taskType: TaskType) => {
-    if (entity?.entityKind !== "task" || !editable) return;
-    await runEntityUpdate(() =>
-      client.updateEntity(
-        {
-          id: entity.id,
-          entityKind: "task",
-          taskType,
-          taskFunctionalClass: taskType as TaskFunctionalClass,
-        },
-        auth,
-      ),
-    );
-  };
-
   const handleTaskFunctionalClassChange = async (
     taskFunctionalClass: TaskFunctionalClass,
   ) => {
@@ -122,30 +105,6 @@ export function useEntityDetailMutations(params: {
           id: entity.id,
           entityKind: "task",
           taskFunctionalClass,
-          taskType: taskFunctionalClass,
-        },
-        auth,
-      ),
-    );
-  };
-
-  const handleTaskKindChange = async (taskKind: TaskKind) => {
-    if (entity?.entityKind !== "task" || !editable) return;
-    const isMovingAwayFromServiceTask =
-      taskKind !== "service_task" &&
-      (entity.taskStructuralClass === "service_task" ||
-        entity.taskKind === "service_task");
-
-    await runEntityUpdate(() =>
-      client.updateEntity(
-        {
-          id: entity.id,
-          entityKind: "task",
-          taskKind,
-          taskStructuralClass: taskKind as TaskStructuralClass,
-          ...(isMovingAwayFromServiceTask
-            ? { serviceConnectorType: null, clearServiceConnectorType: true }
-            : {}),
         },
         auth,
       ),
@@ -158,8 +117,7 @@ export function useEntityDetailMutations(params: {
     if (entity?.entityKind !== "task" || !editable) return;
     const isMovingAwayFromServiceTask =
       taskStructuralClass !== "service_task" &&
-      (entity.taskStructuralClass === "service_task" ||
-        entity.taskKind === "service_task");
+      entity.taskStructuralClass === "service_task";
 
     await runEntityUpdate(() =>
       client.updateEntity(
@@ -167,7 +125,6 @@ export function useEntityDetailMutations(params: {
           id: entity.id,
           entityKind: "task",
           taskStructuralClass,
-          taskKind: taskStructuralClass,
           ...(isMovingAwayFromServiceTask
             ? { serviceConnectorType: null, clearServiceConnectorType: true }
             : {}),
@@ -235,8 +192,6 @@ export function useEntityDetailMutations(params: {
     handleAutoSaveDescription,
     handleTransition,
     handlePriorityChange,
-    handleTaskTypeChange,
-    handleTaskKindChange,
     handleTaskFunctionalClassChange,
     handleTaskStructuralClassChange,
     handleServiceConnectorTypeChange,

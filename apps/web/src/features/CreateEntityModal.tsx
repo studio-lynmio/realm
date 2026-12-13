@@ -6,8 +6,8 @@ import {
   type AssetType,
   CONTEXT_TYPES,
   type ContextType,
-  TASK_TYPES,
-  type TaskType,
+  TASK_FUNCTIONAL_CLASSES,
+  type TaskFunctionalClass,
 } from "../domain/types";
 
 export type CoreKind = "asset" | "task" | "context";
@@ -40,7 +40,7 @@ function getSubtypeOptions(kind: CoreKind): readonly string[] {
     case "asset":
       return ASSET_TYPES;
     case "task":
-      return TASK_TYPES;
+      return TASK_FUNCTIONAL_CLASSES;
     case "context":
       return CONTEXT_TYPES;
   }
@@ -100,7 +100,8 @@ export function CreateEntityModal({
           {
             code,
             name,
-            taskType: values.subtype as TaskType,
+            taskFunctionalClass: values.subtype as TaskFunctionalClass,
+            taskStructuralClass: "abstract_task",
             parentTaskId: parentTask?.id ?? null,
           },
           auth,

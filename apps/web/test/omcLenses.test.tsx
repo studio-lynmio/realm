@@ -153,9 +153,9 @@ describe("SDD 007 Pure OMC v2.8 5+1 Sidebar Lenses & Taxonomy Registry", () => {
       {
         code: "TSK-CD-001",
         name: "Screenplay Outline",
-        taskType: "writing",
+        taskFunctionalClass: "writing",
         priority: "high",
-        taskKind: "task",
+        taskStructuralClass: "abstract_task",
         lensKeys: ["creative_development"],
       },
       {
@@ -170,9 +170,9 @@ describe("SDD 007 Pure OMC v2.8 5+1 Sidebar Lenses & Taxonomy Registry", () => {
       {
         code: "TSK-SHOT-001",
         name: "Shot Layout",
-        taskType: "layout",
+        taskFunctionalClass: "layout",
         priority: "medium",
-        taskKind: "task",
+        taskStructuralClass: "abstract_task",
         lensKeys: ["shot_creation"],
       },
       {
@@ -229,9 +229,9 @@ describe("SDD 007 Pure OMC v2.8 5+1 Sidebar Lenses & Taxonomy Registry", () => {
       {
         code: "TSK-DISC-001",
         name: "Legacy Discovery Script",
-        taskType: "writing",
+        taskFunctionalClass: "writing",
         priority: "high",
-        taskKind: "task",
+        taskStructuralClass: "abstract_task",
         lensKeys: ["creative_development"],
       },
       {
@@ -246,9 +246,9 @@ describe("SDD 007 Pure OMC v2.8 5+1 Sidebar Lenses & Taxonomy Registry", () => {
       {
         code: "TSK-SHOT-002",
         name: "Cross-Lens Shot Task",
-        taskType: "layout",
+        taskFunctionalClass: "layout",
         priority: "medium",
-        taskKind: "task",
+        taskStructuralClass: "abstract_task",
         lensKeys: ["shot_creation"],
       },
       {

@@ -19,7 +19,6 @@ function createMockTask(overrides: Partial<Task> = {}): Task {
     taskFunctionalClass: "animation",
     taskStructuralClass: "abstract_task",
     serviceConnectorType: null,
-    taskType: "animation",
     priority: "medium",
     assigneeId: null,
     contextId: null,
@@ -32,7 +31,6 @@ function createMockTask(overrides: Partial<Task> = {}): Task {
     actualHours: null,
     frameRange: null,
     sortOrder: 1000,
-    taskKind: "abstract_task",
     customAttrs: {},
     isSkipable: false,
     suspendUntil: null,
@@ -382,7 +380,7 @@ describe("WS-HumanTask 1.1 State Machine & Capabilities", () => {
         const task = createMockTask({
           status: "in_progress",
           assigneeId: "act-worker",
-          taskType: "animation",
+          taskFunctionalClass: "animation",
         });
 
         const bystanderOps = getAvailableTaskOperations({
@@ -420,7 +418,7 @@ describe("WS-HumanTask 1.1 State Machine & Capabilities", () => {
         const task = createMockTask({
           status: "in_progress",
           assigneeId: "act-worker",
-          taskType: "animation",
+          taskFunctionalClass: "animation",
         });
 
         const ops = getAvailableTaskOperations({
@@ -442,7 +440,7 @@ describe("WS-HumanTask 1.1 State Machine & Capabilities", () => {
         const reviewTask = createMockTask({
           status: "in_progress",
           assigneeId: "act-reviewer",
-          taskType: "review",
+          taskFunctionalClass: "review",
         });
 
         const ops = getAvailableTaskOperations({
@@ -471,7 +469,7 @@ describe("WS-HumanTask 1.1 State Machine & Capabilities", () => {
         const reviewTask = createMockTask({
           status: "in_progress",
           assigneeId: "act-reviewer",
-          taskType: "review",
+          taskFunctionalClass: "review",
         });
 
         const directorOps = getAvailableTaskOperations({
