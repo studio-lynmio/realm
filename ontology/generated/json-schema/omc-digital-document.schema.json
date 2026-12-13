@@ -1,0 +1,402 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "DigitalDocumentShape": {
+      "type": "object",
+      "title": "Digital Document",
+      "required": [
+        "id",
+        "label"
+      ],
+      "properties": {
+        "references": {
+          "minItems": 1,
+          "type": "array",
+          "title": "References",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "documents": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Documents",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "inContext": {
+          "minItems": 1,
+          "type": "array",
+          "title": "In Context",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "id": {
+          "format": "iri-reference",
+          "type": "string"
+        },
+        "label": {
+          "type": "string",
+          "title": "Title"
+        }
+      }
+    },
+    "MediaCreationContextShape": {
+      "type": "object",
+      "title": "Media Creation Context",
+      "required": [
+        "id",
+        "hasContextType",
+        "label"
+      ],
+      "properties": {
+        "partOf": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Part Of",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "hasContextType": {
+          "format": "iri-reference",
+          "type": "string",
+          "title": "Context Type"
+        },
+        "id": {
+          "format": "iri-reference",
+          "type": "string"
+        },
+        "label": {
+          "type": "string",
+          "title": "Name"
+        }
+      }
+    },
+    "ParticipantShape": {
+      "type": "object",
+      "title": "Participant",
+      "required": [
+        "id",
+        "hasParticipantType",
+        "label"
+      ],
+      "properties": {
+        "id": {
+          "format": "iri-reference",
+          "type": "string"
+        },
+        "label": {
+          "type": "string",
+          "title": "Name"
+        },
+        "hasParticipantType": {
+          "format": "iri-reference",
+          "type": "string",
+          "title": "Participant Type"
+        }
+      }
+    },
+    "AssetShape": {
+      "type": "object",
+      "title": "Asset",
+      "required": [
+        "id",
+        "label"
+      ],
+      "properties": {
+        "partOf": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Part Of",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "derivedFrom": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Derived From",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "inContext": {
+          "minItems": 1,
+          "type": "array",
+          "title": "In Context",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "id": {
+          "format": "iri-reference",
+          "type": "string"
+        },
+        "label": {
+          "type": "string",
+          "title": "Name"
+        },
+        "hasAssetFunctionalClass": {
+          "format": "iri-reference",
+          "type": "string",
+          "title": "Functional Class"
+        },
+        "hasAssetStructuralClass": {
+          "format": "iri-reference",
+          "type": "string",
+          "title": "Structural Class"
+        },
+        "instanceOf": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Instance Of",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        }
+      }
+    },
+    "DistributionChannelShape": {
+      "type": "object",
+      "title": "Distribution Channel",
+      "required": [
+        "id",
+        "label"
+      ],
+      "properties": {
+        "deliveredTo": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Delivered To",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "id": {
+          "format": "iri-reference",
+          "type": "string"
+        },
+        "label": {
+          "type": "string",
+          "title": "Channel Name"
+        }
+      }
+    },
+    "TaskShape": {
+      "type": "object",
+      "title": "Task",
+      "required": [
+        "id",
+        "hasTaskType",
+        "label"
+      ],
+      "properties": {
+        "outputData": {
+          "type": "string",
+          "title": "Output Data"
+        },
+        "completedAt": {
+          "format": "date-time",
+          "type": "string",
+          "title": "Completed At"
+        },
+        "excludedOwner": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Excluded Owner",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "potentialOwner": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Potential Owner",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "dependsOn": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Depends On",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "inContext": {
+          "minItems": 1,
+          "type": "array",
+          "title": "In Context",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "suspendUntil": {
+          "format": "date-time",
+          "type": "string",
+          "title": "Suspend Until"
+        },
+        "label": {
+          "type": "string",
+          "title": "Title"
+        },
+        "actualHours": {
+          "type": "number",
+          "title": "Actual Hours"
+        },
+        "assignedTo": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Assigned To",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "faultName": {
+          "type": "string",
+          "title": "Fault Name"
+        },
+        "dueAt": {
+          "format": "date-time",
+          "type": "string",
+          "title": "Due At"
+        },
+        "frameRange": {
+          "type": "string",
+          "title": "Frame Range"
+        },
+        "hasServiceTaskImplementation": {
+          "format": "iri-reference",
+          "type": "string",
+          "title": "Implementation"
+        },
+        "faultData": {
+          "type": "string",
+          "title": "Fault Data"
+        },
+        "hasTaskFunctionalClass": {
+          "format": "iri-reference",
+          "type": "string",
+          "title": "Functional Class"
+        },
+        "estimatedHours": {
+          "type": "number",
+          "title": "Estimated Hours"
+        },
+        "id": {
+          "format": "iri-reference",
+          "type": "string"
+        },
+        "hasTaskType": {
+          "format": "iri-reference",
+          "type": "string",
+          "title": "Task Type"
+        },
+        "isSkipable": {
+          "title": "Is Skipable",
+          "type": "boolean"
+        },
+        "startAt": {
+          "format": "date-time",
+          "type": "string",
+          "title": "Start At"
+        }
+      }
+    },
+    "container_language": {
+      "patternProperties": {"^[A-Za-z]{2,3}$": {
+        "$comment": "Overly simplified version of the regex. See https://github.com/w3c/wot-thing-description/blob/main/validation/td-json-schema-validation.json for a complete regex",
+        "type": "string"
+      }},
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "@context": {"$comment": "The JSON-LD @context"},
+    "ProvActivityShape": {
+      "type": "object",
+      "title": "Provenance Activity",
+      "required": [
+        "id",
+        "startedAtTime"
+      ],
+      "properties": {
+        "wasGeneratedBy": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Generated By",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "endedAtTime": {
+          "format": "date-time",
+          "type": "string",
+          "title": "Ended At"
+        },
+        "startedAtTime": {
+          "format": "date-time",
+          "type": "string",
+          "title": "Started At"
+        },
+        "wasAssociatedWith": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Agent",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "id": {
+          "format": "iri-reference",
+          "type": "string"
+        },
+        "used": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Used",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        }
+      }
+    }
+  },
+  "description": "Closed-world validation shapes for OMC/OMD/PROV-O core classes in lynmio-realm. SKOS vocabulary membership is enforced by PostgreSQL Full IRI foreign keys.",
+  "additionalProperties": false,
+  "type": "object",
+  "title": "Studio Lynmio Realm SHACL Shapes",
+  "required": [
+    "@context",
+    "data"
+  ],
+  "properties": {
+    "data": {
+      "minItems": 1,
+      "type": "array",
+      "items": {"$ref": "#/$defs/DigitalDocumentShape"}
+    },
+    "@context": {"$ref": "#/$defs/@context"}
+  },
+  "$id": "https://lynmio.com/ontology/shapes"
+}

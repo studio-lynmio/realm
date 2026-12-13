@@ -1,0 +1,354 @@
+@prefix lynmio: <https://lynmio.com/ontology/> .
+@prefix dct: <http://purl.org/dc/terms/> .
+@prefix omc: <https://movielabs.com/omc/rdf/schema/v2.8#> .
+@prefix omd: <https://movielabs.com/omd/rdf/schema/v2.8#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+<https://lynmio.com/ontology/shapes> a owl:Ontology ;
+  owl:versionInfo "1.0.0" ;
+  dct:title "Studio Lynmio Realm SHACL Shapes"@en ;
+  dct:description "Closed-world validation shapes for OMC/OMD/PROV-O core classes in lynmio-realm. SKOS vocabulary membership is enforced by PostgreSQL Full IRI foreign keys."@en ;
+  dct:license <https://opensource.org/licenses/MIT> .
+
+lynmio:TaskShape a sh:NodeShape ;
+  sh:targetClass omc:Task ;
+  rdfs:label "Task"@en ;
+  sh:closed false ;
+
+  sh:property [
+    sh:path rdfs:label ;
+    sh:name "Title"@en ;
+    sh:datatype xsd:string ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:minLength 1
+  ] ;
+
+  sh:property [
+    sh:path lynmio:hasTaskType ;
+    sh:name "Task Type"@en ;
+    sh:nodeKind sh:IRI ;
+    sh:minCount 1 ;
+    sh:maxCount 1
+  ] ;
+
+  sh:property [
+    sh:path lynmio:hasTaskFunctionalClass ;
+    sh:name "Functional Class"@en ;
+    sh:nodeKind sh:IRI ;
+    sh:maxCount 1
+  ] ;
+
+  sh:property [
+    sh:path lynmio:hasServiceTaskImplementation ;
+    sh:name "Implementation"@en ;
+    sh:nodeKind sh:IRI ;
+    sh:maxCount 1
+  ] ;
+
+  sh:property [
+    sh:path lynmio:isSkipable ;
+    sh:name "Is Skipable"@en ;
+    sh:datatype xsd:boolean ;
+    sh:maxCount 1
+  ] ;
+
+  sh:property [
+    sh:path lynmio:suspendUntil ;
+    sh:name "Suspend Until"@en ;
+    sh:datatype xsd:dateTime ;
+    sh:maxCount 1
+  ] ;
+
+  sh:property [
+    sh:path lynmio:startAt ;
+    sh:name "Start At"@en ;
+    sh:datatype xsd:dateTime ;
+    sh:maxCount 1
+  ] ;
+
+  sh:property [
+    sh:path lynmio:dueAt ;
+    sh:name "Due At"@en ;
+    sh:datatype xsd:dateTime ;
+    sh:maxCount 1
+  ] ;
+
+  sh:property [
+    sh:path lynmio:completedAt ;
+    sh:name "Completed At"@en ;
+    sh:datatype xsd:dateTime ;
+    sh:maxCount 1
+  ] ;
+
+  sh:property [
+    sh:path lynmio:estimatedHours ;
+    sh:name "Estimated Hours"@en ;
+    sh:datatype xsd:decimal ;
+    sh:maxCount 1 ;
+    sh:minInclusive 0
+  ] ;
+
+  sh:property [
+    sh:path lynmio:actualHours ;
+    sh:name "Actual Hours"@en ;
+    sh:datatype xsd:decimal ;
+    sh:maxCount 1 ;
+    sh:minInclusive 0
+  ] ;
+
+  sh:property [
+    sh:path lynmio:frameRange ;
+    sh:name "Frame Range"@en ;
+    sh:datatype xsd:string ;
+    sh:maxCount 1
+  ] ;
+
+  sh:property [
+    sh:path lynmio:outputData ;
+    sh:name "Output Data"@en ;
+    sh:datatype xsd:string ;
+    sh:maxCount 1
+  ] ;
+
+  sh:property [
+    sh:path lynmio:faultName ;
+    sh:name "Fault Name"@en ;
+    sh:datatype xsd:string ;
+    sh:maxCount 1
+  ] ;
+
+  sh:property [
+    sh:path lynmio:faultData ;
+    sh:name "Fault Data"@en ;
+    sh:datatype xsd:string ;
+    sh:maxCount 1
+  ] ;
+
+  sh:property [
+    sh:path lynmio:dependsOn ;
+    sh:name "Depends On"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path lynmio:assignedTo ;
+    sh:name "Assigned To"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path lynmio:inContext ;
+    sh:name "In Context"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path lynmio:potentialOwner ;
+    sh:name "Potential Owner"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path lynmio:excludedOwner ;
+    sh:name "Excluded Owner"@en ;
+    sh:nodeKind sh:IRI
+  ] .
+
+lynmio:AssetShape a sh:NodeShape ;
+  sh:targetClass omc:Asset ;
+  rdfs:label "Asset"@en ;
+  sh:closed false ;
+
+  sh:property [
+    sh:path rdfs:label ;
+    sh:name "Name"@en ;
+    sh:datatype xsd:string ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:minLength 1
+  ] ;
+
+  sh:property [
+    sh:path lynmio:hasAssetFunctionalClass ;
+    sh:name "Functional Class"@en ;
+    sh:nodeKind sh:IRI ;
+    sh:maxCount 1
+  ] ;
+
+  sh:property [
+    sh:path lynmio:hasAssetStructuralClass ;
+    sh:name "Structural Class"@en ;
+    sh:nodeKind sh:IRI ;
+    sh:maxCount 1
+  ] ;
+
+  sh:property [
+    sh:path lynmio:partOf ;
+    sh:name "Part Of"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path lynmio:instanceOf ;
+    sh:name "Instance Of"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path lynmio:derivedFrom ;
+    sh:name "Derived From"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path lynmio:inContext ;
+    sh:name "In Context"@en ;
+    sh:nodeKind sh:IRI
+  ] .
+
+lynmio:ParticipantShape a sh:NodeShape ;
+  sh:targetClass omc:Participant ;
+  rdfs:label "Participant"@en ;
+  sh:closed false ;
+
+  sh:property [
+    sh:path rdfs:label ;
+    sh:name "Name"@en ;
+    sh:datatype xsd:string ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:minLength 1
+  ] ;
+
+  sh:property [
+    sh:path lynmio:hasParticipantType ;
+    sh:name "Participant Type"@en ;
+    sh:nodeKind sh:IRI ;
+    sh:minCount 1 ;
+    sh:maxCount 1
+  ] .
+
+lynmio:MediaCreationContextShape a sh:NodeShape ;
+  sh:targetClass omc:MediaCreationContext ;
+  rdfs:label "Media Creation Context"@en ;
+  sh:closed false ;
+
+  sh:property [
+    sh:path rdfs:label ;
+    sh:name "Name"@en ;
+    sh:datatype xsd:string ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:minLength 1
+  ] ;
+
+  sh:property [
+    sh:path lynmio:hasContextType ;
+    sh:name "Context Type"@en ;
+    sh:nodeKind sh:IRI ;
+    sh:minCount 1 ;
+    sh:maxCount 1
+  ] ;
+
+  sh:property [
+    sh:path lynmio:partOf ;
+    sh:name "Part Of"@en ;
+    sh:nodeKind sh:IRI ;
+    sh:maxCount 1
+  ] .
+
+lynmio:DigitalDocumentShape a sh:NodeShape ;
+  sh:targetClass omc:DigitalDocument ;
+  rdfs:label "Digital Document"@en ;
+  sh:closed false ;
+
+  sh:property [
+    sh:path rdfs:label ;
+    sh:name "Title"@en ;
+    sh:datatype xsd:string ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:minLength 1
+  ] ;
+
+  sh:property [
+    sh:path lynmio:documents ;
+    sh:name "Documents"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path lynmio:references ;
+    sh:name "References"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path lynmio:inContext ;
+    sh:name "In Context"@en ;
+    sh:nodeKind sh:IRI
+  ] .
+
+lynmio:DistributionChannelShape a sh:NodeShape ;
+  sh:targetClass omd:DistributionChannel ;
+  rdfs:label "Distribution Channel"@en ;
+  sh:closed false ;
+
+  sh:property [
+    sh:path rdfs:label ;
+    sh:name "Channel Name"@en ;
+    sh:datatype xsd:string ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:minLength 1
+  ] ;
+
+  sh:property [
+    sh:path lynmio:deliveredTo ;
+    sh:name "Delivered To"@en ;
+    sh:nodeKind sh:IRI
+  ] .
+
+lynmio:ProvActivityShape a sh:NodeShape ;
+  sh:targetClass prov:Activity ;
+  rdfs:label "Provenance Activity"@en ;
+  sh:closed false ;
+
+  sh:property [
+    sh:path prov:startedAtTime ;
+    sh:name "Started At"@en ;
+    sh:datatype xsd:dateTime ;
+    sh:minCount 1 ;
+    sh:maxCount 1
+  ] ;
+
+  sh:property [
+    sh:path prov:endedAtTime ;
+    sh:name "Ended At"@en ;
+    sh:datatype xsd:dateTime ;
+    sh:maxCount 1
+  ] ;
+
+  sh:property [
+    sh:path prov:wasAssociatedWith ;
+    sh:name "Agent"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path prov:used ;
+    sh:name "Used"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path prov:wasGeneratedBy ;
+    sh:name "Generated By"@en ;
+    sh:nodeKind sh:IRI
+  ] .

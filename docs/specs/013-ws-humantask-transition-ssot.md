@@ -39,18 +39,18 @@ Although `0018_ws_humantask_lifecycle.sql` and `0004_task_humantask_rpcs.sql` mo
 
 Auditing the current codebase against OASIS WS-HumanTask 1.1 (CS-01 / CD-07) exposes **10 concrete normative and engineering defects**:
 
-| # | Defect | OASIS WS-HumanTask 1.1 Requirement | Current Codebase Behavior | Severity |
-|---|---|---|---|---|
-| 1 | **`Error` exposed as human UI button** | §8 defines `Error` as a non-recoverable **system/protocol fault** triggered by the task processor or coordination protocol, never a human UI action. | `stateMachine.ts:1138` exposes `protocol_error` to `studio_director+`; `EntityPropertyGrid.tsx:103` passes `allowedScopes={["status", "protocol"]}`, rendering a red **Protocol Error** button in the user popover. | High |
-| 2 | **`Resume` missing subtask cascade** | CD-07 §4.10.4 requires parent `suspend` **and** `resume` to propagate to eligible subtasks so subtasks return to their prior pre-suspension states. | `api.task_suspend` calls `omc_core.ht_cascade_suspend_subtasks`, but `api.task_resume` (`0004:1019–1117`) has no `ht_cascade_resume_subtasks`, leaving subtasks permanently stuck in `suspended_*`. | Critical |
-| 3 | **`Nominate` single-user only** | §7.1.1: `nominate` accepts 1..N organizational entities. 1 user → `Reserved` (actual owner); >1 users → `Ready` with `POTENTIAL_OWNER` pool. | `api.task_nominate(p_task_id, p_assignee_id)` (`0004:435`) accepts only a single `uuid` and unconditionally transitions to `reserved`. | High |
-| 4 | **`Delegate` omits `POTENTIAL_OWNER` pool** | §4.10.3 / §7.1.1: delegating to a user must ensure the delegatee is in the task's `POTENTIAL_OWNER` set when an explicit pool is active, in addition to becoming `ACTUAL_OWNER`. | `api.task_delegate` (`0004:1470–1590`) overwrites `assignee_id` without inserting a `POTENTIAL_OWNER` edge for the delegatee. | Medium |
-| 5 | **`Forward` wipes all `POTENTIAL_OWNER` edges** | §4.10.3: forwarding replaces **only** the forwarding caller in the `POTENTIAL_OWNER` set with the target recipient(s), preserving other existing potential owners. | `api.task_forward` (`0004:1705`) deletes **all** `POTENTIAL_OWNER` rows for the task before inserting the target, silently stripping unrelated team members. | High |
-| 6 | **BPMN engine bypass & terminal overwrite** | Terminal states (`Completed`, `Failed`, `Error`, `Exited`, `Obsolete`) are immutable (§4.7). | `engine.py:437, 662` filters only `NOT IN ('completed', 'failed', 'exited')`, omitting `'error'` and `'obsolete'`, overwriting terminal states while skipping subtask cascades and `prov_activities`. | Critical |
-| 7 | **Review macro RPCs stall BPMN workflows** | Any terminal or handoff transition on a workflow-bound task must notify the coordinating process engine. | `api.task_complete_and_request_review` (`0004:1995`) and `api.task_complete_review` (`0004:2238`) never call `omc_core.emit_workflow_task_event`, leaving bound SpiffWorkflow instances stuck in `waiting`. | Critical |
-| 8 | **No DB-level transition guard** | State machine invariants must be enforced at the storage boundary regardless of caller. | `0018_ws_humantask_lifecycle.sql` only defines a static `CHECK (status IN (...))`; no `BEFORE UPDATE OF status` trigger blocks illegal direct SQL `UPDATE`s on `omc_core.entities`. | High |
-| 9 | **`MockClient` behavioral drift** | Test/mock environments must enforce the same transition and role preconditions as production. | `mockClient.ts:841–1020` skips state and role checks for `activate`, `claim`, `release`, `skip`, `delegate`, and `forward`. | Medium |
-| 10 | **Fake webhook cascade counts** | Event payloads should report accurate cascade impact for downstream automations. | `0004_task_humantask_rpcs.sql` hardcodes `'cascadedSubtaskCount', 0` in all `enqueue_webhook_event` calls because `ht_cascade_*` helpers return `void`. | Low |
+| #   | Defect                                          | OASIS WS-HumanTask 1.1 Requirement                                                                                                                                               | Current Codebase Behavior                                                                                                                                                                                           | Severity |
+| --- | ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| 1   | **`Error` exposed as human UI button**          | §8 defines `Error` as a non-recoverable **system/protocol fault** triggered by the task processor or coordination protocol, never a human UI action.                             | `stateMachine.ts:1138` exposes `protocol_error` to `studio_director+`; `EntityPropertyGrid.tsx:103` passes `allowedScopes={["status", "protocol"]}`, rendering a red **Protocol Error** button in the user popover. | High     |
+| 2   | **`Resume` missing subtask cascade**            | CD-07 §4.10.4 requires parent `suspend` **and** `resume` to propagate to eligible subtasks so subtasks return to their prior pre-suspension states.                              | `api.task_suspend` calls `omc_core.ht_cascade_suspend_subtasks`, but `api.task_resume` (`0004:1019–1117`) has no `ht_cascade_resume_subtasks`, leaving subtasks permanently stuck in `suspended_*`.                 | Critical |
+| 3   | **`Nominate` single-user only**                 | §7.1.1: `nominate` accepts 1..N organizational entities. 1 user → `Reserved` (actual owner); >1 users → `Ready` with `POTENTIAL_OWNER` pool.                                     | `api.task_nominate(p_task_id, p_assignee_id)` (`0004:435`) accepts only a single `uuid` and unconditionally transitions to `reserved`.                                                                              | High     |
+| 4   | **`Delegate` omits `POTENTIAL_OWNER` pool**     | §4.10.3 / §7.1.1: delegating to a user must ensure the delegatee is in the task's `POTENTIAL_OWNER` set when an explicit pool is active, in addition to becoming `ACTUAL_OWNER`. | `api.task_delegate` (`0004:1470–1590`) overwrites `assignee_id` without inserting a `POTENTIAL_OWNER` edge for the delegatee.                                                                                       | Medium   |
+| 5   | **`Forward` wipes all `POTENTIAL_OWNER` edges** | §4.10.3: forwarding replaces **only** the forwarding caller in the `POTENTIAL_OWNER` set with the target recipient(s), preserving other existing potential owners.               | `api.task_forward` (`0004:1705`) deletes **all** `POTENTIAL_OWNER` rows for the task before inserting the target, silently stripping unrelated team members.                                                        | High     |
+| 6   | **BPMN engine bypass & terminal overwrite**     | Terminal states (`Completed`, `Failed`, `Error`, `Exited`, `Obsolete`) are immutable (§4.7).                                                                                     | `engine.py:437, 662` filters only `NOT IN ('completed', 'failed', 'exited')`, omitting `'error'` and `'obsolete'`, overwriting terminal states while skipping subtask cascades and `prov_activities`.               | Critical |
+| 7   | **Review macro RPCs stall BPMN workflows**      | Any terminal or handoff transition on a workflow-bound task must notify the coordinating process engine.                                                                         | `api.task_complete_and_request_review` (`0004:1995`) and `api.task_complete_review` (`0004:2238`) never call `omc_core.emit_workflow_task_event`, leaving bound SpiffWorkflow instances stuck in `waiting`.         | Critical |
+| 8   | **No DB-level transition guard**                | State machine invariants must be enforced at the storage boundary regardless of caller.                                                                                          | `0018_ws_humantask_lifecycle.sql` only defines a static `CHECK (status IN (...))`; no `BEFORE UPDATE OF status` trigger blocks illegal direct SQL `UPDATE`s on `omc_core.entities`.                                 | High     |
+| 9   | **`MockClient` behavioral drift**               | Test/mock environments must enforce the same transition and role preconditions as production.                                                                                    | `mockClient.ts:841–1020` skips state and role checks for `activate`, `claim`, `release`, `skip`, `delegate`, and `forward`.                                                                                         | Medium   |
+| 10  | **Fake webhook cascade counts**                 | Event payloads should report accurate cascade impact for downstream automations.                                                                                                 | `0004_task_humantask_rpcs.sql` hardcodes `'cascadedSubtaskCount', 0` in all `enqueue_webhook_event` calls because `ht_cascade_*` helpers return `void`.                                                             | Low      |
 
 ---
 
@@ -117,53 +117,53 @@ GRANT SELECT ON api.v1_task_transition_rules TO realm_app_user;
 
 Terminal states (`completed`, `failed`, `error`, `exited`, `obsolete`) have **zero** outgoing rows. Non-terminal states seed the exact OASIS WS-HumanTask 1.1 transitions plus Lynmio's review macros:
 
-| `from_status` | `operation` | `to_status` | `target_resolver` | `allowed_roles` | `scope` | `is_human_ui_visible` | `is_forward_action` | `cascades_subtasks` | `emits_workflow_event` | `spec_ref` |
-|---|---|---|---|---|---|---|---|---|---|---|
-| `created` | `activate` | `ready` | `static` | `{business_admin,system}` | `status` | `true` | `true` | `none` | `false` | WS-HT §4.7.1 |
-| `created` | `nominate` | `NULL` | `nominate_pool` | `{business_admin}` | `assignment` | `true` | `true` | `none` | `false` | WS-HT §7.1.1 |
-| `created` | `skip` | `obsolete` | `static` | `{business_admin,task_initiator}` | `status` | `true` | `false` | `obsolete` | `true` | WS-HT §4.7.1 (`requires_skippable=true`) |
-| `created` | `exit` | `exited` | `static` | `{business_admin,system}` | `status` | `true` | `false` | `exit` | `true` | WS-HT §4.7.1 |
-| `created` | `protocol_error` | `error` | `static` | `{system}` | `protocol` | `false` | `false` | `exit` | `true` | WS-HT §8 |
-| `ready` | `claim` | `reserved` | `static` | `{potential_owner}` | `status` | `true` | `true` | `none` | `false` | WS-HT §4.7.1 |
-| `ready` | `start` | `in_progress` | `static` | `{potential_owner}` | `status` | `true` | `true` | `none` | `false` | WS-HT §4.7.1 |
-| `ready` | `delegate` | `reserved` | `static` | `{potential_owner,business_admin}` | `assignment` | `true` | `false` | `none` | `false` | WS-HT §4.10.3 |
-| `ready` | `forward` | `ready` | `same_status` | `{potential_owner,business_admin}` | `assignment` | `true` | `false` | `none` | `false` | WS-HT §4.10.3 |
-| `ready` | `suspend` | `suspended_ready` | `static` | `{potential_owner,business_admin}` | `status` | `true` | `false` | `suspend` | `false` | WS-HT §4.7.1 / §4.10.4 |
-| `ready` | `suspend_until` | `suspended_ready` | `static` | `{potential_owner,business_admin}` | `status` | `true` | `false` | `suspend` | `false` | WS-HT §4.7.1 / §4.10.4 |
-| `ready` | `skip` | `obsolete` | `static` | `{potential_owner,business_admin,task_initiator}` | `status` | `true` | `false` | `obsolete` | `true` | WS-HT §4.7.1 (`requires_skippable=true`) |
-| `ready` | `exit` | `exited` | `static` | `{business_admin,system}` | `status` | `true` | `false` | `exit` | `true` | WS-HT §4.7.1 |
-| `ready` | `protocol_error` | `error` | `static` | `{system}` | `protocol` | `false` | `false` | `exit` | `true` | WS-HT §8 |
-| `reserved` | `start` | `in_progress` | `static` | `{actual_owner}` | `status` | `true` | `true` | `none` | `false` | WS-HT §4.7.1 |
-| `reserved` | `release` | `ready` | `static` | `{actual_owner,business_admin}` | `status` | `true` | `false` | `none` | `false` | WS-HT §4.7.1 |
-| `reserved` | `delegate` | `reserved` | `same_status` | `{actual_owner,business_admin}` | `assignment` | `true` | `false` | `none` | `false` | WS-HT §4.10.3 |
-| `reserved` | `forward` | `ready` | `static` | `{actual_owner,business_admin}` | `assignment` | `true` | `false` | `none` | `false` | WS-HT §4.10.3 |
-| `reserved` | `suspend` | `suspended_reserved` | `static` | `{actual_owner,business_admin}` | `status` | `true` | `false` | `suspend` | `false` | WS-HT §4.7.1 / §4.10.4 |
-| `reserved` | `suspend_until` | `suspended_reserved` | `static` | `{actual_owner,business_admin}` | `status` | `true` | `false` | `suspend` | `false` | WS-HT §4.7.1 / §4.10.4 |
-| `reserved` | `skip` | `obsolete` | `static` | `{actual_owner,business_admin,task_initiator}` | `status` | `true` | `false` | `obsolete` | `true` | WS-HT §4.7.1 (`requires_skippable=true`) |
-| `reserved` | `exit` | `exited` | `static` | `{business_admin,system}` | `status` | `true` | `false` | `exit` | `true` | WS-HT §4.7.1 |
-| `reserved` | `protocol_error` | `error` | `static` | `{system}` | `protocol` | `false` | `false` | `exit` | `true` | WS-HT §8 |
-| `in_progress` | `complete` | `completed` | `static` | `{actual_owner}` | `status` | `true` | `true` | `none` | `true` | WS-HT §4.7.1 |
-| `in_progress` | `complete_and_request_review` | `completed` | `static` | `{actual_owner}` | `review` | `true` | `true` | `none` | `true` | Spec 010 |
-| `in_progress` | `complete_review` | `completed` | `review_decision` | `{actual_owner}` | `review` | `true` | `true` | `none` | `true` | Spec 010 |
-| `in_progress` | `stop` | `reserved` | `static` | `{actual_owner,business_admin}` | `status` | `true` | `false` | `none` | `false` | WS-HT §4.7.1 |
-| `in_progress` | `release` | `ready` | `static` | `{actual_owner,business_admin}` | `status` | `true` | `false` | `none` | `false` | WS-HT §4.7.1 |
-| `in_progress` | `delegate` | `reserved` | `static` | `{actual_owner,business_admin}` | `assignment` | `true` | `false` | `none` | `false` | WS-HT §4.10.3 |
-| `in_progress` | `forward` | `ready` | `static` | `{actual_owner,business_admin}` | `assignment` | `true` | `false` | `none` | `false` | WS-HT §4.10.3 |
-| `in_progress` | `suspend` | `suspended_in_progress` | `static` | `{actual_owner,business_admin}` | `status` | `true` | `false` | `suspend` | `false` | WS-HT §4.7.1 / §4.10.4 |
-| `in_progress` | `suspend_until` | `suspended_in_progress` | `static` | `{actual_owner,business_admin}` | `status` | `true` | `false` | `suspend` | `false` | WS-HT §4.7.1 / §4.10.4 |
-| `in_progress` | `fail` | `failed` | `static` | `{actual_owner}` | `status` | `true` | `false` | `exit` | `true` | WS-HT §4.7.1 |
-| `in_progress` | `skip` | `obsolete` | `static` | `{actual_owner,business_admin,task_initiator}` | `status` | `true` | `false` | `obsolete` | `true` | WS-HT §4.7.1 (`requires_skippable=true`) |
-| `in_progress` | `exit` | `exited` | `static` | `{business_admin,system}` | `status` | `true` | `false` | `exit` | `true` | WS-HT §4.7.1 |
-| `in_progress` | `protocol_error` | `error` | `static` | `{system}` | `protocol` | `false` | `false` | `exit` | `true` | WS-HT §8 |
-| `suspended_ready` | `resume` | `ready` | `static` | `{potential_owner,business_admin}` | `status` | `true` | `true` | `resume` | `false` | WS-HT §4.7.1 / §4.10.4 |
-| `suspended_ready` | `exit` | `exited` | `static` | `{business_admin,system}` | `status` | `true` | `false` | `exit` | `true` | WS-HT §4.7.1 |
-| `suspended_ready` | `protocol_error` | `error` | `static` | `{system}` | `protocol` | `false` | `false` | `exit` | `true` | WS-HT §8 |
-| `suspended_reserved` | `resume` | `reserved` | `static` | `{actual_owner,business_admin}` | `status` | `true` | `true` | `resume` | `false` | WS-HT §4.7.1 / §4.10.4 |
-| `suspended_reserved` | `exit` | `exited` | `static` | `{business_admin,system}` | `status` | `true` | `false` | `exit` | `true` | WS-HT §4.7.1 |
-| `suspended_reserved` | `protocol_error` | `error` | `static` | `{system}` | `protocol` | `false` | `false` | `exit` | `true` | WS-HT §8 |
-| `suspended_in_progress` | `resume` | `in_progress` | `static` | `{actual_owner,business_admin}` | `status` | `true` | `true` | `resume` | `false` | WS-HT §4.7.1 / §4.10.4 |
-| `suspended_in_progress` | `exit` | `exited` | `static` | `{business_admin,system}` | `status` | `true` | `false` | `exit` | `true` | WS-HT §4.7.1 |
-| `suspended_in_progress` | `protocol_error` | `error` | `static` | `{system}` | `protocol` | `false` | `false` | `exit` | `true` | WS-HT §8 |
+| `from_status`           | `operation`                   | `to_status`             | `target_resolver` | `allowed_roles`                                   | `scope`      | `is_human_ui_visible` | `is_forward_action` | `cascades_subtasks` | `emits_workflow_event` | `spec_ref`                               |
+| ----------------------- | ----------------------------- | ----------------------- | ----------------- | ------------------------------------------------- | ------------ | --------------------- | ------------------- | ------------------- | ---------------------- | ---------------------------------------- |
+| `created`               | `activate`                    | `ready`                 | `static`          | `{business_admin,system}`                         | `status`     | `true`                | `true`              | `none`              | `false`                | WS-HT §4.7.1                             |
+| `created`               | `nominate`                    | `NULL`                  | `nominate_pool`   | `{business_admin}`                                | `assignment` | `true`                | `true`              | `none`              | `false`                | WS-HT §7.1.1                             |
+| `created`               | `skip`                        | `obsolete`              | `static`          | `{business_admin,task_initiator}`                 | `status`     | `true`                | `false`             | `obsolete`          | `true`                 | WS-HT §4.7.1 (`requires_skippable=true`) |
+| `created`               | `exit`                        | `exited`                | `static`          | `{business_admin,system}`                         | `status`     | `true`                | `false`             | `exit`              | `true`                 | WS-HT §4.7.1                             |
+| `created`               | `protocol_error`              | `error`                 | `static`          | `{system}`                                        | `protocol`   | `false`               | `false`             | `exit`              | `true`                 | WS-HT §8                                 |
+| `ready`                 | `claim`                       | `reserved`              | `static`          | `{potential_owner}`                               | `status`     | `true`                | `true`              | `none`              | `false`                | WS-HT §4.7.1                             |
+| `ready`                 | `start`                       | `in_progress`           | `static`          | `{potential_owner}`                               | `status`     | `true`                | `true`              | `none`              | `false`                | WS-HT §4.7.1                             |
+| `ready`                 | `delegate`                    | `reserved`              | `static`          | `{potential_owner,business_admin}`                | `assignment` | `true`                | `false`             | `none`              | `false`                | WS-HT §4.10.3                            |
+| `ready`                 | `forward`                     | `ready`                 | `same_status`     | `{potential_owner,business_admin}`                | `assignment` | `true`                | `false`             | `none`              | `false`                | WS-HT §4.10.3                            |
+| `ready`                 | `suspend`                     | `suspended_ready`       | `static`          | `{potential_owner,business_admin}`                | `status`     | `true`                | `false`             | `suspend`           | `false`                | WS-HT §4.7.1 / §4.10.4                   |
+| `ready`                 | `suspend_until`               | `suspended_ready`       | `static`          | `{potential_owner,business_admin}`                | `status`     | `true`                | `false`             | `suspend`           | `false`                | WS-HT §4.7.1 / §4.10.4                   |
+| `ready`                 | `skip`                        | `obsolete`              | `static`          | `{potential_owner,business_admin,task_initiator}` | `status`     | `true`                | `false`             | `obsolete`          | `true`                 | WS-HT §4.7.1 (`requires_skippable=true`) |
+| `ready`                 | `exit`                        | `exited`                | `static`          | `{business_admin,system}`                         | `status`     | `true`                | `false`             | `exit`              | `true`                 | WS-HT §4.7.1                             |
+| `ready`                 | `protocol_error`              | `error`                 | `static`          | `{system}`                                        | `protocol`   | `false`               | `false`             | `exit`              | `true`                 | WS-HT §8                                 |
+| `reserved`              | `start`                       | `in_progress`           | `static`          | `{actual_owner}`                                  | `status`     | `true`                | `true`              | `none`              | `false`                | WS-HT §4.7.1                             |
+| `reserved`              | `release`                     | `ready`                 | `static`          | `{actual_owner,business_admin}`                   | `status`     | `true`                | `false`             | `none`              | `false`                | WS-HT §4.7.1                             |
+| `reserved`              | `delegate`                    | `reserved`              | `same_status`     | `{actual_owner,business_admin}`                   | `assignment` | `true`                | `false`             | `none`              | `false`                | WS-HT §4.10.3                            |
+| `reserved`              | `forward`                     | `ready`                 | `static`          | `{actual_owner,business_admin}`                   | `assignment` | `true`                | `false`             | `none`              | `false`                | WS-HT §4.10.3                            |
+| `reserved`              | `suspend`                     | `suspended_reserved`    | `static`          | `{actual_owner,business_admin}`                   | `status`     | `true`                | `false`             | `suspend`           | `false`                | WS-HT §4.7.1 / §4.10.4                   |
+| `reserved`              | `suspend_until`               | `suspended_reserved`    | `static`          | `{actual_owner,business_admin}`                   | `status`     | `true`                | `false`             | `suspend`           | `false`                | WS-HT §4.7.1 / §4.10.4                   |
+| `reserved`              | `skip`                        | `obsolete`              | `static`          | `{actual_owner,business_admin,task_initiator}`    | `status`     | `true`                | `false`             | `obsolete`          | `true`                 | WS-HT §4.7.1 (`requires_skippable=true`) |
+| `reserved`              | `exit`                        | `exited`                | `static`          | `{business_admin,system}`                         | `status`     | `true`                | `false`             | `exit`              | `true`                 | WS-HT §4.7.1                             |
+| `reserved`              | `protocol_error`              | `error`                 | `static`          | `{system}`                                        | `protocol`   | `false`               | `false`             | `exit`              | `true`                 | WS-HT §8                                 |
+| `in_progress`           | `complete`                    | `completed`             | `static`          | `{actual_owner}`                                  | `status`     | `true`                | `true`              | `none`              | `true`                 | WS-HT §4.7.1                             |
+| `in_progress`           | `complete_and_request_review` | `completed`             | `static`          | `{actual_owner}`                                  | `review`     | `true`                | `true`              | `none`              | `true`                 | Spec 010                                 |
+| `in_progress`           | `complete_review`             | `completed`             | `review_decision` | `{actual_owner}`                                  | `review`     | `true`                | `true`              | `none`              | `true`                 | Spec 010                                 |
+| `in_progress`           | `stop`                        | `reserved`              | `static`          | `{actual_owner,business_admin}`                   | `status`     | `true`                | `false`             | `none`              | `false`                | WS-HT §4.7.1                             |
+| `in_progress`           | `release`                     | `ready`                 | `static`          | `{actual_owner,business_admin}`                   | `status`     | `true`                | `false`             | `none`              | `false`                | WS-HT §4.7.1                             |
+| `in_progress`           | `delegate`                    | `reserved`              | `static`          | `{actual_owner,business_admin}`                   | `assignment` | `true`                | `false`             | `none`              | `false`                | WS-HT §4.10.3                            |
+| `in_progress`           | `forward`                     | `ready`                 | `static`          | `{actual_owner,business_admin}`                   | `assignment` | `true`                | `false`             | `none`              | `false`                | WS-HT §4.10.3                            |
+| `in_progress`           | `suspend`                     | `suspended_in_progress` | `static`          | `{actual_owner,business_admin}`                   | `status`     | `true`                | `false`             | `suspend`           | `false`                | WS-HT §4.7.1 / §4.10.4                   |
+| `in_progress`           | `suspend_until`               | `suspended_in_progress` | `static`          | `{actual_owner,business_admin}`                   | `status`     | `true`                | `false`             | `suspend`           | `false`                | WS-HT §4.7.1 / §4.10.4                   |
+| `in_progress`           | `fail`                        | `failed`                | `static`          | `{actual_owner}`                                  | `status`     | `true`                | `false`             | `exit`              | `true`                 | WS-HT §4.7.1                             |
+| `in_progress`           | `skip`                        | `obsolete`              | `static`          | `{actual_owner,business_admin,task_initiator}`    | `status`     | `true`                | `false`             | `obsolete`          | `true`                 | WS-HT §4.7.1 (`requires_skippable=true`) |
+| `in_progress`           | `exit`                        | `exited`                | `static`          | `{business_admin,system}`                         | `status`     | `true`                | `false`             | `exit`              | `true`                 | WS-HT §4.7.1                             |
+| `in_progress`           | `protocol_error`              | `error`                 | `static`          | `{system}`                                        | `protocol`   | `false`               | `false`             | `exit`              | `true`                 | WS-HT §8                                 |
+| `suspended_ready`       | `resume`                      | `ready`                 | `static`          | `{potential_owner,business_admin}`                | `status`     | `true`                | `true`              | `resume`            | `false`                | WS-HT §4.7.1 / §4.10.4                   |
+| `suspended_ready`       | `exit`                        | `exited`                | `static`          | `{business_admin,system}`                         | `status`     | `true`                | `false`             | `exit`              | `true`                 | WS-HT §4.7.1                             |
+| `suspended_ready`       | `protocol_error`              | `error`                 | `static`          | `{system}`                                        | `protocol`   | `false`               | `false`             | `exit`              | `true`                 | WS-HT §8                                 |
+| `suspended_reserved`    | `resume`                      | `reserved`              | `static`          | `{actual_owner,business_admin}`                   | `status`     | `true`                | `true`              | `resume`            | `false`                | WS-HT §4.7.1 / §4.10.4                   |
+| `suspended_reserved`    | `exit`                        | `exited`                | `static`          | `{business_admin,system}`                         | `status`     | `true`                | `false`             | `exit`              | `true`                 | WS-HT §4.7.1                             |
+| `suspended_reserved`    | `protocol_error`              | `error`                 | `static`          | `{system}`                                        | `protocol`   | `false`               | `false`             | `exit`              | `true`                 | WS-HT §8                                 |
+| `suspended_in_progress` | `resume`                      | `in_progress`           | `static`          | `{actual_owner,business_admin}`                   | `status`     | `true`                | `true`              | `resume`            | `false`                | WS-HT §4.7.1 / §4.10.4                   |
+| `suspended_in_progress` | `exit`                        | `exited`                | `static`          | `{business_admin,system}`                         | `status`     | `true`                | `false`             | `exit`              | `true`                 | WS-HT §4.7.1                             |
+| `suspended_in_progress` | `protocol_error`              | `error`                 | `static`          | `{system}`                                        | `protocol`   | `false`               | `false`             | `exit`              | `true`                 | WS-HT §8                                 |
 
 ### 3.3 Storage-Layer Guard Trigger
 
@@ -244,6 +244,7 @@ AS $$ ... $$;
 ```
 
 Evaluation logic:
+
 1. Fetch the task (`status`, `is_skippable`, `task_role` / review metadata, `assignee_id`).
 2. Call `omc_core.ht_resolve_caller_roles(p_task_id, auth.current_user_id())`.
 3. Join `omc_core.task_transition_rules r` where:
@@ -268,6 +269,7 @@ AS $$ ... $$;
 ```
 
 Execution pipeline (single transaction):
+
 1. Lock task row (`SELECT ... FROM omc_core.entities WHERE id = p_task_id AND entity_type = 'Task' FOR UPDATE`).
 2. Look up `(v_task.status, p_operation)` in `omc_core.task_transition_rules`; raise `P0001` (`INVALID_TRANSITION`) if missing.
 3. Verify `v_rule.allowed_roles && omc_core.ht_resolve_caller_roles(...)`; raise `42501` (`FORBIDDEN_ROLE`) if unauthorized.
@@ -326,6 +328,7 @@ cur.execute(
 ```
 
 Outcome:
+
 - Terminal states `'error'` and `'obsolete'` are never overwritten (fixes Defect #6).
 - Subtasks cascade cleanly to `exited`.
 - `prov_activities` records the BPMN cancellation with `workflowInstanceId`.
@@ -335,14 +338,14 @@ Outcome:
 
 ## 6. Frontend Thin-Client De-Gluing
 
-| File | Current Glue | Target Thin-Client State |
-|---|---|---|
-| `apps/web/src/domain/clients/graphqlClient.ts` (L518–764) | 240-line 17-case `switch` dispatching 17 GraphQL mutations | Single `taskExecuteOperation(taskId, operation, payload)` mutation + `taskAvailableOperations(taskId)` query (~35 lines). |
-| `apps/web/src/domain/stateMachine.ts` (L602–1160) | ~550 lines re-implementing transition table, role predicates, and target states | Delete transition/role logic. Retain only pure presentation metadata map (`OPERATION_UI_META`: icon, i18n label, intent color, modal form key) and status badge display helpers (~120 lines). |
-| `apps/web/src/domain/clients/mockClient.ts` (L841–1150) | Third divergent state machine skipping pre-state/role checks | Evaluate transitions against a generated JSON/TS snapshot of `omc_core.task_transition_rules` (`packages/shared/generated/taskTransitionRules.json`) using a single 40-line evaluator shared by mock tests (fixes Defect #9). |
-| `apps/web/src/features/entity-detail/EntityPropertyGrid.tsx` (L103) | `allowedScopes={["status", "protocol"]}` leaking `Protocol Error` to UI | Change to `allowedScopes={["status"]}` (fixes Defect #1). |
-| `apps/web/src/features/entity-detail/useEntityDetailActions.ts` (L125–175) | Redundant `switch (desc.operation)` payload builder | Pass `desc.operation` + modal payload directly to `client.executeTaskOperation(taskId, desc.operation, payload)`. |
-| `apps/web/src/ui/outliner/StatusTriggerPopover.tsx` (L394–600) | Hardcoded `FORWARD_OPS` and manual row ordering | Render directly from server-returned `AvailableTaskOperation[]` grouped by `isForwardAction` and ordered by `uiSortOrder`. |
+| File                                                                       | Current Glue                                                                    | Target Thin-Client State                                                                                                                                                                                                      |
+| -------------------------------------------------------------------------- | ------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/web/src/domain/clients/graphqlClient.ts` (L518–764)                  | 240-line 17-case `switch` dispatching 17 GraphQL mutations                      | Single `taskExecuteOperation(taskId, operation, payload)` mutation + `taskAvailableOperations(taskId)` query (~35 lines).                                                                                                     |
+| `apps/web/src/domain/stateMachine.ts` (L602–1160)                          | ~550 lines re-implementing transition table, role predicates, and target states | Delete transition/role logic. Retain only pure presentation metadata map (`OPERATION_UI_META`: icon, i18n label, intent color, modal form key) and status badge display helpers (~120 lines).                                 |
+| `apps/web/src/domain/clients/mockClient.ts` (L841–1150)                    | Third divergent state machine skipping pre-state/role checks                    | Evaluate transitions against a generated JSON/TS snapshot of `omc_core.task_transition_rules` (`packages/shared/generated/taskTransitionRules.json`) using a single 40-line evaluator shared by mock tests (fixes Defect #9). |
+| `apps/web/src/features/entity-detail/EntityPropertyGrid.tsx` (L103)        | `allowedScopes={["status", "protocol"]}` leaking `Protocol Error` to UI         | Change to `allowedScopes={["status"]}` (fixes Defect #1).                                                                                                                                                                     |
+| `apps/web/src/features/entity-detail/useEntityDetailActions.ts` (L125–175) | Redundant `switch (desc.operation)` payload builder                             | Pass `desc.operation` + modal payload directly to `client.executeTaskOperation(taskId, desc.operation, payload)`.                                                                                                             |
+| `apps/web/src/ui/outliner/StatusTriggerPopover.tsx` (L394–600)             | Hardcoded `FORWARD_OPS` and manual row ordering                                 | Render directly from server-returned `AvailableTaskOperation[]` grouped by `isForwardAction` and ordered by `uiSortOrder`.                                                                                                    |
 
 ---
 
@@ -351,6 +354,7 @@ Outcome:
 All database migrations and tests MUST run against an isolated test database (`realm_test_ht_ssot`) in a dedicated git worktree—never against the live development database.
 
 ### Commit 1: DB SSOT Migration, Unified Engine & pgTAP Suite
+
 - **Files:**
   - `db/migrations/0024_ws_humantask_transition_ssot.sql`
   - `db/functions/0004_task_humantask_rpcs.sql`
@@ -369,6 +373,7 @@ All database migrations and tests MUST run against an isolated test database (`r
     8. All 17 legacy `api.task_*` wrappers delegate cleanly to `api.task_execute_operation`.
 
 ### Commit 2: SpiffWorkflow Engine Convergence & Pytest Suite
+
 - **Files:**
   - `apps/workflow-engine/src/workflow_engine/engine.py`
   - `apps/workflow-engine/tests/test_engine_task_exit.py`
@@ -376,6 +381,7 @@ All database migrations and tests MUST run against an isolated test database (`r
   - `pytest apps/workflow-engine/tests` passes against `realm_test_ht_ssot`, confirming workflow cancellation calls `ht_system_exit_task`, leaves `error`/`obsolete` tasks untouched, cascades subtasks, and writes `prov_activities`.
 
 ### Commit 3: Frontend Thin-Client Refactor & Web Verification
+
 - **Files:**
   - `apps/web/src/domain/clients/graphqlClient.ts`
   - `apps/web/src/domain/stateMachine.ts`

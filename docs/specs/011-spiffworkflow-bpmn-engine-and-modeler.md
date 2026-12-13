@@ -71,6 +71,7 @@
    - `status text NOT NULL CHECK (status IN ('running', 'waiting', 'completed', 'failed', 'cancelled'))`
    - `state_json jsonb NOT NULL` (**Engine-private**; NEVER exposed in `api.v1_workflow_instances`)
    - `execution_summary jsonb NOT NULL DEFAULT '{}'::jsonb`:
+
      ```json
      {
        "completedElementIds": ["Start_AvatarImportAlert", "Service_AutoInspectMesh"],
@@ -139,16 +140,17 @@
 
 ## 3. WS-HumanTask 1.1 Terminal State Parity & Error Policy (P1)
 
-| Realm WS-HumanTask RPC (`0004_task_humantask_rpcs.sql`) | Post-State | Outbox `event_type` | SpiffWorkflow Engine Action |
-| :--- | :--- | :--- | :--- |
-| `api.task_complete(p_task_id, p_output_data)` | `completed` | `human_task_completed` | Inject `output_data` + `{"_task_outcome": "completed"}` → `spiff_task.complete()` → `do_engine_steps()` |
-| `api.task_skip(p_task_id, p_reason)` | `obsolete` | `human_task_skipped` | Inject `{"_task_outcome": "skipped", "_skip_reason": reason}` → `spiff_task.complete()` → `do_engine_steps()` |
-| `api.task_fail(p_task_id, p_fault_name, p_fault_data)` | `failed` | `human_task_failed` | Construct `BpmnEvent(ErrorEventDefinition(name=fault_name, code=fault_code), payload=fault_data)` → `workflow.top_workflow.catch(event)` → `do_engine_steps()` |
-| Engine-initiated cancellation (`api.task_protocol_exit`) | `exited` | *(None — `binding_status` flipped to `'cancelled'` first)* | Prevents infinite feedback loop when interrupting boundary events cancel a `UserTask` |
+| Realm WS-HumanTask RPC (`0004_task_humantask_rpcs.sql`)  | Post-State  | Outbox `event_type`                                        | SpiffWorkflow Engine Action                                                                                                                                    |
+| :------------------------------------------------------- | :---------- | :--------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `api.task_complete(p_task_id, p_output_data)`            | `completed` | `human_task_completed`                                     | Inject `output_data` + `{"_task_outcome": "completed"}` → `spiff_task.complete()` → `do_engine_steps()`                                                        |
+| `api.task_skip(p_task_id, p_reason)`                     | `obsolete`  | `human_task_skipped`                                       | Inject `{"_task_outcome": "skipped", "_skip_reason": reason}` → `spiff_task.complete()` → `do_engine_steps()`                                                  |
+| `api.task_fail(p_task_id, p_fault_name, p_fault_data)`   | `failed`    | `human_task_failed`                                        | Construct `BpmnEvent(ErrorEventDefinition(name=fault_name, code=fault_code), payload=fault_data)` → `workflow.top_workflow.catch(event)` → `do_engine_steps()` |
+| Engine-initiated cancellation (`api.task_protocol_exit`) | `exited`    | _(None — `binding_status` flipped to `'cancelled'` first)_ | Prevents infinite feedback loop when interrupting boundary events cancel a `UserTask`                                                                          |
 
 ### Uncaught BPMN Error Policy
 
 After `workflow.top_workflow.catch(event)`:
+
 - If a matching `ErrorBoundaryEvent` catches the error and cancels/replaces the waiting task, continue `do_engine_steps()` along the boundary path.
 - If **uncaught**, mark `workflow_instances.status = 'failed'`, record `error_detail` (`fault_name`, `bpmn_element_id`, `reason: "uncaught_bpmn_error"`), cancel pending timers/jobs for that instance, and stop cleanly.
 
@@ -196,40 +198,41 @@ Encodes the Marvelous Designer Custom Avatar Import Troubleshooting flowchart an
   - `geometry_loop_count = 0` (`max_geometry_loops = 2`) for Geometry Cleanup, Visibility Re-import, and Height Scale failure loops back to start.
   - `pose_loop_count = 0` (`max_pose_loops = 2`) for Pose Adjustment loop (never steals retries from geometry cleanup).
 
-| Element ID | BPMN Structural Class & Connector (`Spec 010`) | Outgoing Logic & Guards |
-| :--- | :--- | :--- |
-| `Start_AvatarImportAlert` | `StartEvent` | Init `geometry_loop_count = 0`, `pose_loop_count = 0`, `max_geometry_loops = 2`, `max_pose_loops = 2` → `Service_AutoInspectMesh` |
-| `Service_AutoInspectMesh` | `ServiceTask` (`serviceConnectorType="external_worker"`, `actionKey="dcc.inspect_avatar_mesh"`) | Async job via `workflow_async_jobs` (writes compact `inspect_summary` + `inspect_report_uri`) → `User_CheckGeometryIssues` |
-| `User_CheckGeometryIssues` | `UserTask` (`taskFunctionalClass="rigging"`) | Verify holes, multiple avatars, overlapping limbs, extra blend shapes/skeletons; outputs `has_geometry_issues: bool` → `GW_HasGeometryIssues` |
-| `GW_HasGeometryIssues` | `ExclusiveGateway` | `True` → `User_CleanUpAndSimplify`; `False` → `User_CheckHumanoid` |
-| `User_CleanUpAndSimplify` | `UserTask` + Non-Interrupting `TimerBoundaryEvent` (`Timer_CleanUpSLA`) | Remove extra layers/blend shapes/rigs & weld to 1 mesh; outputs `working_now: bool` → `GW_CleanUpWorking`. Boundary Timer (`PT4H` prod / `PT2S` test) → `Service_NotifyCleanUpSLA` (`serviceConnectorType="send_event"`) → `End_SLANotified` |
-| `GW_CleanUpWorking` | `ExclusiveGateway` | `working_now == True` → `End_Done`; `False` → `Script_IncrementGeometryLoop` |
-| `Script_IncrementGeometryLoop` | `ScriptTask` | `geometry_loop_count = geometry_loop_count + 1` → `GW_GeometryLoopLimit` |
-| `GW_GeometryLoopLimit` | `ExclusiveGateway` | `geometry_loop_count < max_geometry_loops` → `User_CheckGeometryIssues`; `>=` → `Service_EscalateSupport` |
-| `User_CheckHumanoid` | `UserTask` | Verify `2 arms, 2 legs, 1 head`; outputs `is_humanoid: bool` → `GW_IsHumanoid` |
-| `GW_IsHumanoid` | `ExclusiveGateway` | `False` → `User_ManualFallback` → `End_ManualFallback`; `True` → `User_CheckPose` |
-| `User_CheckPose` | `UserTask` | Verify A-Pose / T-Pose; outputs `is_a_or_t_pose: bool` → `GW_IsATPose` |
-| `GW_IsATPose` | `ExclusiveGateway` | `False` → `User_AdjustPose`; `True` → `User_CheckVisibility` |
-| `User_AdjustPose` | `UserTask` | Adjust avatar into A-Pose/T-Pose matching default avatars; outputs `working_now: bool` → `GW_PoseWorking` |
-| `GW_PoseWorking` | `ExclusiveGateway` | `working_now == True` → `End_Done`; `False` → `Script_IncrementPoseLoop` |
-| `Script_IncrementPoseLoop` | `ScriptTask` | `pose_loop_count = pose_loop_count + 1` → `GW_PoseLoopLimit` |
-| `GW_PoseLoopLimit` | `ExclusiveGateway` | `pose_loop_count < max_pose_loops` → `User_AdjustPose`; `>=` → `Service_EscalateSupport` |
-| `User_CheckVisibility` | `UserTask` | Verify avatar visible on screen; outputs `is_visible_on_screen: bool` → `GW_IsVisible` |
-| `GW_IsVisible` | `ExclusiveGateway` | `False` → `User_ReimportScaleUnit`; `True` → `User_MeasureHeight` |
-| `User_ReimportScaleUnit` | `UserTask` | Re-import with different `%` or unit (`in`, `cm`, `mm`); outputs `working_now: bool` → `GW_ReimportWorking` |
-| `GW_ReimportWorking` | `ExclusiveGateway` | `working_now == True` → `End_Done`; `False` → `Script_IncrementGeometryLoop` |
-| `User_MeasureHeight` | `UserTask` | Measure height (`1,200–2,000 mm`); outputs `height_comparison: "bigger" \| "smaller" \| "same"` → `GW_HeightCompare` |
-| `GW_HeightCompare` | `ExclusiveGateway` | `'bigger'` → `User_ScaleDown`; `'smaller'` → `User_ScaleUp`; `'same'` → `Service_EscalateSupport` |
-| `User_ScaleDown` | `UserTask` | Re-import at smaller unit/`%` or Property Editor scale; outputs `working_now: bool` → `GW_ScaleWorking` |
-| `User_ScaleUp` | `UserTask` | Re-import at larger unit/`%` or Property Editor scale; outputs `working_now: bool` → `GW_ScaleWorking` |
-| `GW_ScaleWorking` | `ExclusiveGateway` | `working_now == True` → `End_Done`; `False` → `Script_IncrementGeometryLoop` |
-| `Service_EscalateSupport` | `ServiceTask` (`serviceConnectorType="send_event"`, `actionKey="notify.support_escalation"`) | Async job creating support escalation / DingTalk webhook alert → `End_ContactSupport` |
+| Element ID                     | BPMN Structural Class & Connector (`Spec 010`)                                                  | Outgoing Logic & Guards                                                                                                                                                                                                                      |
+| :----------------------------- | :---------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Start_AvatarImportAlert`      | `StartEvent`                                                                                    | Init `geometry_loop_count = 0`, `pose_loop_count = 0`, `max_geometry_loops = 2`, `max_pose_loops = 2` → `Service_AutoInspectMesh`                                                                                                            |
+| `Service_AutoInspectMesh`      | `ServiceTask` (`serviceConnectorType="external_worker"`, `actionKey="dcc.inspect_avatar_mesh"`) | Async job via `workflow_async_jobs` (writes compact `inspect_summary` + `inspect_report_uri`) → `User_CheckGeometryIssues`                                                                                                                   |
+| `User_CheckGeometryIssues`     | `UserTask` (`taskFunctionalClass="rigging"`)                                                    | Verify holes, multiple avatars, overlapping limbs, extra blend shapes/skeletons; outputs `has_geometry_issues: bool` → `GW_HasGeometryIssues`                                                                                                |
+| `GW_HasGeometryIssues`         | `ExclusiveGateway`                                                                              | `True` → `User_CleanUpAndSimplify`; `False` → `User_CheckHumanoid`                                                                                                                                                                           |
+| `User_CleanUpAndSimplify`      | `UserTask` + Non-Interrupting `TimerBoundaryEvent` (`Timer_CleanUpSLA`)                         | Remove extra layers/blend shapes/rigs & weld to 1 mesh; outputs `working_now: bool` → `GW_CleanUpWorking`. Boundary Timer (`PT4H` prod / `PT2S` test) → `Service_NotifyCleanUpSLA` (`serviceConnectorType="send_event"`) → `End_SLANotified` |
+| `GW_CleanUpWorking`            | `ExclusiveGateway`                                                                              | `working_now == True` → `End_Done`; `False` → `Script_IncrementGeometryLoop`                                                                                                                                                                 |
+| `Script_IncrementGeometryLoop` | `ScriptTask`                                                                                    | `geometry_loop_count = geometry_loop_count + 1` → `GW_GeometryLoopLimit`                                                                                                                                                                     |
+| `GW_GeometryLoopLimit`         | `ExclusiveGateway`                                                                              | `geometry_loop_count < max_geometry_loops` → `User_CheckGeometryIssues`; `>=` → `Service_EscalateSupport`                                                                                                                                    |
+| `User_CheckHumanoid`           | `UserTask`                                                                                      | Verify `2 arms, 2 legs, 1 head`; outputs `is_humanoid: bool` → `GW_IsHumanoid`                                                                                                                                                               |
+| `GW_IsHumanoid`                | `ExclusiveGateway`                                                                              | `False` → `User_ManualFallback` → `End_ManualFallback`; `True` → `User_CheckPose`                                                                                                                                                            |
+| `User_CheckPose`               | `UserTask`                                                                                      | Verify A-Pose / T-Pose; outputs `is_a_or_t_pose: bool` → `GW_IsATPose`                                                                                                                                                                       |
+| `GW_IsATPose`                  | `ExclusiveGateway`                                                                              | `False` → `User_AdjustPose`; `True` → `User_CheckVisibility`                                                                                                                                                                                 |
+| `User_AdjustPose`              | `UserTask`                                                                                      | Adjust avatar into A-Pose/T-Pose matching default avatars; outputs `working_now: bool` → `GW_PoseWorking`                                                                                                                                    |
+| `GW_PoseWorking`               | `ExclusiveGateway`                                                                              | `working_now == True` → `End_Done`; `False` → `Script_IncrementPoseLoop`                                                                                                                                                                     |
+| `Script_IncrementPoseLoop`     | `ScriptTask`                                                                                    | `pose_loop_count = pose_loop_count + 1` → `GW_PoseLoopLimit`                                                                                                                                                                                 |
+| `GW_PoseLoopLimit`             | `ExclusiveGateway`                                                                              | `pose_loop_count < max_pose_loops` → `User_AdjustPose`; `>=` → `Service_EscalateSupport`                                                                                                                                                     |
+| `User_CheckVisibility`         | `UserTask`                                                                                      | Verify avatar visible on screen; outputs `is_visible_on_screen: bool` → `GW_IsVisible`                                                                                                                                                       |
+| `GW_IsVisible`                 | `ExclusiveGateway`                                                                              | `False` → `User_ReimportScaleUnit`; `True` → `User_MeasureHeight`                                                                                                                                                                            |
+| `User_ReimportScaleUnit`       | `UserTask`                                                                                      | Re-import with different `%` or unit (`in`, `cm`, `mm`); outputs `working_now: bool` → `GW_ReimportWorking`                                                                                                                                  |
+| `GW_ReimportWorking`           | `ExclusiveGateway`                                                                              | `working_now == True` → `End_Done`; `False` → `Script_IncrementGeometryLoop`                                                                                                                                                                 |
+| `User_MeasureHeight`           | `UserTask`                                                                                      | Measure height (`1,200–2,000 mm`); outputs `height_comparison: "bigger" \| "smaller" \| "same"` → `GW_HeightCompare`                                                                                                                         |
+| `GW_HeightCompare`             | `ExclusiveGateway`                                                                              | `'bigger'` → `User_ScaleDown`; `'smaller'` → `User_ScaleUp`; `'same'` → `Service_EscalateSupport`                                                                                                                                            |
+| `User_ScaleDown`               | `UserTask`                                                                                      | Re-import at smaller unit/`%` or Property Editor scale; outputs `working_now: bool` → `GW_ScaleWorking`                                                                                                                                      |
+| `User_ScaleUp`                 | `UserTask`                                                                                      | Re-import at larger unit/`%` or Property Editor scale; outputs `working_now: bool` → `GW_ScaleWorking`                                                                                                                                       |
+| `GW_ScaleWorking`              | `ExclusiveGateway`                                                                              | `working_now == True` → `End_Done`; `False` → `Script_IncrementGeometryLoop`                                                                                                                                                                 |
+| `Service_EscalateSupport`      | `ServiceTask` (`serviceConnectorType="send_event"`, `actionKey="notify.support_escalation"`)    | Async job creating support escalation / DingTalk webhook alert → `End_ContactSupport`                                                                                                                                                        |
 
 ---
 
 ## 7. Implementation Waves (Spike-First)
 
 ### Wave 0 — `apps/workflow-engine` Spike Prototype (Run Before Ontology / SQL)
+
 - Scaffold `apps/workflow-engine/` (`uv`, `SpiffWorkflow>=3.2,<3.3`, `RestrictedPython`, `pytest`) and author `fixtures/md_avatar_autofit.bpmn`.
 - Prove via unit tests:
   1. Custom `BpmnParser` + `BpmnWorkflowSerializer` round-trip preserves `<bpmn:extensionElements>` `lynmio:*` metadata (`taskFunctionalClass`, `serviceConnectorType`, `actionKey`, `Instructions`, `FormSchema`, `PotentialOwners`).
@@ -239,11 +242,13 @@ Encodes the Marvelous Designer Custom Avatar Import Troubleshooting flowchart an
   5. Lock down the exact `execution_summary` JSON shape from live SpiffWorkflow task trees.
 
 ### Wave 1 — Ontology SSOT, PostgreSQL Migration, Outbox & pgTAP
+
 - Update `ontology/omc-profile.yaml` (`WorkflowDefinition`, `WorkflowInstance`, aligned with Spec 010 namespaces) and run `pnpm lint:ontology && pnpm generate:ontology`.
 - Add `db/migrations/0023_bpmn_workflow_engine.sql`, update `db/functions/0004_task_humantask_rpcs.sql` (transactional outbox emission on `task_complete`, `task_fail`, `task_skip`), add `db/functions/0006_workflow_rpcs.sql`, and add `db/tests/07_workflow_outbox_and_rls.sql`.
 - Gate: `pnpm lint:ontology && pnpm db:migrate && pnpm test:db`.
 
 ### Wave 2 — Headless Engine Service, Concurrency Locks, Workers & Full Case Matrix
+
 - Implement FastAPI control plane, `advance_instance` (`SELECT ... FOR UPDATE`), `process_outbox_once`, `tick_timers_once`, `process_async_jobs_once`, and add `workflow-engine` to `docker-compose.yml`.
 - Pytest integration suite against `realm_test`:
   - Concurrent `asyncio.gather` advancement on same `instance_id` (no lost updates).
@@ -252,6 +257,7 @@ Encodes the Marvelous Designer Custom Avatar Import Troubleshooting flowchart an
   - Full `md_avatar_autofit.bpmn` path matrix (Geometry clean-up, Geometry loop limit, Non-humanoid, Pose loop limit, Visibility re-import, Height `bigger`/`smaller` → `GW_ScaleWorking`, Height `same`, `task_skip`, and uncaught `task_fail`).
 
 ### Wave 3 — Hono Proxy, GraphQL Codegen & React `bpmn-js` Modeler (`apps/api` + `apps/web`)
+
 - Add `apps/api/src/routes/workflows.ts` (`/ext/workflows/*`), export GraphQL schema, run `pnpm --filter @realm/web codegen`.
 - Implement `lynmioModdle.json`, `BpmnModelerView`, `BpmnPropertiesPanel`, `WorkflowInstanceViewer` (`execution_summary`-driven), and `form_schema` drawer completion.
 - Gate: `pnpm --filter @realm/web check:layers && pnpm --filter @realm/web test && pnpm verify`.

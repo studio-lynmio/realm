@@ -1,0 +1,4 @@
+INFO	missing_label
+INFO	missing_definition
+INFO	missing_ontology_license
+INFO	missing_superclass

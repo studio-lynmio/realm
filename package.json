@@ -5,10 +5,10 @@
   "scripts": {
     "lint": "biome check .",
     "format:check": "biome format .",
-    "typecheck": "turbo run typecheck",
+    "typecheck": "turbo run typecheck --concurrency=1",
     "typecheck:scripts": "sh -c '! find scripts -name \"*.ts\" 2>/dev/null | grep -q . || tsc -p tsconfig.scripts.json --noEmit'",
-    "lint:ontology": "sh -c '[ ! -f ontology/omc-profile.yaml ] || uvx --python 3.12 --from linkml linkml-lint --ignore-warnings ontology/omc-profile.yaml'",
-    "generate:ontology": "uvx --python 3.12 --from linkml python ontology/scripts/generate.py",
+    "lint:ontology": "node ontology/scripts/lint-ontology.mjs",
+    "generate:ontology": "node ontology/scripts/generate-ontology.mjs",
     "db:up": "docker compose up -d",
     "db:down": "docker compose down",
     "db:migrate": "node --experimental-strip-types scripts/db-migrate.ts",

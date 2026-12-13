@@ -1,0 +1,101 @@
+name: realm Forgejo CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+env:
+  FORCE_COLOR: "1"
+  JAVA_TOOL_OPTIONS: "-Xms64m -Xmx512m -XX:+UseSerialGC"
+  NODE_OPTIONS: "--max-old-space-size=512"
+
+jobs:
+  verify-and-ontology-gate:
+    name: Verify & Ontology Sync Gate
+    # Matches k3s-host-runner label "ubuntu-latest:host" (node:22-bookworm-slim, no sudo, 1Gi/1000m)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Bootstrap tools in user cache (host-mode, no sudo)
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          TOOL_ROOT="${RUNNER_TOOL_CACHE:-$HOME/.cache}/realm-ci"
+          BIN_DIR="$TOOL_ROOT/bin"
+          JAVA_DIR="$TOOL_ROOT/java-17"
+          ONTO_DIR="$TOOL_ROOT/ontology-tools"
+          COREPACK_HOME="$TOOL_ROOT/corepack"
+          mkdir -p "$BIN_DIR" "$JAVA_DIR" "$ONTO_DIR" "$COREPACK_HOME"
+
+          echo "Node version: $(node -v)"
+
+          # 1) pnpm (pinned to package.json packageManager via corepack)
+          PNPM_SPEC="$(node -p "require('./package.json').packageManager")"
+          if ! [ -x "$BIN_DIR/pnpm" ]; then
+            echo "Enabling $PNPM_SPEC via corepack into $BIN_DIR..."
+            COREPACK_HOME="$COREPACK_HOME" corepack enable --install-directory "$BIN_DIR" pnpm
+            COREPACK_HOME="$COREPACK_HOME" corepack prepare "$PNPM_SPEC" --activate
+          fi
+          echo "COREPACK_HOME=$COREPACK_HOME" >> "$GITHUB_ENV"
+          echo "$BIN_DIR" >> "$GITHUB_PATH"
+          export PATH="$BIN_DIR:$PATH"
+
+          # 2) Temurin 17 JRE (user-space tarball)
+          if ! [ -x "$JAVA_DIR/bin/java" ]; then
+            ARCH="$(uname -m)"
+            case "$ARCH" in
+              x86_64) JAVA_ARCH="x64" ;;
+              aarch64|arm64) JAVA_ARCH="aarch64" ;;
+              *) echo "Unsupported architecture: $ARCH" >&2; exit 1 ;;
+            esac
+            echo "Downloading Adoptium Temurin 17 JRE (linux/$JAVA_ARCH)..."
+            TMP_TAR="$(mktemp)"
+            curl -fsSL -o "$TMP_TAR" "https://api.adoptium.net/v3/binary/latest/17/ga/linux/${JAVA_ARCH}/jre/hotspot/normal/eclipse"
+            tar -xzf "$TMP_TAR" -C "$JAVA_DIR" --strip-components=1
+            rm -f "$TMP_TAR"
+          fi
+          echo "JAVA_HOME=$JAVA_DIR" >> "$GITHUB_ENV"
+          echo "$JAVA_DIR/bin" >> "$GITHUB_PATH"
+          export JAVA_HOME="$JAVA_DIR"
+          export PATH="$JAVA_DIR/bin:$PATH"
+          java -version
+
+          # 3) uv (official static binary into user cache)
+          if ! [ -x "$BIN_DIR/uv" ]; then
+            echo "Installing uv into $BIN_DIR..."
+            curl -fsSL https://astral.sh/uv/install.sh | env UV_INSTALL_DIR="$BIN_DIR" UV_NO_MODIFY_PATH=1 sh
+          fi
+          uv --version
+
+          # 4) Ontology CLI JARs (pinned versions cached across runs)
+          ROBOT_JAR="$ONTO_DIR/robot.jar"
+          SHACL_PLAY_JAR="$ONTO_DIR/shacl-play-app-0.12.7-onejar.jar"
+          if ! [ -f "$ROBOT_JAR" ]; then
+            echo "Downloading robot.jar v1.9.7..."
+            curl -fsSL -o "$ROBOT_JAR" "https://github.com/ontodev/robot/releases/download/v1.9.7/robot.jar"
+          fi
+          if ! [ -f "$SHACL_PLAY_JAR" ]; then
+            echo "Downloading shacl-play-app-0.12.7-onejar.jar..."
+            curl -fsSL -o "$SHACL_PLAY_JAR" "https://github.com/sparna-git/shacl-play/releases/download/0.12.7/shacl-play-app-0.12.7-onejar.jar"
+          fi
+          echo "ROBOT_JAR=$ROBOT_JAR" >> "$GITHUB_ENV"
+          echo "SHACL_PLAY_JAR=$SHACL_PLAY_JAR" >> "$GITHUB_ENV"
+
+      - name: Install pnpm dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Regenerate ontology artifacts & enforce zero drift
+        run: |
+          pnpm generate:ontology
+          git diff --exit-code ontology/generated/
+
+      - name: Run static & ontology verification gate
+        run: pnpm verify

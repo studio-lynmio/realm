@@ -63,8 +63,8 @@ export interface OutlinerActionRoutingInput {
 export interface OutlinerActionRoutingPlan {
   actionsCol: {
     humanTaskOps: boolean; // WS-HumanTask status/review ops
-    ownerOps: boolean;     // WS-HumanTask assignment/owner ops
-    sourceOps: boolean;    // External links (Open / Paste / Add source)
+    ownerOps: boolean; // WS-HumanTask assignment/owner ops
+    sourceOps: boolean; // External links (Open / Paste / Add source)
     displayStyle: "split" | "menu";
   };
   statusCol: {
@@ -83,6 +83,7 @@ export interface OutlinerActionRoutingPlan {
 ```
 
 **Canonical Routing Rules (`resolveOutlinerActionRouting`)**:
+
 1. `isStatusVisible = visibleColumns.has("status")`
 2. `isOwnerVisible = visibleColumns.has("owner")`
 3. `isSourceVisible = visibleColumns.has("source")`
@@ -101,12 +102,12 @@ export interface OutlinerActionRoutingPlan {
 
 **Resulting Behavior Matrix (with `hideWhenColumnVisible: true`)**:
 
-| Preset / Host | Visible Columns | `Actions` Column Content |
-| :--- | :--- | :--- |
-| **Modal Subtasks (Default)** | `owner, status, priority, dates, actions` | `Owner` & `Status` deduplicated → shows **Source ops** (`Paste source` / `Open in <App>`) |
-| **Workbench Default** | `owner, status, priority, dates, actions` | Same as Modal — consistent across hosts |
-| **Focus Preset** | `priority, dates, actions` | `Owner`, `Status`, `Source` all hidden → aggregates **HumanTask + Owner + Source** |
-| **All Columns Visible** | `owner, status, priority, dates, source, actions` | Deduplicated (shows `Fault` for `failed`/`error`, otherwise quiet); disabling `hideWhenColumnVisible` shows all checked categories |
+| Preset / Host                | Visible Columns                                   | `Actions` Column Content                                                                                                           |
+| :--------------------------- | :------------------------------------------------ | :--------------------------------------------------------------------------------------------------------------------------------- |
+| **Modal Subtasks (Default)** | `owner, status, priority, dates, actions`         | `Owner` & `Status` deduplicated → shows **Source ops** (`Paste source` / `Open in <App>`)                                          |
+| **Workbench Default**        | `owner, status, priority, dates, actions`         | Same as Modal — consistent across hosts                                                                                            |
+| **Focus Preset**             | `priority, dates, actions`                        | `Owner`, `Status`, `Source` all hidden → aggregates **HumanTask + Owner + Source**                                                 |
+| **All Columns Visible**      | `owner, status, priority, dates, source, actions` | Deduplicated (shows `Fault` for `failed`/`error`, otherwise quiet); disabling `hideWhenColumnVisible` shows all checked categories |
 
 > **Open Product Check before Implementation**: Confirm whether `Workbench Default` should keep `Status` interactive + deduplicate `HumanTask` out of `Actions` (strictly honoring `hideWhenColumnVisible: true`), OR whether `Status` should be display-only when `Actions` is visible. Do not hardcode exceptions until confirmed.
 
@@ -150,6 +151,7 @@ export interface OutlinerActionRoutingPlan {
    - Verify Modal default columns (`owner + status` visible, `source` hidden) render `Paste source` / `Open in <App>` in `Actions` without duplicating `Start`/`Suspend`.
    - Verify `Focus` preset renders Lifecycle + Assignment + Source sections cleanly.
 3. **Standard Web Gate**:
+
    ```bash
    pnpm biome check apps/web/
    ./node_modules/.bin/tsc -p apps/web/tsconfig.json --noEmit

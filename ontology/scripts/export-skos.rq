@@ -1,0 +1,13 @@
+PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
+
+SELECT DISTINCT ?concept_iri ?scheme_iri ?notation ?pref_label
+WHERE {
+  ?concept_iri a skos:Concept ;
+               skos:inScheme ?scheme_iri .
+  OPTIONAL { ?concept_iri skos:notation ?notation }
+  OPTIONAL {
+    ?concept_iri skos:prefLabel ?pref_label .
+    FILTER (lang(?pref_label) = "en" || lang(?pref_label) = "")
+  }
+}
+ORDER BY ?scheme_iri ?notation ?concept_iri

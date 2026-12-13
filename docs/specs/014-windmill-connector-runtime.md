@@ -86,15 +86,15 @@ Expose a safe operational view for `WorkflowInstanceViewer` (following `0023`'s 
 
 All Realm-callable connectors live under a single dedicated Windmill folder (`WINDMILL_CONNECTOR_ROOT`, default `f/connectors`):
 
-| BPMN `service_connector_type` | Example `action_key` | Windmill Script Path | Default `dispatch_mode` | Typical Worker Tag |
-| :--- | :--- | :--- | :--- | :--- |
-| `external_worker` | `dcc.inspect_avatar_mesh` | `f/connectors/dcc/inspect_avatar_mesh` | `async` | `dcc-blender` / `gpu-qc` |
-| `external_worker` | `dcc.render_usd_turntable` | `f/connectors/dcc/render_usd_turntable` | `async` | `dcc-houdini` / `gpu-render` |
-| `external_worker` | `ayon.publish_asset_bundle` | `f/connectors/ayon/publish_asset_bundle` | `async` | `ayon-bridge` |
-| `shell` | `rez.lock_shot_env` | `f/connectors/rez/lock_shot_env` | `async` | `rez-linux` |
-| `ai_agent` | `qc.vision_check_turntable` | `f/connectors/qc/vision_check_turntable` | `async` | `default` |
-| `http` | `ayon.fetch_entity_meta` | `f/connectors/ayon/fetch_entity_meta` | `sync` | `default` |
-| `send_event` | `notify.pipeline_alert` | `f/connectors/notify/pipeline_alert` | `sync` | `default` |
+| BPMN `service_connector_type` | Example `action_key`        | Windmill Script Path                     | Default `dispatch_mode` | Typical Worker Tag           |
+| :---------------------------- | :-------------------------- | :--------------------------------------- | :---------------------- | :--------------------------- |
+| `external_worker`             | `dcc.inspect_avatar_mesh`   | `f/connectors/dcc/inspect_avatar_mesh`   | `async`                 | `dcc-blender` / `gpu-qc`     |
+| `external_worker`             | `dcc.render_usd_turntable`  | `f/connectors/dcc/render_usd_turntable`  | `async`                 | `dcc-houdini` / `gpu-render` |
+| `external_worker`             | `ayon.publish_asset_bundle` | `f/connectors/ayon/publish_asset_bundle` | `async`                 | `ayon-bridge`                |
+| `shell`                       | `rez.lock_shot_env`         | `f/connectors/rez/lock_shot_env`         | `async`                 | `rez-linux`                  |
+| `ai_agent`                    | `qc.vision_check_turntable` | `f/connectors/qc/vision_check_turntable` | `async`                 | `default`                    |
+| `http`                        | `ayon.fetch_entity_meta`    | `f/connectors/ayon/fetch_entity_meta`    | `sync`                  | `default`                    |
+| `send_event`                  | `notify.pipeline_alert`     | `f/connectors/notify/pipeline_alert`     | `sync`                  | `default`                    |
 
 - **Path Resolution Rule**: `f"{WINDMILL_CONNECTOR_ROOT}/{action_key.replace('.', '/')}"` with strict character allowlist (`^[a-z0-9_]+(\.[a-z0-9_]+)*$`) to prevent path traversal.
 - **Override Order**: Local registered handlers in `ConnectorRegistry` (when `CONNECTOR_BACKEND=local` or explicit test override) take precedence; when `CONNECTOR_BACKEND=windmill`, unmapped keys route through `WindmillDispatcher`.
@@ -109,6 +109,7 @@ All Realm-callable connectors live under a single dedicated Windmill folder (`WI
 2. **Async Dispatch (`dispatch_mode = 'async'`)**:
    - Before calling Windmill, generate a 32-byte random `callback_token` (`secrets.token_urlsafe(32)`) and store `sha256(callback_token)` in `callback_token_hash`.
    - `POST {WINDMILL_BASE_URL}/api/w/{WINDMILL_WORKSPACE}/jobs/run/p/{script_path}` with body:
+
      ```json
      {
        "...resolved_input_payload": "...",
@@ -132,6 +133,7 @@ Added to `apps/workflow-engine/src/workflow_engine/app.py`:
 
 - **Auth**: Requires `Authorization: Bearer <callback_token>` matching `sha256(token) == workflow_async_jobs.callback_token_hash` (constant-time `hmac.compare_digest`). Rejects invalid/missing tokens with `401`.
 - **Payload**:
+
   ```json
   {
     "status": "completed",
@@ -170,6 +172,7 @@ Added to `apps/workflow-engine/src/workflow_engine/app.py`:
 - Calls Windmill `GET /api/w/{ws}/scripts/list?path_start={WINDMILL_CONNECTOR_ROOT}` (and fetches script metadata/schema via `GET /api/w/{ws}/scripts/get/p/{path}` when not included in list response), cached in-memory for `60s` (with `?refresh=1` bypass).
 - Strips `_realm_ctx` from the exposed JSON Schema so BPMN authors only see business/pipeline parameters.
 - Returns normalized catalog:
+
   ```json
   {
     "provider": "windmill",
@@ -203,13 +206,13 @@ Added to `apps/workflow-engine/src/workflow_engine/app.py`:
 
 Studio machines subscribe to specific job queues via Windmill tags (no Enterprise license required for tag-based routing):
 
-| Worker Tag | Host Environment | Typical Installed Tools | Example Connectors |
-| :--- | :--- | :--- | :--- |
-| `default` | k3s cluster (`windmill-worker`) | Python (`uv`), Bun, `httpx`, `boto3` | `ayon.fetch_entity_meta`, `qc.vision_check_turntable`, `notify.pipeline_alert` |
-| `dcc-blender` | Studio Linux/Windows GPU node | Headless Blender + `trimesh` + `usd-core` | `dcc.inspect_avatar_mesh`, `dcc.extract_usd_turntable` |
-| `dcc-houdini` | Studio Houdini Engine / hython node | Houdini (`hython`) + Rez | `dcc.sim_cloth_cache`, `dcc.validate_usd_stage` |
-| `dcc-md` | Windows Marvelous Designer workstation | Marvelous Designer CLI / Python bridge | `dcc.md_avatar_autofit_check` |
-| `rez-linux` | Studio build/pipeline node | Rez + AYON CLI + FFmpeg + OIIO | `rez.lock_shot_env`, `media.transcode_review_mp4` |
+| Worker Tag    | Host Environment                       | Typical Installed Tools                   | Example Connectors                                                             |
+| :------------ | :------------------------------------- | :---------------------------------------- | :----------------------------------------------------------------------------- |
+| `default`     | k3s cluster (`windmill-worker`)        | Python (`uv`), Bun, `httpx`, `boto3`      | `ayon.fetch_entity_meta`, `qc.vision_check_turntable`, `notify.pipeline_alert` |
+| `dcc-blender` | Studio Linux/Windows GPU node          | Headless Blender + `trimesh` + `usd-core` | `dcc.inspect_avatar_mesh`, `dcc.extract_usd_turntable`                         |
+| `dcc-houdini` | Studio Houdini Engine / hython node    | Houdini (`hython`) + Rez                  | `dcc.sim_cloth_cache`, `dcc.validate_usd_stage`                                |
+| `dcc-md`      | Windows Marvelous Designer workstation | Marvelous Designer CLI / Python bridge    | `dcc.md_avatar_autofit_check`                                                  |
+| `rez-linux`   | Studio build/pipeline node             | Rez + AYON CLI + FFmpeg + OIIO            | `rez.lock_shot_env`, `media.transcode_review_mp4`                              |
 
 ### 4.2 Agent Worker Deployment on Studio Workstations
 
@@ -262,23 +265,24 @@ Follow `apps/web` layering (`ui -> domain -> features -> pages`, verified by `pn
 Before starting Wave 1 implementation, review and lock down these 6 design decisions:
 
 1. **Connector Path Convention**: Should Windmill paths be `f/connectors/{action_key_slashed}` (flat by domain, e.g. `f/connectors/dcc/inspect_avatar_mesh`) or nested under `service_connector_type` (`f/connectors/external_worker/dcc/inspect_avatar_mesh`)?
-   - *Draft leaning*: Domain-based (`f/connectors/dcc/...`) so moving a script from `shell` to `external_worker` does not break its Windmill path.
+   - _Draft leaning_: Domain-based (`f/connectors/dcc/...`) so moving a script from `shell` to `external_worker` does not break its Windmill path.
 2. **Sync vs Async Policy**: Should `dispatch_mode` be determined solely by `service_connector_type`, or declared per-connector in Windmill script metadata / `lynmio:dispatchMode`?
-   - *Draft leaning*: Default by `service_connector_type` (`external_worker`/`shell`/`ai_agent` → `async`; `http`/`send_event` → `sync`), overridable via Windmill script tag/metadata.
+   - _Draft leaning_: Default by `service_connector_type` (`external_worker`/`shell`/`ai_agent` → `async`; `http`/`send_event` → `sync`), overridable via Windmill script tag/metadata.
 3. **Callback Wrapper Mechanism**: Should async Windmill scripts call `realm_callback.py` explicitly inside each script, or should every async connector run inside a tiny generic Windmill **Flow** (`step 1: run connector script` → `step 2: POST callback` + `error_handler: POST failure callback`)?
-   - *Trade-off*: A generic wrapper Flow guarantees failure callbacks even on syntax/OOM/import crashes before user code runs, at the cost of 1 extra Windmill Flow step; `reconcile_dispatched_jobs_once` still covers total worker crashes either way.
+   - _Trade-off_: A generic wrapper Flow guarantees failure callbacks even on syntax/OOM/import crashes before user code runs, at the cost of 1 extra Windmill Flow step; `reconcile_dispatched_jobs_once` still covers total worker crashes either way.
 4. **R2 Upload Credentials on DCC Agent Workers**: Should DCC scripts receive a short-lived presigned upload URL from Realm (`/ext/presign-upload`), or use a scoped Windmill R2 resource directly?
-   - *Draft leaning*: Scoped Windmill R2 resource for pipeline scratch/reports, or Realm presigned URL if we want `omc_core.documents` auto-registration.
+   - _Draft leaning_: Scoped Windmill R2 resource for pipeline scratch/reports, or Realm presigned URL if we want `omc_core.documents` auto-registration.
 5. **Windmill Auth & OIDC**: Should Windmill Web UI also connect to studio **Casdoor OIDC** so TDs/directors click `external_logs_url` from `WorkflowInstanceViewer` with seamless SSO?
-   - *Draft leaning*: Yes (configured in `studio-lynmio/k8s-gitops`, out of scope for `lynmio-realm` repo).
+   - _Draft leaning_: Yes (configured in `studio-lynmio/k8s-gitops`, out of scope for `lynmio-realm` repo).
 6. **Callback Retry Backoff vs Max Attempts**: When a DCC job fails on attempt 1 of 3, should `workflow-engine` re-dispatch immediately on next tick or apply exponential backoff (`available_at` column on `workflow_async_jobs`)?
-   - *Draft leaning*: Add `available_at timestamptz NOT NULL DEFAULT now()` to `0024` so transient network/license-server glitches back off cleanly (`10s → 30s → 90s`).
+   - _Draft leaning_: Add `available_at timestamptz NOT NULL DEFAULT now()` to `0024` so transient network/license-server glitches back off cleanly (`10s → 30s → 90s`).
 
 ---
 
 ## 8. Phased Implementation Waves (Spike-First)
 
 ### Wave 0 — Windmill Local Spike & End-to-End Handshake
+
 - Add optional `windmill` profile to local `docker-compose.yml` (separate `windmill` DB in Postgres; disabled by default so `pnpm verify` stays fast).
 - Verify against a live local Windmill instance:
   1. `POST /api/w/{ws}/jobs/run/p/f/connectors/dcc/inspect_avatar_mesh` returns `external_run_id` and executes on a tagged worker.
@@ -287,11 +291,13 @@ Before starting Wave 1 implementation, review and lock down these 6 design decis
   4. Forced worker crash (no callback) is recovered cleanly by `reconcile_dispatched_jobs_once()`.
 
 ### Wave 1 — DB Migration `0024` & pgTAP Tests
+
 - Author `db/migrations/0024_windmill_connector_runtime.sql` (new columns, `'dispatched'` status, partial index, `api.v1_workflow_async_jobs` view + RLS/grants).
 - Add pgTAP assertions in `db/tests/07_workflow_outbox_and_rls.sql` (verifying `callback_token_hash` and `input_payload` are not exposed to studio roles, and `'dispatched'` transitions work).
 - Gate: `pnpm db:migrate && pnpm test:db`.
 
 ### Wave 2 — `apps/workflow-engine` Windmill Dispatcher, Callback & Reconciler
+
 - Implement `windmill_client.py`, `WindmillDispatcher` in `connectors.py`, `POST /internal/jobs/{job_id}/callback`, `GET /internal/connectors`, and `reconcile_dispatched_jobs_once` in `workers.py`.
 - Pytest integration suite against `realm_test` (using mocked HTTP transport + zero live Windmill dependency):
   - Async dispatch → `dispatched` state → valid callback → outbox `service_job_completed` → BPMN advances.
@@ -301,6 +307,7 @@ Before starting Wave 1 implementation, review and lock down these 6 design decis
   - Retry exhaustion (`attempts == max_attempts`) → `service_job_failed` outbox event.
 
 ### Wave 3 — Hono Proxy, Studio Connectors & React Modeler UI (`apps/api` + `apps/web`)
+
 - Add `GET /ext/workflows/connectors` and optional `WORKFLOW_SERVICE_TOKEN` inbound support in `apps/api/src/routes/workflows.ts` + tests in `apps/api/test/workflows.test.ts`.
 - Re-export GraphQL schema (`api.v1_workflow_async_jobs`) and run `pnpm --filter @realm/web codegen`.
 - Upgrade `BpmnPropertiesPanel.tsx` (connector `<Select>` + Schema Form/JSON toggle) and `WorkflowInstanceViewer.tsx` (job status badges + Windmill log links).

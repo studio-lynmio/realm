@@ -1,4 +1,4 @@
-import skosConcepts from "../../../../ontology/generated/skos_concepts.json";
+import skosConcepts from "../../../../ontology/generated/skos-concepts.json";
 
 export const TASK_FUNCTIONAL_CLASSES = [
   "writing",
@@ -87,20 +87,24 @@ export const SERVICE_CONNECTOR_GROUPS: Record<
   "AI / LLM": ["ai_agent", "rag_vector", "a2a_agent"],
 };
 
-// Build maps from skos_concepts.json
+// Build maps from skos-concepts.json
 const taskFunctionalLabels = new Map<string, string>();
-for (const item of skosConcepts.task_function) {
-  taskFunctionalLabels.set(item.concept_id, item.pref_label);
-}
-
 const taskStructuralLabels = new Map<string, string>();
-for (const item of skosConcepts.task_structural) {
-  taskStructuralLabels.set(item.concept_id, item.pref_label);
-}
-
 const serviceConnectorLabels = new Map<string, string>();
-for (const item of skosConcepts.service_connector) {
-  serviceConnectorLabels.set(item.concept_id, item.pref_label);
+
+for (const item of skosConcepts) {
+  if (
+    item.scheme_iri === "https://lynmio.com/ontology/TaskFunctionalClassScheme"
+  ) {
+    taskFunctionalLabels.set(item.notation, item.pref_label);
+  } else if (item.scheme_iri === "https://lynmio.com/ontology/TaskTypeScheme") {
+    taskStructuralLabels.set(item.notation, item.pref_label);
+  } else if (
+    item.scheme_iri ===
+    "https://lynmio.com/ontology/ServiceTaskImplementationScheme"
+  ) {
+    serviceConnectorLabels.set(item.notation, item.pref_label);
+  }
 }
 
 export function getTaskFunctionalClassPrefLabel(value?: string | null): string {

@@ -1,0 +1,566 @@
+[
+  {
+    "concept_iri": "https://lynmio.com/ontology/fc_animated_storyboard",
+    "scheme_iri": "https://lynmio.com/ontology/AssetFunctionalClassScheme",
+    "notation": "artwork.animatedStoryboard",
+    "pref_label": "Animated Storyboard"
+  },
+  {
+    "concept_iri": "https://lynmio.com/ontology/fc_concept_art",
+    "scheme_iri": "https://lynmio.com/ontology/AssetFunctionalClassScheme",
+    "notation": "artwork.conceptArt",
+    "pref_label": "Concept Art"
+  },
+  {
+    "concept_iri": "https://lynmio.com/ontology/fc_storyboard",
+    "scheme_iri": "https://lynmio.com/ontology/AssetFunctionalClassScheme",
+    "notation": "artwork.storyboard",
+    "pref_label": "Storyboard"
+  },
+  {
+    "concept_iri": "https://lynmio.com/ontology/fc_artwork",
+    "scheme_iri": "https://lynmio.com/ontology/AssetFunctionalClassScheme",
+    "notation": "artwork",
+    "pref_label": "Artwork"
+  },
+  {
+    "concept_iri": "https://lynmio.com/ontology/fc_audio_mix",
+    "scheme_iri": "https://lynmio.com/ontology/AssetFunctionalClassScheme",
+    "notation": "audio.mix",
+    "pref_label": "Audio Mix"
+  },
+  {
+    "concept_iri": "https://lynmio.com/ontology/fc_audio_track",
+    "scheme_iri": "https://lynmio.com/ontology/AssetFunctionalClassScheme",
+    "notation": "audio.track",
+    "pref_label": "Audio Track"
+  },
+  {
+    "concept_iri": "https://lynmio.com/ontology/fc_capture",
+    "scheme_iri": "https://lynmio.com/ontology/AssetFunctionalClassScheme",
+    "notation": "capture",
+    "pref_label": "Capture"
+  },
+  {
+    "concept_iri": "https://lynmio.com/ontology/fc_cg_model",
+    "scheme_iri": "https://lynmio.com/ontology/AssetFunctionalClassScheme",
+    "notation": "cgModel",
+    "pref_label": "CG Model"
+  },
+  {
+    "concept_iri": "https://lynmio.com/ontology/fc_cg_point_cloud",
+    "scheme_iri": "https://lynmio.com/ontology/AssetFunctionalClassScheme",
+    "notation": "cgPointCloud",
+    "pref_label": "CG Point Cloud"
+  },
+  {
+    "concept_iri": "https://lynmio.com/ontology/fc_cg_rig",
+    "scheme_iri": "https://lynmio.com/ontology/AssetFunctionalClassScheme",
+    "notation": "cgRig",
+    "pref_label": "CG Rig"
+  },
+  {
+    "concept_iri": "https://lynmio.com/ontology/fc_cg_volume",
+    "scheme_iri": "https://lynmio.com/ontology/AssetFunctionalClassScheme",
+    "notation": "cgVolume",
+    "pref_label": "CG Volume"
+  },
+  {
+    "concept_iri": "https://lynmio.com/ontology/fc_color_cdl",
+    "scheme_iri": "https://lynmio.com/ontology/AssetFunctionalClassScheme",
+    "notation": "color.cdl",
+    "pref_label": "Color CDL"
+  },
+  {
+    "concept_iri": "https://lynmio.com/ontology/fc_color_lut",
+    "scheme_iri": "https://lynmio.com/ontology/AssetFunctionalClassScheme",
+    "notation": "color.lut",
+    "pref_label": "Color LUT"
+  },
+  {
+    "concept_iri": "https://lynmio.com/ontology/fc_costume",
+    "scheme_iri": "https://lynmio.com/ontology/AssetFunctionalClassScheme",
+    "notation": "costume",
+    "pref_label": "Costume"
+  },
+  {
+    "concept_iri": "https://lynmio.com/ontology/fc_creative_reference_material",
+    "scheme_iri": "https://lynmio.com/ontology/AssetFunctionalClassScheme",
+    "notation": "creativeReferenceMaterial",
+    "pref_label": "Creative Reference Material"
+  },
+  {
+    "concept_iri": "https://lynmio.com/ontology/fc_map",
+    "scheme_iri": "https://lynmio.com/ontology/AssetFunctionalClassScheme",
+    "notation": "map",
+    "pref_label": "Map"
+  },
+  {
+    "concept_iri": "https://lynmio.com/ontology/fc_shader",
+    "scheme_iri": "https://lynmio.com/ontology/AssetFunctionalClassScheme",
+    "notation": "material.shader",
+    "pref_label": "Shader"
+  },
+  {
+    "concept_iri": "https://lynmio.com/ontology/fc_material",
+    "scheme_iri": "https://lynmio.com/ontology/AssetFunctionalClassScheme",
+    "notation": "material",
+    "pref_label": "Material"
+  },
+  {
+    "concept_iri": "https://lynmio.com/ontology/fc_production_character",
+    "scheme_iri": "https://lynmio.com/ontology/AssetFunctionalClassScheme",
+    "notation": "productionCharacter",
+    "pref_label": "Production Character"
+  },
+  {
+    "concept_iri": "https://lynmio.com/ontology/fc_production_prop",
+    "scheme_iri": "https://lynmio.com/ontology/AssetFunctionalClassScheme",
+    "notation": "productionProp",
+    "pref_label": "Production Prop"
+  },
+  {
+    "concept_iri": "https://lynmio.com/ontology/fc_production_set_dressing",
+    "scheme_iri": "https://lynmio.com/ontology/AssetFunctionalClassScheme",
+    "notation": "productionSetDressing",
+    "pref_label": "Production Set Dressing"
+  },
+  {
+    "concept_iri": "https://lynmio.com/ontology/fc_proxy",
+    "scheme_iri": "https://lynmio.com/ontology/AssetFunctionalClassScheme",
+    "notation": "proxy",
+    "pref_label": "Proxy"
+  },
+  {
+    "concept_iri": "https://lynmio.com/ontology/fc_script",
+    "scheme_iri": "https://lynmio.com/ontology/AssetFunctionalClassScheme",
+    "notation": "script",
+    "pref_label": "Script"
+  },
+  {
+    "concept_iri": "https://lynmio.com/ontology/fc_animation_shot",
+    "scheme_iri": "https://lynmio.com/ontology/AssetFunctionalClassScheme",
+    "notation": "shot.animation",
+    "pref_label": "Animation Shot"
+  },
+  {
+    "concept_iri": "https://lynmio.com/ontology/fc_editorial_shot",
+    "scheme_iri": "https://lynmio.com/ontology/AssetFunctionalClassScheme",
+    "notation": "shot.editorial",
+    "pref_label": "Editorial Shot"
+  },
+  {
+    "concept_iri": "https://lynmio.com/ontology/fc_vfx_shot",
+    "scheme_iri": "https://lynmio.com/ontology/AssetFunctionalClassScheme",
+    "notation": "shot.vfx",
+    "pref_label": "VFX Shot"
+  },
+  {
+    "concept_iri": "https://lynmio.com/ontology/fc_shot",
+    "scheme_iri": "https://lynmio.com/ontology/AssetFunctionalClassScheme",
+    "notation": "shot",
+    "pref_label": "Shot"
+  },
+  {
+    "concept_iri": "https://lynmio.com/ontology/fc_technical_reference_material",
+    "scheme_iri": "https://lynmio.com/ontology/AssetFunctionalClassScheme",
+    "notation": "technicalReferenceMaterial",
+    "pref_label": "Technical Reference Material"
+  },
+  {
+    "concept_iri": "https://lynmio.com/ontology/fc_udim_tile",
+    "scheme_iri": "https://lynmio.com/ontology/AssetFunctionalClassScheme",
+    "notation": "udimTile",
+    "pref_label": "UDIM Tile"
+  },
+  {
+    "concept_iri": "https://lynmio.com/ontology/sc_asset_group",
+    "scheme_iri": "https://lynmio.com/ontology/AssetStructuralClassScheme",
+    "notation": "assetGroup",
+    "pref_label": "Asset Group"
+  },
+  {
+    "concept_iri": "https://lynmio.com/ontology/sc_digital_audio",
+    "scheme_iri": "https://lynmio.com/ontology/AssetStructuralClassScheme",
+    "notation": "digital.audio",
+    "pref_label": "Digital Audio"
+  },
+  {
+    "concept_iri": "https://lynmio.com/ontology/sc_digital_audio_visual",
+    "scheme_iri": "https://lynmio.com/ontology/AssetStructuralClassScheme",
+    "notation": "digital.audioVisual",
+    "pref_label": "Digital Audio-Visual"
+  },
+  {
+    "concept_iri": "https://lynmio.com/ontology/sc_digital_data",
+    "scheme_iri": "https://lynmio.com/ontology/AssetStructuralClassScheme",
+    "notation": "digital.data",
+    "pref_label": "Digital Data"
+  },
+  {
+    "concept_iri": "https://lynmio.com/ontology/sc_digital_document",
+    "scheme_iri": "https://lynmio.com/ontology/AssetStructuralClassScheme",
+    "notation": "digital.document",
+    "pref_label": "Digital Document"
+  },
+  {
+    "concept_iri": "https://lynmio.com/ontology/sc_digital_image",
+    "scheme_iri": "https://lynmio.com/ontology/AssetStructuralClassScheme",
+    "notation": "digital.image",
+    "pref_label": "Digital Image"
+  },
+  {
+    "concept_iri": "https://lynmio.com/ontology/sc_digital_image_sequence",
+    "scheme_iri": "https://lynmio.com/ontology/AssetStructuralClassScheme",
+    "notation": "digital.imageSequence",
+    "pref_label": "Digital Image Sequence"
+  },
+  {
+    "concept_iri": "https://lynmio.com/ontology/sc_digital_moving_image",
+    "scheme_iri": "https://lynmio.com/ontology/AssetStructuralClassScheme",
+    "notation": "digital.movingImage",
+    "pref_label": "Digital Moving Image"
+  },
+  {
+    "concept_iri": "https://lynmio.com/ontology/sc_digital_point_cloud",
+    "scheme_iri": "https://lynmio.com/ontology/AssetStructuralClassScheme",
+    "notation": "digital.pointCloud",
+    "pref_label": "Digital Point Cloud"
+  },
+  {
+    "concept_iri": "https://lynmio.com/ontology/sc_digital_procedural",
+    "scheme_iri": "https://lynmio.com/ontology/AssetStructuralClassScheme",
+    "notation": "digital.procedural",
+    "pref_label": "Digital Procedural"
+  },
+  {
+    "concept_iri": "https://lynmio.com/ontology/sc_digital_structured_document",
+    "scheme_iri": "https://lynmio.com/ontology/AssetStructuralClassScheme",
+    "notation": "digital.structuredDocument",
+    "pref_label": "Digital Structured Document"
+  },
+  {
+    "concept_iri": "https://lynmio.com/ontology/sc_digital_volume",
+    "scheme_iri": "https://lynmio.com/ontology/AssetStructuralClassScheme",
+    "notation": "digital.volume",
+    "pref_label": "Digital Volume"
+  },
+  {
+    "concept_iri": "https://lynmio.com/ontology/sc_geometry",
+    "scheme_iri": "https://lynmio.com/ontology/AssetStructuralClassScheme",
+    "notation": "geometry",
+    "pref_label": "Geometry"
+  },
+  {
+    "concept_iri": "https://lynmio.com/ontology/concept_context",
+    "scheme_iri": "https://lynmio.com/ontology/ContextTypeScheme",
+    "notation": "concept",
+    "pref_label": "Concept Context"
+  },
+  {
+    "concept_iri": "https://lynmio.com/ontology/narrative_scene_context",
+    "scheme_iri": "https://lynmio.com/ontology/ContextTypeScheme",
+    "notation": "narrative.scene",
+    "pref_label": "Narrative Scene Context"
+  },
+  {
+    "concept_iri": "https://lynmio.com/ontology/narrative_context",
+    "scheme_iri": "https://lynmio.com/ontology/ContextTypeScheme",
+    "notation": "narrative",
+    "pref_label": "Narrative Context"
+  },
+  {
+    "concept_iri": "https://lynmio.com/ontology/editorial_sequence_context",
+    "scheme_iri": "https://lynmio.com/ontology/ContextTypeScheme",
+    "notation": "production.editorialSequence",
+    "pref_label": "Editorial Sequence Context"
+  },
+  {
+    "concept_iri": "https://lynmio.com/ontology/production_scene_context",
+    "scheme_iri": "https://lynmio.com/ontology/ContextTypeScheme",
+    "notation": "production.scene",
+    "pref_label": "Production Scene Context"
+  },
+  {
+    "concept_iri": "https://lynmio.com/ontology/production_context",
+    "scheme_iri": "https://lynmio.com/ontology/ContextTypeScheme",
+    "notation": "production",
+    "pref_label": "Production Context"
+  },
+  {
+    "concept_iri": "https://lynmio.com/ontology/shoot_day_context",
+    "scheme_iri": "https://lynmio.com/ontology/ContextTypeScheme",
+    "notation": "shootDay",
+    "pref_label": "Shoot Day Context"
+  },
+  {
+    "concept_iri": "https://lynmio.com/ontology/a2a_agent",
+    "scheme_iri": "https://lynmio.com/ontology/ServiceTaskImplementationScheme",
+    "notation": "a2a_agent",
+    "pref_label": "A2A Agent Task"
+  },
+  {
+    "concept_iri": "https://lynmio.com/ontology/ai_agent",
+    "scheme_iri": "https://lynmio.com/ontology/ServiceTaskImplementationScheme",
+    "notation": "ai_agent",
+    "pref_label": "AI Agent Task"
+  },
+  {
+    "concept_iri": "https://lynmio.com/ontology/case",
+    "scheme_iri": "https://lynmio.com/ontology/ServiceTaskImplementationScheme",
+    "notation": "case",
+    "pref_label": "Case Task"
+  },
+  {
+    "concept_iri": "https://lynmio.com/ontology/dmn_decision",
+    "scheme_iri": "https://lynmio.com/ontology/ServiceTaskImplementationScheme",
+    "notation": "dmn_decision",
+    "pref_label": "DMN / Decision Task"
+  },
+  {
+    "concept_iri": "https://lynmio.com/ontology/external_worker",
+    "scheme_iri": "https://lynmio.com/ontology/ServiceTaskImplementationScheme",
+    "notation": "external_worker",
+    "pref_label": "External Worker Task"
+  },
+  {
+    "concept_iri": "https://lynmio.com/ontology/http",
+    "scheme_iri": "https://lynmio.com/ontology/ServiceTaskImplementationScheme",
+    "notation": "http",
+    "pref_label": "HTTP Task"
+  },
+  {
+    "concept_iri": "https://lynmio.com/ontology/mail",
+    "scheme_iri": "https://lynmio.com/ontology/ServiceTaskImplementationScheme",
+    "notation": "mail",
+    "pref_label": "Mail Task"
+  },
+  {
+    "concept_iri": "https://lynmio.com/ontology/rag_vector",
+    "scheme_iri": "https://lynmio.com/ontology/ServiceTaskImplementationScheme",
+    "notation": "rag_vector",
+    "pref_label": "RAG / Vector DB Task"
+  },
+  {
+    "concept_iri": "https://lynmio.com/ontology/send_event",
+    "scheme_iri": "https://lynmio.com/ontology/ServiceTaskImplementationScheme",
+    "notation": "send_event",
+    "pref_label": "Send Event Task"
+  },
+  {
+    "concept_iri": "https://lynmio.com/ontology/shell",
+    "scheme_iri": "https://lynmio.com/ontology/ServiceTaskImplementationScheme",
+    "notation": "shell",
+    "pref_label": "Shell Task"
+  },
+  {
+    "concept_iri": "https://lynmio.com/ontology/capture_technical_reference_material",
+    "scheme_iri": "https://lynmio.com/ontology/TaskFunctionalClassScheme",
+    "notation": "capture_technical_reference_material",
+    "pref_label": "Capture Technical Reference Material"
+  },
+  {
+    "concept_iri": "https://lynmio.com/ontology/conform_finish",
+    "scheme_iri": "https://lynmio.com/ontology/TaskFunctionalClassScheme",
+    "notation": "conform_finish",
+    "pref_label": "Conform & Finish"
+  },
+  {
+    "concept_iri": "https://lynmio.com/ontology/create_editorial_dailies",
+    "scheme_iri": "https://lynmio.com/ontology/TaskFunctionalClassScheme",
+    "notation": "create_editorial_dailies",
+    "pref_label": "Create Editorial Dailies"
+  },
+  {
+    "concept_iri": "https://lynmio.com/ontology/create_set",
+    "scheme_iri": "https://lynmio.com/ontology/TaskFunctionalClassScheme",
+    "notation": "create_set",
+    "pref_label": "Create Set"
+  },
+  {
+    "concept_iri": "https://lynmio.com/ontology/create_titles",
+    "scheme_iri": "https://lynmio.com/ontology/TaskFunctionalClassScheme",
+    "notation": "create_titles",
+    "pref_label": "Create Titles"
+  },
+  {
+    "concept_iri": "https://lynmio.com/ontology/create_visual_effects",
+    "scheme_iri": "https://lynmio.com/ontology/TaskFunctionalClassScheme",
+    "notation": "create_visual_effects",
+    "pref_label": "Create Visual Effects"
+  },
+  {
+    "concept_iri": "https://lynmio.com/ontology/develop_creative_style",
+    "scheme_iri": "https://lynmio.com/ontology/TaskFunctionalClassScheme",
+    "notation": "develop_creative_style",
+    "pref_label": "Develop Creative Style"
+  },
+  {
+    "concept_iri": "https://lynmio.com/ontology/distribute",
+    "scheme_iri": "https://lynmio.com/ontology/TaskFunctionalClassScheme",
+    "notation": "distribute",
+    "pref_label": "Distribute"
+  },
+  {
+    "concept_iri": "https://lynmio.com/ontology/edit",
+    "scheme_iri": "https://lynmio.com/ontology/TaskFunctionalClassScheme",
+    "notation": "edit",
+    "pref_label": "Edit"
+  },
+  {
+    "concept_iri": "https://lynmio.com/ontology/maintain_continuity",
+    "scheme_iri": "https://lynmio.com/ontology/TaskFunctionalClassScheme",
+    "notation": "maintain_continuity",
+    "pref_label": "Maintain Continuity"
+  },
+  {
+    "concept_iri": "https://lynmio.com/ontology/perform_scene",
+    "scheme_iri": "https://lynmio.com/ontology/TaskFunctionalClassScheme",
+    "notation": "perform_scene",
+    "pref_label": "Perform Scene"
+  },
+  {
+    "concept_iri": "https://lynmio.com/ontology/previsualize",
+    "scheme_iri": "https://lynmio.com/ontology/TaskFunctionalClassScheme",
+    "notation": "previsualize",
+    "pref_label": "Previsualize"
+  },
+  {
+    "concept_iri": "https://lynmio.com/ontology/shoot",
+    "scheme_iri": "https://lynmio.com/ontology/TaskFunctionalClassScheme",
+    "notation": "shoot",
+    "pref_label": "Shoot"
+  },
+  {
+    "concept_iri": "https://lynmio.com/ontology/write_script",
+    "scheme_iri": "https://lynmio.com/ontology/TaskFunctionalClassScheme",
+    "notation": "write_script",
+    "pref_label": "Write Script"
+  },
+  {
+    "concept_iri": "https://lynmio.com/ontology/task_status_completed",
+    "scheme_iri": "https://lynmio.com/ontology/TaskStatusScheme",
+    "notation": "completed",
+    "pref_label": "Completed"
+  },
+  {
+    "concept_iri": "https://lynmio.com/ontology/task_status_created",
+    "scheme_iri": "https://lynmio.com/ontology/TaskStatusScheme",
+    "notation": "created",
+    "pref_label": "Created"
+  },
+  {
+    "concept_iri": "https://lynmio.com/ontology/task_status_error",
+    "scheme_iri": "https://lynmio.com/ontology/TaskStatusScheme",
+    "notation": "error",
+    "pref_label": "Error"
+  },
+  {
+    "concept_iri": "https://lynmio.com/ontology/task_status_exited",
+    "scheme_iri": "https://lynmio.com/ontology/TaskStatusScheme",
+    "notation": "exited",
+    "pref_label": "Exited"
+  },
+  {
+    "concept_iri": "https://lynmio.com/ontology/task_status_failed",
+    "scheme_iri": "https://lynmio.com/ontology/TaskStatusScheme",
+    "notation": "failed",
+    "pref_label": "Failed"
+  },
+  {
+    "concept_iri": "https://lynmio.com/ontology/task_status_in_progress",
+    "scheme_iri": "https://lynmio.com/ontology/TaskStatusScheme",
+    "notation": "in_progress",
+    "pref_label": "In Progress"
+  },
+  {
+    "concept_iri": "https://lynmio.com/ontology/task_status_obsolete",
+    "scheme_iri": "https://lynmio.com/ontology/TaskStatusScheme",
+    "notation": "obsolete",
+    "pref_label": "Obsolete"
+  },
+  {
+    "concept_iri": "https://lynmio.com/ontology/task_status_ready",
+    "scheme_iri": "https://lynmio.com/ontology/TaskStatusScheme",
+    "notation": "ready",
+    "pref_label": "Ready"
+  },
+  {
+    "concept_iri": "https://lynmio.com/ontology/task_status_reserved",
+    "scheme_iri": "https://lynmio.com/ontology/TaskStatusScheme",
+    "notation": "reserved",
+    "pref_label": "Reserved"
+  },
+  {
+    "concept_iri": "https://lynmio.com/ontology/task_status_suspended_in_progress",
+    "scheme_iri": "https://lynmio.com/ontology/TaskStatusScheme",
+    "notation": "suspended_in_progress",
+    "pref_label": "Suspended (In Progress)"
+  },
+  {
+    "concept_iri": "https://lynmio.com/ontology/task_status_suspended_ready",
+    "scheme_iri": "https://lynmio.com/ontology/TaskStatusScheme",
+    "notation": "suspended_ready",
+    "pref_label": "Suspended (Ready)"
+  },
+  {
+    "concept_iri": "https://lynmio.com/ontology/task_status_suspended_reserved",
+    "scheme_iri": "https://lynmio.com/ontology/TaskStatusScheme",
+    "notation": "suspended_reserved",
+    "pref_label": "Suspended (Reserved)"
+  },
+  {
+    "concept_iri": "https://lynmio.com/ontology/abstract_task",
+    "scheme_iri": "https://lynmio.com/ontology/TaskTypeScheme",
+    "notation": "abstract_task",
+    "pref_label": "Abstract Task"
+  },
+  {
+    "concept_iri": "https://lynmio.com/ontology/business_rule_task",
+    "scheme_iri": "https://lynmio.com/ontology/TaskTypeScheme",
+    "notation": "business_rule_task",
+    "pref_label": "Business Rule Task"
+  },
+  {
+    "concept_iri": "https://lynmio.com/ontology/manual_task",
+    "scheme_iri": "https://lynmio.com/ontology/TaskTypeScheme",
+    "notation": "manual_task",
+    "pref_label": "Manual Task"
+  },
+  {
+    "concept_iri": "https://lynmio.com/ontology/milestone",
+    "scheme_iri": "https://lynmio.com/ontology/TaskTypeScheme",
+    "notation": "milestone",
+    "pref_label": "Milestone"
+  },
+  {
+    "concept_iri": "https://lynmio.com/ontology/receive_task",
+    "scheme_iri": "https://lynmio.com/ontology/TaskTypeScheme",
+    "notation": "receive_task",
+    "pref_label": "Receive Task"
+  },
+  {
+    "concept_iri": "https://lynmio.com/ontology/script_task",
+    "scheme_iri": "https://lynmio.com/ontology/TaskTypeScheme",
+    "notation": "script_task",
+    "pref_label": "Script Task"
+  },
+  {
+    "concept_iri": "https://lynmio.com/ontology/send_task",
+    "scheme_iri": "https://lynmio.com/ontology/TaskTypeScheme",
+    "notation": "send_task",
+    "pref_label": "Send Task"
+  },
+  {
+    "concept_iri": "https://lynmio.com/ontology/service_task",
+    "scheme_iri": "https://lynmio.com/ontology/TaskTypeScheme",
+    "notation": "service_task",
+    "pref_label": "Service Task"
+  },
+  {
+    "concept_iri": "https://lynmio.com/ontology/user_task",
+    "scheme_iri": "https://lynmio.com/ontology/TaskTypeScheme",
+    "notation": "user_task",
+    "pref_label": "User Task"
+  }
+]

@@ -1,0 +1,40 @@
+@prefix lynmio: <https://lynmio.com/ontology/> .
+@prefix omc: <https://movielabs.com/omc/rdf/schema/v2.8#> .
+@prefix omd: <https://movielabs.com/omd/rdf/schema/v2.8#> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+<https://lynmio.com/entities/context/ep01> a omc:MediaCreationContext ;
+  rdfs:label "Episode 01" ;
+  lynmio:hasContextType lynmio:narrative_context .
+
+<https://lynmio.com/entities/participant/artist-01> a omc:Participant ;
+  rdfs:label "Lynka Artist" ;
+  lynmio:hasParticipantType lynmio:human_artist .
+
+<https://lynmio.com/entities/asset/hero-rig> a omc:Asset ;
+  rdfs:label "Hero Character Rig" ;
+  lynmio:hasAssetFunctionalClass lynmio:fc_cg_rig ;
+  lynmio:hasAssetStructuralClass lynmio:sc_geometry ;
+  lynmio:inContext <https://lynmio.com/entities/context/ep01> .
+
+<https://lynmio.com/entities/task/rig-001> a omc:Task ;
+  rdfs:label "Rig Hero Character" ;
+  lynmio:hasTaskType lynmio:user_task ;
+  lynmio:hasTaskFunctionalClass lynmio:create_visual_effects ;
+  lynmio:isSkipable true ;
+  lynmio:estimatedHours "12.5"^^xsd:decimal ;
+  lynmio:assignedTo <https://lynmio.com/entities/participant/artist-01> ;
+  lynmio:inContext <https://lynmio.com/entities/context/ep01> .
+
+<https://lynmio.com/entities/doc/rig-spec> a omc:DigitalDocument ;
+  rdfs:label "Hero Rig Specification" ;
+  lynmio:documents <https://lynmio.com/entities/asset/hero-rig> .
+
+<https://lynmio.com/entities/channel/youtube-main> a omd:DistributionChannel ;
+  rdfs:label "YouTube Official" .
+
+<https://lynmio.com/entities/activity/act-001> a prov:Activity ;
+  prov:startedAtTime "2026-12-13T08:00:00Z"^^xsd:dateTime ;
+  prov:wasAssociatedWith <https://lynmio.com/entities/participant/artist-01> .

@@ -1,0 +1,16 @@
+@prefix lynmio: <https://lynmio.com/ontology/> .
+@prefix omc: <https://movielabs.com/omc/rdf/schema/v2.8#> .
+@prefix omd: <https://movielabs.com/omd/rdf/schema/v2.8#> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# Missing rdfs:label, invalid literal for hasTaskType (expects IRI), invalid boolean for isSkipable, negative estimatedHours
+<https://lynmio.com/entities/task/invalid-001> a omc:Task ;
+  lynmio:hasTaskType "abstract_task" ;
+  lynmio:isSkipable "not_a_boolean" ;
+  lynmio:estimatedHours "-3.0"^^xsd:decimal .
+
+# Missing prov:startedAtTime
+<https://lynmio.com/entities/activity/invalid-002> a prov:Activity ;
+  prov:endedAtTime "2026-12-13T09:00:00Z"^^xsd:dateTime .

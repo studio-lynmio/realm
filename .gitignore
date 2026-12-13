@@ -4,7 +4,9 @@ node_modules/
 
 # Build & Cache
 .turbo/
+.cache/
 dist/
+shacl-play-app.log
 build/
 *.tsbuildinfo
 coverage/
