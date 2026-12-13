@@ -28,7 +28,7 @@ export type {
 
 export const DEFAULT_ACTIONS_COLUMN_CONFIG: ActionsColumnConfig = {
   includeHumanTaskOps: true,
-  includeOwnerOps: true,
+  includeAssignmentOps: true,
   includeSourceOps: true,
   hideWhenColumnVisible: true,
   ownerOpsScope: "auto",
@@ -148,7 +148,7 @@ export const OUTLINER_COLUMN_OPTIONS: ColumnDefinitionOption[] = [
   { id: "dates", label: "Dates", defaultVisible: true },
   { id: "estimate", label: "Estimate", defaultVisible: false },
   { id: "source", label: "Source", defaultVisible: false },
-  { id: "actions", label: "Actions", defaultVisible: true },
+  { id: "actions", label: "More Actions", defaultVisible: true },
 ];
 
 export const DEFAULT_GLOBAL_COLUMN_PRESETS: Record<
@@ -309,10 +309,18 @@ export function normalizeViewSettings(
       rawConfig.actionsColumnConfig?.includeHumanTaskOps !== undefined
         ? Boolean(rawConfig.actionsColumnConfig.includeHumanTaskOps)
         : (base.actionsColumnConfig?.includeHumanTaskOps ?? true),
-    includeOwnerOps:
-      rawConfig.actionsColumnConfig?.includeOwnerOps !== undefined
-        ? Boolean(rawConfig.actionsColumnConfig.includeOwnerOps)
-        : (base.actionsColumnConfig?.includeOwnerOps ?? true),
+    includeAssignmentOps: (() => {
+      const rawActions = rawConfig.actionsColumnConfig as
+        | (Partial<ActionsColumnConfig> & { includeOwnerOps?: boolean })
+        | undefined;
+      if (rawActions?.includeAssignmentOps !== undefined) {
+        return Boolean(rawActions.includeAssignmentOps);
+      }
+      if (rawActions?.includeOwnerOps !== undefined) {
+        return Boolean(rawActions.includeOwnerOps);
+      }
+      return base.actionsColumnConfig?.includeAssignmentOps ?? true;
+    })(),
     includeSourceOps:
       rawConfig.actionsColumnConfig?.includeSourceOps !== undefined
         ? Boolean(rawConfig.actionsColumnConfig.includeSourceOps)

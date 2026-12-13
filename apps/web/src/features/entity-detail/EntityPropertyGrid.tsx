@@ -100,7 +100,7 @@ export function EntityPropertyGrid({
               actions={taskActions}
               onActionSelect={onTaskActionSelect}
               disabled={!editable || saving}
-              allowedScopes={["status", "protocol"]}
+              allowedScopes={["status"]}
               faultName={entity.faultName}
               faultData={entity.faultData}
             />

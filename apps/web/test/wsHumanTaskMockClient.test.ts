@@ -75,7 +75,7 @@ describe("MockRealmClient WS-HumanTask 1.1 Operation Execution", () => {
     // 5. Suspend
     const suspended = await client.executeTaskOperation(
       released.id,
-      { operation: "suspend", until: "2026-12-10T12:00:00Z" },
+      { operation: "suspend_until", until: "2026-12-10T12:00:00Z" },
       ARTIST_AUTH,
     );
     expect(suspended.status).toBe("suspended_ready");
@@ -106,7 +106,7 @@ describe("MockRealmClient WS-HumanTask 1.1 Operation Execution", () => {
     expect(completed.completedAt).not.toBeNull();
   });
 
-  it("handles exception transitions: fail, skip, protocol_exit, protocol_error", async () => {
+  it("handles exception transitions: fail, skip, exit", async () => {
     const client = new MockRealmClient();
 
     // Fail
@@ -153,7 +153,7 @@ describe("MockRealmClient WS-HumanTask 1.1 Operation Execution", () => {
     );
     expect(skipped.status).toBe("obsolete");
 
-    // Protocol Exit
+    // Exit
     const tExit = await client.createTask(
       {
         name: "Dead branch task",
@@ -164,27 +164,10 @@ describe("MockRealmClient WS-HumanTask 1.1 Operation Execution", () => {
     );
     const exited = await client.executeTaskOperation(
       tExit.id,
-      { operation: "protocol_exit", reason: "Sequence cancelled" },
+      { operation: "exit", reason: "Sequence cancelled" },
       ADMIN_AUTH,
     );
     expect(exited.status).toBe("exited");
-
-    // Protocol Error
-    const tErr = await client.createTask(
-      {
-        name: "Orphaned service task",
-        code: "TSK-SRV-01",
-        taskFunctionalClass: "rendering",
-      },
-      ADMIN_AUTH,
-    );
-    const errored = await client.executeTaskOperation(
-      tErr.id,
-      { operation: "protocol_error", faultName: "RPC_TIMEOUT" },
-      ADMIN_AUTH,
-    );
-    expect(errored.status).toBe("error");
-    expect(errored.faultName).toBe("RPC_TIMEOUT");
   });
 
   it("handles coordination: nominate, delegate, forward", async () => {
@@ -194,6 +177,7 @@ describe("MockRealmClient WS-HumanTask 1.1 Operation Execution", () => {
         name: "Animation blocking",
         code: "TSK-ANIM-01",
         taskFunctionalClass: "animation",
+        deferUntil: new Date(Date.now() + 86400_000).toISOString(),
       },
       ADMIN_AUTH,
     );
@@ -203,7 +187,7 @@ describe("MockRealmClient WS-HumanTask 1.1 Operation Execution", () => {
       task.id,
       {
         operation: "nominate",
-        targetParticipantId: ARTIST_AUTH.actorId!,
+        potentialOwnerIds: [ARTIST_AUTH.actorId!],
       },
       ADMIN_AUTH,
     );
@@ -215,7 +199,7 @@ describe("MockRealmClient WS-HumanTask 1.1 Operation Execution", () => {
       nominated.id,
       {
         operation: "delegate",
-        targetParticipantId: REVIEWER_AUTH.actorId!,
+        actualOwnerId: REVIEWER_AUTH.actorId!,
       },
       ADMIN_AUTH,
     );
@@ -227,7 +211,7 @@ describe("MockRealmClient WS-HumanTask 1.1 Operation Execution", () => {
       delegated.id,
       {
         operation: "forward",
-        targetParticipantIds: [ARTIST_AUTH.actorId!, REVIEWER_AUTH.actorId!],
+        potentialOwnerIds: [ARTIST_AUTH.actorId!, REVIEWER_AUTH.actorId!],
       },
       ADMIN_AUTH,
     );
@@ -309,7 +293,7 @@ describe("MockRealmClient WS-HumanTask 1.1 Operation Execution", () => {
       expect(excludedMakerRel).toBeDefined();
     });
 
-    it("complete_review with approved completes review task and produces no rework", async () => {
+    it("approve_review completes review task and produces no rework", async () => {
       const client = new MockRealmClient();
       const execTask = await client.createTask(
         {
@@ -345,8 +329,7 @@ describe("MockRealmClient WS-HumanTask 1.1 Operation Execution", () => {
       const approvedReview = await client.executeTaskOperation(
         reviewTask.id,
         {
-          operation: "complete_review",
-          decision: "approved",
+          operation: "approve_review",
           comment: "Looks fantastic!",
         },
         REVIEWER_AUTH,
@@ -368,7 +351,7 @@ describe("MockRealmClient WS-HumanTask 1.1 Operation Execution", () => {
       expect(reworkTasks.length).toBe(0);
     });
 
-    it("complete_review with rejected completes review task and auto-spawns rework task assigned to original maker", async () => {
+    it("reject_review completes review task and auto-spawns rework task assigned to original maker", async () => {
       const client = new MockRealmClient();
       const execTask = await client.createTask(
         {
@@ -404,8 +387,7 @@ describe("MockRealmClient WS-HumanTask 1.1 Operation Execution", () => {
       const reworkTask = await client.executeTaskOperation(
         reviewTask.id,
         {
-          operation: "complete_review",
-          decision: "rejected",
+          operation: "reject_review",
           comment: "Key light is blown out on character forehead",
         },
         REVIEWER_AUTH,
@@ -471,7 +453,9 @@ describe("MockRealmClient WS-HumanTask 1.1 Operation Execution", () => {
           { operation: "start" },
           ADMIN_AUTH,
         ),
-      ).rejects.toThrow(/only Actual Owner can start reserved task/);
+      ).rejects.toThrow(
+        /not permitted|only Actual Owner can start reserved task/,
+      );
 
       // Artist starts task
       await client.executeTaskOperation(
@@ -483,7 +467,9 @@ describe("MockRealmClient WS-HumanTask 1.1 Operation Execution", () => {
       // Admin tries to stop artist's in_progress task -> REJECTED
       await expect(
         client.executeTaskOperation(task.id, { operation: "stop" }, ADMIN_AUTH),
-      ).rejects.toThrow(/only Actual Owner can stop in_progress task/);
+      ).rejects.toThrow(
+        /not permitted|only Actual Owner can stop in_progress task/,
+      );
 
       // Admin tries to complete artist's in_progress task -> REJECTED
       await expect(
@@ -492,7 +478,7 @@ describe("MockRealmClient WS-HumanTask 1.1 Operation Execution", () => {
           { operation: "complete" },
           ADMIN_AUTH,
         ),
-      ).rejects.toThrow(/only Actual Owner can complete task/);
+      ).rejects.toThrow(/not permitted|only Actual Owner can complete task/);
 
       // Admin tries to fail artist's in_progress task -> REJECTED
       await expect(
@@ -501,7 +487,7 @@ describe("MockRealmClient WS-HumanTask 1.1 Operation Execution", () => {
           { operation: "fail", faultName: "BAD_RIG" },
           ADMIN_AUTH,
         ),
-      ).rejects.toThrow(/only Actual Owner can fail task/);
+      ).rejects.toThrow(/not permitted|only Actual Owner can fail task/);
 
       // Admin CAN perform coordination operations (e.g. suspend, delegate, release, forward)
       const suspended = await client.executeTaskOperation(
@@ -526,7 +512,7 @@ describe("MockRealmClient WS-HumanTask 1.1 Operation Execution", () => {
       expect(released.status).toBe("ready");
     });
 
-    it("cascades non-final PART_OF descendants to exited on complete, fail, skip, and protocol_exit while preserving final descendants", async () => {
+    it("cascades non-final PART_OF descendants to exited on complete, fail, skip, and exit while preserving final descendants", async () => {
       const client = new MockRealmClient();
       // Parent task
       const parent = await client.createTask(
@@ -551,11 +537,6 @@ describe("MockRealmClient WS-HumanTask 1.1 Operation Execution", () => {
           taskFunctionalClass: "modeling",
         },
         ARTIST_AUTH,
-      );
-      await client.executeTaskOperation(
-        child1.id,
-        { operation: "activate" },
-        ADMIN_AUTH,
       );
 
       // Child 2: completed (already final)
@@ -650,11 +631,6 @@ describe("MockRealmClient WS-HumanTask 1.1 Operation Execution", () => {
         },
         ARTIST_AUTH,
       );
-      await client.executeTaskOperation(
-        childReady.id,
-        { operation: "activate" },
-        ADMIN_AUTH,
-      );
 
       const childInProgress = await client.createTask(
         {
@@ -687,7 +663,7 @@ describe("MockRealmClient WS-HumanTask 1.1 Operation Execution", () => {
       const untilDate = "2026-12-15T12:00:00Z";
       await client.executeTaskOperation(
         parent.id,
-        { operation: "suspend", until: untilDate },
+        { operation: "suspend_until", until: untilDate },
         ARTIST_AUTH,
       );
 
@@ -728,11 +704,6 @@ describe("MockRealmClient WS-HumanTask 1.1 Operation Execution", () => {
           code: "TSK-DIR-01",
           taskFunctionalClass: "modeling",
         },
-        directorAuth,
-      );
-      await client.executeTaskOperation(
-        task.id,
-        { operation: "activate" },
         directorAuth,
       );
 

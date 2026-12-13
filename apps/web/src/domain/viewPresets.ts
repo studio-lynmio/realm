@@ -50,7 +50,7 @@ export const BUILT_IN_VIEW_PRESETS: Record<
       monochromeBullets: false,
       actionsColumnConfig: {
         includeHumanTaskOps: true,
-        includeOwnerOps: true,
+        includeAssignmentOps: true,
         includeSourceOps: true,
         hideWhenColumnVisible: true,
         ownerOpsScope: "auto",
@@ -86,7 +86,7 @@ export const BUILT_IN_VIEW_PRESETS: Record<
       monochromeBullets: false,
       actionsColumnConfig: {
         includeHumanTaskOps: true,
-        includeOwnerOps: true,
+        includeAssignmentOps: true,
         includeSourceOps: true,
         hideWhenColumnVisible: true,
         ownerOpsScope: "auto",
@@ -122,7 +122,7 @@ export const BUILT_IN_VIEW_PRESETS: Record<
       monochromeBullets: true,
       actionsColumnConfig: {
         includeHumanTaskOps: true,
-        includeOwnerOps: true,
+        includeAssignmentOps: true,
         includeSourceOps: true,
         hideWhenColumnVisible: true,
         ownerOpsScope: "auto",
@@ -172,7 +172,7 @@ export const BUILT_IN_VIEW_PRESETS: Record<
       monochromeBullets: false,
       actionsColumnConfig: {
         includeHumanTaskOps: true,
-        includeOwnerOps: true,
+        includeAssignmentOps: true,
         includeSourceOps: true,
         hideWhenColumnVisible: true,
         ownerOpsScope: "auto",
@@ -208,7 +208,7 @@ export const BUILT_IN_VIEW_PRESETS: Record<
       monochromeBullets: false,
       actionsColumnConfig: {
         includeHumanTaskOps: true,
-        includeOwnerOps: true,
+        includeAssignmentOps: true,
         includeSourceOps: true,
         hideWhenColumnVisible: true,
         ownerOpsScope: "auto",

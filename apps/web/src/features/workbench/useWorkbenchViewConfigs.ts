@@ -110,7 +110,7 @@ function areActionsConfigsEqual(
   if (!a || !b) return false;
   return (
     a.includeHumanTaskOps === b.includeHumanTaskOps &&
-    a.includeOwnerOps === b.includeOwnerOps &&
+    a.includeAssignmentOps === b.includeAssignmentOps &&
     a.includeSourceOps === b.includeSourceOps &&
     a.hideWhenColumnVisible === b.hideWhenColumnVisible &&
     a.ownerOpsScope === b.ownerOpsScope &&

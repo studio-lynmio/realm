@@ -85,8 +85,6 @@ export function TaskActionModal({
         form.setFieldsValue({ excludeMaker: false });
       } else if (actionDescriptor?.key === "fail") {
         form.setFieldsValue({ faultName: "TASK_FAILED" });
-      } else if (actionDescriptor?.key === "protocol_error") {
-        form.setFieldsValue({ faultName: "PROTOCOL_ERROR" });
       }
     }
   }, [open, actionDescriptor, form]);
@@ -106,28 +104,34 @@ export function TaskActionModal({
         case "nominate":
           payload = {
             operation: "nominate",
-            targetParticipantId: values.targetParticipantId ?? "",
+            potentialOwnerIds: values.targetParticipantId
+              ? [values.targetParticipantId]
+              : [],
           };
           break;
         case "delegate":
           payload = {
             operation: "delegate",
-            targetParticipantId: values.targetParticipantId ?? "",
+            actualOwnerId: values.targetParticipantId ?? "",
           };
           break;
         case "forward":
           payload = {
             operation: "forward",
-            targetParticipantIds: values.targetParticipantIds ?? [],
+            potentialOwnerIds: values.targetParticipantIds ?? [],
           };
           break;
         case "suspend":
-        case "suspend_until":
           payload = {
             operation: "suspend",
+          };
+          break;
+        case "suspend_until":
+          payload = {
+            operation: "suspend_until",
             until: values.suspendUntil
               ? values.suspendUntil.toISOString()
-              : null,
+              : new Date().toISOString(),
           };
           break;
         case "fail":
@@ -137,22 +141,15 @@ export function TaskActionModal({
             faultData: parseJsonOrNull(values.faultDataStr),
           };
           break;
-        case "protocol_error":
-          payload = {
-            operation: "protocol_error",
-            faultName: values.faultName?.trim() ?? "PROTOCOL_ERROR",
-            faultData: parseJsonOrNull(values.faultDataStr),
-          };
-          break;
         case "skip":
           payload = {
             operation: "skip",
             ...(values.reason?.trim() ? { reason: values.reason.trim() } : {}),
           };
           break;
-        case "protocol_exit":
+        case "exit":
           payload = {
-            operation: "protocol_exit",
+            operation: "exit",
             ...(values.reason?.trim() ? { reason: values.reason.trim() } : {}),
           };
           break;
@@ -164,13 +161,10 @@ export function TaskActionModal({
             outputData: parseJsonOrNull(values.outputDataStr),
           };
           break;
-        case "complete_review_reject":
+        case "reject_review":
           payload = {
-            operation: "complete_review",
-            decision: "rejected",
-            ...(values.reworkComment?.trim()
-              ? { comment: values.reworkComment.trim() }
-              : {}),
+            operation: "reject_review",
+            comment: values.reworkComment?.trim() ?? "",
           };
           break;
         default:
@@ -204,15 +198,13 @@ export function TaskActionModal({
         return `Suspend Until — ${task.code}`;
       case "fail":
         return `Fail Task — ${task.code}`;
-      case "protocol_error":
-        return `Trigger Protocol Error — ${task.code}`;
       case "skip":
         return `Skip Task — ${task.code}`;
-      case "protocol_exit":
-        return `Force Protocol Exit — ${task.code}`;
+      case "exit":
+        return `Exit Task — ${task.code}`;
       case "complete_and_request_review":
         return `Complete & Request Review — ${task.code}`;
-      case "complete_review_reject":
+      case "reject_review":
         return `Reject & Request Rework — ${task.code}`;
       default:
         return `${actionDescriptor.label} — ${task.code}`;
@@ -246,11 +238,11 @@ export function TaskActionModal({
           setCalendarOpen(true);
         } else {
           setTimeout(() => {
-            if (actionKey === "fail" || actionKey === "protocol_error") {
+            if (actionKey === "fail") {
               faultDataInputRef.current?.focus();
-            } else if (actionKey === "complete_review_reject") {
+            } else if (actionKey === "reject_review") {
               reworkCommentInputRef.current?.focus();
-            } else if (actionKey === "skip" || actionKey === "protocol_exit") {
+            } else if (actionKey === "skip" || actionKey === "exit") {
               reasonInputRef.current?.focus();
             } else if (
               actionKey === "nominate" ||
@@ -382,7 +374,7 @@ export function TaskActionModal({
           </Form.Item>
         )}
 
-        {(actionKey === "fail" || actionKey === "protocol_error") && (
+        {actionKey === "fail" && (
           <>
             <Form.Item
               name="faultName"
@@ -401,12 +393,12 @@ export function TaskActionModal({
           </>
         )}
 
-        {(actionKey === "skip" || actionKey === "protocol_exit") && (
+        {(actionKey === "skip" || actionKey === "exit") && (
           <Form.Item
             name="reason"
             label="Reason"
             rules={
-              actionKey === "protocol_exit"
+              actionKey === "exit"
                 ? [{ required: true, message: "Please enter an exit reason" }]
                 : []
             }
@@ -457,7 +449,7 @@ export function TaskActionModal({
           </>
         )}
 
-        {actionKey === "complete_review_reject" && (
+        {actionKey === "reject_review" && (
           <Form.Item
             name="reworkComment"
             label="Rework Requirements / Feedback"

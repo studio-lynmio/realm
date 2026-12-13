@@ -4,11 +4,13 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   type ExternalLinkRule,
   loadExternalLinkRules,
+  type ResolvedExternalLink,
+  resolveExternalLink,
   saveExternalLinkRules,
 } from "../../domain/externalLinks";
 import {
   canEditEntity,
-  getAvailableTaskOperations,
+  evaluateAvailableTaskOperations,
 } from "../../domain/stateMachine";
 import type {
   Context,
@@ -17,8 +19,13 @@ import type {
   RealmEntity,
   Task,
 } from "../../domain/types";
+import {
+  DEFAULT_ACTIONS_COLUMN_CONFIG,
+  DEFAULT_STATUS_COLUMN_CONFIG,
+} from "../../domain/viewSettings";
 import type { TaskActionDescriptor } from "../../ui/outliner/outlinerTypes";
 import { TaskActionModal } from "../workbench/TaskActionModal";
+import { useTaskTransitionRules } from "../workbench/useTaskTransitionRules";
 import { WorkflowTaskCompletionDrawer } from "../workflows";
 import { EntityAttachmentsSection } from "./EntityAttachmentsSection";
 import { EntityDetailHeader } from "./EntityDetailHeader";
@@ -201,16 +208,18 @@ export function EntityDetailView(props: EntityDetailViewProps) {
     onUpdated,
   });
 
+  const transitionRules = useTaskTransitionRules(client, auth);
+
   const currentTaskActions: readonly TaskActionDescriptor[] = useMemo(() => {
     if (entity?.entityKind !== "task") return [];
-    return getAvailableTaskOperations({
+    return evaluateAvailableTaskOperations(transitionRules, {
       task: entity,
       role: auth.role,
       sub: auth.sub,
       actorId: auth.actorId,
       relationships,
     });
-  }, [entity, auth, relationships]);
+  }, [entity, auth, relationships, transitionRules]);
 
   const {
     actionModalState,
@@ -472,7 +481,7 @@ export function EntityDetailView(props: EntityDetailViewProps) {
                 contextOptions={props.contextOptions}
                 getTaskOwnerLabel={getTaskOwnerLabel}
                 getTaskActions={(t) =>
-                  getAvailableTaskOperations({
+                  evaluateAvailableTaskOperations(transitionRules, {
                     task: t,
                     role: auth.role,
                     sub: auth.sub,
@@ -489,6 +498,29 @@ export function EntityDetailView(props: EntityDetailViewProps) {
                 onCopyLink={onCopyLink}
                 onCopyMarkdownLink={onCopyMarkdownLink}
                 onCopyCode={onCopyCode}
+                externalLinkRules={externalLinkRules}
+                onSaveExternalLinkRules={(nextRules) => {
+                  setExternalLinkRules([...nextRules]);
+                  saveExternalLinkRules([...nextRules]);
+                }}
+                resolveTaskExternalLinks={(t) =>
+                  (t.externalLinks ?? [])
+                    .map((l) => resolveExternalLink(l, externalLinkRules))
+                    .filter((x): x is ResolvedExternalLink => x !== null)
+                }
+                resolveCandidateExternalLink={(url) =>
+                  resolveExternalLink({ id: "preview", url }, externalLinkRules)
+                }
+                onSaveTaskExternalLinks={async (t, nextLinks) => {
+                  const updated = await client.setEntityExternalLinks(
+                    t.id,
+                    nextLinks,
+                    auth,
+                  );
+                  onUpdated(updated);
+                }}
+                actionsColumnConfig={DEFAULT_ACTIONS_COLUMN_CONFIG}
+                statusColumnConfig={DEFAULT_STATUS_COLUMN_CONFIG}
                 onOpenInNewTab={onOpenInNewTab}
                 onOpenInDrawer={props.onOpenInDrawer}
                 onToggleArchive={props.onToggleArchive}

@@ -10,8 +10,8 @@ import {
   resolveExternalLink,
 } from "../../domain/externalLinks";
 import {
+  evaluateAvailableTaskOperations,
   getAllowedNextStatuses,
-  getAvailableTaskOperations,
   getStatusCategory,
   STATUS_CATEGORY_LABELS,
   STATUS_OPTIONS_BY_KIND,
@@ -61,6 +61,7 @@ import { DocsView } from "../docs/DocsView";
 import { useUndoOptional } from "../undo/UndoContext";
 import { WorkflowTaskCompletionDrawer } from "../workflows";
 import { TaskActionModal } from "./TaskActionModal";
+import { useTaskTransitionRules } from "./useTaskTransitionRules";
 import type { ViewMode } from "./useWorkbenchUrlState";
 
 export interface WorkbenchContentProps {
@@ -151,7 +152,7 @@ export interface WorkbenchContentProps {
   onExecuteTaskOperation?: (
     taskId: string,
     payload: TaskOperationPayload,
-  ) => Promise<Task | undefined> | void;
+  ) => Promise<Task | undefined> | undefined;
   participants?: readonly Participant[];
   externalLinkRules: readonly ExternalLinkRule[];
   onSaveExternalLinkRules: (nextRules: ExternalLinkRule[]) => void;
@@ -316,6 +317,8 @@ export function WorkbenchContent({
     return map;
   }, [participants]);
 
+  const transitionRules = useTaskTransitionRules(client, auth);
+
   const [actionModalState, setActionModalState] = useState<{
     task: Task;
     action: TaskOperationDescriptor;
@@ -328,7 +331,7 @@ export function WorkbenchContent({
 
   const handleTaskAction = useCallback(
     async (task: Task, actionKey: string) => {
-      const ops = getAvailableTaskOperations({
+      const ops = evaluateAvailableTaskOperations(transitionRules, {
         task,
         role: auth.role,
         sub: auth.sub,
@@ -374,7 +377,7 @@ export function WorkbenchContent({
           payload = { operation: "release" };
           break;
         case "suspend":
-          payload = { operation: "suspend", until: null };
+          payload = { operation: "suspend" };
           break;
         case "resume":
           payload = { operation: "resume" };
@@ -382,8 +385,8 @@ export function WorkbenchContent({
         case "complete":
           payload = { operation: "complete" };
           break;
-        case "complete_review":
-          payload = { operation: "complete_review", decision: "approved" };
+        case "approve_review":
+          payload = { operation: "approve_review" };
           break;
         default:
           break;
@@ -393,7 +396,7 @@ export function WorkbenchContent({
         await onExecuteTaskOperation(task.id, payload);
       }
     },
-    [auth, relationships, onExecuteTaskOperation],
+    [auth, relationships, onExecuteTaskOperation, transitionRules],
   );
 
   const extraMenuItems = useMemo(() => {
@@ -522,7 +525,7 @@ export function WorkbenchContent({
     }> = [];
 
     if (target.entityKind === "task") {
-      const taskOps = getAvailableTaskOperations({
+      const taskOps = evaluateAvailableTaskOperations(transitionRules, {
         task: target as Task,
         role: auth.role,
         sub: auth.sub,
@@ -675,6 +678,7 @@ export function WorkbenchContent({
     modal.confirm,
     relationships,
     handleTaskAction,
+    transitionRules,
   ]);
 
   return (
@@ -729,7 +733,7 @@ export function WorkbenchContent({
               onUpdateDescription={onUpdateDescription}
               rootTaskId={focusedTaskId}
               getTaskActions={(task) =>
-                getAvailableTaskOperations({
+                evaluateAvailableTaskOperations(transitionRules, {
                   task,
                   role: auth.role,
                   sub: auth.sub,

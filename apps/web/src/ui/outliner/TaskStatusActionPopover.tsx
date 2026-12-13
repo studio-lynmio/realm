@@ -20,7 +20,7 @@ export interface TaskStatusActionPopoverProps {
   loading?: boolean | undefined;
   disabled?: boolean | undefined;
   hideProtocolError?: boolean | undefined;
-  allowedScopes?: readonly ("status" | "owner" | "protocol")[] | undefined;
+  allowedScopes?: readonly ("status" | "owner")[] | undefined;
   faultName?: string | null | undefined;
   faultData?: Record<string, unknown> | null | undefined;
   showActionTooltips?: boolean | undefined;

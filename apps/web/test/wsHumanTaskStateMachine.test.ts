@@ -180,7 +180,7 @@ describe("WS-HumanTask 1.1 State Machine & Capabilities", () => {
 
       const suspendUntilOp = ops.find((o) => o.key === "suspend_until");
       expect(suspendUntilOp).toBeDefined();
-      expect(suspendUntilOp?.operation).toBe("suspend");
+      expect(suspendUntilOp?.operation).toBe("suspend_until");
       expect(suspendUntilOp?.actionScope).toBe("status");
       expect(suspendUntilOp?.targetStatus).toBe("suspended_in_progress");
       expect(suspendUntilOp?.requiresInput).toBe(true);
@@ -236,6 +236,31 @@ describe("WS-HumanTask 1.1 State Machine & Capabilities", () => {
           relationships: [],
         });
         expect(ops1.some((o) => o.operation === "skip")).toBe(false);
+
+        const taskViaInitiatorEdge = createMockTask({
+          id: "tsk-init-edge",
+          status: "created",
+          isSkipable: true,
+          createdBy: "someone-else",
+        });
+        const opsEdge = getAvailableTaskOperations({
+          role: "studio_artist",
+          sub: "usr-artist",
+          actorId: "act-artist",
+          task: taskViaInitiatorEdge,
+          relationships: [
+            {
+              id: "rel-init-1",
+              sourceId: "tsk-init-edge",
+              targetId: "act-artist",
+              relationshipType: "INITIATOR" as never,
+              metadata: {},
+              createdBy: "usr-dir",
+              createdAt: "2026-12-10T00:00:00Z",
+            },
+          ],
+        });
+        expect(opsEdge.some((o) => o.operation === "skip")).toBe(true);
 
         const taskSkipable = createMockTask({
           status: "created",
@@ -370,8 +395,8 @@ describe("WS-HumanTask 1.1 State Machine & Capabilities", () => {
         expect(directorOpNames).toContain("suspend");
         expect(directorOpNames).toContain("delegate");
         expect(directorOpNames).toContain("forward");
-        expect(directorOpNames).toContain("protocol_exit");
-        expect(directorOpNames).toContain("protocol_error");
+        expect(directorOpNames).toContain("exit");
+        expect(directorOpNames).not.toContain("error");
       });
     });
 
@@ -410,8 +435,8 @@ describe("WS-HumanTask 1.1 State Machine & Capabilities", () => {
         expect(directorOpNames).toContain("suspend");
         expect(directorOpNames).toContain("delegate");
         expect(directorOpNames).toContain("forward");
-        expect(directorOpNames).toContain("protocol_exit");
-        expect(directorOpNames).toContain("protocol_error");
+        expect(directorOpNames).toContain("exit");
+        expect(directorOpNames).not.toContain("error");
       });
 
       it("standard execution task exposes complete and complete_and_request_review", () => {
@@ -433,7 +458,8 @@ describe("WS-HumanTask 1.1 State Machine & Capabilities", () => {
         expect(opNames).toContain("complete_and_request_review");
         expect(opNames).toContain("stop");
         expect(opNames).toContain("fail");
-        expect(opNames).not.toContain("complete_review");
+        expect(opNames).not.toContain("approve_review");
+        expect(opNames).not.toContain("reject_review");
       });
 
       it("review task (taskType === 'review') exposes approve and reject_and_rework, NEVER standard complete", () => {
@@ -452,16 +478,16 @@ describe("WS-HumanTask 1.1 State Machine & Capabilities", () => {
         });
 
         const opKeys = ops.map((o) => o.key);
-        expect(opKeys).toContain("complete_review_approve");
-        expect(opKeys).toContain("complete_review_reject");
+        expect(opKeys).toContain("approve_review");
+        expect(opKeys).toContain("reject_review");
         // Must NOT contain standard complete or complete_and_request_review
         expect(opKeys).not.toContain("complete");
         expect(opKeys).not.toContain("complete_and_request_review");
 
-        const approveOp = ops.find((o) => o.key === "complete_review_approve");
+        const approveOp = ops.find((o) => o.key === "approve_review");
         expect(approveOp?.requiresInput).toBe(false);
 
-        const rejectOp = ops.find((o) => o.key === "complete_review_reject");
+        const rejectOp = ops.find((o) => o.key === "reject_review");
         expect(rejectOp?.requiresInput).toBe(true);
       });
 
@@ -482,8 +508,8 @@ describe("WS-HumanTask 1.1 State Machine & Capabilities", () => {
 
         const opKeys = directorOps.map((o) => o.key);
         // Execution operations restricted to Actual Owner per §7.1.1
-        expect(opKeys).not.toContain("complete_review_approve");
-        expect(opKeys).not.toContain("complete_review_reject");
+        expect(opKeys).not.toContain("approve_review");
+        expect(opKeys).not.toContain("reject_review");
         expect(opKeys).not.toContain("complete");
         expect(opKeys).not.toContain("complete_and_request_review");
 
@@ -492,8 +518,8 @@ describe("WS-HumanTask 1.1 State Machine & Capabilities", () => {
         expect(opKeys).toContain("suspend");
         expect(opKeys).toContain("delegate");
         expect(opKeys).toContain("forward");
-        expect(opKeys).toContain("protocol_exit");
-        expect(opKeys).toContain("protocol_error");
+        expect(opKeys).toContain("exit");
+        expect(opKeys).not.toContain("error");
 
         // Actual Owner on the other hand DOES have approve and reject
         const ownerOps = getAvailableTaskOperations({
@@ -503,9 +529,7 @@ describe("WS-HumanTask 1.1 State Machine & Capabilities", () => {
           task: reviewTask,
           relationships: [],
         });
-        const rejectOp = ownerOps.find(
-          (o) => o.key === "complete_review_reject",
-        );
+        const rejectOp = ownerOps.find((o) => o.key === "reject_review");
         expect(rejectOp?.color).toBe("red");
         expect(rejectOp?.iconName).toBe("ArrowCounterClockwise");
       });
@@ -578,7 +602,7 @@ describe("WS-HumanTask 1.1 State Machine & Capabilities", () => {
         expect(opMap.get("suspend")?.requiresInput).toBe(false);
         expect(opMap.get("suspend_until")?.iconName).toBe("Clock");
         expect(opMap.get("suspend_until")?.color).toBe("brown");
-        expect(opMap.get("suspend_until")?.operation).toBe("suspend");
+        expect(opMap.get("suspend_until")?.operation).toBe("suspend_until");
         expect(opMap.get("suspend_until")?.requiresInput).toBe(true);
         expect(opMap.get("fail")?.iconName).toBe("WarningCircle");
         expect(opMap.get("fail")?.color).toBe("red");
@@ -588,10 +612,9 @@ describe("WS-HumanTask 1.1 State Machine & Capabilities", () => {
         expect(opMap.get("forward")?.color).toBe("magenta");
         expect(opMap.get("skip")?.iconName).toBe("SkipForward");
         expect(opMap.get("skip")?.color).toBe("default");
-        expect(opMap.get("protocol_exit")?.iconName).toBe("Prohibit");
-        expect(opMap.get("protocol_exit")?.color).toBe("red");
-        expect(opMap.get("protocol_error")?.iconName).toBe("WarningOctagon");
-        expect(opMap.get("protocol_error")?.color).toBe("red");
+        expect(opMap.get("exit")?.iconName).toBe("Prohibit");
+        expect(opMap.get("exit")?.color).toBe("red");
+        expect(opMap.has("error")).toBe(false);
 
         // Test created state
         const taskCreated = createMockTask({ status: "created" });
@@ -745,8 +768,8 @@ describe("WS-HumanTask 1.1 State Machine & Capabilities", () => {
         });
         const claimOp = ops.find((o) => o.operation === "claim");
         const startOp = ops.find((o) => o.operation === "start");
-        expect(claimOp?.authorizedBy).toBe("Potential Owner (Open Pool)");
-        expect(startOp?.authorizedBy).toBe("Potential Owner (Open Pool)");
+        expect(claimOp?.authorizedBy).toBe("potential_owner");
+        expect(startOp?.authorizedBy).toBe("potential_owner");
       });
 
       it("attributes Actual Owner for assigned in_progress tasks", () => {
@@ -763,8 +786,8 @@ describe("WS-HumanTask 1.1 State Machine & Capabilities", () => {
         });
         const completeOp = ops.find((o) => o.key === "complete");
         const stopOp = ops.find((o) => o.operation === "stop");
-        expect(completeOp?.authorizedBy).toBe("Actual Owner");
-        expect(stopOp?.authorizedBy).toBe("Actual Owner");
+        expect(completeOp?.authorizedBy).toBe("actual_owner");
+        expect(stopOp?.authorizedBy).toBe("actual_owner");
       });
 
       it("attributes Business Administrator for studio_admin and studio_director on coordination operations", () => {
@@ -780,9 +803,7 @@ describe("WS-HumanTask 1.1 State Machine & Capabilities", () => {
           relationships: [],
         });
         const suspendOp = ops.find((o) => o.operation === "suspend");
-        expect(suspendOp?.authorizedBy).toContain(
-          "Business Administrator (studio_admin)",
-        );
+        expect(suspendOp?.authorizedBy).toContain("business_admin");
       });
     });
   });

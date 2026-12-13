@@ -47,7 +47,7 @@ export const TOP_BAR_COLUMN_OPTIONS: readonly TopBarColumnOption[] = [
   { id: "dates", label: "Dates" },
   { id: "estimate", label: "Estimate" },
   { id: "source", label: "Source" },
-  { id: "actions", label: "Actions" },
+  { id: "actions", label: "More Actions" },
 ];
 
 export type TopBarViewMode =

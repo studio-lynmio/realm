@@ -2,6 +2,17 @@ import { Check, CopySimple } from "@phosphor-icons/react";
 import { Popover, Tooltip } from "antd";
 import { type ReactNode, useState } from "react";
 import { StatusTag } from "../StatusTag";
+
+const FORWARD_ACTION_FALLBACK = new Set([
+  "activate",
+  "resume",
+  "start",
+  "approve_review",
+  "complete",
+  "complete_and_request_review",
+  "reject_review",
+]);
+
 import {
   ACTION_PILL_STYLES,
   DEFAULT_ACTION_PILL_STYLE,
@@ -10,17 +21,6 @@ import {
   TOOLTIP_STYLES,
 } from "./actionPalette";
 import type { TaskActionDescriptor } from "./outlinerTypes";
-
-export const FORWARD_OPS = new Set([
-  "activate",
-  "start",
-  "complete",
-  "complete_and_request_review",
-  "complete_review",
-  "complete_review_approve",
-  "complete_review_reject",
-  "resume",
-]);
 
 export interface ActionPillProps {
   act: TaskActionDescriptor;
@@ -401,7 +401,7 @@ export function buildActionRows({
   filteredActions: readonly TaskActionDescriptor[];
   loading: boolean;
   showActionTooltips: boolean;
-  allowedScopes: readonly ("status" | "owner" | "protocol")[];
+  allowedScopes: readonly ("status" | "owner")[];
   onActionSelect: (key: string) => void;
   sectioned?: boolean;
 }): ReactNode {
@@ -442,7 +442,9 @@ export function buildActionRows({
 
   for (const act of filteredActions) {
     if (consumedKeys.has(act.key)) continue;
-    if (FORWARD_OPS.has(act.operation)) {
+    const isForward =
+      act.isForwardAction ?? FORWARD_ACTION_FALLBACK.has(act.operation);
+    if (isForward || act.group === "review") {
       row1Elements.push(
         <ActionPill
           key={act.key}
@@ -556,37 +558,19 @@ export function buildActionRows({
     }
   }
 
-  // Row 3: Protocol actions
-  const protocolExitAct = filteredActions.find(
-    (a) => a.operation === "protocol_exit",
-  );
-  if (protocolExitAct && !consumedKeys.has(protocolExitAct.key)) {
+  // Row 3: Exit / exception actions
+  const exitAct = filteredActions.find((a) => a.operation === "exit");
+  if (exitAct && !consumedKeys.has(exitAct.key)) {
     row3Elements.push(
       <ActionPill
-        key={protocolExitAct.key}
-        act={protocolExitAct}
+        key={exitAct.key}
+        act={exitAct}
         loading={loading}
         onSelect={onActionSelect}
         showTooltip={showActionTooltips}
       />,
     );
-    consumedKeys.add(protocolExitAct.key);
-  }
-
-  const protocolErrorAct = filteredActions.find(
-    (a) => a.operation === "protocol_error",
-  );
-  if (protocolErrorAct && !consumedKeys.has(protocolErrorAct.key)) {
-    row3Elements.push(
-      <ActionPill
-        key={protocolErrorAct.key}
-        act={protocolErrorAct}
-        loading={loading}
-        onSelect={onActionSelect}
-        showTooltip={showActionTooltips}
-      />,
-    );
-    consumedKeys.add(protocolErrorAct.key);
+    consumedKeys.add(exitAct.key);
   }
 
   // Fallback
@@ -796,7 +780,7 @@ export interface StatusTriggerPopoverProps {
   loading?: boolean | undefined;
   disabled?: boolean | undefined;
   hideProtocolError?: boolean | undefined;
-  allowedScopes?: readonly ("status" | "owner" | "protocol")[] | undefined;
+  allowedScopes?: readonly ("status" | "owner")[] | undefined;
   faultName?: string | null | undefined;
   faultData?: Record<string, unknown> | null | undefined;
   showActionTooltips?: boolean | undefined;
@@ -860,14 +844,10 @@ export function StatusTriggerPopover({
     );
   }
 
-  const scopedActions = actions.filter((a) => {
+  const filteredActions = actions.filter((a) => {
     const scope = a.actionScope ?? "status";
-    return allowedScopes.includes(scope);
+    return allowedScopes.includes(scope as "status" | "owner");
   });
-
-  const filteredActions = hideProtocolError
-    ? scopedActions.filter((a) => a.operation !== "protocol_error")
-    : scopedActions;
 
   if (isTerminal || filteredActions.length === 0 || disabled) {
     return (

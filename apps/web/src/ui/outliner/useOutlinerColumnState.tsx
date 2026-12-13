@@ -64,7 +64,7 @@ export function useOutlinerColumnState({
       case "name":
         return "Task";
       case "actions":
-        return "Actions";
+        return "More Actions";
       case "owner":
         return "Owner";
       case "status":

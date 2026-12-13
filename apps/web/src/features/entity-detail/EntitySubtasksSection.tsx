@@ -18,8 +18,11 @@ import {
   type TaskTreeNode,
 } from "../../domain/taskTree";
 import type {
+  ActionsColumnConfig,
+  EntityExternalLink,
   Relationship,
   SortDirection,
+  StatusColumnConfig,
   Task,
   TaskSortBy,
   TaskStatus,
@@ -30,6 +33,10 @@ import {
   type OwnerDisplayMode,
 } from "../../domain/viewSettings";
 import { DetailActionRow, DetailSectionHeader } from "../../ui/DetailSection";
+import type {
+  ExternalLinkRuleView,
+  ResolvedExternalLinkView,
+} from "../../ui/ExternalLinksControl";
 import {
   InlineTaskComposer,
   type InlineTaskDraft,
@@ -95,6 +102,21 @@ export interface EntitySubtasksSectionProps {
     | ((task: Task) => readonly TaskActionDescriptor[])
     | undefined;
   onTaskAction?: ((task: Task, actionKey: string) => void) | undefined;
+  externalLinkRules?: readonly ExternalLinkRuleView[] | undefined;
+  onSaveExternalLinkRules?:
+    | ((nextRules: ExternalLinkRuleView[]) => void)
+    | undefined;
+  resolveTaskExternalLinks?:
+    | ((task: Task) => readonly ResolvedExternalLinkView[])
+    | undefined;
+  resolveCandidateExternalLink?:
+    | ((url: string) => ResolvedExternalLinkView | null)
+    | undefined;
+  onSaveTaskExternalLinks?:
+    | ((task: Task, nextLinks: EntityExternalLink[]) => Promise<void> | void)
+    | undefined;
+  actionsColumnConfig?: ActionsColumnConfig | undefined;
+  statusColumnConfig?: StatusColumnConfig | undefined;
 }
 
 function sortTreeNodes(
@@ -147,6 +169,13 @@ export function EntitySubtasksSection({
   getTaskOwnerLabel,
   getTaskActions,
   onTaskAction,
+  externalLinkRules,
+  onSaveExternalLinkRules,
+  resolveTaskExternalLinks,
+  resolveCandidateExternalLink,
+  onSaveTaskExternalLinks,
+  actionsColumnConfig,
+  statusColumnConfig,
 }: EntitySubtasksSectionProps) {
   const [addingRootSubtask, setAddingRootSubtask] = useState(false);
   const [subtasksCollapsed, setSubtasksCollapsed] = useState(false);
@@ -325,6 +354,13 @@ export function EntitySubtasksSection({
       ...(getTaskOwnerLabel ? { getTaskOwnerLabel } : {}),
       ...(getTaskActions ? { getTaskActions } : {}),
       ...(onTaskAction ? { onTaskAction } : {}),
+      ...(externalLinkRules ? { externalLinkRules } : {}),
+      ...(onSaveExternalLinkRules ? { onSaveExternalLinkRules } : {}),
+      ...(resolveTaskExternalLinks ? { resolveTaskExternalLinks } : {}),
+      ...(resolveCandidateExternalLink ? { resolveCandidateExternalLink } : {}),
+      ...(onSaveTaskExternalLinks ? { onSaveTaskExternalLinks } : {}),
+      ...(actionsColumnConfig ? { actionsColumnConfig } : {}),
+      ...(statusColumnConfig ? { statusColumnConfig } : {}),
       visibleColumns: defaultOutlinerColumns,
       dimUnavailable: NEUTRAL_VIEW_OPTIONS.dimUnavailable,
       dimFinalized: dimFinalized ?? NEUTRAL_VIEW_OPTIONS.dimFinalized,
@@ -376,6 +412,13 @@ export function EntitySubtasksSection({
       handleToggleCollapseTask,
       handleExpandSubtasks,
       handleCollapseSubtasks,
+      statusColumnConfig,
+      resolveCandidateExternalLink,
+      externalLinkRules,
+      resolveTaskExternalLinks,
+      onSaveTaskExternalLinks,
+      onSaveExternalLinkRules,
+      actionsColumnConfig,
     ],
   );
 

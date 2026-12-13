@@ -35,27 +35,15 @@ describe("TaskStatusActionPopover AntD Dropdown Unification", () => {
       requiresInput: true,
     },
     {
-      key: "protocol_exit",
-      operation: "protocol_exit",
-      label: "Protocol Exit",
-      group: "coordination",
+      key: "exit",
+      operation: "exit",
+      label: "Exit",
+      group: "exception",
       color: "red",
       iconName: "Prohibit",
       targetStatusLabel: "Exited",
       specSection: "WS-HumanTask 1.1 · §8",
-      specDescription: "Exit the task via coordination protocol.",
-      requiresInput: false,
-    },
-    {
-      key: "protocol_error",
-      operation: "protocol_error",
-      label: "Protocol Error",
-      group: "coordination",
-      color: "red",
-      iconName: "WarningOctagon",
-      targetStatusLabel: "Error",
-      specSection: "WS-HumanTask 1.1 · §8",
-      specDescription: "Signal a protocol error.",
+      specDescription: "Exit the task.",
       requiresInput: false,
     },
   ];
@@ -117,8 +105,8 @@ describe("TaskStatusActionPopover AntD Dropdown Unification", () => {
     // Items
     expect(screen.getByText("Start")).toBeDefined();
     expect(screen.getByText("Delegate")).toBeDefined();
-    expect(screen.getByText("Protocol Exit")).toBeDefined();
-    expect(screen.getByText("Protocol Error")).toBeDefined();
+    expect(screen.getByText("Exit")).toBeDefined();
+    expect(screen.queryByText("Protocol Error")).toBeNull();
 
     // Zero divider check
     expect(
@@ -126,20 +114,19 @@ describe("TaskStatusActionPopover AntD Dropdown Unification", () => {
     ).toBe(0);
   });
 
-  it("hides protocol_error when hideProtocolError is true", () => {
+  it("renders canonical exit action without protocol_error", () => {
     render(
       <TaskStatusActionPopover
         status="ready"
         actions={mockActions}
         onActionSelect={vi.fn()}
-        hideProtocolError={true}
       />,
     );
 
     const button = screen.getByRole("button", { name: "Task status actions" });
     fireEvent.click(button);
 
-    expect(screen.getByText("Protocol Exit")).toBeDefined();
+    expect(screen.getByText("Exit")).toBeDefined();
     expect(screen.queryByText("Protocol Error")).toBeNull();
   });
 
@@ -306,19 +293,19 @@ describe("TaskStatusActionPopover AntD Dropdown Unification", () => {
       expect(onSelect).toHaveBeenCalledWith("complete");
 
       const moreBtn = screen.getByRole("button", {
-        name: "More task status actions",
+        name: "More actions",
       });
       fireEvent.click(moreBtn);
       expect(screen.getByText("Suspend")).toBeDefined();
     });
 
-    it("renders quiet Actions button when no primary forward op is available", () => {
+    it("renders quiet More Actions button when no primary forward op is available", () => {
       const actions: TaskActionDescriptor[] = [
         {
-          key: "protocol_exit",
-          operation: "protocol_exit",
-          label: "Protocol Exit",
-          group: "coordination",
+          key: "exit",
+          operation: "exit",
+          label: "Exit",
+          group: "exception",
           requiresInput: false,
         },
       ];
@@ -333,9 +320,9 @@ describe("TaskStatusActionPopover AntD Dropdown Unification", () => {
       );
 
       const actionsBtn = screen.getByRole("button", {
-        name: "Task status actions",
+        name: "More actions",
       });
-      expect(actionsBtn.textContent).toContain("Actions");
+      expect(actionsBtn.textContent).toContain("More Actions");
     });
 
     it("renders quiet Fault trigger for failed or error status", () => {

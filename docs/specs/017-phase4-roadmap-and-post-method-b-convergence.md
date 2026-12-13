@@ -86,17 +86,18 @@ Specs `012`, `013-ws-humantask-transition-ssot`, `014`, and `015` were authored 
 
 - Replace both raw `UPDATE omc_core.entities SET status = 'exited'` blocks (`cancel_instance` and `_project_workflow_state`) with `SELECT omc_core.ht_system_exit_task(...)` so terminal `error`/`obsolete` tasks are never overwritten, subtasks cascade cleanly, PROV-O audit rows are recorded, and the new DB guard trigger passes.
 
-### 3.3 Frontend Thin-Client Refactor & `015` Actions Column Routing (`apps/web`)
+### 3.3 Frontend Thin-Client Refactor & `015` `More Actions` Column Routing (`apps/web`)
 
 1. **Thin-Client State Machine**:
    - Replace the ~550-line duplicated transition/role matrix in `stateMachine.ts` with pure presentation metadata (`OPERATION_UI_META`: icon, i18n label, intent color, popover placement, modal form key — strictly frontend-owned).
    - Collapse the 17-case `switch` in `graphqlClient.ts` into `taskAvailableOperations` + `taskExecuteOperation`.
    - Drive `mockClient.ts` from a generated snapshot of `workflow.task_transition_rules` so tests never drift from PostgreSQL.
    - Remove `"protocol"` scope leakage from `EntityPropertyGrid.tsx`.
-2. **Outliner & Modal Actions Column Routing (`015`)**:
-   - Add pure `apps/web/src/ui/outliner/outlinerActionRouting.ts` (`resolveOutlinerActionRouting`) unifying column responsibility across `actions`, `status`, `owner`, `source`, and bullet fallback.
+2. **Outliner & Modal `More Actions` Column Routing (`015`)**:
+   - Rename visible column/menu label to **`More Actions`** (UI-only display label; underlying column ID remains `"actions"` for preset compatibility).
+   - Add pure `apps/web/src/ui/outliner/outlinerActionRouting.ts` (`resolveOutlinerActionRouting`, `resolvePrimarySplitTrigger`) unifying column responsibility across `actions`, `status`, `owner`, `source`, and bullet fallback.
    - Rename `includeOwnerOps` → **`includeAssignmentOps`** (`#10`), wire `includeSourceOps`, and extend `hideWhenColumnVisible` auto-deduplication to cover `status`, `owner`, and `source`.
-   - Extract shared `useExternalLinkActions.ts`, upgrade `ActionSplitButton.tsx` (`resolvePrimarySplitTrigger`), and forward external-link + column-config props into Modal `EntitySubtasksSection.tsx` for full host parity.
+   - Extract shared `useExternalLinkActions.ts`, upgrade `ActionSplitButton.tsx`, and forward external-link + column-config props into Modal `EntitySubtasksSection.tsx` for full host parity.
 
 ### 3.4 Phase 4B Verification Gate
 
@@ -128,6 +129,7 @@ Only after **Phases 4A + 4B** are merged and green should feature expansion resu
    - Production DCC/AYON/Rez bridges and R2 media QC workflows.
    - Offline RDF/JSON-LD Knowledge Graph analytics pipeline strictly following `ADR 002`: **SHACL entry validation (`inference="none"`) → OWL/RDFS reasoning → optional SHACL post-check**.
 
-## 6. Open Product Check Before Phase 4B Implementation
+## 6. Resolved Product Decisions (Locked for Phase 4B-2)
 
-- **From Spec `015` (Outliner Deduplication UX)**: In `Workbench Default` (`owner, status, priority, dates, actions` visible) with `hideWhenColumnVisible: true`, should the `Status` column remain interactive while deduplicating HumanTask operations out of `Actions` (so `Actions` surfaces `Source` ops like `Paste source` / `Open in <App>`), or should `Status` become display-only whenever `Actions` is visible? Confirm before coding Phase 4B.
+- **Outliner/Modal Column Label**: Display label is **`More Actions`** (UI-only label in headers, column picker, and menu fallback; underlying column ID `"actions"` remains unchanged for preset/storage compatibility).
+- **Outliner Deduplication UX (`015`)**: In `Workbench Default` (`owner, status, priority, dates, actions` visible) with `hideWhenColumnVisible: true`, the `Status` column **remains interactive** while `hideWhenColumnVisible` auto-deduplicates visible `Status` / `Owner` / `Source` operations out of `More Actions` (so `More Actions` surfaces `Source` ops like `Paste source` / `Open in <App>`).

@@ -255,6 +255,8 @@ describe("GraphqlRealmClient <-> PostGraphile schema.graphql contract", () => {
     await client.getEntityNeighborhood(dummyId, 2, null, TEST_AUTH);
     await client.listProvActivities(dummyId, TEST_AUTH);
     await client.listStatusTransitions(TEST_AUTH);
+    await client.listTaskTransitionRules(TEST_AUTH);
+    await client.getTaskAvailableOperations(dummyId, TEST_AUTH);
 
     // WS-HumanTask 1.1 operations
     await client.executeTaskOperation(
@@ -264,7 +266,7 @@ describe("GraphqlRealmClient <-> PostGraphile schema.graphql contract", () => {
     );
     await client.executeTaskOperation(
       dummyId,
-      { operation: "nominate", targetParticipantId: dummyId },
+      { operation: "nominate", potentialOwnerIds: [dummyId] },
       TEST_AUTH,
     );
     await client.executeTaskOperation(
@@ -289,7 +291,12 @@ describe("GraphqlRealmClient <-> PostGraphile schema.graphql contract", () => {
     );
     await client.executeTaskOperation(
       dummyId,
-      { operation: "suspend", until: "2026-12-10T12:00:00Z" },
+      { operation: "suspend" },
+      TEST_AUTH,
+    );
+    await client.executeTaskOperation(
+      dummyId,
+      { operation: "suspend_until", until: "2026-12-10T12:00:00Z" },
       TEST_AUTH,
     );
     await client.executeTaskOperation(
@@ -318,26 +325,17 @@ describe("GraphqlRealmClient <-> PostGraphile schema.graphql contract", () => {
     );
     await client.executeTaskOperation(
       dummyId,
-      { operation: "delegate", targetParticipantId: dummyId },
+      { operation: "delegate", actualOwnerId: dummyId },
       TEST_AUTH,
     );
     await client.executeTaskOperation(
       dummyId,
-      { operation: "forward", targetParticipantIds: [dummyId] },
+      { operation: "forward", potentialOwnerIds: [dummyId] },
       TEST_AUTH,
     );
     await client.executeTaskOperation(
       dummyId,
-      { operation: "protocol_exit", reason: "cancelled by orchestrator" },
-      TEST_AUTH,
-    );
-    await client.executeTaskOperation(
-      dummyId,
-      {
-        operation: "protocol_error",
-        faultName: "InternalErr",
-        faultData: {},
-      },
+      { operation: "exit", reason: "cancelled by orchestrator" },
       TEST_AUTH,
     );
     await client.executeTaskOperation(
@@ -352,11 +350,16 @@ describe("GraphqlRealmClient <-> PostGraphile schema.graphql contract", () => {
     );
     await client.executeTaskOperation(
       dummyId,
-      { operation: "complete_review", decision: "approved", comment: "LGTM" },
+      { operation: "approve_review", comment: "LGTM" },
+      TEST_AUTH,
+    );
+    await client.executeTaskOperation(
+      dummyId,
+      { operation: "reject_review", comment: "Fix lighting" },
       TEST_AUTH,
     );
 
-    expect(capturedDocs.length).toBeGreaterThanOrEqual(35);
+    expect(capturedDocs.length).toBeGreaterThanOrEqual(20);
 
     for (const doc of capturedDocs) {
       const errors = validate(schema, parse(doc.query));

@@ -32,6 +32,7 @@ import type {
   TaskOperationPayload,
   TaskPriority,
   TaskStructuralClass,
+  TaskTransitionRule,
   TrashEntityItem,
   ViewConfigRecord,
 } from "../types";
@@ -196,6 +197,13 @@ export interface RealmDataClient {
     auth: AuthSessionContext,
   ): Promise<Asset>;
   createTask(input: CreateTaskInput, auth: AuthSessionContext): Promise<Task>;
+  listTaskTransitionRules(
+    auth: AuthSessionContext,
+  ): Promise<TaskTransitionRule[]>;
+  getTaskAvailableOperations(
+    taskId: string,
+    auth: AuthSessionContext,
+  ): Promise<TaskTransitionRule[]>;
   executeTaskOperation(
     taskId: string,
     payload: TaskOperationPayload,

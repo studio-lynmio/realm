@@ -7,7 +7,7 @@ import type { WorkflowTaskBinding } from "../../domain/bpmn/types";
 import { getWorkflowTaskBindingByRealmTaskId } from "../../domain/bpmn/workflowClient";
 import type { AuthSessionContext, RealmDataClient } from "../../domain/client";
 import {
-  getAvailableTaskOperations,
+  evaluateAvailableTaskOperations,
   isTerminalTaskStatus,
   type TaskOperationDescriptor,
 } from "../../domain/stateMachine";
@@ -27,6 +27,7 @@ import type {
   TaskPriority,
 } from "../../domain/types";
 import type { InlineTaskDraft } from "../../ui/InlineTaskComposer";
+import { useTaskTransitionRules } from "../workbench/useTaskTransitionRules";
 import {
   DETAIL_MODE_STORAGE_KEY,
   type DetailContainerMode,
@@ -118,6 +119,8 @@ export function useEntityDetailActions({
   setErrorMsg,
   message,
 }: UseEntityDetailActionsParams) {
+  const transitionRules = useTaskTransitionRules(client, auth);
+
   const [actionModalState, setActionModalState] = useState<{
     task: Task;
     action: TaskOperationDescriptor;
@@ -130,7 +133,7 @@ export function useEntityDetailActions({
 
   const handleTaskAction = useCallback(
     async (task: Task, actionKey: string) => {
-      const ops = getAvailableTaskOperations({
+      const ops = evaluateAvailableTaskOperations(transitionRules, {
         task,
         role: auth.role,
         sub: auth.sub,
@@ -176,7 +179,7 @@ export function useEntityDetailActions({
           payload = { operation: "release" };
           break;
         case "suspend":
-          payload = { operation: "suspend", until: null };
+          payload = { operation: "suspend" };
           break;
         case "resume":
           payload = { operation: "resume" };
@@ -184,8 +187,8 @@ export function useEntityDetailActions({
         case "complete":
           payload = { operation: "complete" };
           break;
-        case "complete_review":
-          payload = { operation: "complete_review", decision: "approved" };
+        case "approve_review":
+          payload = { operation: "approve_review" };
           break;
         default:
           break;
@@ -230,6 +233,7 @@ export function useEntityDetailActions({
       relationships,
       runEntityUpdate,
       setErrorMsg,
+      transitionRules,
     ],
   );
 

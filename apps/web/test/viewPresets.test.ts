@@ -49,7 +49,7 @@ describe("domain/viewPresets", () => {
       monochromeBullets: false,
       actionsColumnConfig: {
         includeHumanTaskOps: true,
-        includeOwnerOps: true,
+        includeAssignmentOps: true,
         includeSourceOps: true,
         hideWhenColumnVisible: true,
         ownerOpsScope: "auto",
@@ -79,7 +79,7 @@ describe("domain/viewPresets", () => {
       monochromeBullets: false,
       actionsColumnConfig: {
         includeHumanTaskOps: true,
-        includeOwnerOps: true,
+        includeAssignmentOps: true,
         includeSourceOps: true,
         hideWhenColumnVisible: true,
         ownerOpsScope: "auto",
@@ -109,7 +109,7 @@ describe("domain/viewPresets", () => {
       monochromeBullets: true,
       actionsColumnConfig: {
         includeHumanTaskOps: true,
-        includeOwnerOps: true,
+        includeAssignmentOps: true,
         includeSourceOps: true,
         hideWhenColumnVisible: true,
         ownerOpsScope: "auto",
@@ -153,7 +153,7 @@ describe("domain/viewPresets", () => {
       monochromeBullets: false,
       actionsColumnConfig: {
         includeHumanTaskOps: true,
-        includeOwnerOps: true,
+        includeAssignmentOps: true,
         includeSourceOps: true,
         hideWhenColumnVisible: true,
         ownerOpsScope: "auto",
@@ -183,7 +183,7 @@ describe("domain/viewPresets", () => {
       monochromeBullets: false,
       actionsColumnConfig: {
         includeHumanTaskOps: true,
-        includeOwnerOps: true,
+        includeAssignmentOps: true,
         includeSourceOps: true,
         hideWhenColumnVisible: true,
         ownerOpsScope: "auto",

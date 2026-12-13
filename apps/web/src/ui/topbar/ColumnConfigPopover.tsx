@@ -5,7 +5,7 @@ import type { TopBarColumnOption, TopBarColumnPreset } from "../ViewTopBar";
 
 export interface ActionsColumnConfig {
   includeHumanTaskOps: boolean;
-  includeOwnerOps: boolean;
+  includeAssignmentOps: boolean;
   includeSourceOps: boolean;
   hideWhenColumnVisible: boolean;
   ownerOpsScope: "auto" | "always" | "never";
@@ -18,7 +18,7 @@ export interface StatusColumnConfig {
 
 export const DEFAULT_ACTIONS_COLUMN_CONFIG: ActionsColumnConfig = {
   includeHumanTaskOps: true,
-  includeOwnerOps: true,
+  includeAssignmentOps: true,
   includeSourceOps: true,
   hideWhenColumnVisible: true,
   ownerOpsScope: "auto",
@@ -332,7 +332,7 @@ export function ColumnConfigPopover({
                       color: "var(--text-2, #aaa)",
                     }}
                   >
-                    Actions Column Settings
+                    More Actions Column Settings
                   </div>
 
                   <div
@@ -349,6 +349,25 @@ export function ColumnConfigPopover({
                         onChangeActionsColumnConfig?.({
                           ...actionsColumnConfig,
                           includeHumanTaskOps: e.target.checked,
+                        })
+                      }
+                    />
+                  </div>
+
+                  <div
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                    }}
+                  >
+                    <span style={{ fontSize: 11 }}>Source Links</span>
+                    <Checkbox
+                      checked={actionsColumnConfig.includeSourceOps}
+                      onChange={(e) =>
+                        onChangeActionsColumnConfig?.({
+                          ...actionsColumnConfig,
+                          includeSourceOps: e.target.checked,
                         })
                       }
                     />
@@ -392,7 +411,7 @@ export function ColumnConfigPopover({
                         onChangeActionsColumnConfig?.({
                           ...actionsColumnConfig,
                           ownerOpsScope: val,
-                          includeOwnerOps: val !== "never",
+                          includeAssignmentOps: val !== "never",
                         })
                       }
                       options={[

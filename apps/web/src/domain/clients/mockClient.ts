@@ -6,7 +6,12 @@ import {
   FIXTURE_RELATIONSHIPS,
   FIXTURE_SAVED_VIEWS,
 } from "../fixtures";
-import { canEditEntity, canTransitionStatus } from "../stateMachine";
+import {
+  canEditEntity,
+  canTransitionStatus,
+  DEFAULT_HUMAN_TRANSITION_RULES,
+  evaluateAvailableTaskOperations,
+} from "../stateMachine";
 import {
   fromSkosConceptIri,
   fromTaskTypeIri,
@@ -43,6 +48,7 @@ import {
   type TaskOperationPayload,
   type TaskStatus,
   type TaskStructuralClass,
+  type TaskTransitionRule,
   type TrashEntityItem,
   type ViewConfigRecord,
 } from "../types";
@@ -296,7 +302,19 @@ export class MockRealmClient implements RealmDataClient {
       }
     }
     const now = new Date().toISOString();
-    const status: TaskStatus = input.assigneeId ? "reserved" : "ready";
+    const isDeferredFuture =
+      input.deferUntil != null &&
+      new Date(input.deferUntil).getTime() > Date.now();
+    const status: TaskStatus = input.hasTaskStatus
+      ? (fromSkosConceptIri(input.hasTaskStatus).replace(
+          /^task_status_/,
+          "",
+        ) as TaskStatus)
+      : isDeferredFuture
+        ? "created"
+        : input.assigneeId
+          ? "reserved"
+          : "ready";
     const created: Task = {
       id: makeUuid(),
       entityKind: "task",
@@ -867,6 +885,39 @@ export class MockRealmClient implements RealmDataClient {
     }
   }
 
+  async listTaskTransitionRules(
+    _auth: AuthSessionContext,
+  ): Promise<TaskTransitionRule[]> {
+    return structuredClone([...DEFAULT_HUMAN_TRANSITION_RULES]);
+  }
+
+  async getTaskAvailableOperations(
+    taskId: string,
+    auth: AuthSessionContext,
+  ): Promise<TaskTransitionRule[]> {
+    const existing = this.entities.get(taskId);
+    if (!existing || existing.entityKind !== "task" || existing.deletedAt) {
+      throw new Error(`Task not found: ${taskId}`);
+    }
+    const task = existing as Task;
+    const ops = evaluateAvailableTaskOperations(
+      DEFAULT_HUMAN_TRANSITION_RULES,
+      {
+        role: auth.role,
+        sub: auth.sub,
+        actorId: auth.actorId,
+        task,
+        relationships: this.relationships,
+      },
+    );
+    const opCodes = new Set<string>(ops.map((o) => o.operation));
+    return structuredClone(
+      DEFAULT_HUMAN_TRANSITION_RULES.filter(
+        (r) => r.fromStatus === task.status && opCodes.has(r.operationCode),
+      ),
+    );
+  }
+
   async executeTaskOperation(
     taskId: string,
     payload: TaskOperationPayload,
@@ -882,6 +933,22 @@ export class MockRealmClient implements RealmDataClient {
       throw new Error(`Task not found: ${taskId}`);
     }
     const task = existing as Task;
+    const allowedOps = evaluateAvailableTaskOperations(
+      DEFAULT_HUMAN_TRANSITION_RULES,
+      {
+        role: auth.role,
+        sub: auth.sub,
+        actorId: auth.actorId,
+        task,
+        relationships: this.relationships,
+      },
+    );
+    if (!allowedOps.some((d) => d.operation === payload.operation)) {
+      throw new Error(
+        `Operation '${payload.operation}' is not permitted for task ${task.code} in status '${task.status}'`,
+      );
+    }
+
     const now = new Date().toISOString();
     const updatedTask = { ...task, updatedAt: now };
 
@@ -891,8 +958,34 @@ export class MockRealmClient implements RealmDataClient {
         break;
       }
       case "nominate": {
-        updatedTask.status = "reserved";
-        updatedTask.assigneeId = payload.targetParticipantId;
+        const ids = payload.potentialOwnerIds;
+        if (ids.length === 1) {
+          updatedTask.status = "reserved";
+          updatedTask.assigneeId = ids[0] ?? null;
+        } else {
+          updatedTask.status = "ready";
+          updatedTask.assigneeId = null;
+          for (const candidateId of ids) {
+            if (
+              !this.relationships.some(
+                (r) =>
+                  r.sourceId === taskId &&
+                  r.targetId === candidateId &&
+                  r.relationshipType === "POTENTIAL_OWNER",
+              )
+            ) {
+              this.relationships.push({
+                id: makeUuid(),
+                sourceId: taskId,
+                targetId: candidateId,
+                relationshipType: "POTENTIAL_OWNER",
+                metadata: {},
+                createdBy: auth.sub ?? `dev:${auth.role}`,
+                createdAt: now,
+              });
+            }
+          }
+        }
         break;
       }
       case "claim": {
@@ -901,14 +994,6 @@ export class MockRealmClient implements RealmDataClient {
         break;
       }
       case "start": {
-        if (
-          task.status === "reserved" &&
-          (!auth.actorId || task.assigneeId !== auth.actorId)
-        ) {
-          throw new Error(
-            "Permission denied: only Actual Owner can start reserved task (Business Administrators must delegate or release first)",
-          );
-        }
         updatedTask.status = "in_progress";
         if (!updatedTask.assigneeId) {
           updatedTask.assigneeId = auth.actorId;
@@ -919,11 +1004,6 @@ export class MockRealmClient implements RealmDataClient {
         break;
       }
       case "stop": {
-        if (!auth.actorId || task.assigneeId !== auth.actorId) {
-          throw new Error(
-            "Permission denied: only Actual Owner can stop in_progress task (Business Administrators must delegate or release first)",
-          );
-        }
         updatedTask.status = "reserved";
         break;
       }
@@ -932,7 +1012,8 @@ export class MockRealmClient implements RealmDataClient {
         updatedTask.assigneeId = null;
         break;
       }
-      case "suspend": {
+      case "suspend":
+      case "suspend_until": {
         if (task.status === "ready") {
           updatedTask.status = "suspended_ready";
         } else if (task.status === "reserved") {
@@ -940,8 +1021,10 @@ export class MockRealmClient implements RealmDataClient {
         } else if (task.status === "in_progress") {
           updatedTask.status = "suspended_in_progress";
         }
-        updatedTask.suspendUntil = payload.until ?? null;
-        this.cascadeSuspendSubtasks(taskId, auth, payload.until ?? null);
+        const until =
+          payload.operation === "suspend_until" ? payload.until : null;
+        updatedTask.suspendUntil = until;
+        this.cascadeSuspendSubtasks(taskId, auth, until);
         break;
       }
       case "resume": {
@@ -956,11 +1039,6 @@ export class MockRealmClient implements RealmDataClient {
         break;
       }
       case "complete": {
-        if (!auth.actorId || task.assigneeId !== auth.actorId) {
-          throw new Error(
-            "Permission denied: only Actual Owner can complete task (Business Administrators must delegate or release first)",
-          );
-        }
         updatedTask.status = "completed";
         updatedTask.completedAt = now;
         updatedTask.outputData = payload.outputData ?? null;
@@ -968,11 +1046,6 @@ export class MockRealmClient implements RealmDataClient {
         break;
       }
       case "fail": {
-        if (!auth.actorId || task.assigneeId !== auth.actorId) {
-          throw new Error(
-            "Permission denied: only Actual Owner can fail task (Business Administrators must delegate or release first)",
-          );
-        }
         updatedTask.status = "failed";
         updatedTask.completedAt = now;
         updatedTask.faultName = payload.faultName;
@@ -988,17 +1061,24 @@ export class MockRealmClient implements RealmDataClient {
       }
       case "delegate": {
         updatedTask.status = "reserved";
-        updatedTask.assigneeId = payload.targetParticipantId;
-        break;
-      }
-      case "forward": {
-        updatedTask.status = "ready";
-        updatedTask.assigneeId = null;
-        for (const candidateId of payload.targetParticipantIds) {
+        updatedTask.assigneeId = payload.actualOwnerId;
+        const hasPool = this.relationships.some(
+          (r) =>
+            r.sourceId === taskId && r.relationshipType === "POTENTIAL_OWNER",
+        );
+        if (
+          hasPool &&
+          !this.relationships.some(
+            (r) =>
+              r.sourceId === taskId &&
+              r.targetId === payload.actualOwnerId &&
+              r.relationshipType === "POTENTIAL_OWNER",
+          )
+        ) {
           this.relationships.push({
             id: makeUuid(),
             sourceId: taskId,
-            targetId: candidateId,
+            targetId: payload.actualOwnerId,
             relationshipType: "POTENTIAL_OWNER",
             metadata: {},
             createdBy: auth.sub ?? `dev:${auth.role}`,
@@ -1007,35 +1087,54 @@ export class MockRealmClient implements RealmDataClient {
         }
         break;
       }
-      case "protocol_exit": {
-        updatedTask.status = "exited";
-        updatedTask.completedAt = now;
-        this.cascadeExitSubtasks(taskId, auth, "protocol_exit", payload.reason);
+      case "forward": {
+        updatedTask.status = "ready";
+        updatedTask.assigneeId = null;
+        if (auth.actorId) {
+          this.relationships = this.relationships.filter(
+            (r) =>
+              !(
+                r.sourceId === taskId &&
+                r.targetId === auth.actorId &&
+                r.relationshipType === "POTENTIAL_OWNER"
+              ),
+          );
+        }
+        for (const candidateId of payload.potentialOwnerIds) {
+          if (
+            !this.relationships.some(
+              (r) =>
+                r.sourceId === taskId &&
+                r.targetId === candidateId &&
+                r.relationshipType === "POTENTIAL_OWNER",
+            )
+          ) {
+            this.relationships.push({
+              id: makeUuid(),
+              sourceId: taskId,
+              targetId: candidateId,
+              relationshipType: "POTENTIAL_OWNER",
+              metadata: {},
+              createdBy: auth.sub ?? `dev:${auth.role}`,
+              createdAt: now,
+            });
+          }
+        }
         break;
       }
-      case "protocol_error": {
-        updatedTask.status = "error";
+      case "exit": {
+        updatedTask.status = "exited";
         updatedTask.completedAt = now;
-        updatedTask.faultName = payload.faultName;
-        updatedTask.faultData = payload.faultData ?? null;
-        this.cascadeExitSubtasks(
-          taskId,
-          auth,
-          "protocol_error",
-          payload.faultName,
-        );
+        this.cascadeExitSubtasks(taskId, auth, "exit", payload.reason);
         break;
       }
       case "complete_and_request_review": {
-        if (!auth.actorId || task.assigneeId !== auth.actorId) {
-          throw new Error(
-            "Permission denied: only Actual Owner can complete task (Business Administrators must delegate or release first)",
-          );
-        }
         updatedTask.status = "completed";
+        updatedTask.hasTaskStatus = toTaskStatusIri("completed");
         updatedTask.completedAt = now;
         updatedTask.outputData = payload.outputData ?? null;
         this.cascadeExitSubtasks(taskId, auth, "complete_and_request_review");
+        updatedTask.hasTaskStatus = toTaskStatusIri(updatedTask.status);
         this.entities.set(taskId, updatedTask);
         this.recordProv("status_transition", taskId, auth, {
           operation: payload.operation,
@@ -1119,19 +1218,19 @@ export class MockRealmClient implements RealmDataClient {
 
         return structuredClone(reviewTask);
       }
-      case "complete_review": {
-        if (!auth.actorId || task.assigneeId !== auth.actorId) {
-          throw new Error(
-            "Permission denied: only Actual Owner can complete task (Business Administrators must delegate or release first)",
-          );
-        }
+      case "approve_review":
+      case "reject_review": {
+        const decision =
+          payload.operation === "approve_review" ? "approved" : "rejected";
         updatedTask.status = "completed";
+        updatedTask.hasTaskStatus = toTaskStatusIri("completed");
         updatedTask.completedAt = now;
         updatedTask.outputData = {
-          review_result: payload.decision,
+          review_result: decision,
           review_comment: payload.comment ?? "",
         };
-        this.cascadeExitSubtasks(taskId, auth, "complete_review");
+        this.cascadeExitSubtasks(taskId, auth, payload.operation);
+        updatedTask.hasTaskStatus = toTaskStatusIri(updatedTask.status);
         this.entities.set(taskId, updatedTask);
         this.recordProv("status_transition", taskId, auth, {
           operation: payload.operation,
@@ -1139,7 +1238,7 @@ export class MockRealmClient implements RealmDataClient {
           toStatus: "completed",
         });
 
-        if (payload.decision === "approved") {
+        if (payload.operation === "approve_review") {
           return structuredClone(updatedTask);
         }
 
@@ -1216,6 +1315,7 @@ export class MockRealmClient implements RealmDataClient {
       }
     }
 
+    updatedTask.hasTaskStatus = toTaskStatusIri(updatedTask.status);
     this.entities.set(taskId, updatedTask);
     this.recordProv("status_transition", taskId, auth, {
       operation: payload.operation,

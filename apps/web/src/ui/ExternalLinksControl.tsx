@@ -19,6 +19,7 @@ import {
   IconRename,
   IconTrash,
 } from "./icons";
+import { useExternalLinkActions } from "./useExternalLinkActions";
 
 export interface ExternalLinkItemView {
   id: string;
@@ -70,83 +71,30 @@ export function ExternalLinksControl({
   onNotifySuccess,
 }: ExternalLinksControlProps) {
   const [linksModalOpen, setLinksModalOpen] = useState(false);
-  const [internalAddPopoverOpen, setInternalAddPopoverOpen] = useState(false);
-  const addPopoverOpen = open ?? internalAddPopoverOpen;
-  const setAddPopoverOpen = (next: boolean) => {
-    if (onOpenChange) {
-      onOpenChange(next);
-    } else {
-      setInternalAddPopoverOpen(next);
-    }
-  };
+  const {
+    addPopoverOpen,
+    setAddPopoverOpen,
+    newUrl,
+    setNewUrl,
+    newLabel,
+    setNewLabel,
+    saving,
+    handleAddLink,
+    handlePasteSourceClick,
+    handleRemoveLink,
+  } = useExternalLinkActions({
+    rawLinks,
+    onSaveLinks,
+    ...(resolveCandidateLink ? { resolveCandidateLink } : {}),
+    ...(onNotifySuccess ? { onNotifySuccess } : {}),
+    ...(open !== undefined ? { open } : {}),
+    ...(onOpenChange ? { onOpenChange } : {}),
+  });
   const [rulesModalOpen, setRulesModalOpen] = useState(false);
-  const [newUrl, setNewUrl] = useState("");
-  const [newLabel, setNewLabel] = useState("");
-  const [saving, setSaving] = useState(false);
 
   const [ruleAppName, setRuleAppName] = useState("");
   const [ruleRegex, setRuleRegex] = useState("");
   const [ruleRewrite, setRuleRewrite] = useState("");
-
-  const handleAddLink = async () => {
-    const trimmedUrl = newUrl.trim();
-    if (!trimmedUrl) return;
-    setSaving(true);
-    try {
-      const next: ExternalLinkItemView[] = [
-        ...rawLinks,
-        {
-          id: `ext-${Date.now()}`,
-          url: trimmedUrl,
-          ...(newLabel.trim() ? { label: newLabel.trim() } : {}),
-        },
-      ];
-      await onSaveLinks(next);
-      setNewUrl("");
-      setNewLabel("");
-      setAddPopoverOpen(false);
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const handlePasteSourceClick = async () => {
-    let clipboardText = "";
-    if (typeof navigator !== "undefined" && navigator.clipboard?.readText) {
-      try {
-        clipboardText = (await navigator.clipboard.readText()).trim();
-      } catch {
-        clipboardText = "";
-      }
-    }
-    if (clipboardText && resolveCandidateLink) {
-      const resolved = resolveCandidateLink(clipboardText);
-      if (resolved) {
-        setSaving(true);
-        try {
-          await onSaveLinks([
-            ...rawLinks,
-            { id: `ext-${Date.now()}`, url: clipboardText },
-          ]);
-          onNotifySuccess?.(`Added: ${resolved.displayLabel}`);
-        } finally {
-          setSaving(false);
-        }
-        return;
-      }
-      setNewUrl(clipboardText);
-    }
-    setAddPopoverOpen(true);
-  };
-
-  const handleRemoveLink = async (id: string) => {
-    setSaving(true);
-    try {
-      await onSaveLinks(rawLinks.filter((l) => l.id !== id));
-    } finally {
-      setSaving(false);
-    }
-  };
 
   const handleAddRule = () => {
     if (!onSaveRules || !ruleAppName.trim() || !ruleRegex.trim()) {

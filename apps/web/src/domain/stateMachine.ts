@@ -1,3 +1,4 @@
+import snapshotRules from "./taskTransitionRulesSnapshot.json";
 import type {
   AssetStatus,
   ContextStatus,
@@ -10,6 +11,7 @@ import type {
   Task,
   TaskOperationName,
   TaskStatus,
+  TaskTransitionRule,
 } from "./types";
 
 export type StatusCategory = "not_started" | "active" | "done" | "closed";
@@ -363,7 +365,7 @@ export interface TaskOperationDescriptor {
   operation: TaskOperationName;
   label: string;
   group: "lifecycle" | "coordination" | "exception" | "review";
-  actionScope: "status" | "owner" | "protocol";
+  actionScope: "status" | "owner";
   targetStatus?: TaskStatus | undefined;
   color:
     | "magenta"
@@ -399,758 +401,451 @@ export interface TaskOperationDescriptor {
   specSection: string;
   specDescription: string;
   requiresInput: boolean;
+  isForwardAction: boolean;
+  uiSortOrder: number;
   disabled?: boolean;
   disabledReason?: string;
   authorizedBy?: string | undefined;
 }
 
-export interface TaskOperationSpecMeta {
+export interface TaskOperationUiMeta {
+  label: string;
+  group: TaskOperationDescriptor["group"];
   iconName: TaskOperationDescriptor["iconName"];
   color: TaskOperationDescriptor["color"];
-  actionScope: "status" | "owner" | "protocol";
+  actionScope: "status" | "owner";
+  isForwardAction: boolean;
+  uiSortOrder: number;
+  requiresInput: boolean;
   defaultTargetStatus?: TaskStatus;
   defaultTargetStatusLabel?: string;
   specSection: string;
   specDescription: string;
 }
 
-export const TASK_OPERATION_SPEC_META: Record<string, TaskOperationSpecMeta> = {
-  activate: {
-    iconName: "Lightning",
-    color: "magenta",
-    actionScope: "status",
-    defaultTargetStatus: "ready",
-    defaultTargetStatusLabel: "Ready",
-    specSection: "WS-HumanTask 1.1 · §7.1.1",
-    specDescription: "Activate the task, i.e. set the task to status Ready.",
-  },
-  nominate: {
-    iconName: "UserPlus",
-    color: "orange",
-    actionScope: "owner",
-    defaultTargetStatus: "reserved",
-    defaultTargetStatusLabel: "Reserved / Ready",
-    specSection: "WS-HumanTask 1.1 · §7.1.1",
-    specDescription:
-      "Nominate an organization entity to process the task. If it is nominated to one person then the new state of the task is Reserved. If it is nominated to several people then the new state of the task is Ready.",
-  },
-  claim: {
-    iconName: "HandGrabbing",
-    color: "orange",
-    actionScope: "owner",
-    defaultTargetStatus: "reserved",
-    defaultTargetStatusLabel: "Reserved",
-    specSection: "WS-HumanTask 1.1 · §7.1.1",
-    specDescription:
-      "Claim responsibility for a task, i.e. set the task to status Reserved.",
-  },
-  start: {
-    iconName: "Play",
-    color: "yellow",
-    actionScope: "status",
-    defaultTargetStatus: "in_progress",
-    defaultTargetStatusLabel: "In Progress",
-    specSection: "WS-HumanTask 1.1 · §7.1.1",
-    specDescription:
-      "Start the execution of the task, i.e. set the task to status InProgress.",
-  },
-  stop: {
-    iconName: "Stop",
-    color: "orange",
-    actionScope: "status",
-    defaultTargetStatus: "reserved",
-    defaultTargetStatusLabel: "Reserved",
-    specSection: "WS-HumanTask 1.1 · §7.1.1",
-    specDescription:
-      "Cancel/stop the processing of the task. The task returns to the Reserved state.",
-  },
-  release: {
-    iconName: "UserMinus",
-    color: "magenta",
-    actionScope: "owner",
-    defaultTargetStatus: "ready",
-    defaultTargetStatusLabel: "Ready",
-    specSection: "WS-HumanTask 1.1 · §7.1.1",
-    specDescription:
-      "Release the task, i.e. set the task back to status Ready.",
-  },
-  suspend: {
-    iconName: "Pause",
-    color: "brown",
-    actionScope: "status",
-    defaultTargetStatusLabel: "Suspended",
-    specSection: "WS-HumanTask 1.1 · §7.1.1",
-    specDescription: "Suspend the task.",
-  },
-  suspend_until: {
-    iconName: "Clock",
-    color: "brown",
-    actionScope: "status",
-    defaultTargetStatusLabel: "Suspended",
-    specSection: "WS-HumanTask 1.1 · §7.1.1",
-    specDescription:
-      "Suspend the task for a given period of time or until a fixed point in time.",
-  },
-  resume: {
-    iconName: "PlayCircle",
-    color: "yellow",
-    actionScope: "status",
-    defaultTargetStatusLabel: "In Progress",
-    specSection: "WS-HumanTask 1.1 · §7.1.1",
-    specDescription: "Resume a suspended task.",
-  },
-  complete: {
-    iconName: "CheckCircle",
-    color: "green",
-    actionScope: "status",
-    defaultTargetStatus: "completed",
-    defaultTargetStatusLabel: "Completed",
-    specSection: "WS-HumanTask 1.1 · §7.1.1",
-    specDescription: "Execution of the task finished successfully.",
-  },
-  complete_and_request_review: {
-    iconName: "PaperPlaneTilt",
-    color: "cyan",
-    actionScope: "status",
-    defaultTargetStatus: "completed",
-    defaultTargetStatusLabel: "Completed + Review",
-    specSection: "Realm Review Loop · §7.1.1 complete",
-    specDescription:
-      "Completes this task (WS-HumanTask complete) and spawns a linked Review task for sign-off.",
-  },
-  complete_review_approve: {
-    iconName: "SealCheck",
-    color: "blue",
-    actionScope: "status",
-    defaultTargetStatus: "completed",
-    defaultTargetStatusLabel: "Completed",
-    specSection: "Realm Review Loop · §7.1.1 complete",
-    specDescription:
-      "Approves the work and finishes this Review task in status Completed.",
-  },
-  complete_review_reject: {
-    iconName: "ArrowCounterClockwise",
-    color: "red",
-    actionScope: "status",
-    defaultTargetStatus: "completed",
-    defaultTargetStatusLabel: "Completed + Rework",
-    specSection: "Realm Review Loop · §7.1.1 complete",
-    specDescription:
-      "Records rejection feedback on this Review task and spawns a linked Rework task.",
-  },
-  delegate: {
-    iconName: "UserSwitch",
-    color: "orange",
-    actionScope: "owner",
-    defaultTargetStatus: "reserved",
-    defaultTargetStatusLabel: "Reserved",
-    specSection: "WS-HumanTask 1.1 · §4.10.2 / §7.1.1",
-    specDescription:
-      "Task's potential owners, actual owner or business administrator can delegate a task to another user, making that user the actual owner of the task, and also adding her to the list of potential owners in case she is not, yet. A task can be delegated when it is in an active state (Ready, Reserved, InProgress), and transitions the task into the Reserved state.",
-  },
-  forward: {
-    iconName: "ShareFat",
-    color: "magenta",
-    actionScope: "owner",
-    defaultTargetStatus: "ready",
-    defaultTargetStatusLabel: "Ready",
-    specSection: "WS-HumanTask 1.1 · §7.1.1",
-    specDescription:
-      "Forward the task to another organization entity. The WS-HumanTask Client MUST specify the receiving organizational entity.",
-  },
-  fail: {
-    iconName: "WarningCircle",
-    color: "red",
-    actionScope: "status",
-    defaultTargetStatus: "failed",
-    defaultTargetStatusLabel: "Failed",
-    specSection: "WS-HumanTask 1.1 · §7.1.1",
-    specDescription: "Execution of the task fails and a fault is returned.",
-  },
-  skip: {
-    iconName: "SkipForward",
-    color: "default",
-    actionScope: "status",
-    defaultTargetStatus: "obsolete",
-    defaultTargetStatusLabel: "Obsolete",
-    specSection: "WS-HumanTask 1.1 · §7.1.1",
-    specDescription:
-      "Skip the task. If the task is not skipable then the fault hta:illegalOperationFault MUST be returned.",
-  },
-  protocol_exit: {
-    iconName: "Prohibit",
-    color: "red",
-    actionScope: "protocol",
-    defaultTargetStatus: "exited",
-    defaultTargetStatusLabel: "Exited",
-    specSection: "WS-HumanTask 1.1 · §8",
-    specDescription:
-      "If the WS-HumanTask Parent needs to end prematurely before the invoked human task has been completed, it MUST send an exit coordination protocol message to the WS-HumanTask Processor causing the WS-HumanTask Processor to end its processing.",
-  },
-  protocol_error: {
-    iconName: "WarningOctagon",
-    color: "red",
-    actionScope: "protocol",
-    defaultTargetStatus: "error",
-    defaultTargetStatusLabel: "Error",
-    specSection: "WS-HumanTask 1.1 · §8",
-    specDescription:
-      "If the task experiences a non-recoverable error protocol message fault MUST be sent and the task moved to state Error.",
-  },
+export type TaskOperationSpecMeta = TaskOperationUiMeta;
+
+export const OPERATION_UI_META: Record<TaskOperationName, TaskOperationUiMeta> =
+  {
+    activate: {
+      label: "Activate",
+      group: "lifecycle",
+      iconName: "Lightning",
+      color: "magenta",
+      actionScope: "status",
+      isForwardAction: true,
+      uiSortOrder: 10,
+      requiresInput: false,
+      defaultTargetStatus: "ready",
+      defaultTargetStatusLabel: "Ready",
+      specSection: "WS-HumanTask 1.1 · §7.1.1",
+      specDescription: "Activate the task, i.e. set the task to status Ready.",
+    },
+    resume: {
+      label: "Resume",
+      group: "lifecycle",
+      iconName: "PlayCircle",
+      color: "yellow",
+      actionScope: "status",
+      isForwardAction: true,
+      uiSortOrder: 12,
+      requiresInput: false,
+      defaultTargetStatusLabel: "Active",
+      specSection: "WS-HumanTask 1.1 · §7.1.1",
+      specDescription: "Resume a suspended task.",
+    },
+    start: {
+      label: "Start",
+      group: "lifecycle",
+      iconName: "Play",
+      color: "yellow",
+      actionScope: "status",
+      isForwardAction: true,
+      uiSortOrder: 15,
+      requiresInput: false,
+      defaultTargetStatus: "in_progress",
+      defaultTargetStatusLabel: "In Progress",
+      specSection: "WS-HumanTask 1.1 · §7.1.1",
+      specDescription:
+        "Start the execution of the task, i.e. set the task to status InProgress.",
+    },
+    approve_review: {
+      label: "Approve Review",
+      group: "review",
+      iconName: "SealCheck",
+      color: "blue",
+      actionScope: "status",
+      isForwardAction: true,
+      uiSortOrder: 16,
+      requiresInput: false,
+      defaultTargetStatus: "completed",
+      defaultTargetStatusLabel: "Completed",
+      specSection: "Realm Review Loop · §7.1.1 complete",
+      specDescription:
+        "Approves the work and finishes this Review task in status Completed.",
+    },
+    complete: {
+      label: "Complete",
+      group: "lifecycle",
+      iconName: "CheckCircle",
+      color: "green",
+      actionScope: "status",
+      isForwardAction: true,
+      uiSortOrder: 18,
+      requiresInput: false,
+      defaultTargetStatus: "completed",
+      defaultTargetStatusLabel: "Completed",
+      specSection: "WS-HumanTask 1.1 · §7.1.1",
+      specDescription: "Execution of the task finished successfully.",
+    },
+    nominate: {
+      label: "Nominate",
+      group: "coordination",
+      iconName: "UserPlus",
+      color: "orange",
+      actionScope: "owner",
+      isForwardAction: false,
+      uiSortOrder: 20,
+      requiresInput: true,
+      defaultTargetStatus: "reserved",
+      defaultTargetStatusLabel: "Reserved / Ready",
+      specSection: "WS-HumanTask 1.1 · §7.1.1",
+      specDescription:
+        "Nominate an organization entity to process the task. If nominated to one person the state is Reserved; if several people, Ready.",
+    },
+    complete_and_request_review: {
+      label: "Complete & Review",
+      group: "review",
+      iconName: "PaperPlaneTilt",
+      color: "cyan",
+      actionScope: "status",
+      isForwardAction: false,
+      uiSortOrder: 22,
+      requiresInput: true,
+      defaultTargetStatus: "completed",
+      defaultTargetStatusLabel: "Completed + Review",
+      specSection: "Realm Review Loop · §7.1.1 complete",
+      specDescription:
+        "Completes this task (WS-HumanTask complete) and spawns a linked Review task for sign-off.",
+    },
+    reject_review: {
+      label: "Reject & Rework",
+      group: "review",
+      iconName: "ArrowCounterClockwise",
+      color: "red",
+      actionScope: "status",
+      isForwardAction: false,
+      uiSortOrder: 24,
+      requiresInput: true,
+      defaultTargetStatus: "completed",
+      defaultTargetStatusLabel: "Completed + Rework",
+      specSection: "Realm Review Loop · §7.1.1 complete",
+      specDescription:
+        "Records rejection feedback on this Review task and spawns a linked Rework task.",
+    },
+    claim: {
+      label: "Claim",
+      group: "coordination",
+      iconName: "HandGrabbing",
+      color: "orange",
+      actionScope: "owner",
+      isForwardAction: false,
+      uiSortOrder: 25,
+      requiresInput: false,
+      defaultTargetStatus: "reserved",
+      defaultTargetStatusLabel: "Reserved",
+      specSection: "WS-HumanTask 1.1 · §7.1.1",
+      specDescription:
+        "Claim responsibility for a task, i.e. set the task to status Reserved.",
+    },
+    stop: {
+      label: "Stop",
+      group: "lifecycle",
+      iconName: "Stop",
+      color: "orange",
+      actionScope: "status",
+      isForwardAction: false,
+      uiSortOrder: 30,
+      requiresInput: false,
+      defaultTargetStatus: "reserved",
+      defaultTargetStatusLabel: "Reserved",
+      specSection: "WS-HumanTask 1.1 · §7.1.1",
+      specDescription:
+        "Cancel/stop the processing of the task. The task returns to the Reserved state.",
+    },
+    release: {
+      label: "Release",
+      group: "coordination",
+      iconName: "UserMinus",
+      color: "magenta",
+      actionScope: "owner",
+      isForwardAction: false,
+      uiSortOrder: 35,
+      requiresInput: false,
+      defaultTargetStatus: "ready",
+      defaultTargetStatusLabel: "Ready",
+      specSection: "WS-HumanTask 1.1 · §7.1.1",
+      specDescription:
+        "Release the task, i.e. set the task back to status Ready.",
+    },
+    suspend: {
+      label: "Suspend",
+      group: "lifecycle",
+      iconName: "Pause",
+      color: "brown",
+      actionScope: "status",
+      isForwardAction: false,
+      uiSortOrder: 40,
+      requiresInput: false,
+      defaultTargetStatusLabel: "Suspended",
+      specSection: "WS-HumanTask 1.1 · §7.1.1",
+      specDescription: "Suspend the task.",
+    },
+    suspend_until: {
+      label: "Suspend Until...",
+      group: "lifecycle",
+      iconName: "Clock",
+      color: "brown",
+      actionScope: "status",
+      isForwardAction: false,
+      uiSortOrder: 45,
+      requiresInput: true,
+      defaultTargetStatusLabel: "Suspended",
+      specSection: "WS-HumanTask 1.1 · §7.1.1",
+      specDescription:
+        "Suspend the task for a given period of time or until a fixed point in time.",
+    },
+    delegate: {
+      label: "Delegate",
+      group: "coordination",
+      iconName: "UserSwitch",
+      color: "orange",
+      actionScope: "owner",
+      isForwardAction: false,
+      uiSortOrder: 50,
+      requiresInput: true,
+      defaultTargetStatus: "reserved",
+      defaultTargetStatusLabel: "Reserved",
+      specSection: "WS-HumanTask 1.1 · §4.10.2 / §7.1.1",
+      specDescription:
+        "Delegate a task to another user, making that user the actual owner and transitioning the task to Reserved.",
+    },
+    forward: {
+      label: "Forward",
+      group: "coordination",
+      iconName: "ShareFat",
+      color: "magenta",
+      actionScope: "owner",
+      isForwardAction: false,
+      uiSortOrder: 55,
+      requiresInput: true,
+      defaultTargetStatus: "ready",
+      defaultTargetStatusLabel: "Ready",
+      specSection: "WS-HumanTask 1.1 · §7.1.1",
+      specDescription:
+        "Forward the task to another organization entity. The task returns to Ready.",
+    },
+    fail: {
+      label: "Fail",
+      group: "exception",
+      iconName: "WarningCircle",
+      color: "red",
+      actionScope: "status",
+      isForwardAction: false,
+      uiSortOrder: 60,
+      requiresInput: true,
+      defaultTargetStatus: "failed",
+      defaultTargetStatusLabel: "Failed",
+      specSection: "WS-HumanTask 1.1 · §7.1.1",
+      specDescription: "Execution of the task fails and a fault is returned.",
+    },
+    skip: {
+      label: "Skip",
+      group: "exception",
+      iconName: "SkipForward",
+      color: "default",
+      actionScope: "status",
+      isForwardAction: false,
+      uiSortOrder: 65,
+      requiresInput: true,
+      defaultTargetStatus: "obsolete",
+      defaultTargetStatusLabel: "Obsolete",
+      specSection: "WS-HumanTask 1.1 · §7.1.1",
+      specDescription:
+        "Skip the task. If the task is not skipable then illegalOperationFault is returned.",
+    },
+    exit: {
+      label: "Exit",
+      group: "exception",
+      iconName: "Prohibit",
+      color: "red",
+      actionScope: "status",
+      isForwardAction: false,
+      uiSortOrder: 70,
+      requiresInput: true,
+      defaultTargetStatus: "exited",
+      defaultTargetStatusLabel: "Exited",
+      specSection: "WS-HumanTask 1.1 · §8",
+      specDescription:
+        "End the human task prematurely by transitioning it to terminal Exited status.",
+    },
+  };
+
+export const TASK_OPERATION_SPEC_META: Record<string, TaskOperationUiMeta> =
+  OPERATION_UI_META;
+
+export const DEFAULT_HUMAN_TRANSITION_RULES =
+  snapshotRules as readonly TaskTransitionRule[];
+
+const STATUS_LABEL_MAP: Record<string, string> = {
+  created: "Created",
+  ready: "Ready",
+  reserved: "Reserved",
+  in_progress: "In Progress",
+  suspended_ready: "Suspended (Ready)",
+  suspended_reserved: "Suspended (Reserved)",
+  suspended_in_progress: "Suspended (In Progress)",
+  completed: "Completed",
+  failed: "Failed",
+  error: "Error",
+  exited: "Exited",
+  obsolete: "Obsolete",
 };
 
-export function getAvailableTaskOperations(
-  ctx: TaskOperationContext,
-): TaskOperationDescriptor[] {
-  if (!hasRoleAtLeast(ctx.role, "studio_artist")) {
-    return [];
+function resolveCallerRoles(ctx: TaskOperationContext): Set<string> {
+  const roles = new Set<string>();
+  const { role, sub, actorId, task, relationships } = ctx;
+
+  if (hasRoleAtLeast(role, "studio_director")) {
+    roles.add("business_admin");
   }
 
-  const { task, role, actorId, relationships } = ctx;
-  const status = task.status;
-
-  if (isTerminalTaskStatus(status)) {
-    return [];
-  }
-
-  const isAdmin = hasRoleAtLeast(role, "studio_director");
-  const isActualOwner = actorId !== null && task.assigneeId === actorId;
-  const isInitiator =
-    (ctx.sub !== null && task.createdBy === ctx.sub) ||
-    (actorId !== null && task.createdBy === actorId);
-
-  const isExcludedOwner =
-    actorId !== null &&
+  const isExcluded =
+    actorId != null &&
     relationships.some(
       (r) =>
         r.relationshipType === "EXCLUDED_OWNER" &&
-        ((r.sourceId === task.id && r.targetId === actorId) ||
-          (r.targetId === task.id && r.sourceId === actorId)),
+        r.sourceId === task.id &&
+        r.targetId === actorId,
     );
 
-  const potentialOwnerEdges = relationships.filter(
-    (r) =>
-      r.relationshipType === "POTENTIAL_OWNER" &&
-      (r.sourceId === task.id || r.targetId === task.id),
-  );
+  if (actorId != null && task.assigneeId === actorId) {
+    roles.add("actual_owner");
+  }
 
-  let isPotentialOwner = false;
-  if (!isExcludedOwner) {
-    if (potentialOwnerEdges.length === 0) {
-      isPotentialOwner = true;
-    } else if (actorId !== null) {
-      isPotentialOwner = potentialOwnerEdges.some(
-        (r) => r.sourceId === actorId || r.targetId === actorId,
-      );
+  if (!isExcluded && actorId != null) {
+    const explicitPool = relationships.filter(
+      (r) => r.relationshipType === "POTENTIAL_OWNER" && r.sourceId === task.id,
+    );
+    const isPotential =
+      explicitPool.length > 0
+        ? explicitPool.some((r) => r.targetId === actorId)
+        : true;
+    if (isPotential) {
+      roles.add("potential_owner");
     }
   }
 
-  const adminRoleLabel =
-    role === "studio_admin"
-      ? "Business Administrator (studio_admin)"
-      : "Business Administrator (studio_director)";
-  const potentialOwnerLabel =
-    potentialOwnerEdges.length === 0
-      ? "Potential Owner (Open Pool)"
-      : "Potential Owner";
-
-  const getReadyCoordRoles = () => {
-    const matched: string[] = [];
-    if (isPotentialOwner) matched.push(potentialOwnerLabel);
-    if (isAdmin) matched.push(adminRoleLabel);
-    return matched.join(" · ");
-  };
-
-  const getOwnerAdminRoles = () => {
-    const matched: string[] = [];
-    if (isActualOwner) matched.push("Actual Owner");
-    if (isAdmin) matched.push(adminRoleLabel);
-    return matched.join(" · ");
-  };
-
-  const getSkipRoles = () => {
-    const matched: string[] = [];
-    if (isInitiator) matched.push("Task Initiator");
-    if (isActualOwner) matched.push("Actual Owner");
-    if (isAdmin) matched.push(adminRoleLabel);
-    return matched.join(" · ");
-  };
-
-  const ops: TaskOperationDescriptor[] = [];
-  const addOp = (
-    op: Omit<
-      TaskOperationDescriptor,
-      | "key"
-      | "specSection"
-      | "specDescription"
-      | "iconName"
-      | "color"
-      | "actionScope"
-    > & {
-      key?: string;
-      actionScope?: TaskOperationDescriptor["actionScope"];
-      targetStatus?: TaskStatus;
-      color?: TaskOperationDescriptor["color"];
-      iconName?: TaskOperationDescriptor["iconName"];
-      targetStatusLabel?: string;
-      specSection?: string;
-      specDescription?: string;
-    },
-  ) => {
-    const key = op.key ?? op.operation;
-    const meta = TASK_OPERATION_SPEC_META[key];
-    let targetStatus: TaskStatus | undefined =
-      op.targetStatus ?? meta?.defaultTargetStatus;
-    let targetStatusLabel =
-      op.targetStatusLabel ?? meta?.defaultTargetStatusLabel;
-
-    if (op.operation === "suspend") {
-      if (status === "ready") {
-        targetStatus = "suspended_ready";
-        targetStatusLabel = "Suspended";
-      } else if (status === "reserved") {
-        targetStatus = "suspended_reserved";
-        targetStatusLabel = "Suspended";
-      } else if (status === "in_progress") {
-        targetStatus = "suspended_in_progress";
-        targetStatusLabel = "Suspended";
-      }
-    } else if (op.operation === "resume") {
-      if (status === "suspended_ready") {
-        targetStatus = "ready";
-        targetStatusLabel = "Ready";
-      } else if (status === "suspended_reserved") {
-        targetStatus = "reserved";
-        targetStatusLabel = "Reserved";
-      } else if (status === "suspended_in_progress") {
-        targetStatus = "in_progress";
-        targetStatusLabel = "In Progress";
-      }
-    }
-
-    const actionScope = op.actionScope ?? meta?.actionScope ?? "status";
-
-    ops.push({
-      ...op,
-      key,
-      actionScope,
-      ...(targetStatus !== undefined ? { targetStatus } : {}),
-      color: op.color ?? meta?.color ?? "default",
-      iconName: op.iconName ?? meta?.iconName ?? "Play",
-      ...(targetStatusLabel ? { targetStatusLabel } : {}),
-      specSection: op.specSection ?? meta?.specSection ?? "WS-HumanTask 1.1",
-      specDescription: op.specDescription ?? meta?.specDescription ?? "",
-      ...(op.authorizedBy ? { authorizedBy: op.authorizedBy } : {}),
-    });
-  };
-
-  switch (status) {
-    case "created": {
-      if (isAdmin) {
-        addOp({
-          operation: "activate",
-          label: "Activate",
-          group: "coordination",
-          color: "magenta",
-          iconName: "Lightning",
-          requiresInput: false,
-          authorizedBy: adminRoleLabel,
-        });
-        addOp({
-          operation: "nominate",
-          label: "Nominate",
-          group: "coordination",
-          color: "orange",
-          iconName: "UserPlus",
-          requiresInput: true,
-          authorizedBy: adminRoleLabel,
-        });
-      }
-      if (task.isSkipable && (isInitiator || isAdmin)) {
-        addOp({
-          operation: "skip",
-          label: "Skip",
-          group: "exception",
-          color: "default",
-          iconName: "SkipForward",
-          requiresInput: true,
-          authorizedBy: getSkipRoles(),
-        });
-      }
-      break;
-    }
-
-    case "ready": {
-      if (isPotentialOwner) {
-        addOp({
-          operation: "claim",
-          label: "Claim",
-          group: "lifecycle",
-          color: "orange",
-          iconName: "HandGrabbing",
-          requiresInput: false,
-          authorizedBy: potentialOwnerLabel,
-        });
-        addOp({
-          operation: "start",
-          label: "Start",
-          group: "lifecycle",
-          color: "yellow",
-          iconName: "Play",
-          requiresInput: false,
-          authorizedBy: potentialOwnerLabel,
-        });
-      }
-      if (isPotentialOwner || isAdmin) {
-        addOp({
-          operation: "suspend",
-          label: "Suspend",
-          group: "lifecycle",
-          color: "brown",
-          iconName: "Pause",
-          targetStatus: "suspended_ready",
-          targetStatusLabel: "Suspended",
-          specDescription: "Suspend the task.",
-          requiresInput: false,
-          authorizedBy: getReadyCoordRoles(),
-        });
-        addOp({
-          key: "suspend_until",
-          operation: "suspend",
-          label: "Until",
-          group: "lifecycle",
-          actionScope: "status",
-          color: "brown",
-          iconName: "Clock",
-          targetStatus: "suspended_ready",
-          targetStatusLabel: "Suspended",
-          requiresInput: true,
-          authorizedBy: getReadyCoordRoles(),
-        });
-        addOp({
-          operation: "delegate",
-          label: "Delegate",
-          group: "coordination",
-          color: "orange",
-          iconName: "UserSwitch",
-          requiresInput: true,
-          authorizedBy: getReadyCoordRoles(),
-        });
-        addOp({
-          operation: "forward",
-          label: "Forward",
-          group: "coordination",
-          color: "magenta",
-          iconName: "ShareFat",
-          requiresInput: true,
-          authorizedBy: getReadyCoordRoles(),
-        });
-      }
-      if (task.isSkipable && (isInitiator || isAdmin)) {
-        addOp({
-          operation: "skip",
-          label: "Skip",
-          group: "exception",
-          color: "default",
-          iconName: "SkipForward",
-          requiresInput: true,
-          authorizedBy: getSkipRoles(),
-        });
-      }
-      break;
-    }
-
-    case "reserved": {
-      if (isActualOwner) {
-        addOp({
-          operation: "start",
-          label: "Start",
-          group: "lifecycle",
-          color: "yellow",
-          iconName: "Play",
-          requiresInput: false,
-          authorizedBy: "Actual Owner",
-        });
-      }
-      if (isActualOwner || isAdmin) {
-        addOp({
-          operation: "release",
-          label: "Release",
-          group: "lifecycle",
-          color: "magenta",
-          iconName: "UserMinus",
-          requiresInput: false,
-          authorizedBy: getOwnerAdminRoles(),
-        });
-        addOp({
-          operation: "suspend",
-          label: "Suspend",
-          group: "lifecycle",
-          color: "brown",
-          iconName: "Pause",
-          targetStatus: "suspended_reserved",
-          targetStatusLabel: "Suspended",
-          specDescription: "Suspend the task.",
-          requiresInput: false,
-          authorizedBy: getOwnerAdminRoles(),
-        });
-        addOp({
-          key: "suspend_until",
-          operation: "suspend",
-          label: "Until",
-          group: "lifecycle",
-          actionScope: "status",
-          color: "brown",
-          iconName: "Clock",
-          targetStatus: "suspended_reserved",
-          targetStatusLabel: "Suspended",
-          requiresInput: true,
-          authorizedBy: getOwnerAdminRoles(),
-        });
-        addOp({
-          operation: "delegate",
-          label: "Delegate",
-          group: "coordination",
-          color: "orange",
-          iconName: "UserSwitch",
-          requiresInput: true,
-          authorizedBy: getOwnerAdminRoles(),
-        });
-        addOp({
-          operation: "forward",
-          label: "Forward",
-          group: "coordination",
-          color: "magenta",
-          iconName: "ShareFat",
-          requiresInput: true,
-          authorizedBy: getOwnerAdminRoles(),
-        });
-      }
-      if (task.isSkipable && (isInitiator || isActualOwner || isAdmin)) {
-        addOp({
-          operation: "skip",
-          label: "Skip",
-          group: "exception",
-          color: "default",
-          iconName: "SkipForward",
-          requiresInput: true,
-          authorizedBy: getSkipRoles(),
-        });
-      }
-      break;
-    }
-
-    case "in_progress": {
-      if (task.taskFunctionalClass === "review") {
-        if (isActualOwner) {
-          addOp({
-            key: "complete_review_approve",
-            operation: "complete_review",
-            label: "Approve",
-            group: "review",
-            color: "blue",
-            iconName: "SealCheck",
-            requiresInput: false,
-            authorizedBy: "Actual Owner",
-          });
-          addOp({
-            key: "complete_review_reject",
-            operation: "complete_review",
-            label: "Reject & Rework",
-            group: "review",
-            color: "red",
-            iconName: "ArrowCounterClockwise",
-            requiresInput: true,
-            authorizedBy: "Actual Owner",
-          });
-        }
-      } else {
-        if (isActualOwner) {
-          addOp({
-            operation: "complete",
-            label: "Complete",
-            group: "lifecycle",
-            color: "green",
-            iconName: "CheckCircle",
-            requiresInput: false,
-            authorizedBy: "Actual Owner",
-          });
-          addOp({
-            operation: "complete_and_request_review",
-            label: "Complete & Request Review",
-            group: "review",
-            color: "cyan",
-            iconName: "PaperPlaneTilt",
-            requiresInput: true,
-            authorizedBy: "Actual Owner",
-          });
-        }
-      }
-
-      if (isActualOwner) {
-        addOp({
-          operation: "stop",
-          label: "Stop",
-          group: "lifecycle",
-          color: "orange",
-          iconName: "Stop",
-          requiresInput: false,
-          authorizedBy: "Actual Owner",
-        });
-      }
-
-      if (isActualOwner || isAdmin) {
-        addOp({
-          operation: "release",
-          label: "Release",
-          group: "lifecycle",
-          color: "magenta",
-          iconName: "UserMinus",
-          requiresInput: false,
-          authorizedBy: getOwnerAdminRoles(),
-        });
-        addOp({
-          operation: "suspend",
-          label: "Suspend",
-          group: "lifecycle",
-          color: "brown",
-          iconName: "Pause",
-          targetStatus: "suspended_in_progress",
-          targetStatusLabel: "Suspended",
-          specDescription: "Suspend the task.",
-          requiresInput: false,
-          authorizedBy: getOwnerAdminRoles(),
-        });
-        addOp({
-          key: "suspend_until",
-          operation: "suspend",
-          label: "Until",
-          group: "lifecycle",
-          actionScope: "status",
-          color: "brown",
-          iconName: "Clock",
-          targetStatus: "suspended_in_progress",
-          targetStatusLabel: "Suspended",
-          requiresInput: true,
-          authorizedBy: getOwnerAdminRoles(),
-        });
-      }
-
-      if (isActualOwner) {
-        addOp({
-          operation: "fail",
-          label: "Fail",
-          group: "exception",
-          color: "red",
-          iconName: "WarningCircle",
-          requiresInput: true,
-          authorizedBy: "Actual Owner",
-        });
-      }
-
-      if (isActualOwner || isAdmin) {
-        addOp({
-          operation: "delegate",
-          label: "Delegate",
-          group: "coordination",
-          color: "orange",
-          iconName: "UserSwitch",
-          requiresInput: true,
-          authorizedBy: getOwnerAdminRoles(),
-        });
-        addOp({
-          operation: "forward",
-          label: "Forward",
-          group: "coordination",
-          color: "magenta",
-          iconName: "ShareFat",
-          requiresInput: true,
-          authorizedBy: getOwnerAdminRoles(),
-        });
-      }
-
-      if (task.isSkipable && (isInitiator || isActualOwner || isAdmin)) {
-        addOp({
-          operation: "skip",
-          label: "Skip",
-          group: "exception",
-          color: "default",
-          iconName: "SkipForward",
-          requiresInput: true,
-          authorizedBy: getSkipRoles(),
-        });
-      }
-      break;
-    }
-
-    case "suspended_ready": {
-      if (isPotentialOwner || isAdmin) {
-        addOp({
-          operation: "resume",
-          label: "Resume",
-          group: "lifecycle",
-          color: "yellow",
-          iconName: "PlayCircle",
-          requiresInput: false,
-          authorizedBy: getReadyCoordRoles(),
-        });
-      }
-      break;
-    }
-
-    case "suspended_reserved": {
-      if (isActualOwner || isAdmin) {
-        addOp({
-          operation: "resume",
-          label: "Resume",
-          group: "lifecycle",
-          color: "yellow",
-          iconName: "PlayCircle",
-          requiresInput: false,
-          authorizedBy: getOwnerAdminRoles(),
-        });
-      }
-      break;
-    }
-
-    case "suspended_in_progress": {
-      if (isActualOwner || isAdmin) {
-        addOp({
-          operation: "resume",
-          label: "Resume",
-          group: "lifecycle",
-          color: "yellow",
-          iconName: "PlayCircle",
-          requiresInput: false,
-          authorizedBy: getOwnerAdminRoles(),
-        });
-      }
-      break;
-    }
+  if (
+    (sub != null && task.createdBy === sub) ||
+    (actorId != null &&
+      relationships.some(
+        (r) =>
+          (r.relationshipType as string) === "INITIATOR" &&
+          r.sourceId === task.id &&
+          r.targetId === actorId,
+      ))
+  ) {
+    roles.add("initiator");
   }
 
-  if (isAdmin) {
-    addOp({
-      operation: "protocol_exit",
-      label: "Exit",
-      group: "coordination",
-      color: "red",
-      iconName: "Prohibit",
-      requiresInput: true,
-      authorizedBy: adminRoleLabel,
-    });
-    addOp({
-      operation: "protocol_error",
-      label: "Protocol Error",
-      group: "coordination",
-      color: "red",
-      iconName: "WarningOctagon",
-      requiresInput: true,
-      authorizedBy: adminRoleLabel,
-    });
+  if (
+    actorId != null &&
+    relationships.some(
+      (r) =>
+        (r.relationshipType as string) === "STAKEHOLDER" &&
+        r.sourceId === task.id &&
+        r.targetId === actorId,
+    )
+  ) {
+    roles.add("stakeholder");
   }
 
-  return ops;
+  return roles;
+}
+
+export function evaluateAvailableTaskOperations(
+  rules: readonly TaskTransitionRule[],
+  ctx: TaskOperationContext,
+): TaskOperationDescriptor[] {
+  if (
+    !hasRoleAtLeast(ctx.role, "studio_artist") ||
+    isTerminalTaskStatus(ctx.task.status)
+  ) {
+    return [];
+  }
+
+  const callerRoles = resolveCallerRoles(ctx);
+  const isReviewTask =
+    ctx.task.hasTaskFunctionalClass === "https://lynmio.com/ontology/review" ||
+    ctx.task.taskFunctionalClass === "review";
+
+  return rules
+    .filter((rule) => {
+      if (rule.actorKind !== "human") return false;
+      if (rule.fromStatus !== ctx.task.status) return false;
+      if (rule.requiresSkipable && !ctx.task.isSkipable) return false;
+      if (!rule.allowedRoles.some((r) => callerRoles.has(r))) return false;
+      if (
+        isReviewTask &&
+        (rule.operationCode === "complete" ||
+          rule.operationCode === "complete_and_request_review")
+      ) {
+        return false;
+      }
+      if (
+        !isReviewTask &&
+        (rule.operationCode === "approve_review" ||
+          rule.operationCode === "reject_review")
+      ) {
+        return false;
+      }
+      return rule.operationCode in OPERATION_UI_META;
+    })
+    .map((rule): TaskOperationDescriptor => {
+      const op = rule.operationCode as TaskOperationName;
+      const meta = OPERATION_UI_META[op];
+      const targetStatus =
+        (rule.toStatus as TaskStatus | null) ?? meta.defaultTargetStatus;
+      const matchedRoles = rule.allowedRoles.filter((r) => callerRoles.has(r));
+      return {
+        key: op,
+        operation: op,
+        label: meta.label,
+        group: meta.group,
+        actionScope: meta.actionScope,
+        targetStatus,
+        color: meta.color,
+        iconName: meta.iconName,
+        targetStatusLabel:
+          (targetStatus ? STATUS_LABEL_MAP[targetStatus] : undefined) ??
+          meta.defaultTargetStatusLabel,
+        specSection: meta.specSection,
+        specDescription: meta.specDescription,
+        requiresInput: meta.requiresInput,
+        isForwardAction: meta.isForwardAction,
+        uiSortOrder: meta.uiSortOrder,
+        authorizedBy: matchedRoles.join(", ") || undefined,
+      };
+    })
+    .sort((a, b) => a.uiSortOrder - b.uiSortOrder);
+}
+
+export function getAvailableTaskOperations(
+  ctx: TaskOperationContext,
+  rules: readonly TaskTransitionRule[] = DEFAULT_HUMAN_TRANSITION_RULES,
+): TaskOperationDescriptor[] {
+  return evaluateAvailableTaskOperations(rules, ctx);
 }
 
 export function getAllowedNextStatuses(ctx: TransitionContext): string[] {

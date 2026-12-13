@@ -12,6 +12,8 @@ import type {
   StatusColumnConfig,
 } from "../topbar/ColumnConfigPopover";
 
+export type { ActionsColumnConfig, StatusColumnConfig };
+
 export const DEFAULT_COMPOSER_VISIBLE_FIELDS: readonly string[] = [
   "dates",
   "priority",
@@ -87,7 +89,9 @@ export interface TaskActionDescriptor {
     | "review";
   color?: string;
   iconName?: string;
-  actionScope?: "status" | "owner" | "protocol" | undefined;
+  actionScope?: "status" | "owner" | undefined;
+  isForwardAction?: boolean | undefined;
+  uiSortOrder?: number | undefined;
   targetStatus?: string | undefined;
   targetStatusLabel?: string | undefined;
   specSection?: string | undefined;

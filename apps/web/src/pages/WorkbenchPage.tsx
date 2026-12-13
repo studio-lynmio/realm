@@ -459,7 +459,8 @@ function WorkbenchPageInner({
       const isCompleteOp =
         payload.operation === "complete" ||
         payload.operation === "complete_and_request_review" ||
-        payload.operation === "complete_review";
+        payload.operation === "approve_review" ||
+        payload.operation === "reject_review";
       if (isCompleteOp) {
         const nonFinalCount = countNonFinalDescendants(
           taskId,
@@ -474,10 +475,10 @@ function WorkbenchPageInner({
             cancelText: "Cancel",
             onOk: () => rawExecuteTaskOperation(taskId, payload),
           });
-          return;
+          return Promise.resolve(undefined);
         }
       }
-      rawExecuteTaskOperation(taskId, payload);
+      return rawExecuteTaskOperation(taskId, payload);
     },
     [rawExecuteTaskOperation, allTaskEntities, relationships, modal],
   );

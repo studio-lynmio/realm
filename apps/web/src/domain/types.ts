@@ -398,6 +398,23 @@ export interface Task extends BaseEntity {
   faultData: Record<string, unknown> | null;
 }
 
+export interface TaskTransitionRule {
+  fromStatusIri: string;
+  fromStatus: string;
+  toStatusIri: string | null;
+  toStatus: string | null;
+  operationCode: string;
+  actorKind: string;
+  requiresSkipable: boolean;
+  allowedRoles: string[];
+  targetResolver: string;
+  requiresPayload: boolean;
+  payloadSchemaHint: string | null;
+  cascadesSubtasks: string;
+  emitsWorkflowEvent: boolean;
+  specRef: string;
+}
+
 export type TaskOperationName =
   | "activate"
   | "nominate"
@@ -406,25 +423,27 @@ export type TaskOperationName =
   | "stop"
   | "release"
   | "suspend"
+  | "suspend_until"
   | "resume"
   | "complete"
   | "fail"
   | "skip"
   | "delegate"
   | "forward"
-  | "protocol_exit"
-  | "protocol_error"
+  | "exit"
   | "complete_and_request_review"
-  | "complete_review";
+  | "approve_review"
+  | "reject_review";
 
 export type TaskOperationPayload =
   | { operation: "activate" }
-  | { operation: "nominate"; targetParticipantId: string }
+  | { operation: "nominate"; potentialOwnerIds: string[] }
   | { operation: "claim" }
   | { operation: "start" }
   | { operation: "stop" }
   | { operation: "release" }
-  | { operation: "suspend"; until?: string | null }
+  | { operation: "suspend" }
+  | { operation: "suspend_until"; until: string }
   | { operation: "resume" }
   | { operation: "complete"; outputData?: Record<string, unknown> | null }
   | {
@@ -433,25 +452,17 @@ export type TaskOperationPayload =
       faultData?: Record<string, unknown> | null;
     }
   | { operation: "skip"; reason?: string }
-  | { operation: "delegate"; targetParticipantId: string }
-  | { operation: "forward"; targetParticipantIds: string[] }
-  | { operation: "protocol_exit"; reason?: string }
-  | {
-      operation: "protocol_error";
-      faultName: string;
-      faultData?: Record<string, unknown> | null;
-    }
+  | { operation: "delegate"; actualOwnerId: string }
+  | { operation: "forward"; potentialOwnerIds: string[] }
+  | { operation: "exit"; reason?: string }
   | {
       operation: "complete_and_request_review";
       outputData?: Record<string, unknown> | null;
       reviewerId?: string | null;
       excludeMaker?: boolean;
     }
-  | {
-      operation: "complete_review";
-      decision: "approved" | "rejected";
-      comment?: string;
-    };
+  | { operation: "approve_review"; comment?: string }
+  | { operation: "reject_review"; comment: string };
 
 export interface Context extends BaseEntity {
   entityKind: "context";
@@ -620,7 +631,7 @@ export type OwnerDisplayMode = "avatar_only" | "avatar_name";
 
 export interface ActionsColumnConfig {
   includeHumanTaskOps: boolean;
-  includeOwnerOps: boolean;
+  includeAssignmentOps: boolean;
   includeSourceOps: boolean;
   hideWhenColumnVisible: boolean;
   ownerOpsScope: "auto" | "always" | "never";

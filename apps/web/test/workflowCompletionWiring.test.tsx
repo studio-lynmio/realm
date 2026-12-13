@@ -110,6 +110,14 @@ describe("WorkflowTaskCompletionDrawer Wiring", () => {
         showDescriptions: false,
         focusedTaskId: null,
         showClosed: false,
+        actionsColumnConfig: {
+          includeHumanTaskOps: true,
+          includeAssignmentOps: true,
+          includeSourceOps: true,
+          hideWhenColumnVisible: false,
+          ownerOpsScope: "auto" as const,
+          displayStyle: "split" as const,
+        },
         boardRevision: 1,
         taskTreeGroups: [
           {

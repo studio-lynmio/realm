@@ -35,12 +35,14 @@ import type {
   ActionsColumnConfig,
   StatusColumnConfig,
 } from "../topbar/ColumnConfigPopover";
+import { ActionSplitButton } from "./ActionSplitButton";
 import {
   buildPriorityMenuItems,
   buildStatusMenuItems,
   buildTaskContextMenu,
 } from "./OutlinerMenus";
 import { OutlinerRow } from "./OutlinerRow";
+import { resolveOutlinerActionRouting } from "./outlinerActionRouting";
 import { buildOutlinerNameColumn } from "./outlinerColumns";
 import {
   type DropIndicator,
@@ -264,6 +266,57 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
       ? !visibleColumns.includes("status")
       : false;
 
+  const visibleColumnSet = useMemo(() => {
+    const allCols = [
+      "owner",
+      "status",
+      "source",
+      "priority",
+      "dates",
+      "actions",
+    ];
+    if (columnVisibility) {
+      return new Set(allCols.filter((c) => columnVisibility[c] !== false));
+    }
+    if (visibleColumns) {
+      return new Set(visibleColumns);
+    }
+    return new Set(["owner", "status", "priority", "dates", "actions"]);
+  }, [columnVisibility, visibleColumns]);
+
+  const routingPlan = useMemo(
+    () =>
+      resolveOutlinerActionRouting({
+        visibleColumns: visibleColumnSet,
+        actionsColumnConfig: actionsColumnConfig ?? {
+          includeHumanTaskOps: true,
+          includeAssignmentOps: true,
+          includeSourceOps: true,
+          hideWhenColumnVisible: true,
+          ownerOpsScope: "auto",
+          displayStyle: "split",
+        },
+        statusColumnConfig: statusColumnConfig ?? {
+          ownerOpsScope: "auto",
+        },
+        capabilities: {
+          hasTaskActions: Boolean(getTaskActions && onTaskAction),
+          hasSourceActions: Boolean(
+            resolveTaskExternalLinks && onSaveTaskExternalLinks,
+          ),
+        },
+      }),
+    [
+      visibleColumnSet,
+      actionsColumnConfig,
+      statusColumnConfig,
+      getTaskActions,
+      onTaskAction,
+      resolveTaskExternalLinks,
+      onSaveTaskExternalLinks,
+    ],
+  );
+
   const expanded = useMemo<ExpandedState>(() => {
     if (globalFilter && globalFilter.trim().length > 0) {
       return true;
@@ -393,29 +446,13 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
       }),
       {
         id: "actions",
-        header: "Actions",
+        header: "More Actions",
         cell: ({ row }) => {
           const task = row.original.task;
           const actions = getTaskActions ? getTaskActions(task) : [];
-          const includeHumanTaskOps =
-            actionsColumnConfig?.includeHumanTaskOps !== false;
-          const ownerScope = actionsColumnConfig?.ownerOpsScope ?? "auto";
-          const hideWhenVisible =
-            actionsColumnConfig?.hideWhenColumnVisible ?? true;
-
-          const allowOwnerOps =
-            ownerScope === "always" ||
-            (ownerScope === "auto" &&
-              actionsColumnConfig?.includeOwnerOps !== false &&
-              (isOwnerHidden || !hideWhenVisible));
-
-          const allowedScopes: ("status" | "owner" | "protocol")[] = [];
-          if (includeHumanTaskOps) {
-            allowedScopes.push("status", "protocol");
-          }
-          if (allowOwnerOps) {
-            allowedScopes.push("owner");
-          }
+          const resolved = resolveTaskExternalLinks
+            ? resolveTaskExternalLinks(task)
+            : [];
 
           return (
             <div
@@ -430,18 +467,33 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
                 whiteSpace: "nowrap",
               }}
             >
-              <TaskStatusActionPopover
+              <ActionSplitButton
                 status={task.status}
                 actions={actions}
                 onActionSelect={(actionKey) => onTaskAction?.(task, actionKey)}
-                hideProtocolError={true}
-                allowedScopes={allowedScopes}
-                triggerMode="operation"
+                routingActionsCol={routingPlan.actionsCol}
                 faultName={task.faultName}
                 faultData={task.faultData}
                 showActionTooltips={showActionTooltips}
                 compact={compact}
-                displayStyle={actionsColumnConfig?.displayStyle ?? "split"}
+                displayStyle={routingPlan.actionsCol.displayStyle}
+                rawLinks={task.externalLinks ?? []}
+                resolvedLinks={resolved}
+                externalLinkRules={externalLinkRules}
+                editable={Boolean(onSaveTaskExternalLinks)}
+                {...(onSaveTaskExternalLinks
+                  ? {
+                      onSaveLinks: (nextLinks) =>
+                        onSaveTaskExternalLinks(task, nextLinks),
+                    }
+                  : {})}
+                {...(onSaveExternalLinkRules
+                  ? { onSaveRules: onSaveExternalLinkRules }
+                  : {})}
+                {...(resolveCandidateExternalLink
+                  ? { resolveCandidateLink: resolveCandidateExternalLink }
+                  : {})}
+                onNotifySuccess={(msg) => void message.success(msg)}
               />
             </div>
           );
@@ -491,12 +543,10 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
           ),
         cell: ({ row }) => {
           const task = row.original.task;
-          const ownerScope = statusColumnConfig?.ownerOpsScope ?? "auto";
-          const includeOwner =
-            ownerScope === "always" || (ownerScope === "auto" && isOwnerHidden);
-          const allowedScopes = includeOwner
-            ? (["status", "owner"] as const)
-            : (["status"] as const);
+          const allowedScopes: ("status" | "owner")[] = routingPlan.statusCol
+            .assignmentOps
+            ? ["status", "owner"]
+            : ["status"];
 
           if (getTaskActions && onTaskAction) {
             const actions = getTaskActions(task);
@@ -514,10 +564,7 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
                   status={task.status}
                   actions={actions}
                   onActionSelect={(actionKey) => onTaskAction(task, actionKey)}
-                  hideProtocolError={true}
-                  allowedScopes={
-                    allowedScopes as unknown as ("status" | "owner")[]
-                  }
+                  allowedScopes={allowedScopes}
                   triggerMode="status"
                   faultName={task.faultName}
                   faultData={task.faultData}
@@ -794,6 +841,7 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
       ownerDisplayMode,
       rowSelection,
       onSelectRow,
+      routingPlan,
       showContextBadge,
       showDependencyBadges,
       showSubtaskBadge,
@@ -821,8 +869,6 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
       showActionTooltips,
       isOwnerHidden,
       isStatusHidden,
-      actionsColumnConfig,
-      statusColumnConfig,
     ],
   );
 
@@ -859,14 +905,12 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
       const ctxLabel = getTaskContextLabel ? getTaskContextLabel(task) : null;
       const ctxLabels = getTaskContextLabels ? getTaskContextLabels(task) : [];
 
-      if (task.code && task.code.toLowerCase().includes(q)) return true;
-      if (task.name && task.name.toLowerCase().includes(q)) return true;
-      if (task.description && task.description.toLowerCase().includes(q))
-        return true;
-      if (task.faultName && task.faultName.toLowerCase().includes(q))
-        return true;
-      if (ownerLabel && ownerLabel.toLowerCase().includes(q)) return true;
-      if (ctxLabel && ctxLabel.toLowerCase().includes(q)) return true;
+      if (task.code?.toLowerCase().includes(q)) return true;
+      if (task.name?.toLowerCase().includes(q)) return true;
+      if (task.description?.toLowerCase().includes(q)) return true;
+      if (task.faultName?.toLowerCase().includes(q)) return true;
+      if (ownerLabel?.toLowerCase().includes(q)) return true;
+      if (ctxLabel?.toLowerCase().includes(q)) return true;
       for (const cl of ctxLabels) {
         if (cl.toLowerCase().includes(q)) return true;
       }
