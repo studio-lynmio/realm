@@ -62,6 +62,7 @@ const DOMAIN_PG_ERROR_CODES = new Set([
   "22023",
   "23514",
   "23505",
+  "23503",
   "P0002",
 ]);
 

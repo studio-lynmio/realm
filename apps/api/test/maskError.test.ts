@@ -51,4 +51,21 @@ describe("realmMaskError", () => {
     expect(masked.message).not.toContain("omc_core.secret_table");
     expect(masked.extensions?.code).not.toBe("42P01");
   });
+
+  it("exposes foreign key constraint violations (23503) for SKOS IRI validation", () => {
+    const fkError = Object.assign(
+      new Error(
+        'insert or update on table "tasks" violates foreign key constraint "fk_tasks_has_task_type"',
+      ),
+      { code: "23503" },
+    );
+    const gqlError = new GraphQLError("wrapped fk error", {
+      path: ["createTask"],
+      originalError: fkError,
+    });
+
+    const masked = realmMaskError(gqlError);
+    expect(masked.message).toContain("fk_tasks_has_task_type");
+    expect(masked.extensions?.code).toBe("23503");
+  });
 });

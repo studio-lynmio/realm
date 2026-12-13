@@ -46,8 +46,12 @@ input CreateAssetInput {
   pCode: String
   pContextId: UUID
   pCustomAttrs: JSON
+  pCustomData: JSON
   pDccSoftware: String
   pDescription: String
+  pExtraProperties: JSON
+  pHasAssetFunctionalClass: String
+  pHasAssetStructuralClass: String
   pName: String
   pUsdPath: String
 }
@@ -83,9 +87,12 @@ input CreateContextInput {
   pCode: String
   pContextType: String
   pCustomAttrs: JSON
+  pCustomData: JSON
+  pExtraProperties: JSON
   pFps: BigFloat
   pFrameEnd: Int
   pFrameStart: Int
+  pHasContextType: String
   pName: String
   pParentContextId: UUID
 }
@@ -160,10 +167,16 @@ input CreateTaskInput {
   pCode: String
   pContextId: UUID
   pCustomAttrs: JSON
+  pCustomData: JSON
   pDeferUntil: Datetime
   pDueAt: Datetime
   pEstimatedHours: BigFloat
+  pExtraProperties: JSON
   pFrameRange: String
+  pHasServiceTaskImplementation: String
+  pHasTaskFunctionalClass: String
+  pHasTaskStatus: String
+  pHasTaskType: String
   pIsSkipable: Boolean
   pName: String
   pParentTaskId: UUID
@@ -1374,6 +1387,18 @@ type Mutation {
     """
     input: TaskDelegateInput!
   ): TaskDelegatePayload
+  taskError(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: TaskErrorInput!
+  ): TaskErrorPayload
+  taskExit(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: TaskExitInput!
+  ): TaskExitPayload
   taskFail(
     """
     The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
@@ -3022,6 +3047,71 @@ type TaskDelegatePayload {
   ): V1TaskEdge
 }
 
+"""All input for the `taskError` mutation."""
+input TaskErrorInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  pFaultData: JSON
+  pFaultName: String
+  pTaskId: UUID
+}
+
+"""The output of our `taskError` mutation."""
+type TaskErrorPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+  result: V1Task
+
+  """An edge for our `V1Task`. May be used by Relay 1."""
+  v1TaskEdge(
+    """The method to use when ordering `V1Task`."""
+    orderBy: [V1TaskOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): V1TaskEdge
+}
+
+"""All input for the `taskExit` mutation."""
+input TaskExitInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  pReason: String
+  pTaskId: UUID
+}
+
+"""The output of our `taskExit` mutation."""
+type TaskExitPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+  result: V1Task
+
+  """An edge for our `V1Task`. May be used by Relay 1."""
+  v1TaskEdge(
+    """The method to use when ordering `V1Task`."""
+    orderBy: [V1TaskOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): V1TaskEdge
+}
+
 """All input for the `taskFail` mutation."""
 input TaskFailInput {
   """
@@ -3445,8 +3535,12 @@ input UpdateAssetInput {
   pClearContextId: Boolean
   pContextId: UUID
   pCustomAttrs: JSON
+  pCustomData: JSON
   pDccSoftware: String
   pDescription: String
+  pExtraProperties: JSON
+  pHasAssetFunctionalClass: String
+  pHasAssetStructuralClass: String
   pId: UUID
   pName: String
   pUsdPath: String
@@ -3481,10 +3575,13 @@ input UpdateContextInput {
   """
   clientMutationId: String
   pCustomAttrs: JSON
+  pCustomData: JSON
   pDescription: String
+  pExtraProperties: JSON
   pFps: BigFloat
   pFrameEnd: Int
   pFrameStart: Int
+  pHasContextType: String
   pId: UUID
   pName: String
   pParentContextId: UUID
@@ -3564,11 +3661,17 @@ input UpdateTaskInput {
   pClearServiceConnectorType: Boolean
   pContextId: UUID
   pCustomAttrs: JSON
+  pCustomData: JSON
   pDeferUntil: Datetime
   pDescription: String
   pDueAt: Datetime
   pEstimatedHours: BigFloat
+  pExtraProperties: JSON
   pFrameRange: String
+  pHasServiceTaskImplementation: String
+  pHasTaskFunctionalClass: String
+  pHasTaskStatus: String
+  pHasTaskType: String
   pId: UUID
   pIsSkipable: Boolean
   pName: String
@@ -4031,6 +4134,7 @@ type UpsertViewConfigPayload {
 
 type V1Asset implements Node {
   archivedAt: Datetime
+  asJsonld: JSON
   assetType: String
   byteSize: BigInt
   checksumSha256: String
@@ -4042,16 +4146,23 @@ type V1Asset implements Node {
   createdAt: Datetime
   createdBy: String
   customAttrs: JSON
+  customData: JSON
   dccSoftware: String
   deletedAt: Datetime
   description: String
+  entityIri: String
   entityKind: String
+  entityType: String
   externalLinks: JSON
+  extraProperties: JSON
+  hasAssetFunctionalClass: String
+  hasAssetStructuralClass: String
 
   """
   A globally unique identifier. Can be used in various places throughout the system to identify this single value.
   """
   id: ID!
+  jsonldContextIri: String
   lensKeys: [String]
   mimeType: String
   name: String
@@ -4101,8 +4212,23 @@ input V1AssetCondition {
   """Checks for equality with the object’s `description` field."""
   description: String
 
+  """Checks for equality with the object’s `entityIri` field."""
+  entityIri: String
+
   """Checks for equality with the object’s `entityKind` field."""
   entityKind: String
+
+  """Checks for equality with the object’s `entityType` field."""
+  entityType: String
+
+  """Checks for equality with the object’s `hasAssetFunctionalClass` field."""
+  hasAssetFunctionalClass: String
+
+  """Checks for equality with the object’s `hasAssetStructuralClass` field."""
+  hasAssetStructuralClass: String
+
+  """Checks for equality with the object’s `jsonldContextIri` field."""
+  jsonldContextIri: String
 
   """Checks for equality with the object’s `mimeType` field."""
   mimeType: String
@@ -4182,8 +4308,18 @@ enum V1AssetOrderBy {
   DELETED_AT_DESC
   DESCRIPTION_ASC
   DESCRIPTION_DESC
+  ENTITY_IRI_ASC
+  ENTITY_IRI_DESC
   ENTITY_KIND_ASC
   ENTITY_KIND_DESC
+  ENTITY_TYPE_ASC
+  ENTITY_TYPE_DESC
+  HAS_ASSET_FUNCTIONAL_CLASS_ASC
+  HAS_ASSET_FUNCTIONAL_CLASS_DESC
+  HAS_ASSET_STRUCTURAL_CLASS_ASC
+  HAS_ASSET_STRUCTURAL_CLASS_DESC
+  JSONLD_CONTEXT_IRI_ASC
+  JSONLD_CONTEXT_IRI_DESC
   MIME_TYPE_ASC
   MIME_TYPE_DESC
   NAME_ASC
@@ -4209,23 +4345,30 @@ enum V1AssetOrderBy {
 
 type V1Context implements Node {
   archivedAt: Datetime
+  asJsonld: JSON
   code: String
   contextType: String
   createdAt: Datetime
   createdBy: String
   customAttrs: JSON
+  customData: JSON
   deletedAt: Datetime
   description: String
+  entityIri: String
   entityKind: String
+  entityType: String
   externalLinks: JSON
+  extraProperties: JSON
   fps: BigFloat
   frameEnd: Int
   frameStart: Int
+  hasContextType: String
 
   """
   A globally unique identifier. Can be used in various places throughout the system to identify this single value.
   """
   id: ID!
+  jsonldContextIri: String
   lensKeys: [String]
   name: String
   notes: String
@@ -4449,8 +4592,14 @@ input V1ContextCondition {
   """Checks for equality with the object’s `description` field."""
   description: String
 
+  """Checks for equality with the object’s `entityIri` field."""
+  entityIri: String
+
   """Checks for equality with the object’s `entityKind` field."""
   entityKind: String
+
+  """Checks for equality with the object’s `entityType` field."""
+  entityType: String
 
   """Checks for equality with the object’s `fps` field."""
   fps: BigFloat
@@ -4460,6 +4609,12 @@ input V1ContextCondition {
 
   """Checks for equality with the object’s `frameStart` field."""
   frameStart: Int
+
+  """Checks for equality with the object’s `hasContextType` field."""
+  hasContextType: String
+
+  """Checks for equality with the object’s `jsonldContextIri` field."""
+  jsonldContextIri: String
 
   """Checks for equality with the object’s `name` field."""
   name: String
@@ -4525,14 +4680,22 @@ enum V1ContextOrderBy {
   DELETED_AT_DESC
   DESCRIPTION_ASC
   DESCRIPTION_DESC
+  ENTITY_IRI_ASC
+  ENTITY_IRI_DESC
   ENTITY_KIND_ASC
   ENTITY_KIND_DESC
+  ENTITY_TYPE_ASC
+  ENTITY_TYPE_DESC
   FPS_ASC
   FPS_DESC
   FRAME_END_ASC
   FRAME_END_DESC
   FRAME_START_ASC
   FRAME_START_DESC
+  HAS_CONTEXT_TYPE_ASC
+  HAS_CONTEXT_TYPE_DESC
+  JSONLD_CONTEXT_IRI_ASC
+  JSONLD_CONTEXT_IRI_DESC
   NAME_ASC
   NAME_DESC
   NATURAL
@@ -4554,20 +4717,26 @@ enum V1ContextOrderBy {
 
 type V1DistributionChannel implements Node {
   archivedAt: Datetime
+  asJsonld: JSON
   channelType: String
   channelUrl: String
   code: String
   createdAt: Datetime
   createdBy: String
   customAttrs: JSON
+  customData: JSON
   deletedAt: Datetime
   description: String
+  entityIri: String
   entityKind: String
+  entityType: String
+  extraProperties: JSON
 
   """
   A globally unique identifier. Can be used in various places throughout the system to identify this single value.
   """
   id: ID!
+  jsonldContextIri: String
   lensKeys: [String]
   name: String
 
@@ -4612,8 +4781,17 @@ input V1DistributionChannelCondition {
   """Checks for equality with the object’s `description` field."""
   description: String
 
+  """Checks for equality with the object’s `entityIri` field."""
+  entityIri: String
+
   """Checks for equality with the object’s `entityKind` field."""
   entityKind: String
+
+  """Checks for equality with the object’s `entityType` field."""
+  entityType: String
+
+  """Checks for equality with the object’s `jsonldContextIri` field."""
+  jsonldContextIri: String
 
   """Checks for equality with the object’s `name` field."""
   name: String
@@ -4683,8 +4861,14 @@ enum V1DistributionChannelOrderBy {
   DELETED_AT_DESC
   DESCRIPTION_ASC
   DESCRIPTION_DESC
+  ENTITY_IRI_ASC
+  ENTITY_IRI_DESC
   ENTITY_KIND_ASC
   ENTITY_KIND_DESC
+  ENTITY_TYPE_ASC
+  ENTITY_TYPE_DESC
+  JSONLD_CONTEXT_IRI_ASC
+  JSONLD_CONTEXT_IRI_DESC
   NAME_ASC
   NAME_DESC
   NATURAL
@@ -4706,6 +4890,7 @@ enum V1DistributionChannelOrderBy {
 
 type V1Document implements Node {
   archivedAt: Datetime
+  asJsonld: JSON
   code: String
   contentJson: JSON
   contentMd: String
@@ -4716,17 +4901,22 @@ type V1Document implements Node {
   createdAt: Datetime
   createdBy: String
   customAttrs: JSON
+  customData: JSON
   deletedAt: Datetime
   description: String
   docType: String
+  entityIri: String
   entityKind: String
+  entityType: String
   externalLinks: JSON
+  extraProperties: JSON
   icon: String
 
   """
   A globally unique identifier. Can be used in various places throughout the system to identify this single value.
   """
   id: ID!
+  jsonldContextIri: String
   lensKeys: [String]
   name: String
   notes: String
@@ -4818,11 +5008,20 @@ input V1DocumentCondition {
   """Checks for equality with the object’s `docType` field."""
   docType: String
 
+  """Checks for equality with the object’s `entityIri` field."""
+  entityIri: String
+
   """Checks for equality with the object’s `entityKind` field."""
   entityKind: String
 
+  """Checks for equality with the object’s `entityType` field."""
+  entityType: String
+
   """Checks for equality with the object’s `icon` field."""
   icon: String
+
+  """Checks for equality with the object’s `jsonldContextIri` field."""
+  jsonldContextIri: String
 
   """Checks for equality with the object’s `name` field."""
   name: String
@@ -4892,10 +5091,16 @@ enum V1DocumentOrderBy {
   DESCRIPTION_DESC
   DOC_TYPE_ASC
   DOC_TYPE_DESC
+  ENTITY_IRI_ASC
+  ENTITY_IRI_DESC
   ENTITY_KIND_ASC
   ENTITY_KIND_DESC
+  ENTITY_TYPE_ASC
+  ENTITY_TYPE_DESC
   ICON_ASC
   ICON_DESC
+  JSONLD_CONTEXT_IRI_ASC
+  JSONLD_CONTEXT_IRI_DESC
   NAME_ASC
   NAME_DESC
   NATURAL
@@ -5324,20 +5529,27 @@ input V1LensDefinitionPatch {
 
 type V1Participant implements Node {
   archivedAt: Datetime
+  asJsonld: JSON
   code: String
   createdAt: Datetime
   createdBy: String
   customAttrs: JSON
+  customData: JSON
   deletedAt: Datetime
   department: String
   description: String
+  entityIri: String
   entityKind: String
+  entityType: String
+  extraProperties: JSON
+  hasParticipantType: String
 
   """
   A globally unique identifier. Can be used in various places throughout the system to identify this single value.
   """
   id: ID!
   isActive: Boolean
+  jsonldContextIri: String
   name: String
   participantType: String
   roleTier: String
@@ -5510,11 +5722,23 @@ input V1ParticipantCondition {
   """Checks for equality with the object’s `description` field."""
   description: String
 
+  """Checks for equality with the object’s `entityIri` field."""
+  entityIri: String
+
   """Checks for equality with the object’s `entityKind` field."""
   entityKind: String
 
+  """Checks for equality with the object’s `entityType` field."""
+  entityType: String
+
+  """Checks for equality with the object’s `hasParticipantType` field."""
+  hasParticipantType: String
+
   """Checks for equality with the object’s `isActive` field."""
   isActive: Boolean
+
+  """Checks for equality with the object’s `jsonldContextIri` field."""
+  jsonldContextIri: String
 
   """Checks for equality with the object’s `name` field."""
   name: String
@@ -5577,10 +5801,18 @@ enum V1ParticipantOrderBy {
   DEPARTMENT_DESC
   DESCRIPTION_ASC
   DESCRIPTION_DESC
+  ENTITY_IRI_ASC
+  ENTITY_IRI_DESC
   ENTITY_KIND_ASC
   ENTITY_KIND_DESC
+  ENTITY_TYPE_ASC
+  ENTITY_TYPE_DESC
+  HAS_PARTICIPANT_TYPE_ASC
+  HAS_PARTICIPANT_TYPE_DESC
   IS_ACTIVE_ASC
   IS_ACTIVE_DESC
+  JSONLD_CONTEXT_IRI_ASC
+  JSONLD_CONTEXT_IRI_DESC
   NAME_ASC
   NAME_DESC
   NATURAL
@@ -5961,6 +6193,7 @@ input V1SavedViewPatch {
 type V1Task implements Node {
   actualHours: BigFloat
   archivedAt: Datetime
+  asJsonld: JSON
 
   """Reads a single `V1Participant` that is related to this `V1Task`."""
   assignee: V1Participant
@@ -5974,22 +6207,31 @@ type V1Task implements Node {
   createdAt: Datetime
   createdBy: String
   customAttrs: JSON
+  customData: JSON
   deferUntil: Datetime
   deletedAt: Datetime
   description: String
   dueAt: Datetime
+  entityIri: String
   entityKind: String
+  entityType: String
   estimatedHours: BigFloat
   externalLinks: JSON
+  extraProperties: JSON
   faultData: JSON
   faultName: String
   frameRange: String
+  hasServiceTaskImplementation: String
+  hasTaskFunctionalClass: String
+  hasTaskStatus: String
+  hasTaskType: String
 
   """
   A globally unique identifier. Can be used in various places throughout the system to identify this single value.
   """
   id: ID!
   isSkipable: Boolean
+  jsonldContextIri: String
   lensKeys: [String]
   name: String
   notes: String
@@ -6047,8 +6289,14 @@ input V1TaskCondition {
   """Checks for equality with the object’s `dueAt` field."""
   dueAt: Datetime
 
+  """Checks for equality with the object’s `entityIri` field."""
+  entityIri: String
+
   """Checks for equality with the object’s `entityKind` field."""
   entityKind: String
+
+  """Checks for equality with the object’s `entityType` field."""
+  entityType: String
 
   """Checks for equality with the object’s `estimatedHours` field."""
   estimatedHours: BigFloat
@@ -6059,8 +6307,25 @@ input V1TaskCondition {
   """Checks for equality with the object’s `frameRange` field."""
   frameRange: String
 
+  """
+  Checks for equality with the object’s `hasServiceTaskImplementation` field.
+  """
+  hasServiceTaskImplementation: String
+
+  """Checks for equality with the object’s `hasTaskFunctionalClass` field."""
+  hasTaskFunctionalClass: String
+
+  """Checks for equality with the object’s `hasTaskStatus` field."""
+  hasTaskStatus: String
+
+  """Checks for equality with the object’s `hasTaskType` field."""
+  hasTaskType: String
+
   """Checks for equality with the object’s `isSkipable` field."""
   isSkipable: Boolean
+
+  """Checks for equality with the object’s `jsonldContextIri` field."""
+  jsonldContextIri: String
 
   """Checks for equality with the object’s `name` field."""
   name: String
@@ -6154,16 +6419,30 @@ enum V1TaskOrderBy {
   DESCRIPTION_DESC
   DUE_AT_ASC
   DUE_AT_DESC
+  ENTITY_IRI_ASC
+  ENTITY_IRI_DESC
   ENTITY_KIND_ASC
   ENTITY_KIND_DESC
+  ENTITY_TYPE_ASC
+  ENTITY_TYPE_DESC
   ESTIMATED_HOURS_ASC
   ESTIMATED_HOURS_DESC
   FAULT_NAME_ASC
   FAULT_NAME_DESC
   FRAME_RANGE_ASC
   FRAME_RANGE_DESC
+  HAS_SERVICE_TASK_IMPLEMENTATION_ASC
+  HAS_SERVICE_TASK_IMPLEMENTATION_DESC
+  HAS_TASK_FUNCTIONAL_CLASS_ASC
+  HAS_TASK_FUNCTIONAL_CLASS_DESC
+  HAS_TASK_STATUS_ASC
+  HAS_TASK_STATUS_DESC
+  HAS_TASK_TYPE_ASC
+  HAS_TASK_TYPE_DESC
   IS_SKIPABLE_ASC
   IS_SKIPABLE_DESC
+  JSONLD_CONTEXT_IRI_ASC
+  JSONLD_CONTEXT_IRI_DESC
   NAME_ASC
   NAME_DESC
   NATURAL

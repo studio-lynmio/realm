@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(29);
+SELECT plan(33);
 
 -- 1-2: Metadata registries populated
 SELECT is(
@@ -31,8 +31,8 @@ VALUES
 INSERT INTO omc_core.contexts (entity_id, entity_kind, context_type, has_context_type)
 VALUES ('aaaaaaaa-0000-4000-8000-000000000001', 'context', 'project', 'https://lynmio.com/ontology/production_context');
 
-INSERT INTO omc_core.participants (entity_id, entity_kind, participant_type, role_tier)
-VALUES ('aaaaaaaa-0000-4000-8000-000000000002', 'participant', 'artist', 'studio_artist');
+INSERT INTO omc_core.participants (entity_id, entity_kind, participant_type, role_tier, oidc_sub)
+VALUES ('aaaaaaaa-0000-4000-8000-000000000002', 'participant', 'artist', 'studio_artist', 'admin-1');
 
 INSERT INTO omc_core.assets (entity_id, entity_kind, asset_type, has_asset_functional_class, has_asset_structural_class)
 VALUES ('aaaaaaaa-0000-4000-8000-000000000003', 'asset', 'character', 'https://lynmio.com/ontology/fc_production_character', 'https://lynmio.com/ontology/sc_geometry');
@@ -257,6 +257,53 @@ SELECT ok(
   (SELECT count(*) FROM omc_meta.validation_schemas) = 7
   AND (SELECT count(*) FROM api.v1_tasks) >= 1,
   'studio_admin can read omc_meta.validation_schemas and api.v1_tasks'
+);
+
+-- 30-33: Phase 3 RPC Method B synchronization (create_task -> task_start -> task_exit)
+SELECT set_config('jwt.claims.sub', 'admin-1', true);
+WITH created AS (
+  SELECT * FROM api.create_task(
+    p_code => 'TSK-MB-RPC-1',
+    p_name => 'Method B RPC Sync Task',
+    p_task_functional_class => 'conform_finish',
+    p_task_structural_class => 'user_task'
+  )
+)
+SELECT ok(
+  (SELECT status FROM created) = 'ready'
+  AND (SELECT has_task_type FROM created) = 'https://lynmio.com/ontology/user_task'
+  AND (SELECT has_task_status FROM created) = 'https://lynmio.com/ontology/task_status_ready'
+  AND (SELECT has_task_functional_class FROM created) = 'https://lynmio.com/ontology/conform_finish',
+  'api.create_task synchronizes has_task_type, has_task_status, and has_task_functional_class'
+);
+
+WITH started AS (
+  SELECT * FROM api.task_start((SELECT id FROM api.v1_tasks WHERE code = 'TSK-MB-RPC-1'))
+)
+SELECT ok(
+  (SELECT status FROM started) = 'in_progress'
+  AND (SELECT has_task_status FROM started) = 'https://lynmio.com/ontology/task_status_in_progress',
+  'api.task_start synchronizes has_task_status to task_status_in_progress'
+);
+
+WITH exited AS (
+  SELECT * FROM api.task_exit((SELECT id FROM api.v1_tasks WHERE code = 'TSK-MB-RPC-1'), 'pgTAP canonical exit')
+)
+SELECT ok(
+  (SELECT status FROM exited) = 'exited'
+  AND (SELECT has_task_status FROM exited) = 'https://lynmio.com/ontology/task_status_exited',
+  'api.task_exit synchronizes has_task_status to task_status_exited'
+);
+
+SELECT is(
+  (SELECT payload->>'operation'
+   FROM omc_core.prov_activities
+   WHERE entity_id = (SELECT id FROM api.v1_tasks WHERE code = 'TSK-MB-RPC-1')
+     AND activity_type = 'status_transition'
+     AND payload->>'to_status' = 'exited'
+   LIMIT 1),
+  'exit',
+  'api.task_exit records canonical operation=exit in prov_activities'
 );
 
 SELECT * FROM finish();

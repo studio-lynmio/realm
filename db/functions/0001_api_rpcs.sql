@@ -3,8 +3,106 @@
 -- and record W3C PROV-O provenance in omc_core.prov_activities.
 
 -- ---------------------------------------------------------------------------
+-- 0. Method B Legacy-to-Full-IRI Mapping Helpers (Single Source of Truth)
+-- ---------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION omc_core.task_type_to_iri(p_structural_class text)
+RETURNS text
+LANGUAGE sql
+STABLE
+AS $$
+  SELECT COALESCE(
+    (
+      SELECT sc.concept_iri
+      FROM omc_meta.skos_concepts sc
+      WHERE sc.scheme_iri = 'https://lynmio.com/ontology/TaskTypeScheme'
+        AND sc.notation = COALESCE(p_structural_class, 'abstract_task')
+      LIMIT 1
+    ),
+    'https://lynmio.com/ontology/abstract_task'
+  );
+$$;
+
+CREATE OR REPLACE FUNCTION omc_core.task_functional_class_to_iri(p_functional_class text)
+RETURNS text
+LANGUAGE sql
+STABLE
+AS $$
+  SELECT sc.concept_iri
+  FROM omc_meta.skos_concepts sc
+  WHERE sc.scheme_iri = 'https://lynmio.com/ontology/TaskFunctionalClassScheme'
+    AND sc.notation = p_functional_class
+  LIMIT 1;
+$$;
+
+CREATE OR REPLACE FUNCTION omc_core.service_task_impl_to_iri(p_connector_type text)
+RETURNS text
+LANGUAGE sql
+STABLE
+AS $$
+  SELECT sc.concept_iri
+  FROM omc_meta.skos_concepts sc
+  WHERE sc.scheme_iri = 'https://lynmio.com/ontology/ServiceTaskImplementationScheme'
+    AND sc.notation = p_connector_type
+  LIMIT 1;
+$$;
+
+CREATE OR REPLACE FUNCTION omc_core.asset_functional_class_to_iri(p_asset_type text)
+RETURNS text
+LANGUAGE sql
+STABLE
+AS $$
+  SELECT CASE p_asset_type
+    WHEN 'character' THEN 'https://lynmio.com/ontology/fc_production_character'
+    WHEN 'prop' THEN 'https://lynmio.com/ontology/fc_production_prop'
+    WHEN 'environment' THEN 'https://lynmio.com/ontology/fc_production_set_dressing'
+    WHEN 'rig' THEN 'https://lynmio.com/ontology/fc_cg_rig'
+    WHEN 'model' THEN 'https://lynmio.com/ontology/fc_cg_model'
+    WHEN 'shader' THEN 'https://lynmio.com/ontology/fc_shader'
+    WHEN 'material' THEN 'https://lynmio.com/ontology/fc_material'
+    WHEN 'shot' THEN 'https://lynmio.com/ontology/fc_shot'
+    WHEN 'audio' THEN 'https://lynmio.com/ontology/fc_audio_track'
+    ELSE (
+      SELECT sc.concept_iri
+      FROM omc_meta.skos_concepts sc
+      WHERE sc.scheme_iri = 'https://lynmio.com/ontology/AssetFunctionalClassScheme'
+        AND sc.notation = p_asset_type
+      LIMIT 1
+    )
+  END;
+$$;
+
+CREATE OR REPLACE FUNCTION omc_core.context_type_to_iri(p_context_type text)
+RETURNS text
+LANGUAGE sql
+STABLE
+AS $$
+  SELECT CASE p_context_type
+    WHEN 'concept' THEN 'https://lynmio.com/ontology/concept_context'
+    WHEN 'narrative' THEN 'https://lynmio.com/ontology/narrative_context'
+    WHEN 'episode' THEN 'https://lynmio.com/ontology/narrative_context'
+    WHEN 'shot' THEN 'https://lynmio.com/ontology/narrative_scene_context'
+    WHEN 'sequence' THEN 'https://lynmio.com/ontology/editorial_sequence_context'
+    WHEN 'shoot_day' THEN 'https://lynmio.com/ontology/shoot_day_context'
+    ELSE COALESCE(
+      (
+        SELECT sc.concept_iri
+        FROM omc_meta.skos_concepts sc
+        WHERE sc.scheme_iri = 'https://lynmio.com/ontology/ContextTypeScheme'
+          AND sc.notation = p_context_type
+        LIMIT 1
+      ),
+      'https://lynmio.com/ontology/production_context'
+    )
+  END;
+$$;
+
+-- ---------------------------------------------------------------------------
 -- 1. api.create_asset
 -- ---------------------------------------------------------------------------
+DROP FUNCTION IF EXISTS api.create_asset(
+  text, text, text, text, text, text, uuid, jsonb
+);
+
 CREATE OR REPLACE FUNCTION api.create_asset(
   p_code text,
   p_name text,
@@ -13,7 +111,11 @@ CREATE OR REPLACE FUNCTION api.create_asset(
   p_dcc_software text DEFAULT NULL,
   p_usd_path text DEFAULT NULL,
   p_context_id uuid DEFAULT NULL,
-  p_custom_attrs jsonb DEFAULT '{}'::jsonb
+  p_custom_attrs jsonb DEFAULT '{}'::jsonb,
+  p_has_asset_functional_class text DEFAULT NULL,
+  p_has_asset_structural_class text DEFAULT NULL,
+  p_extra_properties jsonb DEFAULT '{}'::jsonb,
+  p_custom_data jsonb DEFAULT '{}'::jsonb
 )
 RETURNS api.v1_assets
 LANGUAGE plpgsql
@@ -27,6 +129,7 @@ DECLARE
   v_actor_id uuid;
   v_id uuid;
   v_attrs jsonb := COALESCE(p_custom_attrs, '{}'::jsonb);
+  v_has_func_cls text := COALESCE(p_has_asset_functional_class, omc_core.asset_functional_class_to_iri(p_asset_type));
   v_row api.v1_assets;
 BEGIN
   IF NOT pg_has_role(v_role, 'studio_artist', 'MEMBER') THEN
@@ -42,18 +145,21 @@ BEGIN
   LIMIT 1;
 
   INSERT INTO omc_core.entities (
-    entity_kind, code, name, description, status, custom_attrs, created_by
+    entity_kind, code, name, description, status, custom_attrs, extra_properties, custom_data, created_by
   )
   VALUES (
-    'asset', p_code, p_name, COALESCE(p_description, ''), 'draft', v_attrs, v_actor_sub
+    'asset', p_code, p_name, COALESCE(p_description, ''), 'draft', v_attrs,
+    COALESCE(p_extra_properties, '{}'::jsonb), COALESCE(p_custom_data, '{}'::jsonb), v_actor_sub
   )
   RETURNING id INTO v_id;
 
   INSERT INTO omc_core.assets (
-    entity_id, entity_kind, asset_type, dcc_software, usd_path, context_id
+    entity_id, entity_kind, asset_type, dcc_software, usd_path, context_id,
+    has_asset_functional_class, has_asset_structural_class
   )
   VALUES (
-    v_id, 'asset', p_asset_type, p_dcc_software, p_usd_path, p_context_id
+    v_id, 'asset', p_asset_type, p_dcc_software, p_usd_path, p_context_id,
+    v_has_func_cls, p_has_asset_structural_class
   );
 
   INSERT INTO omc_core.prov_activities (
@@ -79,6 +185,9 @@ $$;
 DROP FUNCTION IF EXISTS api.update_asset(
   uuid, text, text, text, text, uuid, jsonb
 );
+DROP FUNCTION IF EXISTS api.update_asset(
+  uuid, text, text, text, text, uuid, jsonb, boolean
+);
 
 CREATE OR REPLACE FUNCTION api.update_asset(
   p_id uuid,
@@ -88,7 +197,11 @@ CREATE OR REPLACE FUNCTION api.update_asset(
   p_usd_path text DEFAULT NULL,
   p_context_id uuid DEFAULT NULL,
   p_custom_attrs jsonb DEFAULT NULL,
-  p_clear_context_id boolean DEFAULT false
+  p_clear_context_id boolean DEFAULT false,
+  p_has_asset_functional_class text DEFAULT NULL,
+  p_has_asset_structural_class text DEFAULT NULL,
+  p_extra_properties jsonb DEFAULT NULL,
+  p_custom_data jsonb DEFAULT NULL
 )
 RETURNS api.v1_assets
 LANGUAGE plpgsql
@@ -164,7 +277,9 @@ BEGIN
   SET
     name = COALESCE(p_name, name),
     description = COALESCE(p_description, description),
-    custom_attrs = COALESCE(p_custom_attrs, custom_attrs)
+    custom_attrs = COALESCE(p_custom_attrs, custom_attrs),
+    extra_properties = COALESCE(p_extra_properties, extra_properties),
+    custom_data = COALESCE(p_custom_data, custom_data)
   WHERE id = p_id
   RETURNING * INTO v_new_e;
 
@@ -172,7 +287,9 @@ BEGIN
   SET
     dcc_software = COALESCE(p_dcc_software, dcc_software),
     usd_path = COALESCE(p_usd_path, usd_path),
-    context_id = CASE WHEN p_clear_context_id THEN NULL ELSE COALESCE(p_context_id, context_id) END
+    context_id = CASE WHEN p_clear_context_id THEN NULL ELSE COALESCE(p_context_id, context_id) END,
+    has_asset_functional_class = COALESCE(p_has_asset_functional_class, has_asset_functional_class),
+    has_asset_structural_class = COALESCE(p_has_asset_structural_class, has_asset_structural_class)
   WHERE entity_id = p_id
   RETURNING * INTO v_new_a;
 
@@ -245,7 +362,13 @@ CREATE OR REPLACE FUNCTION api.create_task(
   p_planned_at timestamptz DEFAULT NULL,
   p_task_structural_class text DEFAULT 'abstract_task',
   p_is_skipable boolean DEFAULT false,
-  p_service_connector_type text DEFAULT NULL
+  p_service_connector_type text DEFAULT NULL,
+  p_has_task_type text DEFAULT NULL,
+  p_has_task_status text DEFAULT NULL,
+  p_has_task_functional_class text DEFAULT NULL,
+  p_has_service_task_implementation text DEFAULT NULL,
+  p_extra_properties jsonb DEFAULT '{}'::jsonb,
+  p_custom_data jsonb DEFAULT '{}'::jsonb
 )
 RETURNS api.v1_tasks
 LANGUAGE plpgsql
@@ -261,6 +384,10 @@ DECLARE
   v_rel_id uuid;
   v_initial_status text;
   v_attrs jsonb := COALESCE(p_custom_attrs, '{}'::jsonb);
+  v_has_task_type text := COALESCE(p_has_task_type, omc_core.task_type_to_iri(p_task_structural_class));
+  v_has_task_func_cls text := COALESCE(p_has_task_functional_class, omc_core.task_functional_class_to_iri(p_task_functional_class));
+  v_has_svc_impl text := COALESCE(p_has_service_task_implementation, omc_core.service_task_impl_to_iri(p_service_connector_type));
+  v_has_task_status text;
   v_row api.v1_tasks;
 BEGIN
   IF NOT pg_has_role(v_role, 'studio_artist', 'MEMBER') THEN
@@ -295,24 +422,29 @@ BEGIN
     v_initial_status := 'ready';
   END IF;
 
+  v_has_task_status := COALESCE(p_has_task_status, omc_core.task_status_to_iri(v_initial_status));
+
   INSERT INTO omc_core.entities (
-    entity_kind, code, name, description, status, custom_attrs, created_by
+    entity_kind, code, name, description, status, custom_attrs, extra_properties, custom_data, created_by
   )
   VALUES (
-    'task', p_code, p_name, '', v_initial_status, v_attrs, v_actor_sub
+    'task', p_code, p_name, '', v_initial_status, v_attrs,
+    COALESCE(p_extra_properties, '{}'::jsonb), COALESCE(p_custom_data, '{}'::jsonb), v_actor_sub
   )
   RETURNING id INTO v_id;
 
   INSERT INTO omc_core.tasks (
     entity_id, entity_kind, task_functional_class, priority, assignee_id, context_id,
     start_at, due_at, estimated_hours, frame_range, defer_until, planned_at, task_structural_class,
-    is_skipable, service_connector_type
+    is_skipable, service_connector_type,
+    has_task_type, has_task_status, has_task_functional_class, has_service_task_implementation
   )
   VALUES (
     v_id, 'task', p_task_functional_class, COALESCE(p_priority, 'none'),
     p_assignee_id, p_context_id, p_start_at, p_due_at, p_estimated_hours, p_frame_range,
     p_defer_until, p_planned_at, COALESCE(p_task_structural_class, 'abstract_task'),
-    COALESCE(p_is_skipable, false), p_service_connector_type
+    COALESCE(p_is_skipable, false), p_service_connector_type,
+    v_has_task_type, v_has_task_status, v_has_task_func_cls, v_has_svc_impl
   );
 
   INSERT INTO omc_core.prov_activities (
@@ -407,7 +539,13 @@ CREATE OR REPLACE FUNCTION api.update_task(
   p_clear_context_id boolean DEFAULT false,
   p_is_skipable boolean DEFAULT NULL,
   p_service_connector_type text DEFAULT NULL,
-  p_clear_service_connector_type boolean DEFAULT false
+  p_clear_service_connector_type boolean DEFAULT false,
+  p_has_task_type text DEFAULT NULL,
+  p_has_task_status text DEFAULT NULL,
+  p_has_task_functional_class text DEFAULT NULL,
+  p_has_service_task_implementation text DEFAULT NULL,
+  p_extra_properties jsonb DEFAULT NULL,
+  p_custom_data jsonb DEFAULT NULL
 )
 RETURNS api.v1_tasks
 LANGUAGE plpgsql
@@ -493,7 +631,9 @@ BEGIN
   SET
     name = COALESCE(p_name, name),
     description = COALESCE(p_description, description),
-    custom_attrs = COALESCE(p_custom_attrs, custom_attrs)
+    custom_attrs = COALESCE(p_custom_attrs, custom_attrs),
+    extra_properties = COALESCE(p_extra_properties, extra_properties),
+    custom_data = COALESCE(p_custom_data, custom_data)
   WHERE id = p_id
   RETURNING * INTO v_new_e;
 
@@ -515,7 +655,29 @@ BEGIN
       WHEN p_clear_service_connector_type THEN NULL
       ELSE COALESCE(p_service_connector_type, service_connector_type)
     END,
-    is_skipable = COALESCE(p_is_skipable, is_skipable)
+    is_skipable = COALESCE(p_is_skipable, is_skipable),
+    has_task_type = COALESCE(
+      p_has_task_type,
+      CASE
+        WHEN p_task_structural_class IS NOT NULL THEN omc_core.task_type_to_iri(p_task_structural_class)
+        ELSE has_task_type
+      END
+    ),
+    has_task_status = COALESCE(p_has_task_status, has_task_status),
+    has_task_functional_class = COALESCE(
+      p_has_task_functional_class,
+      CASE
+        WHEN p_task_functional_class IS NOT NULL THEN omc_core.task_functional_class_to_iri(p_task_functional_class)
+        ELSE has_task_functional_class
+      END
+    ),
+    has_service_task_implementation = CASE
+      WHEN p_has_service_task_implementation IS NOT NULL THEN p_has_service_task_implementation
+      WHEN p_clear_service_connector_type THEN NULL
+      WHEN p_service_connector_type IS NOT NULL THEN omc_core.service_task_impl_to_iri(p_service_connector_type)
+      WHEN p_task_structural_class IS NOT NULL AND p_task_structural_class <> 'service_task' THEN NULL
+      ELSE has_service_task_implementation
+    END
   WHERE entity_id = p_id
   RETURNING * INTO v_new_t;
 
@@ -583,6 +745,10 @@ $$;
 -- ---------------------------------------------------------------------------
 -- 5. api.create_context
 -- ---------------------------------------------------------------------------
+DROP FUNCTION IF EXISTS api.create_context(
+  text, text, text, uuid, int, int, numeric, jsonb
+);
+
 CREATE OR REPLACE FUNCTION api.create_context(
   p_code text,
   p_name text,
@@ -591,7 +757,10 @@ CREATE OR REPLACE FUNCTION api.create_context(
   p_frame_start int DEFAULT NULL,
   p_frame_end int DEFAULT NULL,
   p_fps numeric DEFAULT NULL,
-  p_custom_attrs jsonb DEFAULT '{}'::jsonb
+  p_custom_attrs jsonb DEFAULT '{}'::jsonb,
+  p_has_context_type text DEFAULT NULL,
+  p_extra_properties jsonb DEFAULT '{}'::jsonb,
+  p_custom_data jsonb DEFAULT '{}'::jsonb
 )
 RETURNS api.v1_contexts
 LANGUAGE plpgsql
@@ -605,6 +774,7 @@ DECLARE
   v_actor_id uuid;
   v_id uuid;
   v_attrs jsonb := COALESCE(p_custom_attrs, '{}'::jsonb);
+  v_has_ctx_type text := COALESCE(p_has_context_type, omc_core.context_type_to_iri(p_context_type));
   v_row api.v1_contexts;
 BEGIN
   IF NOT pg_has_role(v_role, 'studio_director', 'MEMBER') THEN
@@ -620,18 +790,19 @@ BEGIN
   LIMIT 1;
 
   INSERT INTO omc_core.entities (
-    entity_kind, code, name, description, status, custom_attrs, created_by
+    entity_kind, code, name, description, status, custom_attrs, extra_properties, custom_data, created_by
   )
   VALUES (
-    'context', p_code, p_name, '', 'planned', v_attrs, v_actor_sub
+    'context', p_code, p_name, '', 'planned', v_attrs,
+    COALESCE(p_extra_properties, '{}'::jsonb), COALESCE(p_custom_data, '{}'::jsonb), v_actor_sub
   )
   RETURNING id INTO v_id;
 
   INSERT INTO omc_core.contexts (
-    entity_id, entity_kind, context_type, parent_context_id, frame_start, frame_end, fps
+    entity_id, entity_kind, context_type, parent_context_id, frame_start, frame_end, fps, has_context_type
   )
   VALUES (
-    v_id, 'context', p_context_type, p_parent_context_id, p_frame_start, p_frame_end, p_fps
+    v_id, 'context', p_context_type, p_parent_context_id, p_frame_start, p_frame_end, p_fps, v_has_ctx_type
   );
 
   INSERT INTO omc_core.prov_activities (
@@ -654,6 +825,10 @@ $$;
 -- ---------------------------------------------------------------------------
 -- 6. api.update_context
 -- ---------------------------------------------------------------------------
+DROP FUNCTION IF EXISTS api.update_context(
+  uuid, text, text, uuid, int, int, numeric, jsonb
+);
+
 CREATE OR REPLACE FUNCTION api.update_context(
   p_id uuid,
   p_name text DEFAULT NULL,
@@ -662,7 +837,10 @@ CREATE OR REPLACE FUNCTION api.update_context(
   p_frame_start int DEFAULT NULL,
   p_frame_end int DEFAULT NULL,
   p_fps numeric DEFAULT NULL,
-  p_custom_attrs jsonb DEFAULT NULL
+  p_custom_attrs jsonb DEFAULT NULL,
+  p_has_context_type text DEFAULT NULL,
+  p_extra_properties jsonb DEFAULT NULL,
+  p_custom_data jsonb DEFAULT NULL
 )
 RETURNS api.v1_contexts
 LANGUAGE plpgsql
@@ -716,7 +894,9 @@ BEGIN
   SET
     name = COALESCE(p_name, name),
     description = COALESCE(p_description, description),
-    custom_attrs = COALESCE(p_custom_attrs, custom_attrs)
+    custom_attrs = COALESCE(p_custom_attrs, custom_attrs),
+    extra_properties = COALESCE(p_extra_properties, extra_properties),
+    custom_data = COALESCE(p_custom_data, custom_data)
   WHERE id = p_id
   RETURNING * INTO v_new_e;
 
@@ -725,7 +905,8 @@ BEGIN
     parent_context_id = COALESCE(p_parent_context_id, parent_context_id),
     frame_start = COALESCE(p_frame_start, frame_start),
     frame_end = COALESCE(p_frame_end, frame_end),
-    fps = COALESCE(p_fps, fps)
+    fps = COALESCE(p_fps, fps),
+    has_context_type = COALESCE(p_has_context_type, has_context_type)
   WHERE entity_id = p_id
   RETURNING * INTO v_new_c;
 
@@ -1667,12 +1848,12 @@ $$;
 -- ---------------------------------------------------------------------------
 -- Function Execute Grants
 -- ---------------------------------------------------------------------------
-REVOKE ALL ON FUNCTION api.create_asset(text, text, text, text, text, text, uuid, jsonb) FROM PUBLIC;
-REVOKE ALL ON FUNCTION api.update_asset(uuid, text, text, text, text, uuid, jsonb, boolean) FROM PUBLIC;
-REVOKE ALL ON FUNCTION api.create_task(text, text, text, text, uuid, uuid, timestamptz, timestamptz, numeric, text, jsonb, uuid, timestamptz, timestamptz, text, boolean, text) FROM PUBLIC;
-REVOKE ALL ON FUNCTION api.update_task(uuid, text, text, text, uuid, timestamptz, timestamptz, numeric, numeric, text, jsonb, timestamptz, timestamptz, text, text, boolean, boolean, boolean, boolean, uuid, boolean, boolean, text, boolean) FROM PUBLIC;
-REVOKE ALL ON FUNCTION api.create_context(text, text, text, uuid, int, int, numeric, jsonb) FROM PUBLIC;
-REVOKE ALL ON FUNCTION api.update_context(uuid, text, text, uuid, int, int, numeric, jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION api.create_asset(text, text, text, text, text, text, uuid, jsonb, text, text, jsonb, jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION api.update_asset(uuid, text, text, text, text, uuid, jsonb, boolean, text, text, jsonb, jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION api.create_task(text, text, text, text, uuid, uuid, timestamptz, timestamptz, numeric, text, jsonb, uuid, timestamptz, timestamptz, text, boolean, text, text, text, text, text, jsonb, jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION api.update_task(uuid, text, text, text, uuid, timestamptz, timestamptz, numeric, numeric, text, jsonb, timestamptz, timestamptz, text, text, boolean, boolean, boolean, boolean, uuid, boolean, boolean, text, boolean, text, text, text, text, jsonb, jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION api.create_context(text, text, text, uuid, int, int, numeric, jsonb, text, jsonb, jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION api.update_context(uuid, text, text, uuid, int, int, numeric, jsonb, text, jsonb, jsonb) FROM PUBLIC;
 REVOKE ALL ON FUNCTION api.transition_entity_status(uuid, text, text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION api.link_entities(uuid, uuid, text, jsonb) FROM PUBLIC;
 REVOKE ALL ON FUNCTION api.unlink_entities(uuid) FROM PUBLIC;
@@ -1682,17 +1863,17 @@ REVOKE ALL ON FUNCTION api.set_entity_archived(uuid, boolean) FROM PUBLIC;
 REVOKE ALL ON FUNCTION api.soft_delete_entity(uuid) FROM PUBLIC;
 REVOKE ALL ON FUNCTION api.set_entity_external_links(uuid, jsonb) FROM PUBLIC;
 
-GRANT EXECUTE ON FUNCTION api.create_asset(text, text, text, text, text, text, uuid, jsonb)
+GRANT EXECUTE ON FUNCTION api.create_asset(text, text, text, text, text, text, uuid, jsonb, text, text, jsonb, jsonb)
   TO studio_artist, studio_director, studio_admin;
-GRANT EXECUTE ON FUNCTION api.update_asset(uuid, text, text, text, text, uuid, jsonb, boolean)
+GRANT EXECUTE ON FUNCTION api.update_asset(uuid, text, text, text, text, uuid, jsonb, boolean, text, text, jsonb, jsonb)
   TO studio_artist, studio_director, studio_admin;
-GRANT EXECUTE ON FUNCTION api.create_task(text, text, text, text, uuid, uuid, timestamptz, timestamptz, numeric, text, jsonb, uuid, timestamptz, timestamptz, text, boolean, text)
+GRANT EXECUTE ON FUNCTION api.create_task(text, text, text, text, uuid, uuid, timestamptz, timestamptz, numeric, text, jsonb, uuid, timestamptz, timestamptz, text, boolean, text, text, text, text, text, jsonb, jsonb)
   TO studio_artist, studio_director, studio_admin;
-GRANT EXECUTE ON FUNCTION api.update_task(uuid, text, text, text, uuid, timestamptz, timestamptz, numeric, numeric, text, jsonb, timestamptz, timestamptz, text, text, boolean, boolean, boolean, boolean, uuid, boolean, boolean, text, boolean)
+GRANT EXECUTE ON FUNCTION api.update_task(uuid, text, text, text, uuid, timestamptz, timestamptz, numeric, numeric, text, jsonb, timestamptz, timestamptz, text, text, boolean, boolean, boolean, boolean, uuid, boolean, boolean, text, boolean, text, text, text, text, jsonb, jsonb)
   TO studio_artist, studio_director, studio_admin;
-GRANT EXECUTE ON FUNCTION api.create_context(text, text, text, uuid, int, int, numeric, jsonb)
+GRANT EXECUTE ON FUNCTION api.create_context(text, text, text, uuid, int, int, numeric, jsonb, text, jsonb, jsonb)
   TO studio_director, studio_admin;
-GRANT EXECUTE ON FUNCTION api.update_context(uuid, text, text, uuid, int, int, numeric, jsonb)
+GRANT EXECUTE ON FUNCTION api.update_context(uuid, text, text, uuid, int, int, numeric, jsonb, text, jsonb, jsonb)
   TO studio_director, studio_admin;
 GRANT EXECUTE ON FUNCTION api.transition_entity_status(uuid, text, text)
   TO studio_artist, studio_director, studio_admin;

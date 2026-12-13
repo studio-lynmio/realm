@@ -8,6 +8,23 @@
 -- 0. Internal Helpers for WS-HumanTask Role & Eligibility Resolution
 -- ----------------------------------------------------------------------------
 
+CREATE OR REPLACE FUNCTION omc_core.task_status_to_iri(p_status text)
+RETURNS text
+LANGUAGE sql
+STABLE
+AS $$
+  SELECT COALESCE(
+    (
+      SELECT sc.concept_iri
+      FROM omc_meta.skos_concepts sc
+      WHERE sc.scheme_iri = 'https://lynmio.com/ontology/TaskStatusScheme'
+        AND sc.notation = p_status
+      LIMIT 1
+    ),
+    'https://lynmio.com/ontology/task_status_' || p_status
+  );
+$$;
+
 CREATE OR REPLACE FUNCTION omc_core.ht_is_excluded_owner(
   p_task_id uuid,
   p_actor_id uuid
@@ -180,7 +197,9 @@ BEGIN
     WHERE id = v_descendant_id;
 
     UPDATE omc_core.tasks
-    SET completed_at = now()
+    SET
+      completed_at = now(),
+      has_task_status = omc_core.task_status_to_iri('exited')
     WHERE entity_id = v_descendant_id;
 
     -- Cancel workflow task binding if subtask was bound (zero outbox emission)
@@ -267,7 +286,9 @@ BEGIN
     WHERE id = v_descendant_id;
 
     UPDATE omc_core.tasks
-    SET suspend_until = p_until
+    SET
+      suspend_until = p_until,
+      has_task_status = omc_core.task_status_to_iri(v_new_status)
     WHERE entity_id = v_descendant_id;
 
     INSERT INTO omc_core.prov_activities (
@@ -408,6 +429,10 @@ BEGIN
   SET status = 'ready'
   WHERE id = p_task_id;
 
+  UPDATE omc_core.tasks
+  SET has_task_status = omc_core.task_status_to_iri('ready')
+  WHERE entity_id = p_task_id;
+
   INSERT INTO omc_core.prov_activities (
     activity_type, entity_id, actor_id, actor_sub, used_entity_ids, payload
   )
@@ -502,7 +527,13 @@ BEGIN
   WHERE id = p_task_id;
 
   UPDATE omc_core.tasks
-  SET assignee_id = p_assignee_id
+  SET has_task_status = omc_core.task_status_to_iri('reserved')
+  WHERE entity_id = p_task_id;
+
+  UPDATE omc_core.tasks
+  SET
+    assignee_id = p_assignee_id,
+    has_task_status = omc_core.task_status_to_iri('reserved')
   WHERE entity_id = p_task_id;
 
   INSERT INTO omc_core.prov_activities (
@@ -591,7 +622,13 @@ BEGIN
   WHERE id = p_task_id;
 
   UPDATE omc_core.tasks
-  SET assignee_id = v_actor_id
+  SET has_task_status = omc_core.task_status_to_iri('reserved')
+  WHERE entity_id = p_task_id;
+
+  UPDATE omc_core.tasks
+  SET
+    assignee_id = v_actor_id,
+    has_task_status = omc_core.task_status_to_iri('reserved')
   WHERE entity_id = p_task_id;
 
   INSERT INTO omc_core.prov_activities (
@@ -695,7 +732,8 @@ BEGIN
   UPDATE omc_core.tasks
   SET
     assignee_id = v_new_assignee_id,
-    start_at = COALESCE(start_at, now())
+    start_at = COALESCE(start_at, now()),
+    has_task_status = omc_core.task_status_to_iri('in_progress')
   WHERE entity_id = p_task_id;
 
   INSERT INTO omc_core.prov_activities (
@@ -777,6 +815,10 @@ BEGIN
   UPDATE omc_core.entities
   SET status = 'reserved'
   WHERE id = p_task_id;
+
+  UPDATE omc_core.tasks
+  SET has_task_status = omc_core.task_status_to_iri('reserved')
+  WHERE entity_id = p_task_id;
 
   INSERT INTO omc_core.prov_activities (
     activity_type, entity_id, actor_id, actor_sub, used_entity_ids, payload
@@ -865,7 +907,13 @@ BEGIN
   WHERE id = p_task_id;
 
   UPDATE omc_core.tasks
-  SET assignee_id = NULL
+  SET has_task_status = omc_core.task_status_to_iri('ready')
+  WHERE entity_id = p_task_id;
+
+  UPDATE omc_core.tasks
+  SET
+    assignee_id = NULL,
+    has_task_status = omc_core.task_status_to_iri('ready')
   WHERE entity_id = p_task_id;
 
   INSERT INTO omc_core.prov_activities (
@@ -967,7 +1015,9 @@ BEGIN
   WHERE id = p_task_id;
 
   UPDATE omc_core.tasks
-  SET suspend_until = p_until
+  SET
+    suspend_until = p_until,
+    has_task_status = omc_core.task_status_to_iri(v_to_status)
   WHERE entity_id = p_task_id;
 
   -- Recursively cascade suspend to all non-final, non-suspended PART_OF descendants (§4.10.4)
@@ -1089,7 +1139,9 @@ BEGIN
   WHERE id = p_task_id;
 
   UPDATE omc_core.tasks
-  SET suspend_until = NULL
+  SET
+    suspend_until = NULL,
+    has_task_status = omc_core.task_status_to_iri(v_to_status)
   WHERE entity_id = p_task_id;
 
   INSERT INTO omc_core.prov_activities (
@@ -1178,7 +1230,8 @@ BEGIN
   UPDATE omc_core.tasks
   SET
     completed_at = now(),
-    output_data = COALESCE(p_output_data, output_data)
+    output_data = COALESCE(p_output_data, output_data),
+    has_task_status = omc_core.task_status_to_iri('completed')
   WHERE entity_id = p_task_id;
 
   -- Recursively cascade exit to all non-final PART_OF descendants (§4.10.4)
@@ -1300,7 +1353,8 @@ BEGIN
   SET
     completed_at = now(),
     fault_name = p_fault_name,
-    fault_data = p_fault_data
+    fault_data = p_fault_data,
+    has_task_status = omc_core.task_status_to_iri('failed')
   WHERE entity_id = p_task_id;
 
   -- Recursively cascade exit to all non-final PART_OF descendants (§4.10.4)
@@ -1428,7 +1482,9 @@ BEGIN
   WHERE id = p_task_id;
 
   UPDATE omc_core.tasks
-  SET completed_at = now()
+  SET
+    completed_at = now(),
+    has_task_status = omc_core.task_status_to_iri('obsolete')
   WHERE entity_id = p_task_id;
 
   -- Recursively cascade exit to all non-final PART_OF descendants (§4.10.4)
@@ -1555,7 +1611,13 @@ BEGIN
   WHERE id = p_task_id;
 
   UPDATE omc_core.tasks
-  SET assignee_id = p_target_participant_id
+  SET has_task_status = omc_core.task_status_to_iri('reserved')
+  WHERE entity_id = p_task_id;
+
+  UPDATE omc_core.tasks
+  SET
+    assignee_id = p_target_participant_id,
+    has_task_status = omc_core.task_status_to_iri('reserved')
   WHERE entity_id = p_task_id;
 
   INSERT INTO omc_core.prov_activities (
@@ -1687,7 +1749,13 @@ BEGIN
   WHERE id = p_task_id;
 
   UPDATE omc_core.tasks
-  SET assignee_id = NULL
+  SET has_task_status = omc_core.task_status_to_iri('ready')
+  WHERE entity_id = p_task_id;
+
+  UPDATE omc_core.tasks
+  SET
+    assignee_id = NULL,
+    has_task_status = omc_core.task_status_to_iri('ready')
   WHERE entity_id = p_task_id;
 
   -- Replace existing POTENTIAL_OWNER edges with new ones
@@ -1749,9 +1817,9 @@ $$;
 -- 2. Local Coordination Protocol (§8)
 -- ----------------------------------------------------------------------------
 
--- 2.1 api.task_protocol_exit
+-- 2.1 api.task_exit (canonical) & api.task_protocol_exit (backward-compatible wrapper)
 -- Any non-final state -> exited (Business Admin or pipeline_tool; recursively cascades to non-final descendants linked via PART_OF)
-CREATE OR REPLACE FUNCTION api.task_protocol_exit(
+CREATE OR REPLACE FUNCTION api.task_exit(
   p_task_id uuid,
   p_reason text DEFAULT ''
 )
@@ -1805,11 +1873,13 @@ BEGIN
   WHERE id = p_task_id;
 
   UPDATE omc_core.tasks
-  SET completed_at = now()
+  SET
+    completed_at = now(),
+    has_task_status = omc_core.task_status_to_iri('exited')
   WHERE entity_id = p_task_id;
 
   -- 2. Recursively cascade to all non-final descendant tasks linked via PART_OF (§4.10.4)
-  PERFORM omc_core.ht_cascade_exit_subtasks(p_task_id, v_actor_id, v_actor_sub, 'protocol_exit', p_reason);
+  PERFORM omc_core.ht_cascade_exit_subtasks(p_task_id, v_actor_id, v_actor_sub, 'exit', p_reason);
 
   -- Cancel workflow task binding with ZERO outbox emission to prevent loop
   PERFORM omc_core.emit_workflow_task_event(
@@ -1830,7 +1900,7 @@ BEGIN
     ARRAY[p_task_id],
     jsonb_build_object(
       'entity_kind', 'task',
-      'operation', 'protocol_exit',
+      'operation', 'exit',
       'from_status', v_e.status,
       'to_status', 'exited',
       'reason', COALESCE(p_reason, '')
@@ -1848,7 +1918,7 @@ BEGIN
       'taskId', p_task_id,
       'code', v_e.code,
       'name', v_e.name,
-      'operation', 'protocol_exit',
+      'operation', 'exit',
       'fromStatus', v_e.status,
       'toStatus', 'exited',
       'actorSub', v_actor_sub,
@@ -1864,9 +1934,23 @@ BEGIN
 END;
 $$;
 
--- 2.2 api.task_protocol_error
+CREATE OR REPLACE FUNCTION api.task_protocol_exit(
+  p_task_id uuid,
+  p_reason text DEFAULT ''
+)
+RETURNS api.v1_tasks
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = api, omc_core, public, pg_temp
+AS $$
+BEGIN
+  RETURN api.task_exit(p_task_id, p_reason);
+END;
+$$;
+
+-- 2.2 api.task_error (canonical) & api.task_protocol_error (backward-compatible wrapper)
 -- Any non-final state -> error (Business Admin or pipeline_tool; sets completed_at = now(), fault_name, fault_data)
-CREATE OR REPLACE FUNCTION api.task_protocol_error(
+CREATE OR REPLACE FUNCTION api.task_error(
   p_task_id uuid,
   p_fault_name text,
   p_fault_data jsonb DEFAULT NULL
@@ -1925,11 +2009,12 @@ BEGIN
   SET
     completed_at = now(),
     fault_name = p_fault_name,
-    fault_data = p_fault_data
+    fault_data = p_fault_data,
+    has_task_status = omc_core.task_status_to_iri('error')
   WHERE entity_id = p_task_id;
 
   -- Recursively cascade exit to all non-final PART_OF descendants (§4.10.4)
-  PERFORM omc_core.ht_cascade_exit_subtasks(p_task_id, v_actor_id, v_actor_sub, 'protocol_error', p_fault_name);
+  PERFORM omc_core.ht_cascade_exit_subtasks(p_task_id, v_actor_id, v_actor_sub, 'error', p_fault_name);
 
   -- Cancel workflow task binding with ZERO outbox emission to prevent loop
   PERFORM omc_core.emit_workflow_task_event(
@@ -1950,7 +2035,7 @@ BEGIN
     ARRAY[p_task_id],
     jsonb_build_object(
       'entity_kind', 'task',
-      'operation', 'protocol_error',
+      'operation', 'error',
       'from_status', v_e.status,
       'to_status', 'error',
       'fault_name', p_fault_name,
@@ -1969,7 +2054,7 @@ BEGIN
       'taskId', p_task_id,
       'code', v_e.code,
       'name', v_e.name,
-      'operation', 'protocol_error',
+      'operation', 'error',
       'fromStatus', v_e.status,
       'toStatus', 'error',
       'actorSub', v_actor_sub,
@@ -1982,6 +2067,21 @@ BEGIN
 
   SELECT * INTO v_row FROM api.v1_tasks WHERE id = p_task_id;
   RETURN v_row;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION api.task_protocol_error(
+  p_task_id uuid,
+  p_fault_name text,
+  p_fault_data jsonb DEFAULT NULL
+)
+RETURNS api.v1_tasks
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = api, omc_core, public, pg_temp
+AS $$
+BEGIN
+  RETURN api.task_error(p_task_id, p_fault_name, p_fault_data);
 END;
 $$;
 
@@ -2088,7 +2188,8 @@ BEGIN
   UPDATE omc_core.tasks
   SET
     completed_at = now(),
-    output_data = COALESCE(p_output_data, output_data)
+    output_data = COALESCE(p_output_data, output_data),
+    has_task_status = omc_core.task_status_to_iri('completed')
   WHERE entity_id = p_task_id;
 
   -- Recursively cascade exit to all non-final PART_OF descendants (§4.10.4)
@@ -2152,11 +2253,13 @@ BEGIN
 
   INSERT INTO omc_core.tasks (
     entity_id, entity_kind, task_functional_class, priority, assignee_id, context_id,
-    task_structural_class, is_skipable
+    task_structural_class, is_skipable, has_task_type, has_task_status
   )
   VALUES (
     v_rev_task_id, 'task', 'review', v_t.priority, p_reviewer_id, v_t.context_id,
-    'user_task', false
+    'user_task', false,
+    'https://lynmio.com/ontology/user_task',
+    omc_core.task_status_to_iri(v_rev_status)
   );
 
   INSERT INTO omc_core.prov_activities (
@@ -2320,7 +2423,8 @@ BEGIN
   UPDATE omc_core.tasks
   SET
     completed_at = now(),
-    output_data = jsonb_build_object('review_result', p_decision, 'review_comment', COALESCE(p_comment, ''))
+    output_data = jsonb_build_object('review_result', p_decision, 'review_comment', COALESCE(p_comment, '')),
+    has_task_status = omc_core.task_status_to_iri('completed')
   WHERE entity_id = p_review_task_id;
 
   -- Recursively cascade exit to all non-final PART_OF descendants (§4.10.4)
@@ -2442,7 +2546,8 @@ BEGIN
 
   INSERT INTO omc_core.tasks (
     entity_id, entity_kind, task_functional_class, priority, assignee_id, context_id,
-    task_structural_class, is_skipable
+    task_structural_class, is_skipable,
+    has_task_type, has_task_status, has_task_functional_class, has_service_task_implementation
   )
   VALUES (
     v_rework_id, 'task',
@@ -2451,7 +2556,11 @@ BEGIN
     v_maker_id,
     COALESCE(v_src_t.context_id, v_rev_t.context_id),
     COALESCE(v_src_t.task_structural_class, 'abstract_task'),
-    COALESCE(v_src_t.is_skipable, false)
+    COALESCE(v_src_t.is_skipable, false),
+    COALESCE(v_src_t.has_task_type, 'https://lynmio.com/ontology/abstract_task'),
+    omc_core.task_status_to_iri(v_rework_status),
+    v_src_t.has_task_functional_class,
+    v_src_t.has_service_task_implementation
   );
 
   INSERT INTO omc_core.prov_activities (
@@ -2541,6 +2650,12 @@ GRANT EXECUTE ON FUNCTION api.task_delegate(uuid, uuid) TO studio_artist, studio
 
 REVOKE ALL ON FUNCTION api.task_forward(uuid, uuid[]) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION api.task_forward(uuid, uuid[]) TO studio_artist, studio_director, studio_admin;
+
+REVOKE ALL ON FUNCTION api.task_exit(uuid, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION api.task_exit(uuid, text) TO studio_artist, studio_director, studio_admin;
+
+REVOKE ALL ON FUNCTION api.task_error(uuid, text, jsonb) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION api.task_error(uuid, text, jsonb) TO studio_artist, studio_director, studio_admin;
 
 REVOKE ALL ON FUNCTION api.task_protocol_exit(uuid, text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION api.task_protocol_exit(uuid, text) TO studio_artist, studio_director, studio_admin;
