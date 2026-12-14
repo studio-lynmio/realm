@@ -118,16 +118,16 @@ export const BpmnPropertiesPanel: React.FC<BpmnPropertiesPanelProps> = ({
 
   // UserTask attributes
   const userTaskFunctionalClass =
-    getBoProperty(bo, "taskFunctionalClass") ?? "modeling";
+    getBoProperty(bo, "hasTaskFunctionalClass") ?? "modeling";
   const userAssigneeId = getBoProperty(bo, "assigneeId") ?? undefined;
   const userIsSkipable = Boolean(getBoProperty(bo, "isSkipable"));
   const userFormSchemaKey = getBoProperty(bo, "formSchemaKey") ?? "";
 
   // ServiceTask attributes
   const serviceTaskFunctionalClass =
-    getBoProperty(bo, "taskFunctionalClass") ?? "tool_dev";
-  const serviceConnectorType =
-    getBoProperty(bo, "serviceConnectorType") ?? "external_worker";
+    getBoProperty(bo, "hasTaskFunctionalClass") ?? "tool_dev";
+  const serviceImplementation =
+    getBoProperty(bo, "hasServiceTaskImplementation") ?? "external_worker";
   const actionKey = getBoProperty(bo, "actionKey") ?? "";
   const maxAttempts = Number(getBoProperty(bo, "maxAttempts") ?? 3);
 
@@ -344,12 +344,12 @@ export const BpmnPropertiesPanel: React.FC<BpmnPropertiesPanelProps> = ({
       {isUserTask && (
         <Card size="small" title={<Text strong>UserTask Configuration</Text>}>
           <Form layout="vertical" disabled={readOnly} size="small">
-            <Form.Item label="Functional Discipline (lynmio:taskFunctionalClass)">
+            <Form.Item label="Functional Discipline (lynmio:hasTaskFunctionalClass)">
               <Select
                 value={userTaskFunctionalClass}
                 options={functionalClassOptions}
                 onChange={(val) =>
-                  handleUpdateProperty("taskFunctionalClass", val)
+                  handleUpdateProperty("hasTaskFunctionalClass", val)
                 }
                 showSearch
                 filterOption={(input, option) =>
@@ -432,12 +432,12 @@ export const BpmnPropertiesPanel: React.FC<BpmnPropertiesPanelProps> = ({
           title={<Text strong>ServiceTask Configuration</Text>}
         >
           <Form layout="vertical" disabled={readOnly} size="small">
-            <Form.Item label="Functional Discipline (lynmio:taskFunctionalClass)">
+            <Form.Item label="Functional Discipline (lynmio:hasTaskFunctionalClass)">
               <Select
                 value={serviceTaskFunctionalClass}
                 options={functionalClassOptions}
                 onChange={(val) =>
-                  handleUpdateProperty("taskFunctionalClass", val)
+                  handleUpdateProperty("hasTaskFunctionalClass", val)
                 }
                 showSearch
                 filterOption={(input, option) =>
@@ -448,12 +448,12 @@ export const BpmnPropertiesPanel: React.FC<BpmnPropertiesPanelProps> = ({
               />
             </Form.Item>
 
-            <Form.Item label="Service Connector (lynmio:serviceConnectorType)">
+            <Form.Item label="Service Implementation (lynmio:hasServiceTaskImplementation)">
               <Select
-                value={serviceConnectorType}
+                value={serviceImplementation}
                 options={connectorGroupOptions}
                 onChange={(val) =>
-                  handleUpdateProperty("serviceConnectorType", val)
+                  handleUpdateProperty("hasServiceTaskImplementation", val)
                 }
               />
             </Form.Item>

@@ -17,8 +17,8 @@ export interface BatchImportRow {
   code?: string | undefined;
   name: string;
   entityKind: EntityKind;
-  taskFunctionalClass?: TaskFunctionalClass | string | undefined;
-  taskStructuralClass?: TaskStructuralClass | string | undefined;
+  hasTaskFunctionalClass?: string | undefined;
+  hasTaskType?: string | undefined;
   assetType?: AssetType | string | undefined;
   contextType?: ContextType | string | undefined;
   priority?: TaskPriority | undefined;
@@ -167,11 +167,9 @@ const HEADER_MAP: Record<string, string> = {
   entitykind: "entityKind",
 
   type: "type",
-  taskfunctionalclass: "taskFunctionalClass",
-  taskstructuralclass: "taskStructuralClass",
-  hastasktype: "taskStructuralClass",
-  hastaskfunctionalclass: "taskFunctionalClass",
-  tasktype: "taskFunctionalClass",
+  hastasktype: "hasTaskType",
+  hastaskfunctionalclass: "hasTaskFunctionalClass",
+  tasktype: "hasTaskFunctionalClass",
   assettype: "assetType",
   contexttype: "contextType",
 
@@ -378,30 +376,30 @@ function validateAndPushRow(
   }
 
   // Sub-type resolution
-  let taskFunctionalClass: TaskFunctionalClass | string | undefined;
-  let taskStructuralClass: TaskStructuralClass | string | undefined;
+  let hasTaskFunctionalClass: string | undefined;
+  let hasTaskType: string | undefined;
   let assetType: AssetType | string | undefined;
   let contextType: ContextType | string | undefined;
 
   const rawType = (
-    normalized.taskFunctionalClass ||
+    normalized.hasTaskFunctionalClass ||
     normalized.assetType ||
     normalized.contextType ||
     normalized.type ||
     ""
   ).toLowerCase();
-  const rawStructural = (normalized.taskStructuralClass || "").toLowerCase();
+  const rawStructural = (normalized.hasTaskType || "").toLowerCase();
 
   if (entityKind === "task") {
     if (rawStructural) {
       if (rawStructural === "task") {
-        taskStructuralClass = "abstract_task";
+        hasTaskType = "abstract_task";
       } else if (KNOWN_TASK_STRUCTURAL_CLASSES.has(rawStructural)) {
-        taskStructuralClass = rawStructural;
+        hasTaskType = rawStructural;
       } else {
         errors.push({
           rowIndex,
-          field: "taskStructuralClass",
+          field: "hasTaskType",
           message: `Invalid hasTaskType '${rawStructural}'. Expected abstract_task, user_task, service_task, milestone, etc.`,
         });
         return;
@@ -410,25 +408,25 @@ function validateAndPushRow(
 
     if (rawType) {
       if (rawType === "task") {
-        taskStructuralClass = taskStructuralClass ?? "abstract_task";
-        taskFunctionalClass = "modeling";
+        hasTaskType = hasTaskType ?? "abstract_task";
+        hasTaskFunctionalClass = "modeling";
       } else if (KNOWN_TASK_STRUCTURAL_CLASSES.has(rawType)) {
-        taskStructuralClass = taskStructuralClass ?? rawType;
-        taskFunctionalClass = "modeling";
+        hasTaskType = hasTaskType ?? rawType;
+        hasTaskFunctionalClass = "modeling";
       } else if (KNOWN_TASK_FUNCTIONAL_CLASSES.has(rawType)) {
-        taskFunctionalClass = rawType;
-        taskStructuralClass = taskStructuralClass ?? "abstract_task";
+        hasTaskFunctionalClass = rawType;
+        hasTaskType = hasTaskType ?? "abstract_task";
       } else {
         errors.push({
           rowIndex,
-          field: "taskFunctionalClass",
-          message: `Invalid taskFunctionalClass '${rawType}'. Expected modeling, rigging, animation, conform_finish, or review.`,
+          field: "hasTaskFunctionalClass",
+          message: `Invalid hasTaskFunctionalClass '${rawType}'. Expected modeling, rigging, animation, conform_finish, or review.`,
         });
         return;
       }
     } else {
-      taskFunctionalClass = "modeling";
-      taskStructuralClass = taskStructuralClass ?? "abstract_task";
+      hasTaskFunctionalClass = "modeling";
+      hasTaskType = hasTaskType ?? "abstract_task";
     }
   } else if (entityKind === "asset") {
     if (rawType) {
@@ -529,8 +527,8 @@ function validateAndPushRow(
     code: normalized.code || undefined,
     name,
     entityKind,
-    taskFunctionalClass,
-    taskStructuralClass,
+    hasTaskFunctionalClass,
+    hasTaskType,
     assetType,
     contextType,
     priority,

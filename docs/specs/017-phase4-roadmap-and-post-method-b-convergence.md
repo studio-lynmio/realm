@@ -114,11 +114,16 @@ Specs `012`, `013-ws-humantask-transition-ssot`, `014`, and `015` were authored 
 1. **Phase 4C-1: `omc_meta` Readonly Views & Frontend Metadata Contract (`db/migrations/0027_omc_meta_readonly_views.sql`) — Completed**:
    - Expose `api.v1_skos_concepts` and `api.v1_validation_schemas` (`WITH (security_invoker = true)`, `@behavior -insert -update -delete`, `SELECT`-only grants).
    - Wire `listSkosConcepts` / `listValidationSchemas` on `RealmDataClient`, `useOntologyMetadata` React Query hook, and `extractDynamicExtraProperties` Draft 2020-12 schema extractor.
-2. **Phase 4C-2: Dynamic JSON Schema Forms (`apps/web`)**:
-   - Render `extra_properties` fields in Entity Detail / creation forms directly from Draft 2020-12 JSON Schemas (`omc_meta.validation_schemas` / generated artifacts), using SHACL `sh:name` for narrow labels and `omc_meta.skos_concepts` for vocabulary dropdowns (`pref_label` display, Full-IRI value).
-3. **Phase 4C-2: Database Contract Cleanup (`db/migrations/0028_drop_legacy_entity_columns.sql`)**:
-   - Audit zero remaining references across `apps/web`, `apps/api`, `apps/workflow-engine`, and `db/functions/`.
-   - Drop retired legacy columns (`task_functional_class`, `task_structural_class`, `service_connector_type`, `custom_attrs`, legacy compatibility wrappers `api.task_protocol_exit` / `api.task_protocol_error`, and legacy `assignee_id` once migrated to `actual_owner_id` if scheduled).
+2. **Phase 4C-2: Database & Client Contract Cleanup (`db/migrations/0028_drop_legacy_task_and_custom_attrs.sql`) — Completed**:
+   - Merged non-empty `omc_core.entities.custom_attrs` into `custom_data`, dropped legacy `custom_attrs` triggers/functions/`custom_attr_schemas`, updated `omc_core.assert_stage_gate` to validate `extra_properties || custom_data`, and dropped retired legacy columns (`task_functional_class`, `task_structural_class`, `service_connector_type`, `custom_attrs`) and legacy compatibility wrappers (`api.task_protocol_exit`, `api.task_protocol_error`).
+   - Updated `db/functions/`, `apps/api`, `apps/workflow-engine`, `apps/web`, `scripts/`, and tests to eliminate all references to the 5 retired contracts.
+3. **Post-4C-2 Pause & VocBench Ontology Refinement Backlog**:
+   Before building Phase 4C dynamic UI forms, pause to refine the domain ontology in VocBench 3 and revisit the following explicitly deferred items:
+   1. `omc_core.skos_concepts` (`0019` legacy table) — retire once VocBench models SKOS `broader` hierarchy and `compute_entity_lenses` migrates `asset_type` ancestor lookups to `omc_meta.skos_concepts`.
+   2. `contexts.context_type`, `assets.asset_type`, `participants.participant_type` — drop after Asset/Context/Participant vocabularies & mappings are finalized in VocBench.
+   3. Non-Task `entities.status` enumerations (`asset`, `context`, `document`, `participant`, `distribution_channel`) — evaluate whether to model in VocBench or retain as app-layer status.
+   4. Early scaffold columns & tables to audit/trim after ontology refinement: `distribution_channels` (keep vs. remove), `assets` technical columns (`version_label`, `dcc_software`, `usd_path`, `r2_object_key`, `mime_type`, `byte_size`, `checksum_sha256`), `contexts` frame columns (`frame_start`, `frame_end`, `fps`), `documents` columns (`doc_type`, etc.), and `tasks.assignee_id` → `actual_owner_id`.
+   5. Phase 4C UI dynamic `extra_properties` form rendering (Draft 2020-12 JSON Schemas + SHACL `sh:name` + `omc_meta.skos_concepts` dropdowns) — resume after VocBench refinement.
 
 ## 5. Phase 5+ — Feature Development Roadmap (Post-Foundation)
 

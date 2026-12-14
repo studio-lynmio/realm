@@ -25,7 +25,7 @@ function createMockDoc(
     name,
     description: "",
     status: "active",
-    customAttrs: {},
+    customData: {},
     createdBy: "test-user",
     createdAt,
     updatedAt: createdAt,

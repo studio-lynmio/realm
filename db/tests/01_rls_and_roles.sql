@@ -55,7 +55,7 @@ SET LOCAL ROLE studio_artist;
 SELECT set_config('jwt.claims.sub', 'artist-1', true);
 
 SELECT lives_ok(
-  $$SELECT api.create_asset('AST-ART1', 'Artist 1 Asset', 'character', 'desc', 'blender', NULL, NULL, '{"poly_budget": 1000}'::jsonb)$$,
+  $$SELECT api.create_asset('AST-ART1', 'Artist 1 Asset', 'character', 'desc', 'blender', NULL, NULL, NULL, NULL, '{}'::jsonb, '{"poly_budget": 1000}'::jsonb)$$,
   'studio_artist can create asset'
 );
 
@@ -156,7 +156,6 @@ SELECT lives_ok(
   $$SELECT api.create_task(
     'TSK-OMNI-1',
     'OmniFocus Task',
-    'animation',
     'high',
     NULL,
     NULL,
@@ -164,27 +163,29 @@ SELECT lives_ok(
     '2026-12-20T18:00:00Z'::timestamptz,
     4,
     NULL,
-    '{}'::jsonb,
     NULL,
     '2026-12-10T09:00:00Z'::timestamptz,
     '2026-12-12T09:00:00Z'::timestamptz,
-    'milestone'
+    false,
+    'https://lynmio.com/ontology/milestone',
+    NULL,
+    'https://lynmio.com/ontology/perform_scene'
   )$$,
-  'create_task persists defer_until, planned_at, and task_structural_class'
+  'create_task persists defer_until, planned_at, and has_task_type'
 );
 
 SELECT is(
-  (SELECT count(*)::int FROM api.v1_tasks WHERE code = 'TSK-OMNI-1' AND task_structural_class = 'milestone' AND defer_until IS NOT NULL AND planned_at IS NOT NULL),
+  (SELECT count(*)::int FROM api.v1_tasks WHERE code = 'TSK-OMNI-1' AND has_task_type = 'https://lynmio.com/ontology/milestone' AND defer_until IS NOT NULL AND planned_at IS NOT NULL),
   1,
-  'api.v1_tasks exposes defer_until, planned_at, and task_structural_class'
+  'api.v1_tasks exposes defer_until, planned_at, and has_task_type'
 );
 
 SELECT lives_ok(
   $$SELECT api.update_task(
-    (SELECT id FROM api.v1_tasks WHERE code = 'TSK-OMNI-1'),
-    NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL,
-    NULL, NULL, NULL, NULL,
-    true, true, true, false
+    p_id => (SELECT id FROM api.v1_tasks WHERE code = 'TSK-OMNI-1'),
+    p_clear_defer_until => true,
+    p_clear_planned_at => true,
+    p_clear_due_at => true
   )$$,
   'update_task clears defer_until, planned_at, and due_at via p_clear_* flags'
 );
@@ -197,14 +198,12 @@ SELECT is(
 
 SELECT throws_ok(
   $$SELECT api.create_task(
-    'TSK-OMNI-BAD-DATE',
-    'Bad Defer Date',
-    'animation',
-    'medium',
-    NULL, NULL, NULL,
-    '2026-12-10T09:00:00Z'::timestamptz,
-    NULL, NULL, '{}'::jsonb, NULL,
-    '2026-12-15T09:00:00Z'::timestamptz
+    p_code => 'TSK-OMNI-BAD-DATE',
+    p_name => 'Bad Defer Date',
+    p_priority => 'medium',
+    p_due_at => '2026-12-10T09:00:00Z'::timestamptz,
+    p_defer_until => '2026-12-15T09:00:00Z'::timestamptz,
+    p_has_task_functional_class => 'https://lynmio.com/ontology/perform_scene'
   )$$,
   '23514',
   NULL,
@@ -213,16 +212,15 @@ SELECT throws_ok(
 
 SELECT throws_ok(
   $$SELECT api.create_task(
-    'TSK-OMNI-BAD-KIND',
-    'Bad Task Kind',
-    'animation',
-    'medium',
-    NULL, NULL, NULL, NULL, NULL, NULL, '{}'::jsonb, NULL,
-    NULL, NULL, 'invalid_structural_class'
+    p_code => 'TSK-OMNI-BAD-KIND',
+    p_name => 'Bad Task Kind',
+    p_priority => 'medium',
+    p_has_task_type => 'https://lynmio.com/ontology/invalid_structural_class',
+    p_has_task_functional_class => 'https://lynmio.com/ontology/perform_scene'
   )$$,
-  '23514',
+  '23503',
   NULL,
-  'invalid task_structural_class violates chk_tasks_task_structural_class'
+  'invalid has_task_type violates SKOS foreign key'
 );
 
 SELECT lives_ok(
@@ -251,7 +249,7 @@ SELECT is(
 );
 
 SELECT is(
-  (SELECT (api.create_task('TSK-PRIO-DEFAULT', 'Default Priority Task', 'animation')).priority),
+  (SELECT (api.create_task('TSK-PRIO-DEFAULT', 'Default Priority Task')).priority),
   'none',
   'create_task defaults priority to none when omitted'
 );

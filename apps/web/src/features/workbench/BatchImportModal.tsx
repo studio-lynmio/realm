@@ -80,15 +80,9 @@ export function BatchImportModal({
             {
               code,
               name: row.name,
-              taskFunctionalClass:
-                (row.taskFunctionalClass as any) || "modeling",
-              taskStructuralClass:
-                (row.taskStructuralClass as any) || "abstract_task",
-              hasTaskType: toTaskTypeIri(
-                row.taskStructuralClass || "abstract_task",
-              ),
+              hasTaskType: toTaskTypeIri(row.hasTaskType || "abstract_task"),
               hasTaskFunctionalClass: toTaskFunctionalClassIri(
-                row.taskFunctionalClass || "modeling",
+                row.hasTaskFunctionalClass || "modeling",
               ),
               priority: row.priority || "medium",
               contextId: targetContextId || null,
@@ -194,7 +188,7 @@ export function BatchImportModal({
       key: "type",
       width: 100,
       render: (_: unknown, r: (typeof parseResult.rows)[0]) =>
-        r.taskFunctionalClass || r.assetType || r.contextType || "—",
+        r.hasTaskFunctionalClass || r.assetType || r.contextType || "—",
     },
     {
       title: "Priority",
@@ -287,14 +281,14 @@ export function BatchImportModal({
                 >
                   <TextArea
                     rows={8}
-                    placeholder={`Paste RFC-4180 CSV or JSON array:\nname,taskFunctionalClass,taskStructuralClass,priority,estimatedHours,dueAt\n"Task 1",modeling,abstract_task,high,4,2026-12-15\n"Task 2",conform_finish,milestone,urgent,8,2026-12-20`}
+                    placeholder={`Paste RFC-4180 CSV or JSON array:\nname,hasTaskFunctionalClass,hasTaskType,priority,estimatedHours,dueAt\n"Task 1",modeling,abstract_task,high,4,2026-12-15\n"Task 2",conform_finish,milestone,urgent,8,2026-12-20`}
                     value={inputText}
                     onChange={(e) => setInputText(e.target.value)}
                     style={{ fontFamily: "monospace", fontSize: 12 }}
                   />
                   <div style={{ fontSize: 11, color: "var(--text-3)" }}>
                     Supported CSV headers: name (required), code,
-                    taskFunctionalClass, taskStructuralClass, priority,
+                    hasTaskFunctionalClass, hasTaskType, priority,
                     estimatedHours, dueAt, deferUntil, description, parentCode,
                     contextCode.
                   </div>

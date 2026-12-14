@@ -1034,11 +1034,11 @@ class TestPhase4BSSOTGuardAndSystemExit:
             cur.execute(
                 """
                 INSERT INTO omc_core.tasks (
-                  entity_id, task_functional_class, task_structural_class,
+                  entity_id,
                   has_task_type, has_task_status
                 )
                 VALUES (
-                  %s, 'review', 'user_task',
+                  %s,
                   'https://lynmio.com/ontology/user_task',
                   'https://lynmio.com/ontology/task_status_ready'
                 )
@@ -1067,11 +1067,11 @@ class TestPhase4BSSOTGuardAndSystemExit:
             cur.execute(
                 """
                 INSERT INTO omc_core.tasks (
-                  entity_id, task_functional_class, task_structural_class,
+                  entity_id,
                   has_task_type, has_task_status
                 )
                 VALUES (
-                  %s, 'review', 'user_task',
+                  %s,
                   'https://lynmio.com/ontology/user_task',
                   'https://lynmio.com/ontology/task_status_ready'
                 )
@@ -1098,11 +1098,11 @@ class TestPhase4BSSOTGuardAndSystemExit:
             cur.execute(
                 """
                 INSERT INTO omc_core.tasks (
-                  entity_id, task_functional_class, task_structural_class,
+                  entity_id,
                   has_task_type, has_task_status
                 )
                 VALUES (
-                  %s, 'review', 'user_task',
+                  %s,
                   'https://lynmio.com/ontology/user_task',
                   'https://lynmio.com/ontology/task_status_ready'
                 )

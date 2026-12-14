@@ -43,9 +43,9 @@ function makeTask(overrides: Partial<Task> = {}): Task {
     description: "Testing Spec 010 UI",
     status: "ready",
     priority: "medium",
-    taskFunctionalClass: "animation",
-    taskStructuralClass: "abstract_task",
-    serviceConnectorType: null,
+    hasTaskFunctionalClass: "https://lynmio.com/ontology/animation",
+    hasTaskType: "https://lynmio.com/ontology/abstract_task",
+    hasServiceTaskImplementation: null,
     assigneeId: null,
     contextId: null,
     startAt: null,
@@ -57,7 +57,7 @@ function makeTask(overrides: Partial<Task> = {}): Task {
     actualHours: null,
     frameRange: null,
     sortOrder: 1000,
-    customAttrs: {},
+    customData: {},
     isSkipable: false,
     suspendUntil: null,
     outputData: null,
@@ -124,8 +124,8 @@ describe("Spec 010 Phase 3: Outliner TaskStructuralMarker", () => {
 describe("Spec 010 Phase 3: EntityIdentityBar Structural Dropdown & Connector Pill", () => {
   it("renders structural class dropdown with 'Abstract Task' default and discipline tag", () => {
     const task = makeTask({
-      taskStructuralClass: "abstract_task",
-      taskFunctionalClass: "rigging",
+      hasTaskType: "https://lynmio.com/ontology/abstract_task",
+      hasTaskFunctionalClass: "https://lynmio.com/ontology/rigging",
     });
 
     render(
@@ -154,8 +154,9 @@ describe("Spec 010 Phase 3: EntityIdentityBar Structural Dropdown & Connector Pi
 
   it("renders secondary connector pill ONLY when taskStructuralClass === 'service_task'", () => {
     const serviceTask = makeTask({
-      taskStructuralClass: "service_task",
-      serviceConnectorType: "external_worker",
+      hasTaskType: "https://lynmio.com/ontology/service_task",
+      hasServiceTaskImplementation:
+        "https://lynmio.com/ontology/external_worker",
     });
 
     render(
@@ -177,8 +178,8 @@ describe("Spec 010 Phase 3: EntityIdentityBar Structural Dropdown & Connector Pi
 
   it("renders 'Select Connector' when service_task has null connector", () => {
     const serviceTask = makeTask({
-      taskStructuralClass: "service_task",
-      serviceConnectorType: null,
+      hasTaskType: "https://lynmio.com/ontology/service_task",
+      hasServiceTaskImplementation: null,
     });
 
     render(
@@ -213,7 +214,7 @@ describe("Spec 010 Phase 3: EntityIdentityBar Structural Dropdown & Connector Pi
       byteSize: null,
       checksumSha256: null,
       contextId: null,
-      customAttrs: {},
+      customData: {},
       createdBy: "usr-admin",
       createdAt: "2026-12-01T00:00:00Z",
       updatedAt: "2026-12-01T00:00:00Z",
@@ -241,8 +242,8 @@ describe("Spec 010 Phase 3: useEntityDetailMutations auto-clear behavior", () =>
 
     const initialTask = makeTask({
       id: "task-srv-01",
-      taskStructuralClass: "service_task",
-      serviceConnectorType: "ai_agent",
+      hasTaskType: "https://lynmio.com/ontology/service_task",
+      hasServiceTaskImplementation: "https://lynmio.com/ontology/ai_agent",
     });
 
     const onUpdated = vi.fn();
@@ -269,9 +270,9 @@ describe("Spec 010 Phase 3: useEntityDetailMutations auto-clear behavior", () =>
       expect.objectContaining({
         id: "task-srv-01",
         entityKind: "task",
-        taskStructuralClass: "user_task",
-        serviceConnectorType: null,
-        clearServiceConnectorType: true,
+        hasTaskType: "https://lynmio.com/ontology/user_task",
+        hasServiceTaskImplementation: null,
+        clearHasServiceTaskImplementation: true,
       }),
       TEST_AUTH,
     );
@@ -283,8 +284,8 @@ describe("Spec 010 Phase 3: useEntityDetailMutations auto-clear behavior", () =>
 
     const serviceTask = makeTask({
       id: "task-srv-02",
-      taskStructuralClass: "service_task",
-      serviceConnectorType: null,
+      hasTaskType: "https://lynmio.com/ontology/service_task",
+      hasServiceTaskImplementation: null,
     });
 
     const { result } = renderHook(() =>
@@ -308,7 +309,7 @@ describe("Spec 010 Phase 3: useEntityDetailMutations auto-clear behavior", () =>
       expect.objectContaining({
         id: "task-srv-02",
         entityKind: "task",
-        serviceConnectorType: "rag_vector",
+        hasServiceTaskImplementation: "https://lynmio.com/ontology/rag_vector",
       }),
       TEST_AUTH,
     );
@@ -319,8 +320,8 @@ describe("Spec 010 Phase 3: useEntityDetailMutations auto-clear behavior", () =>
       expect.objectContaining({
         id: "task-srv-02",
         entityKind: "task",
-        serviceConnectorType: null,
-        clearServiceConnectorType: true,
+        hasServiceTaskImplementation: null,
+        clearHasServiceTaskImplementation: true,
       }),
       TEST_AUTH,
     );
@@ -330,16 +331,17 @@ describe("Spec 010 Phase 3: useEntityDetailMutations auto-clear behavior", () =>
 describe("Spec 010 Phase 3: Filter Engine evaluation for serviceConnectorType", () => {
   it("evaluates serviceConnectorType = and != rules accurately", () => {
     const taskWithWorker = makeTask({
-      taskStructuralClass: "service_task",
-      serviceConnectorType: "external_worker",
+      hasTaskType: "https://lynmio.com/ontology/service_task",
+      hasServiceTaskImplementation:
+        "https://lynmio.com/ontology/external_worker",
     });
     const taskWithAi = makeTask({
-      taskStructuralClass: "service_task",
-      serviceConnectorType: "ai_agent",
+      hasTaskType: "https://lynmio.com/ontology/service_task",
+      hasServiceTaskImplementation: "https://lynmio.com/ontology/ai_agent",
     });
     const taskNone = makeTask({
-      taskStructuralClass: "abstract_task",
-      serviceConnectorType: null,
+      hasTaskType: "https://lynmio.com/ontology/abstract_task",
+      hasServiceTaskImplementation: null,
     });
 
     const evalCtx: TaskFilterEvalContext = {
@@ -352,7 +354,7 @@ describe("Spec 010 Phase 3: Filter Engine evaluation for serviceConnectorType", 
       evaluateTaskFilterRule(
         taskWithWorker,
         {
-          field: "serviceConnectorType",
+          field: "hasServiceTaskImplementation",
           operator: "=",
           value: "external_worker",
         },
@@ -364,7 +366,7 @@ describe("Spec 010 Phase 3: Filter Engine evaluation for serviceConnectorType", 
       evaluateTaskFilterRule(
         taskWithAi,
         {
-          field: "serviceConnectorType",
+          field: "hasServiceTaskImplementation",
           operator: "=",
           value: "external_worker",
         },
@@ -376,7 +378,7 @@ describe("Spec 010 Phase 3: Filter Engine evaluation for serviceConnectorType", 
       evaluateTaskFilterRule(
         taskNone,
         {
-          field: "serviceConnectorType",
+          field: "hasServiceTaskImplementation",
           operator: "null",
         },
         evalCtx,
@@ -387,7 +389,7 @@ describe("Spec 010 Phase 3: Filter Engine evaluation for serviceConnectorType", 
       evaluateTaskFilterRule(
         taskWithWorker,
         {
-          field: "serviceConnectorType",
+          field: "hasServiceTaskImplementation",
           operator: "notNull",
         },
         evalCtx,

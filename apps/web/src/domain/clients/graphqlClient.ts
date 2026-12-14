@@ -49,7 +49,9 @@ import {
 } from "./graphqlFragments";
 
 function normalizeTask(raw: Record<string, unknown>): Task {
-  const hasTaskType = (raw.hasTaskType as string | null | undefined) ?? null;
+  const hasTaskType =
+    (raw.hasTaskType as string | null | undefined) ??
+    toTaskTypeIri("abstract_task");
   const hasTaskStatus =
     (raw.hasTaskStatus as string | null | undefined) ?? null;
   const hasTaskFunctionalClass =
@@ -57,34 +59,12 @@ function normalizeTask(raw: Record<string, unknown>): Task {
   const hasServiceTaskImplementation =
     (raw.hasServiceTaskImplementation as string | null | undefined) ?? null;
 
-  const taskFunctionalClass: TaskFunctionalClass =
-    ((hasTaskFunctionalClass
-      ? fromSkosConceptIri(hasTaskFunctionalClass)
-      : undefined) as TaskFunctionalClass | undefined) ??
-    (raw.taskFunctionalClass as TaskFunctionalClass | undefined) ??
-    "modeling";
-  const taskStructuralClass: TaskStructuralClass = hasTaskType
-    ? fromTaskTypeIri(hasTaskType)
-    : fromTaskTypeIri(raw.taskStructuralClass as string | undefined);
-  const serviceConnectorType: ServiceConnectorType | null =
-    ((hasServiceTaskImplementation
-      ? fromSkosConceptIri(hasServiceTaskImplementation)
-      : undefined) as ServiceConnectorType | null | undefined) ??
-    (raw.serviceConnectorType as ServiceConnectorType | null | undefined) ??
-    null;
-
   return {
     ...raw,
-    taskFunctionalClass,
-    taskStructuralClass,
-    serviceConnectorType,
-    hasTaskType: hasTaskType ?? toTaskTypeIri(taskStructuralClass),
+    hasTaskType,
     hasTaskStatus,
-    hasTaskFunctionalClass:
-      hasTaskFunctionalClass ?? toTaskFunctionalClassIri(taskFunctionalClass),
-    hasServiceTaskImplementation:
-      hasServiceTaskImplementation ??
-      toServiceTaskImplementationIri(serviceConnectorType),
+    hasTaskFunctionalClass,
+    hasServiceTaskImplementation,
   } as unknown as Task;
 }
 
@@ -265,7 +245,8 @@ export class GraphqlRealmClient implements RealmDataClient {
           pDccSoftware: input.dccSoftware ?? null,
           pUsdPath: input.usdPath ?? null,
           pContextId: input.contextId ?? null,
-          pCustomAttrs: input.customAttrs ?? {},
+          pExtraProperties: input.extraProperties ?? {},
+          pCustomData: input.customData ?? {},
         },
       },
       auth,
@@ -277,23 +258,10 @@ export class GraphqlRealmClient implements RealmDataClient {
     input: CreateTaskInput,
     auth: AuthSessionContext,
   ): Promise<Task> {
-    const structuralClass: TaskStructuralClass = input.hasTaskType
-      ? fromTaskTypeIri(input.hasTaskType)
-      : (input.taskStructuralClass ?? "abstract_task");
-    const functionalClass: TaskFunctionalClass =
-      (input.hasTaskFunctionalClass
-        ? (fromSkosConceptIri(
-            input.hasTaskFunctionalClass,
-          ) as TaskFunctionalClass)
-        : undefined) ??
-      input.taskFunctionalClass ??
-      "modeling";
-    const hasTaskType = input.hasTaskType ?? toTaskTypeIri(structuralClass);
-    const hasTaskFunctionalClass =
-      input.hasTaskFunctionalClass ?? toTaskFunctionalClassIri(functionalClass);
+    const hasTaskType = input.hasTaskType ?? toTaskTypeIri("abstract_task");
+    const hasTaskFunctionalClass = input.hasTaskFunctionalClass ?? null;
     const hasServiceTaskImplementation =
-      input.hasServiceTaskImplementation ??
-      toServiceTaskImplementationIri(input.serviceConnectorType ?? null);
+      input.hasServiceTaskImplementation ?? null;
 
     const data = await this.execute<{
       createTask: { result: Record<string, unknown> };
@@ -307,9 +275,6 @@ export class GraphqlRealmClient implements RealmDataClient {
         input: {
           pCode: input.code,
           pName: input.name,
-          pTaskFunctionalClass: functionalClass,
-          pTaskStructuralClass: structuralClass,
-          pServiceConnectorType: input.serviceConnectorType ?? null,
           pHasTaskType: hasTaskType,
           pHasTaskStatus: input.hasTaskStatus ?? null,
           pHasTaskFunctionalClass: hasTaskFunctionalClass,
@@ -323,7 +288,6 @@ export class GraphqlRealmClient implements RealmDataClient {
           pDueAt: input.dueAt ?? null,
           pEstimatedHours: input.estimatedHours ?? null,
           pFrameRange: input.frameRange ?? null,
-          pCustomAttrs: input.customAttrs ?? {},
           pParentTaskId: input.parentTaskId ?? null,
           pDeferUntil: input.deferUntil ?? null,
           pPlannedAt: input.plannedAt ?? null,
@@ -356,7 +320,8 @@ export class GraphqlRealmClient implements RealmDataClient {
           pFrameStart: input.frameStart ?? null,
           pFrameEnd: input.frameEnd ?? null,
           pFps: input.fps ?? null,
-          pCustomAttrs: input.customAttrs ?? {},
+          pExtraProperties: input.extraProperties ?? {},
+          pCustomData: input.customData ?? {},
         },
       },
       auth,
@@ -385,7 +350,6 @@ export class GraphqlRealmClient implements RealmDataClient {
           pChannelUrl: input.channelUrl ?? null,
           pTargetRegion: input.targetRegion ?? null,
           pOwnerId: input.ownerId ?? null,
-          pCustomAttrs: input.customAttrs ?? {},
         },
       },
       auth,
@@ -411,7 +375,8 @@ export class GraphqlRealmClient implements RealmDataClient {
               pDccSoftware: input.dccSoftware ?? null,
               pUsdPath: input.usdPath ?? null,
               pContextId: input.contextId ?? null,
-              pCustomAttrs: input.customAttrs ?? null,
+              pExtraProperties: input.extraProperties ?? null,
+              pCustomData: input.customData ?? null,
               pClearContextId: input.contextId === null,
             },
           },
@@ -420,35 +385,14 @@ export class GraphqlRealmClient implements RealmDataClient {
         return data.updateAsset.result;
       }
       case "task": {
-        const structuralClass = input.hasTaskType
-          ? fromTaskTypeIri(input.hasTaskType)
-          : input.taskStructuralClass !== undefined
-            ? input.taskStructuralClass
-            : null;
-        const functionalClass = input.hasTaskFunctionalClass
-          ? (fromSkosConceptIri(
-              input.hasTaskFunctionalClass,
-            ) as TaskFunctionalClass)
-          : input.taskFunctionalClass !== undefined
-            ? input.taskFunctionalClass
-            : null;
-        const clearServiceConnector =
-          input.clearServiceConnectorType ??
-          (structuralClass !== null && structuralClass !== "service_task");
-        const hasTaskType =
-          input.hasTaskType ??
-          (structuralClass !== null ? toTaskTypeIri(structuralClass) : null);
-        const hasTaskFunctionalClass =
-          input.hasTaskFunctionalClass ??
-          (functionalClass !== null
-            ? toTaskFunctionalClassIri(functionalClass)
-            : null);
-        const hasServiceTaskImplementation = clearServiceConnector
+        const hasTaskType = input.hasTaskType ?? null;
+        const clearServiceImpl =
+          input.clearHasServiceTaskImplementation ??
+          (hasTaskType !== null &&
+            hasTaskType !== "https://lynmio.com/ontology/service_task");
+        const hasServiceTaskImplementation = clearServiceImpl
           ? null
-          : (input.hasServiceTaskImplementation ??
-            (input.serviceConnectorType !== undefined
-              ? toServiceTaskImplementationIri(input.serviceConnectorType)
-              : null));
+          : (input.hasServiceTaskImplementation ?? null);
 
         const data = await this.execute<{
           updateTask: { result: Record<string, unknown> };
@@ -469,17 +413,13 @@ export class GraphqlRealmClient implements RealmDataClient {
               pEstimatedHours: input.estimatedHours ?? null,
               pActualHours: input.actualHours ?? null,
               pFrameRange: input.frameRange ?? null,
-              pCustomAttrs: input.customAttrs ?? null,
               pDeferUntil: input.deferUntil ?? null,
               pPlannedAt: input.plannedAt ?? null,
-              pTaskStructuralClass: structuralClass,
-              pTaskFunctionalClass: functionalClass,
-              pServiceConnectorType: input.serviceConnectorType ?? null,
-              pClearServiceConnectorType: clearServiceConnector,
               pHasTaskType: hasTaskType,
               pHasTaskStatus: input.hasTaskStatus ?? null,
-              pHasTaskFunctionalClass: hasTaskFunctionalClass,
+              pHasTaskFunctionalClass: input.hasTaskFunctionalClass ?? null,
               pHasServiceTaskImplementation: hasServiceTaskImplementation,
+              pClearHasServiceTaskImplementation: clearServiceImpl,
               pExtraProperties: input.extraProperties ?? null,
               pCustomData: input.customData ?? null,
               pClearDeferUntil: input.clearDeferUntil ?? false,
@@ -510,7 +450,8 @@ export class GraphqlRealmClient implements RealmDataClient {
               pFrameStart: input.frameStart ?? null,
               pFrameEnd: input.frameEnd ?? null,
               pFps: input.fps ?? null,
-              pCustomAttrs: input.customAttrs ?? null,
+              pExtraProperties: input.extraProperties ?? null,
+              pCustomData: input.customData ?? null,
             },
           },
           auth,
@@ -537,7 +478,6 @@ export class GraphqlRealmClient implements RealmDataClient {
               pChannelUrl: input.channelUrl ?? null,
               pTargetRegion: input.targetRegion ?? null,
               pOwnerId: input.ownerId ?? null,
-              pCustomAttrs: input.customAttrs ?? null,
             },
           },
           auth,

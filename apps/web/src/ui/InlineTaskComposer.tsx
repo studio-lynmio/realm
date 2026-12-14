@@ -390,10 +390,7 @@ export function InlineTaskComposer({
           );
         }
 
-        if (
-          fieldKey === "hasTaskFunctionalClass" ||
-          fieldKey === "taskFunctionalClass"
-        ) {
+        if (fieldKey === "hasTaskFunctionalClass") {
           return (
             <Dropdown
               key={fieldKey}
@@ -414,7 +411,7 @@ export function InlineTaskComposer({
           );
         }
 
-        if (fieldKey === "hasTaskType" || fieldKey === "taskStructuralClass") {
+        if (fieldKey === "hasTaskType") {
           const defaultOpt = TASK_STRUCTURAL_OPTIONS[0] ?? {
             value: "abstract_task" as InlineTaskType,
             label: "Abstract Task",

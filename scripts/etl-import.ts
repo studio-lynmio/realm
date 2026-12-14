@@ -2257,7 +2257,7 @@ async function upsertBaseEntity(
 ): Promise<void> {
   await db.query(
     `INSERT INTO omc_core.entities (
-       id, entity_kind, code, name, description, status, custom_attrs, created_by
+       id, entity_kind, code, name, description, status, custom_data, created_by
      )
      VALUES ($1::uuid, $2, $3, $4, $5, $6, $7::jsonb, $8)
      ON CONFLICT (id) DO UPDATE SET
@@ -2266,7 +2266,7 @@ async function upsertBaseEntity(
        name = EXCLUDED.name,
        description = EXCLUDED.description,
        status = EXCLUDED.status,
-       custom_attrs = EXCLUDED.custom_attrs,
+       custom_data = EXCLUDED.custom_data,
        updated_at = now(),
        deleted_at = NULL`,
     [
@@ -2367,14 +2367,20 @@ async function upsertSubtypeRecord(
     case "task":
       await db.query(
         `INSERT INTO omc_core.tasks (
-           entity_id, entity_kind, task_functional_class, task_structural_class, service_connector_type, priority, assignee_id, context_id,
+           entity_id, entity_kind, has_task_functional_class, has_task_type, has_service_task_implementation, priority, assignee_id, context_id,
            start_at, due_at, estimated_hours, actual_hours, frame_range
          )
-         VALUES ($1::uuid, 'task', $2, $3, $4, $5, $6::uuid, $7::uuid, $8::timestamptz, $9::timestamptz, $10::numeric, $11::numeric, $12)
+         VALUES (
+           $1::uuid, 'task',
+           omc_core.task_functional_class_to_iri($2),
+           COALESCE(omc_core.task_type_to_iri($3), 'https://lynmio.com/ontology/abstract_task'),
+           omc_core.service_task_impl_to_iri($4),
+           $5, $6::uuid, $7::uuid, $8::timestamptz, $9::timestamptz, $10::numeric, $11::numeric, $12
+         )
          ON CONFLICT (entity_id) DO UPDATE SET
-           task_functional_class = EXCLUDED.task_functional_class,
-           task_structural_class = EXCLUDED.task_structural_class,
-           service_connector_type = EXCLUDED.service_connector_type,
+           has_task_functional_class = EXCLUDED.has_task_functional_class,
+           has_task_type = EXCLUDED.has_task_type,
+           has_service_task_implementation = EXCLUDED.has_service_task_implementation,
            priority = EXCLUDED.priority,
            assignee_id = EXCLUDED.assignee_id,
            context_id = EXCLUDED.context_id,

@@ -693,8 +693,8 @@ BEGIN
 
   v_roles := omc_core.ht_resolve_caller_roles(p_task_id, v_actor_id);
   v_is_review := (
-    v_t.task_functional_class = 'review'
-    OR v_t.has_task_functional_class = 'https://lynmio.com/ontology/review'
+    v_t.has_task_functional_class = 'https://lynmio.com/ontology/review'
+    OR COALESCE((v_e.custom_data->>'is_review')::boolean, false)
   );
   v_from_status_iri := COALESCE(v_t.has_task_status, omc_core.task_status_to_iri(v_e.status));
 
@@ -851,8 +851,8 @@ BEGIN
   END IF;
 
   v_is_review := (
-    v_t.task_functional_class = 'review'
-    OR v_t.has_task_functional_class = 'https://lynmio.com/ontology/review'
+    v_t.has_task_functional_class = 'https://lynmio.com/ontology/review'
+    OR COALESCE((v_e.custom_data->>'is_review')::boolean, false)
   );
   IF v_is_review AND p_operation IN ('complete', 'complete_and_request_review') THEN
     RAISE EXCEPTION 'Review task % cannot use %; use approve_review or reject_review', p_task_id, p_operation
@@ -1193,18 +1193,19 @@ BEGIN
       has_task_status = v_to_status_iri
     WHERE entity_id = p_task_id;
 
-    v_round := COALESCE((v_e.custom_attrs->>'review_round')::int, 1);
+    v_round := COALESCE((v_e.custom_data->>'review_round')::int, 1);
     SELECT r.target_id INTO v_parent_task_id
     FROM omc_core.relationships r
     WHERE r.source_id = p_task_id AND r.relationship_type = 'PART_OF'
     LIMIT 1;
 
-    v_root_code := COALESCE(NULLIF(v_e.custom_attrs->>'root_code', ''), v_e.code);
-    v_root_name := COALESCE(NULLIF(v_e.custom_attrs->>'root_name', ''), v_e.name);
+    v_root_code := COALESCE(NULLIF(v_e.custom_data->>'root_code', ''), v_e.code);
+    v_root_name := COALESCE(NULLIF(v_e.custom_data->>'root_name', ''), v_e.name);
     v_rev_code := v_root_code || '-REV-' || v_round || '-' || substr(md5(random()::text), 1, 4);
     v_rev_name := v_root_name || ' [Review #' || v_round || ']';
     v_rev_status := CASE WHEN v_reviewer_id IS NOT NULL THEN 'reserved' ELSE 'ready' END;
     v_rev_attrs := jsonb_build_object(
+      'is_review', true,
       'review_round', v_round,
       'source_task_id', p_task_id,
       'maker_id', v_maker_id,
@@ -1213,7 +1214,7 @@ BEGIN
     );
 
     INSERT INTO omc_core.entities (
-      entity_kind, code, name, description, status, custom_attrs, created_by
+      entity_kind, code, name, description, status, custom_data, created_by
     )
     VALUES (
       'task', v_rev_code, v_rev_name, 'Review of task ' || v_e.code,
@@ -1222,12 +1223,12 @@ BEGIN
     RETURNING id INTO v_rev_task_id;
 
     INSERT INTO omc_core.tasks (
-      entity_id, entity_kind, task_functional_class, priority, assignee_id, context_id,
-      task_structural_class, is_skipable, has_task_type, has_task_status
+      entity_id, entity_kind, priority, assignee_id, context_id,
+      is_skipable, has_task_type, has_task_status
     )
     VALUES (
-      v_rev_task_id, 'task', 'review', v_t.priority, v_reviewer_id, v_t.context_id,
-      'user_task', false,
+      v_rev_task_id, 'task', v_t.priority, v_reviewer_id, v_t.context_id,
+      false,
       'https://lynmio.com/ontology/user_task',
       omc_core.task_status_to_iri(v_rev_status)
     );
@@ -1239,8 +1240,8 @@ BEGIN
       'create', v_rev_task_id, v_actor_id, v_actor_sub,
       ARRAY[v_rev_task_id], ARRAY[p_task_id],
       jsonb_build_object(
-        'entity_kind', 'task', 'task_functional_class', 'review',
-        'task_structural_class', 'user_task', 'code', v_rev_code,
+        'entity_kind', 'task', 'has_task_functional_class', 'https://lynmio.com/ontology/review',
+        'has_task_type', 'https://lynmio.com/ontology/user_task', 'code', v_rev_code,
         'initial_status', v_rev_status, 'source_task_id', p_task_id, 'review_round', v_round
       )
     );
@@ -1294,16 +1295,16 @@ BEGIN
       WHERE r.source_id = p_task_id AND r.relationship_type = 'DERIVED_FROM'
       LIMIT 1;
       IF v_source_task_id IS NULL THEN
-        v_source_task_id := (v_e.custom_attrs->>'source_task_id')::uuid;
+        v_source_task_id := (v_e.custom_data->>'source_task_id')::uuid;
       END IF;
       IF v_source_task_id IS NOT NULL THEN
         SELECT * INTO v_src_e FROM omc_core.entities WHERE id = v_source_task_id;
         SELECT * INTO v_src_t FROM omc_core.tasks WHERE entity_id = v_source_task_id;
       END IF;
 
-      v_round := COALESCE((v_e.custom_attrs->>'review_round')::int, 1);
+      v_round := COALESCE((v_e.custom_data->>'review_round')::int, 1);
       v_next_round := v_round + 1;
-      v_maker_id := COALESCE((v_e.custom_attrs->>'maker_id')::uuid, v_src_t.assignee_id);
+      v_maker_id := COALESCE((v_e.custom_data->>'maker_id')::uuid, v_src_t.assignee_id);
 
       SELECT r.target_id INTO v_parent_task_id
       FROM omc_core.relationships r
@@ -1317,8 +1318,8 @@ BEGIN
       END IF;
 
       v_rework_status := CASE WHEN v_maker_id IS NOT NULL THEN 'reserved' ELSE 'ready' END;
-      v_root_code := COALESCE(NULLIF(v_e.custom_attrs->>'root_code', ''), v_src_e.code, v_e.code);
-      v_root_name := COALESCE(NULLIF(v_e.custom_attrs->>'root_name', ''), v_src_e.name, v_e.name);
+      v_root_code := COALESCE(NULLIF(v_e.custom_data->>'root_code', ''), v_src_e.code, v_e.code);
+      v_root_name := COALESCE(NULLIF(v_e.custom_data->>'root_name', ''), v_src_e.name, v_e.name);
       v_rework_code := v_root_code || '-RWK-' || v_next_round || '-' || substr(md5(random()::text), 1, 4);
       v_rework_name := v_root_name || ' [Rework #' || v_next_round || ']';
       v_rework_attrs := jsonb_build_object(
@@ -1331,7 +1332,7 @@ BEGIN
       );
 
       INSERT INTO omc_core.entities (
-        entity_kind, code, name, description, status, custom_attrs, created_by
+        entity_kind, code, name, description, status, custom_data, created_by
       )
       VALUES (
         'task', v_rework_code, v_rework_name, v_comment,
@@ -1340,17 +1341,15 @@ BEGIN
       RETURNING id INTO v_rework_id;
 
       INSERT INTO omc_core.tasks (
-        entity_id, entity_kind, task_functional_class, priority, assignee_id, context_id,
-        task_structural_class, is_skipable,
+        entity_id, entity_kind, priority, assignee_id, context_id,
+        is_skipable,
         has_task_type, has_task_status, has_task_functional_class, has_service_task_implementation
       )
       VALUES (
         v_rework_id, 'task',
-        COALESCE(v_src_t.task_functional_class, 'modeling'),
         COALESCE(v_src_t.priority, v_t.priority),
         v_maker_id,
         COALESCE(v_src_t.context_id, v_t.context_id),
-        COALESCE(v_src_t.task_structural_class, 'abstract_task'),
         COALESCE(v_src_t.is_skipable, false),
         COALESCE(v_src_t.has_task_type, 'https://lynmio.com/ontology/abstract_task'),
         omc_core.task_status_to_iri(v_rework_status),
@@ -1738,17 +1737,6 @@ BEGIN
 END;
 $$;
 
-CREATE OR REPLACE FUNCTION api.task_protocol_exit(p_task_id uuid, p_reason text DEFAULT '')
-RETURNS api.v1_tasks
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = api, omc_core, public, pg_temp
-AS $$
-BEGIN
-  RETURN api.task_exit(p_task_id, p_reason);
-END;
-$$;
-
 CREATE OR REPLACE FUNCTION api.task_error(p_task_id uuid, p_fault_name text, p_fault_data jsonb DEFAULT NULL)
 RETURNS api.v1_tasks
 LANGUAGE plpgsql
@@ -1784,17 +1772,6 @@ BEGIN
   END;
   PERFORM set_config('realm.ht_actor_mode', '', true);
   RETURN v_row;
-END;
-$$;
-
-CREATE OR REPLACE FUNCTION api.task_protocol_error(p_task_id uuid, p_fault_name text, p_fault_data jsonb DEFAULT NULL)
-RETURNS api.v1_tasks
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = api, omc_core, public, pg_temp
-AS $$
-BEGIN
-  RETURN api.task_error(p_task_id, p_fault_name, p_fault_data);
 END;
 $$;
 
@@ -1908,12 +1885,6 @@ GRANT EXECUTE ON FUNCTION api.task_exit(uuid, text) TO studio_artist, studio_dir
 
 REVOKE ALL ON FUNCTION api.task_error(uuid, text, jsonb) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION api.task_error(uuid, text, jsonb) TO studio_artist, studio_director, studio_admin;
-
-REVOKE ALL ON FUNCTION api.task_protocol_exit(uuid, text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION api.task_protocol_exit(uuid, text) TO studio_artist, studio_director, studio_admin;
-
-REVOKE ALL ON FUNCTION api.task_protocol_error(uuid, text, jsonb) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION api.task_protocol_error(uuid, text, jsonb) TO studio_artist, studio_director, studio_admin;
 
 REVOKE ALL ON FUNCTION api.task_complete_and_request_review(uuid, jsonb, uuid, boolean) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION api.task_complete_and_request_review(uuid, jsonb, uuid, boolean) TO studio_artist, studio_director, studio_admin;

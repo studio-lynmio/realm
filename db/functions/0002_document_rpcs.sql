@@ -78,10 +78,10 @@ BEGIN
     AND ((p_parent_doc_id IS NULL AND d.parent_doc_id IS NULL) OR d.parent_doc_id = p_parent_doc_id);
 
   INSERT INTO omc_core.entities (
-    entity_kind, code, name, description, status, custom_attrs, created_by
+    entity_kind, code, name, description, status, extra_properties, custom_data, created_by
   )
   VALUES (
-    'document', v_code, trim(p_name), '', 'active', '{}'::jsonb, v_actor_sub
+    'document', v_code, trim(p_name), '', 'active', '{}'::jsonb, '{}'::jsonb, v_actor_sub
   )
   RETURNING id INTO v_id;
 

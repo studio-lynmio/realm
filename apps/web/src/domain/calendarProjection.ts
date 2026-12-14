@@ -574,7 +574,7 @@ export function projectTaskToCalendarEvents(
       const remaining = totalEstimate - elapsedWorkingHours;
       if (
         remaining > 0 &&
-        task.taskStructuralClass !== "milestone" &&
+        task.hasTaskType !== "https://lynmio.com/ontology/milestone" &&
         (activeStartMs !== null ||
           mergedClosed.length > 0 ||
           Boolean(task.plannedAt) ||
@@ -613,7 +613,7 @@ export function projectTaskToCalendarEvents(
     }
   } else if (!isClosed) {
     // Path C: unstarted forecast
-    if (task.taskStructuralClass === "milestone") {
+    if (task.hasTaskType === "https://lynmio.com/ontology/milestone") {
       if (!task.dueAt && task.plannedAt) {
         const s = new Date(task.plannedAt);
         pushEvent(

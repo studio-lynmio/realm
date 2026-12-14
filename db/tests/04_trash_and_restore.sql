@@ -121,10 +121,10 @@ SET LOCAL ROLE studio_director;
 SELECT set_config('jwt.claims.sub', 'director-1', true);
 
 INSERT INTO test_ids (code, id)
-SELECT 'CTX-P', (api.create_context('CTX-P', 'Parent Context', 'project', NULL, 1, 100, 24, '{}'::jsonb)).id;
+SELECT 'CTX-P', (api.create_context('CTX-P', 'Parent Context', 'project', NULL, 1, 100, 24)).id;
 
 INSERT INTO test_ids (code, id)
-SELECT 'CTX-C', (api.create_context('CTX-C', 'Child Context', 'sequence', (SELECT id FROM test_ids WHERE code = 'CTX-P'), 1, 100, 24, '{}'::jsonb)).id;
+SELECT 'CTX-C', (api.create_context('CTX-C', 'Child Context', 'sequence', (SELECT id FROM test_ids WHERE code = 'CTX-P'), 1, 100, 24)).id;
 
 -- 7. Soft delete parent context
 SELECT lives_ok(
@@ -209,10 +209,10 @@ SELECT is(
 -- Test 4: Batch soft delete and batch restore
 -- ===========================================================================
 INSERT INTO test_ids (code, id)
-SELECT 'TSK-B1', (api.create_task('TSK-B1', 'Batch Task 1', 'modeling', 'none', NULL, '44444444-4444-4444-8444-444444444410')).id;
+SELECT 'TSK-B1', (api.create_task('TSK-B1', 'Batch Task 1', 'none', NULL, '44444444-4444-4444-8444-444444444410', NULL, NULL, NULL, NULL, NULL, NULL, NULL, false, 'https://lynmio.com/ontology/abstract_task', NULL, 'https://lynmio.com/ontology/create_set')).id;
 
 INSERT INTO test_ids (code, id)
-SELECT 'TSK-B2', (api.create_task('TSK-B2', 'Batch Task 2', 'modeling', 'none', NULL, '44444444-4444-4444-8444-444444444410')).id;
+SELECT 'TSK-B2', (api.create_task('TSK-B2', 'Batch Task 2', 'none', NULL, '44444444-4444-4444-8444-444444444410', NULL, NULL, NULL, NULL, NULL, NULL, NULL, false, 'https://lynmio.com/ontology/abstract_task', NULL, 'https://lynmio.com/ontology/create_set')).id;
 
 -- 16. Batch soft delete
 SELECT lives_ok(
@@ -331,7 +331,7 @@ SET LOCAL ROLE studio_artist;
 SELECT set_config('jwt.claims.sub', 'artist-2', true);
 
 INSERT INTO test_ids (code, id)
-SELECT 'TSK-A2', (api.create_task('TSK-A2', 'Artist 2 Task', 'modeling', 'none', NULL, '44444444-4444-4444-8444-444444444410')).id;
+SELECT 'TSK-A2', (api.create_task('TSK-A2', 'Artist 2 Task', 'none', NULL, '44444444-4444-4444-8444-444444444410', NULL, NULL, NULL, NULL, NULL, NULL, NULL, false, 'https://lynmio.com/ontology/abstract_task', NULL, 'https://lynmio.com/ontology/create_set')).id;
 
 SELECT api.soft_delete_entity((SELECT id FROM test_ids WHERE code = 'TSK-A2'));
 

@@ -558,7 +558,6 @@ def _project_workflow_state(
 
         raw_func = (
             getattr(t.task_spec, "has_task_functional_class", None)
-            or getattr(t.task_spec, "task_functional_class", None)
             or "review"
         )
         func_class = str(raw_func).removeprefix("https://lynmio.com/ontology/")
@@ -587,29 +586,28 @@ def _project_workflow_state(
         cur.execute(
             """
             INSERT INTO omc_core.entities (
-              id, entity_kind, code, name, description, status, custom_attrs, created_by
+              id, entity_kind, code, name, description, status, custom_data, created_by
             )
             VALUES (%s, 'task', %s, %s, %s, %s, '{}'::jsonb, 'workflow-engine')
             """,
             (str(entity_id), code, name, description, status),
         )
 
-        # Insert task (Method B Full-IRI columns + backward-compatible legacy columns)
+        # Insert task (Method B Full-IRI columns)
         cur.execute(
             """
             INSERT INTO omc_core.tasks (
-              entity_id, task_functional_class, task_structural_class,
+              entity_id,
               priority, assignee_id, context_id, is_skipable,
               has_task_type, has_task_status, has_task_functional_class
             )
             VALUES (
-              %s, %s, 'user_task', 'medium', %s, %s, %s,
+              %s, 'medium', %s, %s, %s,
               'https://lynmio.com/ontology/user_task', %s, %s
             )
             """,
             (
                 str(entity_id),
-                func_class,
                 target_assignee_id,
                 str(context_id) if context_id else None,
                 is_skipable,

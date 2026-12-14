@@ -16,9 +16,9 @@ function createMockTask(overrides: Partial<Task> = {}): Task {
     name: "Test Task",
     description: "",
     status: "ready",
-    taskFunctionalClass: "animation",
-    taskStructuralClass: "abstract_task",
-    serviceConnectorType: null,
+    hasTaskFunctionalClass: "https://lynmio.com/ontology/animation",
+    hasTaskType: "https://lynmio.com/ontology/abstract_task",
+    hasServiceTaskImplementation: null,
     priority: "medium",
     assigneeId: null,
     contextId: null,
@@ -31,7 +31,7 @@ function createMockTask(overrides: Partial<Task> = {}): Task {
     actualHours: null,
     frameRange: null,
     sortOrder: 1000,
-    customAttrs: {},
+    customData: {},
     isSkipable: false,
     suspendUntil: null,
     outputData: null,
@@ -80,7 +80,7 @@ describe("WS-HumanTask 1.1 State Machine & Capabilities", () => {
         byteSize: null,
         checksumSha256: null,
         contextId: null,
-        customAttrs: {},
+        customData: {},
         createdBy: "usr-artist",
         createdAt: "2026-12-07T00:00:00Z",
         updatedAt: "2026-12-07T00:00:00Z",
@@ -405,7 +405,7 @@ describe("WS-HumanTask 1.1 State Machine & Capabilities", () => {
         const task = createMockTask({
           status: "in_progress",
           assigneeId: "act-worker",
-          taskFunctionalClass: "animation",
+          hasTaskFunctionalClass: "https://lynmio.com/ontology/animation",
         });
 
         const bystanderOps = getAvailableTaskOperations({
@@ -443,7 +443,7 @@ describe("WS-HumanTask 1.1 State Machine & Capabilities", () => {
         const task = createMockTask({
           status: "in_progress",
           assigneeId: "act-worker",
-          taskFunctionalClass: "animation",
+          hasTaskFunctionalClass: "https://lynmio.com/ontology/animation",
         });
 
         const ops = getAvailableTaskOperations({
@@ -466,7 +466,7 @@ describe("WS-HumanTask 1.1 State Machine & Capabilities", () => {
         const reviewTask = createMockTask({
           status: "in_progress",
           assigneeId: "act-reviewer",
-          taskFunctionalClass: "review",
+          hasTaskFunctionalClass: "https://lynmio.com/ontology/review",
         });
 
         const ops = getAvailableTaskOperations({
@@ -495,7 +495,7 @@ describe("WS-HumanTask 1.1 State Machine & Capabilities", () => {
         const reviewTask = createMockTask({
           status: "in_progress",
           assigneeId: "act-reviewer",
-          taskFunctionalClass: "review",
+          hasTaskFunctionalClass: "https://lynmio.com/ontology/review",
         });
 
         const directorOps = getAvailableTaskOperations({

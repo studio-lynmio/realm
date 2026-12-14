@@ -25,7 +25,7 @@ SELECT api.create_context('CTX-GATE-TEST', 'Gate Test Context', 'project');
 SELECT api.create_asset(
   'AST-GATE-UNBLOCKED', 'Unblocked Concept', 'concept_art',
   p_context_id => (SELECT id FROM api.v1_contexts WHERE code = 'CTX-GATE-TEST'),
-  p_custom_attrs => '{}'::jsonb
+  p_custom_data => '{}'::jsonb
 );
 
 -- draft -> in_progress remains completely unblocked with empty custom_attrs
@@ -54,10 +54,10 @@ SELECT throws_ok(
   'concept_art -> approved fails when revision_tag is missing'
 );
 
--- Add revision_tag to custom_attrs
+-- Add revision_tag to custom_data
 SELECT api.update_asset(
   (SELECT id FROM api.v1_assets WHERE code = 'AST-GATE-UNBLOCKED'),
-  p_custom_attrs => '{"revision_tag": "rev-1"}'::jsonb
+  p_custom_data => '{"revision_tag": "rev-1"}'::jsonb
 );
 
 -- in_review -> approved with revision_tag succeeds
@@ -79,7 +79,7 @@ SELECT is(
 SELECT api.create_asset(
   'AST-GATE-CHAR', 'Hero Gate Character', 'character',
   p_context_id => (SELECT id FROM api.v1_contexts WHERE code = 'CTX-GATE-TEST'),
-  p_custom_attrs => '{"poly_budget": 50000}'::jsonb
+  p_custom_data => '{"poly_budget": 50000}'::jsonb
 );
 
 SELECT api.transition_entity_status((SELECT id FROM api.v1_assets WHERE code = 'AST-GATE-CHAR'), 'in_progress');
@@ -94,10 +94,10 @@ SELECT throws_ok(
   'character -> published fails when usd_prim_path is missing'
 );
 
--- Update custom_attrs with usd_prim_path
+-- Update custom_data with usd_prim_path
 SELECT api.update_asset(
   (SELECT id FROM api.v1_assets WHERE code = 'AST-GATE-CHAR'),
-  p_custom_attrs => '{"poly_budget": 50000, "usd_prim_path": "/chars/hero.usd"}'::jsonb
+  p_custom_data => '{"poly_budget": 50000, "usd_prim_path": "/chars/hero.usd"}'::jsonb
 );
 
 -- 2. approved -> published with usd_prim_path but WITHOUT OUTPUT_OF fails relationship check
@@ -110,7 +110,8 @@ SELECT throws_ok(
 
 -- Create modeling task and link via OUTPUT_OF
 SELECT api.create_task(
-  'TSK-GATE-CHAR-MOD', 'Hero Character Modeling', 'modeling',
+  'TSK-GATE-CHAR-MOD', 'Hero Character Modeling',
+  p_has_task_functional_class => 'https://lynmio.com/ontology/create_set',
   p_context_id => (SELECT id FROM api.v1_contexts WHERE code = 'CTX-GATE-TEST')
 );
 
@@ -139,7 +140,7 @@ SELECT is(
 SELECT api.create_asset(
   'AST-GATE-PKG', 'Master Feature Delivery', 'distribution_package',
   p_context_id => (SELECT id FROM api.v1_contexts WHERE code = 'CTX-GATE-TEST'),
-  p_custom_attrs => '{}'::jsonb
+  p_custom_data => '{}'::jsonb
 );
 
 SELECT api.transition_entity_status((SELECT id FROM api.v1_assets WHERE code = 'AST-GATE-PKG'), 'in_progress');
@@ -156,7 +157,7 @@ SELECT throws_ok(
 -- Update with checksum_verified = false (must fail const: true)
 SELECT api.update_asset(
   (SELECT id FROM api.v1_assets WHERE code = 'AST-GATE-PKG'),
-  p_custom_attrs => '{"release_version": "v1.0.0", "checksum_verified": false}'::jsonb
+  p_custom_data => '{"release_version": "v1.0.0", "checksum_verified": false}'::jsonb
 );
 
 SELECT throws_ok(
@@ -169,7 +170,7 @@ SELECT throws_ok(
 -- Update with checksum_verified = true
 SELECT api.update_asset(
   (SELECT id FROM api.v1_assets WHERE code = 'AST-GATE-PKG'),
-  p_custom_attrs => '{"release_version": "v1.0.0", "checksum_verified": true}'::jsonb
+  p_custom_data => '{"release_version": "v1.0.0", "checksum_verified": true}'::jsonb
 );
 
 SELECT lives_ok(
@@ -211,7 +212,7 @@ SELECT set_config('jwt.claims.sub', 'gate-admin', true);
 SELECT api.create_task(
   'TSK-GATE-CONFORM',
   'Conform Finish Task',
-  'conform_finish',
+  p_has_task_functional_class => 'https://lynmio.com/ontology/conform_finish',
   p_context_id => (SELECT id FROM api.v1_contexts WHERE code = 'CTX-GATE-TEST')
 );
 
@@ -230,10 +231,10 @@ SELECT throws_ok(
   'api.task_complete fails when conform_finish task custom_attrs lacks pipeline_step'
 );
 
--- Update task custom_attrs with pipeline_step
+-- Update task custom_data with pipeline_step
 SELECT api.update_task(
   (SELECT id FROM api.v1_tasks WHERE code = 'TSK-GATE-CONFORM'),
-  p_custom_attrs => '{"pipeline_step": "final_conform_v1"}'::jsonb
+  p_custom_data => '{"pipeline_step": "final_conform_v1"}'::jsonb
 );
 
 -- 2. api.task_complete with pipeline_step succeeds

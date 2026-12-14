@@ -48,9 +48,6 @@ export interface OutlinerTaskItem {
   assigneeId?: string | null | undefined;
   faultName?: string | null | undefined;
   faultData?: Record<string, unknown> | null | undefined;
-  taskStructuralClass?: string | null | undefined;
-  taskFunctionalClass?: string | null | undefined;
-  serviceConnectorType?: string | null | undefined;
   hasTaskType?: string | null | undefined;
   hasTaskStatus?: string | null | undefined;
   hasTaskFunctionalClass?: string | null | undefined;

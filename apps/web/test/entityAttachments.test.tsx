@@ -1,7 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { RealmDataClient } from "../src/domain/client";
-import { validateCustomAttrs } from "../src/domain/customAttrsSchemas";
 import type { RealmEntity } from "../src/domain/types";
 import { EntityAttachmentsSection } from "../src/features/entity-detail/EntityAttachmentsSection";
 import {
@@ -19,7 +18,7 @@ describe("EntityAttachmentsSection", () => {
     status: "ready",
     priority: "medium",
     taskType: "task",
-    customAttrs: {
+    customData: {
       attachments: [
         {
           id: "att-1",
@@ -74,7 +73,7 @@ describe("EntityAttachmentsSection", () => {
   it("renders empty state with Attach file action row when no attachments", () => {
     const emptyEntity = {
       ...mockEntity,
-      customAttrs: { attachments: [] },
+      customData: { attachments: [] },
     } as unknown as RealmEntity;
 
     render(
@@ -92,7 +91,7 @@ describe("EntityAttachmentsSection", () => {
     const onNavigate = vi.fn();
     const entityWithPage = {
       ...mockEntity,
-      customAttrs: {
+      customData: {
         attachments: [
           {
             id: "att-page-1",
@@ -120,28 +119,6 @@ describe("EntityAttachmentsSection", () => {
     expect(screen.getByText("DOC-123")).toBeDefined();
   });
 
-  it("validateCustomAttrs allows attachments attribute across all entities without additionalProperties error", () => {
-    const taskErrors = validateCustomAttrs("task", "task", {
-      attachments: [{ id: "att-1", name: "test.pdf" }],
-    });
-    expect(taskErrors).toEqual([]);
-
-    const assetErrors = validateCustomAttrs("asset", "model", {
-      attachments: [{ id: "att-1", name: "test.usd" }],
-    });
-    expect(assetErrors).toEqual([]);
-
-    const contextErrors = validateCustomAttrs("context", "project", {
-      attachments: [{ id: "att-1", name: "brief.docx" }],
-    });
-    expect(contextErrors).toEqual([]);
-
-    const docErrors = validateCustomAttrs("document", "spec", {
-      attachments: [{ id: "att-1", name: "reference.png" }],
-    });
-    expect(docErrors).toEqual([]);
-  });
-
   it("links DOCUMENTS relation with sourceId = doc.id and targetId = entity.id for New Page", async () => {
     const linkEntitiesSpy = vi.fn().mockResolvedValue({});
     const createDocSpy = vi.fn().mockResolvedValue({
@@ -162,7 +139,7 @@ describe("EntityAttachmentsSection", () => {
 
     const emptyEntity = {
       ...mockEntity,
-      customAttrs: { attachments: [] },
+      customData: { attachments: [] },
     } as unknown as RealmEntity;
 
     render(
@@ -214,7 +191,7 @@ describe("EntityAttachmentsSection", () => {
 
     const emptyEntity = {
       ...mockEntity,
-      customAttrs: { attachments: [] },
+      customData: { attachments: [] },
     } as unknown as RealmEntity;
 
     render(
@@ -283,7 +260,7 @@ describe("EntityAttachmentsSection", () => {
     const entityWithNotes = {
       ...mockEntity,
       notes: "Existing notes",
-      customAttrs: { attachments: [] },
+      customData: { attachments: [] },
     } as unknown as RealmEntity;
 
     render(
@@ -329,7 +306,7 @@ describe("EntityAttachmentsSection", () => {
     const emptyNotesEntity = {
       ...mockEntity,
       notes: "",
-      customAttrs: { attachments: [] },
+      customData: { attachments: [] },
     } as unknown as RealmEntity;
 
     clearLocalDraft(emptyNotesEntity.id);

@@ -318,7 +318,6 @@ export interface BaseEntity {
   description: string;
   status: string;
   lensKeys?: readonly string[] | undefined;
-  customAttrs: CustomAttrsValue;
   createdBy: string;
   createdAt: string;
   updatedAt: string;
@@ -372,9 +371,6 @@ export interface Asset extends BaseEntity {
 export interface Task extends BaseEntity {
   entityKind: "task";
   status: TaskStatus;
-  taskFunctionalClass: TaskFunctionalClass;
-  taskStructuralClass: TaskStructuralClass;
-  serviceConnectorType: ServiceConnectorType | null;
   hasTaskType?: string | null;
   hasTaskStatus?: string | null;
   hasTaskFunctionalClass?: string | null;
@@ -730,7 +726,7 @@ export function getEntitySubtype(entity: RealmEntity): string {
     case "asset":
       return entity.assetType;
     case "task":
-      return entity.taskFunctionalClass;
+      return entity.hasTaskFunctionalClass ?? "";
     case "context":
       return entity.contextType;
     case "participant":

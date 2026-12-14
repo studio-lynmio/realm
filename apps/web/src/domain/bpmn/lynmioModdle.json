@@ -8,7 +8,7 @@
       "extends": ["bpmn:UserTask"],
       "properties": [
         {
-          "name": "taskFunctionalClass",
+          "name": "hasTaskFunctionalClass",
           "isAttr": true,
           "type": "String"
         },
@@ -34,12 +34,12 @@
       "extends": ["bpmn:ServiceTask"],
       "properties": [
         {
-          "name": "taskFunctionalClass",
+          "name": "hasTaskFunctionalClass",
           "isAttr": true,
           "type": "String"
         },
         {
-          "name": "serviceConnectorType",
+          "name": "hasServiceTaskImplementation",
           "isAttr": true,
           "type": "String"
         },

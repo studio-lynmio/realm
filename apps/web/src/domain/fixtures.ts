@@ -26,7 +26,7 @@ export const FIXTURE_PARTICIPANTS: Participant[] = [
     department: "Pipeline & Infra",
     isActive: true,
     email: "lynka@lynmio.com",
-    customAttrs: {
+    customData: {
       primary_dcc: "houdini",
       workstation_profile: "Mac Studio M3 Ultra / Linux Render Node",
     },
@@ -48,7 +48,7 @@ export const FIXTURE_PARTICIPANTS: Participant[] = [
     department: "Direction",
     isActive: true,
     email: "ren@lynmio.com",
-    customAttrs: {
+    customData: {
       primary_dcc: "unreal",
       workstation_profile: "LED Volume Stage Control",
     },
@@ -70,7 +70,7 @@ export const FIXTURE_PARTICIPANTS: Participant[] = [
     department: "Character & LookDev",
     isActive: true,
     email: "sora@lynmio.com",
-    customAttrs: {
+    customData: {
       primary_dcc: "blender",
       workstation_profile: "Dual RTX 5090 Workstation",
     },
@@ -95,7 +95,7 @@ export const FIXTURE_CONTEXTS: Context[] = [
     frameStart: 1001,
     frameEnd: 4200,
     fps: 24,
-    customAttrs: {
+    customData: {
       aspect_ratio: "2.39:1",
       deliverable_format: "4K ACEScg EXR + ProRes 4444 XQ",
     },
@@ -117,7 +117,7 @@ export const FIXTURE_CONTEXTS: Context[] = [
     frameStart: 1001,
     frameEnd: 1480,
     fps: 24,
-    customAttrs: {
+    customData: {
       aspect_ratio: "2.39:1",
       deliverable_format: "USD Shot Layer + Karma EXR",
     },
@@ -139,7 +139,7 @@ export const FIXTURE_CONTEXTS: Context[] = [
     frameStart: 1001,
     frameEnd: 1180,
     fps: 24,
-    customAttrs: {
+    customData: {
       aspect_ratio: "2.39:1",
       deliverable_format: "EXR 4K 16-bit Half",
     },
@@ -161,7 +161,7 @@ export const FIXTURE_CONTEXTS: Context[] = [
     frameStart: null,
     frameEnd: null,
     fps: 24,
-    customAttrs: {
+    customData: {
       engine_version: "Unreal Engine 5.5.3",
       led_wall_resolution: "7680x2160",
       color_pipeline: "ACES_1_3",
@@ -192,7 +192,7 @@ export const FIXTURE_ASSETS: Asset[] = [
     checksumSha256:
       "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     contextId: "20000000-0000-4000-8000-000000000001",
-    customAttrs: {
+    customData: {
       poly_budget: 280000,
       lod_count: 4,
       rig_ready: true,
@@ -220,7 +220,7 @@ export const FIXTURE_ASSETS: Asset[] = [
     byteSize: null,
     checksumSha256: null,
     contextId: "20000000-0000-4000-8000-000000000001",
-    customAttrs: {
+    customData: {
       control_count: 412,
       solver_type: "hybrid",
     },
@@ -246,7 +246,7 @@ export const FIXTURE_ASSETS: Asset[] = [
     byteSize: null,
     checksumSha256: null,
     contextId: "20000000-0000-4000-8000-000000000001",
-    customAttrs: {
+    customData: {
       strand_count: 145000,
       solver: "houdini_vellum",
     },
@@ -272,7 +272,7 @@ export const FIXTURE_ASSETS: Asset[] = [
     byteSize: null,
     checksumSha256: null,
     contextId: "20000000-0000-4000-8000-000000000001",
-    customAttrs: {
+    customData: {
       renderer: "karma",
       color_space: "ACEScg",
       udim_count: 12,
@@ -300,7 +300,7 @@ export const FIXTURE_ASSETS: Asset[] = [
     byteSize: null,
     checksumSha256: null,
     contextId: "20000000-0000-4000-8000-000000000004",
-    customAttrs: {
+    customData: {
       poly_budget: 4500000,
       lod_count: 6,
       rig_ready: false,
@@ -328,7 +328,7 @@ export const FIXTURE_ASSETS: Asset[] = [
     byteSize: null,
     checksumSha256: null,
     contextId: "20000000-0000-4000-8000-000000000003",
-    customAttrs: {
+    customData: {
       fps: 24,
       frame_start: 1001,
       frame_end: 1180,
@@ -357,7 +357,7 @@ export const FIXTURE_ASSETS: Asset[] = [
     byteSize: null,
     checksumSha256: null,
     contextId: "20000000-0000-4000-8000-000000000003",
-    customAttrs: {
+    customData: {
       focal_length_mm: 50,
       sensor_width_mm: 36,
       f_stop: 2.0,
@@ -378,9 +378,9 @@ export const FIXTURE_TASKS: Task[] = [
     name: "完成 Kai 面部 Blendshape 绑定验收",
     description: "核对 FACS 控制器权重并导出 USD Skel",
     status: "reserved",
-    taskFunctionalClass: "rigging",
-    taskStructuralClass: "abstract_task",
-    serviceConnectorType: null,
+    hasTaskFunctionalClass: "https://lynmio.com/ontology/create_set",
+    hasTaskType: "https://lynmio.com/ontology/abstract_task",
+    hasServiceTaskImplementation: null,
     priority: "high",
     assigneeId: "10000000-0000-4000-8000-000000000003",
     contextId: "20000000-0000-4000-8000-000000000002",
@@ -398,7 +398,7 @@ export const FIXTURE_TASKS: Task[] = [
     outputData: null,
     faultName: null,
     faultData: null,
-    customAttrs: {
+    customData: {
       pipeline_step: "CFX / Rigging",
       review_notes: "眼角微表情已修正",
       requires_td_signoff: true,
@@ -416,9 +416,9 @@ export const FIXTURE_TASKS: Task[] = [
     name: "SH-010 动捕清理与主体表演动画",
     description: "导入动捕关键帧并在 Blender/Maya 进行二次修型",
     status: "in_progress",
-    taskFunctionalClass: "mocap_cleanup",
-    taskStructuralClass: "abstract_task",
-    serviceConnectorType: null,
+    hasTaskFunctionalClass: "https://lynmio.com/ontology/perform_scene",
+    hasTaskType: "https://lynmio.com/ontology/abstract_task",
+    hasServiceTaskImplementation: null,
     priority: "urgent",
     assigneeId: "10000000-0000-4000-8000-000000000003",
     contextId: "20000000-0000-4000-8000-000000000003",
@@ -436,7 +436,7 @@ export const FIXTURE_TASKS: Task[] = [
     outputData: null,
     faultName: null,
     faultData: null,
-    customAttrs: {
+    customData: {
       pipeline_step: "Animation",
       review_notes: "待合并手部精细动作",
       requires_td_signoff: false,
@@ -454,9 +454,9 @@ export const FIXTURE_TASKS: Task[] = [
     name: "SH-010 雨夜飞沫 Houdini VDB 模拟",
     description: "输出屋顶碰撞水花与雾气密度场",
     status: "ready",
-    taskFunctionalClass: "fx",
-    taskStructuralClass: "abstract_task",
-    serviceConnectorType: null,
+    hasTaskFunctionalClass: "https://lynmio.com/ontology/create_visual_effects",
+    hasTaskType: "https://lynmio.com/ontology/abstract_task",
+    hasServiceTaskImplementation: null,
     priority: "medium",
     assigneeId: "10000000-0000-4000-8000-000000000001",
     contextId: "20000000-0000-4000-8000-000000000003",
@@ -474,7 +474,7 @@ export const FIXTURE_TASKS: Task[] = [
     outputData: null,
     faultName: null,
     faultData: null,
-    customAttrs: {
+    customData: {
       pipeline_step: "FX",
       review_notes: "",
       requires_td_signoff: true,
@@ -492,9 +492,10 @@ export const FIXTURE_TASKS: Task[] = [
     name: "LED Volume 虚拟棚霓虹主光校准",
     description: "对齐 UE5.5 实时灯光与 Karma 离线路径追踪主光色温",
     status: "suspended_in_progress",
-    taskFunctionalClass: "lighting",
-    taskStructuralClass: "abstract_task",
-    serviceConnectorType: null,
+    hasTaskFunctionalClass:
+      "https://lynmio.com/ontology/develop_creative_style",
+    hasTaskType: "https://lynmio.com/ontology/abstract_task",
+    hasServiceTaskImplementation: null,
     priority: "high",
     assigneeId: "10000000-0000-4000-8000-000000000002",
     contextId: "20000000-0000-4000-8000-000000000004",
@@ -512,7 +513,7 @@ export const FIXTURE_TASKS: Task[] = [
     outputData: null,
     faultName: null,
     faultData: null,
-    customAttrs: {
+    customData: {
       pipeline_step: "Lighting",
       review_notes: "等待 FX 雨雾缓存上线",
       requires_td_signoff: false,
@@ -530,9 +531,9 @@ export const FIXTURE_TASKS: Task[] = [
     name: "先行预告片包装与分发审核",
     description: "打包 ACES 转 sRGB 母版并发布内部审片门户",
     status: "completed",
-    taskFunctionalClass: "distribution",
-    taskStructuralClass: "abstract_task",
-    serviceConnectorType: null,
+    hasTaskFunctionalClass: "https://lynmio.com/ontology/distribute",
+    hasTaskType: "https://lynmio.com/ontology/abstract_task",
+    hasServiceTaskImplementation: null,
     priority: "low",
     assigneeId: "10000000-0000-4000-8000-000000000002",
     contextId: "20000000-0000-4000-8000-000000000001",
@@ -550,7 +551,7 @@ export const FIXTURE_TASKS: Task[] = [
     outputData: null,
     faultName: null,
     faultData: null,
-    customAttrs: {
+    customData: {
       pipeline_step: "Delivery",
       review_notes: "已归档到内部审片通道",
       requires_td_signoff: false,
@@ -576,7 +577,7 @@ export const FIXTURE_CHANNELS: DistributionChannel[] = [
     channelUrl: "https://review.lynmio.com/neo-kyoto",
     targetRegion: "Global-Internal",
     ownerId: "10000000-0000-4000-8000-000000000002",
-    customAttrs: {
+    customData: {
       release_cadence: "continuous",
       is_public_listing: false,
       legacy_notion_id: "notion-chn-001",
@@ -599,7 +600,7 @@ export const FIXTURE_CHANNELS: DistributionChannel[] = [
     channelUrl: "https://space.bilibili.com/lynmio",
     targetRegion: "CN",
     ownerId: "10000000-0000-4000-8000-000000000001",
-    customAttrs: {
+    customData: {
       release_cadence: "milestone",
       is_public_listing: true,
       legacy_notion_id: "notion-chn-002",
@@ -811,7 +812,7 @@ export const FIXTURE_DOCUMENTS: DocumentEntity[] = [
       "# Studio Lynmio Overview\n\nWelcome to Studio Lynmio Realm documentation. Here you find engineering specs and asset pipelines.",
     notes: "",
     externalLinks: [],
-    customAttrs: {},
+    customData: {},
     createdBy: "dev:studio_admin",
     createdAt: NOW,
     updatedAt: NOW,
@@ -856,7 +857,7 @@ export const FIXTURE_DOCUMENTS: DocumentEntity[] = [
       "## Pipeline Guidelines\n\nStandards for USD, Houdini Solaris, and Blender integration.",
     notes: "",
     externalLinks: [],
-    customAttrs: {},
+    customData: {},
     createdBy: "dev:studio_artist",
     createdAt: NOW,
     updatedAt: NOW,
@@ -901,7 +902,7 @@ export const FIXTURE_DOCUMENTS: DocumentEntity[] = [
       "# EP-01 Production Notes\n\nInitial kickoff notes and schedule alignment for EP-01.",
     notes: "",
     externalLinks: [],
-    customAttrs: {},
+    customData: {},
     createdBy: "dev:studio_director",
     createdAt: NOW,
     updatedAt: NOW,

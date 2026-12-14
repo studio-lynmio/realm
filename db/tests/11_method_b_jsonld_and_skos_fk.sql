@@ -37,8 +37,8 @@ VALUES ('aaaaaaaa-0000-4000-8000-000000000002', 'participant', 'artist', 'studio
 INSERT INTO omc_core.assets (entity_id, entity_kind, asset_type, has_asset_functional_class, has_asset_structural_class)
 VALUES ('aaaaaaaa-0000-4000-8000-000000000003', 'asset', 'character', 'https://lynmio.com/ontology/fc_production_character', 'https://lynmio.com/ontology/sc_geometry');
 
-INSERT INTO omc_core.tasks (entity_id, entity_kind, task_functional_class, task_structural_class, has_task_type, has_task_status)
-VALUES ('aaaaaaaa-0000-4000-8000-000000000004', 'task', 'animation', 'abstract_task', 'https://lynmio.com/ontology/user_task', 'https://lynmio.com/ontology/task_status_ready');
+INSERT INTO omc_core.tasks (entity_id, entity_kind, has_task_type, has_task_status)
+VALUES ('aaaaaaaa-0000-4000-8000-000000000004', 'task', 'https://lynmio.com/ontology/user_task', 'https://lynmio.com/ontology/task_status_ready');
 
 INSERT INTO omc_core.documents (entity_id, entity_kind, doc_type)
 VALUES ('aaaaaaaa-0000-4000-8000-000000000005', 'document', 'page');
@@ -48,10 +48,11 @@ VALUES ('aaaaaaaa-0000-4000-8000-000000000006', 'distribution_channel', 'web_por
 
 -- 3-5: Cross-scheme SKOS composite FK rejections (SQLSTATE 23503)
 SELECT throws_ok(
-  $$INSERT INTO omc_core.tasks (entity_id, entity_kind, task_functional_class, task_structural_class, has_task_type, has_task_status)
-    VALUES ('aaaaaaaa-0000-4000-8000-000000000007', 'task', 'animation', 'abstract_task',
+  $$INSERT INTO omc_core.tasks (entity_id, entity_kind, has_task_type, has_task_status, has_task_functional_class)
+    VALUES ('aaaaaaaa-0000-4000-8000-000000000007', 'task',
             'https://lynmio.com/ontology/task_status_ready',
-            'https://lynmio.com/ontology/task_status_ready')$$,
+            'https://lynmio.com/ontology/task_status_ready',
+            'https://lynmio.com/ontology/perform_scene')$$,
   '23503',
   NULL,
   'cross-scheme TaskStatusScheme IRI in tasks.has_task_type rejected with 23503'
@@ -164,10 +165,11 @@ SELECT throws_ok(
 );
 
 SELECT throws_ok(
-  $$INSERT INTO omc_core.tasks (entity_id, entity_kind, task_functional_class, task_structural_class, has_task_type, has_task_status)
-    VALUES ('aaaaaaaa-0000-4000-8000-000000000010', 'task', 'animation', 'abstract_task',
+  $$INSERT INTO omc_core.tasks (entity_id, entity_kind, has_task_type, has_task_status, has_task_functional_class)
+    VALUES ('aaaaaaaa-0000-4000-8000-000000000010', 'task',
             'https://lynmio.com/ontology/user_task',
-            'https://lynmio.com/ontology/task_status_ready')$$,
+            'https://lynmio.com/ontology/task_status_ready',
+            'https://lynmio.com/ontology/perform_scene')$$,
   '23514',
   NULL,
   'missing required label rejected by whole-row trigger with 23514'
@@ -265,8 +267,8 @@ WITH created AS (
   SELECT * FROM api.create_task(
     p_code => 'TSK-MB-RPC-1',
     p_name => 'Method B RPC Sync Task',
-    p_task_functional_class => 'conform_finish',
-    p_task_structural_class => 'user_task'
+    p_has_task_functional_class => 'https://lynmio.com/ontology/conform_finish',
+    p_has_task_type => 'https://lynmio.com/ontology/user_task'
   )
 )
 SELECT ok(

@@ -403,11 +403,8 @@ export function evaluateTaskFilterRule(
     }
 
     case "hasTaskType":
-    case "taskStructuralClass":
     case "taskKind": {
-      const rawActual = fromSkosConceptIri(
-        task.hasTaskType ?? task.taskStructuralClass,
-      );
+      const rawActual = fromSkosConceptIri(task.hasTaskType);
       const actual = rawActual === "task" ? "abstract_task" : rawActual;
       const normalizeVal = (v: unknown) => {
         if (typeof v !== "string") return v;
@@ -432,11 +429,8 @@ export function evaluateTaskFilterRule(
     }
 
     case "hasTaskFunctionalClass":
-    case "taskFunctionalClass":
     case "taskType": {
-      const actual = fromSkosConceptIri(
-        task.hasTaskFunctionalClass ?? task.taskFunctionalClass,
-      );
+      const actual = fromSkosConceptIri(task.hasTaskFunctionalClass);
       const normalizeVal = (v: unknown) =>
         typeof v === "string" ? fromSkosConceptIri(v) : v;
       const normalizedValue = Array.isArray(value)
@@ -456,10 +450,8 @@ export function evaluateTaskFilterRule(
       }
     }
 
-    case "hasServiceTaskImplementation":
-    case "serviceConnectorType": {
-      const rawActual =
-        task.hasServiceTaskImplementation ?? task.serviceConnectorType ?? null;
+    case "hasServiceTaskImplementation": {
+      const rawActual = task.hasServiceTaskImplementation ?? null;
       const actual = rawActual ? fromSkosConceptIri(rawActual) : null;
       const normalizeVal = (v: unknown) =>
         typeof v === "string" ? fromSkosConceptIri(v) : v;
@@ -673,12 +665,10 @@ export function normalizeRuleGroup(group: RuleGroupType): RuleGroupType {
     let value = r.value;
     if (field === "stateGroup") {
       field = "lifecyclePhase";
-    } else if (field === "taskType" || field === "taskFunctionalClass") {
+    } else if (field === "taskType") {
       field = "hasTaskFunctionalClass";
-    } else if (field === "taskKind" || field === "taskStructuralClass") {
+    } else if (field === "taskKind") {
       field = "hasTaskType";
-    } else if (field === "serviceConnectorType") {
-      field = "hasServiceTaskImplementation";
     }
     if (field === "hasTaskType") {
       if (value === "task") {

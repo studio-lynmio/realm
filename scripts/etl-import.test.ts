@@ -116,7 +116,7 @@ class InMemoryEtlDbExecutor implements DbExecutor {
         name: params[3],
         description: params[4],
         status: params[5],
-        custom_attrs: JSON.parse(params[6] as string),
+        custom_data: JSON.parse(params[6] as string),
         created_by: params[7],
       });
       return { rows: [], rowCount: 1 };
@@ -170,9 +170,9 @@ class InMemoryEtlDbExecutor implements DbExecutor {
       const id = params[0] as string;
       this.tasks.set(id, {
         entity_id: id,
-        task_functional_class: params[1],
-        task_structural_class: params[2],
-        service_connector_type: params[3],
+        has_task_functional_class: params[1],
+        has_task_type: params[2],
+        has_service_task_implementation: params[3],
         task_type: params[1],
         priority: params[4],
         assignee_id: params[5],

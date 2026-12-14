@@ -12,7 +12,6 @@ export const ENTITY_BASE_FIELDS = `
   name
   description
   status
-  customAttrs
   createdBy
   createdAt
   updatedAt
@@ -45,9 +44,6 @@ export const ASSET_FIELDS = `
 export const TASK_FIELDS = `
   ${ENTITY_BASE_FIELDS}
   lensKeys
-  taskFunctionalClass
-  taskStructuralClass
-  serviceConnectorType
   hasTaskType
   hasTaskStatus
   hasTaskFunctionalClass

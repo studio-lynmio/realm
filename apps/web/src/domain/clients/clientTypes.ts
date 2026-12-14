@@ -54,16 +54,14 @@ export interface CreateAssetInput {
   dccSoftware?: DccSoftware | null;
   usdPath?: string | null;
   contextId?: string | null;
-  customAttrs?: Record<string, unknown>;
+  extraProperties?: Record<string, unknown>;
+  customData?: Record<string, unknown>;
   lensKeys?: readonly string[];
 }
 
 export interface CreateTaskInput {
   code: string;
   name: string;
-  taskFunctionalClass?: TaskFunctionalClass;
-  taskStructuralClass?: TaskStructuralClass;
-  serviceConnectorType?: ServiceConnectorType | null;
   hasTaskType?: string | null;
   hasTaskStatus?: string | null;
   hasTaskFunctionalClass?: string | null;
@@ -79,7 +77,6 @@ export interface CreateTaskInput {
   dueAt?: string | null;
   estimatedHours?: number | null;
   frameRange?: string | null;
-  customAttrs?: Record<string, unknown>;
   parentTaskId?: string | null;
   lensKeys?: readonly string[];
   isSkipable?: boolean;
@@ -93,7 +90,8 @@ export interface CreateContextInput {
   frameStart?: number | null;
   frameEnd?: number | null;
   fps?: number | null;
-  customAttrs?: Record<string, unknown>;
+  extraProperties?: Record<string, unknown>;
+  customData?: Record<string, unknown>;
   lensKeys?: readonly string[];
 }
 
@@ -105,7 +103,8 @@ export interface CreateChannelInput {
   channelUrl?: string | null;
   targetRegion?: string | null;
   ownerId?: string | null;
-  customAttrs?: Record<string, unknown>;
+  extraProperties?: Record<string, unknown>;
+  customData?: Record<string, unknown>;
 }
 
 export interface CreateDocumentInput {
@@ -132,22 +131,18 @@ export interface UpdateEntityInput {
   entityKind: EntityKind;
   name?: string;
   description?: string;
-  customAttrs?: Record<string, unknown>;
   // Asset fields
   dccSoftware?: DccSoftware | null;
   usdPath?: string | null;
   contextId?: string | null;
   // Task fields
-  taskFunctionalClass?: TaskFunctionalClass;
-  taskStructuralClass?: TaskStructuralClass;
-  serviceConnectorType?: ServiceConnectorType | null;
   hasTaskType?: string | null;
   hasTaskStatus?: string | null;
   hasTaskFunctionalClass?: string | null;
   hasServiceTaskImplementation?: string | null;
+  clearHasServiceTaskImplementation?: boolean;
   extraProperties?: Record<string, unknown>;
   customData?: Record<string, unknown>;
-  clearServiceConnectorType?: boolean;
   priority?: TaskPriority;
   assigneeId?: string | null;
   startAt?: string | null;

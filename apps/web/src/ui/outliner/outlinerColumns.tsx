@@ -459,7 +459,7 @@ export function buildOutlinerNameColumn<TTask extends OutlinerTaskItem>(
             )}
 
             <TaskStructuralMarker
-              structuralClass={task.hasTaskType ?? task.taskStructuralClass}
+              structuralClass={task.hasTaskType}
               size={13}
             />
 

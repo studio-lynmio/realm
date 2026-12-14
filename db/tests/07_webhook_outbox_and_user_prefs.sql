@@ -22,7 +22,7 @@ SET LOCAL ROLE studio_artist;
 SELECT set_config('jwt.claims.sub', 'wb-art1', true);
 
 SELECT lives_ok(
-  $$SELECT api.create_task('TSK-OUTBOX-1', 'Outbox Test Task 1', 'modeling')$$,
+  $$SELECT api.create_task('TSK-OUTBOX-1', 'Outbox Test Task 1', p_has_task_functional_class => 'https://lynmio.com/ontology/create_set')$$,
   'artist creates task TSK-OUTBOX-1'
 );
 
@@ -61,7 +61,7 @@ SELECT is(
 SAVEPOINT test_outbox_rollback;
 SET LOCAL ROLE studio_artist;
 SELECT set_config('jwt.claims.sub', 'wb-art1', true);
-SELECT api.create_task('TSK-OUTBOX-RB', 'Outbox Rollback Task', 'modeling');
+SELECT api.create_task('TSK-OUTBOX-RB', 'Outbox Rollback Task', p_has_task_functional_class => 'https://lynmio.com/ontology/create_set');
 SELECT api.task_claim((SELECT id FROM api.v1_tasks WHERE code = 'TSK-OUTBOX-RB'));
 SELECT api.task_start((SELECT id FROM api.v1_tasks WHERE code = 'TSK-OUTBOX-RB'));
 SELECT api.task_fail((SELECT id FROM api.v1_tasks WHERE code = 'TSK-OUTBOX-RB'), 'Intentional failure');

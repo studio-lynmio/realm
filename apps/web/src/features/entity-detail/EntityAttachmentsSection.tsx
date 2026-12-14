@@ -87,7 +87,7 @@ export function EntityAttachmentsSection({
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Extract attachments from entity.customAttrs.attachments
+  // Extract attachments from entity.customData.attachments
   const attachments = extractEntityAttachments(entity);
 
   // Check notes from entity.notes or local draft
@@ -152,7 +152,7 @@ export function EntityAttachmentsSection({
 
       const nextAttachments = [...attachments, newAttachment];
       const nextCustomAttrs = {
-        ...entity.customAttrs,
+        ...entity.customData,
         attachments: nextAttachments,
       };
 
@@ -160,7 +160,7 @@ export function EntityAttachmentsSection({
         {
           id: entity.id,
           entityKind: entity.entityKind,
-          customAttrs: nextCustomAttrs,
+          customData: nextCustomAttrs,
         },
         auth,
       );
@@ -194,14 +194,14 @@ export function EntityAttachmentsSection({
             (a) => a.id !== attachmentId,
           );
           const nextCustomAttrs = {
-            ...entity.customAttrs,
+            ...entity.customData,
             attachments: nextAttachments,
           };
           const updated = await client.updateEntity(
             {
               id: entity.id,
               entityKind: entity.entityKind,
-              customAttrs: nextCustomAttrs,
+              customData: nextCustomAttrs,
             },
             auth,
           );
@@ -222,14 +222,14 @@ export function EntityAttachmentsSection({
           (a) => a.id !== attachmentId,
         );
         const nextCustomAttrs = {
-          ...entity.customAttrs,
+          ...entity.customData,
           attachments: nextAttachments,
         };
         const updated = await client.updateEntity(
           {
             id: entity.id,
             entityKind: entity.entityKind,
-            customAttrs: nextCustomAttrs,
+            customData: nextCustomAttrs,
           },
           auth,
         );
@@ -277,7 +277,7 @@ export function EntityAttachmentsSection({
 
       const nextAttachments = [...attachments, newAttachment];
       const nextCustomAttrs = {
-        ...entity.customAttrs,
+        ...entity.customData,
         attachments: nextAttachments,
       };
 
@@ -285,7 +285,7 @@ export function EntityAttachmentsSection({
         {
           id: entity.id,
           entityKind: entity.entityKind,
-          customAttrs: nextCustomAttrs,
+          customData: nextCustomAttrs,
         },
         auth,
       );
@@ -354,7 +354,7 @@ export function EntityAttachmentsSection({
 
       const nextAttachments = [...attachments, newAttachment];
       const nextCustomAttrs = {
-        ...entity.customAttrs,
+        ...entity.customData,
         attachments: nextAttachments,
       };
 
@@ -362,7 +362,7 @@ export function EntityAttachmentsSection({
         {
           id: entity.id,
           entityKind: entity.entityKind,
-          customAttrs: nextCustomAttrs,
+          customData: nextCustomAttrs,
         },
         auth,
       );
@@ -397,7 +397,7 @@ export function EntityAttachmentsSection({
       // 4. Invalidate/notify relationship changes (promoteEntityNotesToDocument already links newDoc -> entity)
       onRelationshipsChanged?.();
 
-      // 5. Append to customAttrs.attachments
+      // 5. Append to customData.attachments
       const newAttachment: EntityAttachmentItem = {
         id: `att_page_${newDoc.id}_${Date.now()}`,
         kind: "page",
@@ -410,7 +410,7 @@ export function EntityAttachmentsSection({
 
       const nextAttachments = [...attachments, newAttachment];
       const nextCustomAttrs = {
-        ...entity.customAttrs,
+        ...entity.customData,
         attachments: nextAttachments,
       };
 
@@ -418,7 +418,7 @@ export function EntityAttachmentsSection({
         {
           id: entity.id,
           entityKind: entity.entityKind,
-          customAttrs: nextCustomAttrs,
+          customData: nextCustomAttrs,
         },
         auth,
       );

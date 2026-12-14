@@ -21,7 +21,15 @@ SET LOCAL ROLE studio_admin;
 SELECT set_config('jwt.claims.sub', 'ssot-dir', true);
 
 SELECT ok(
-  (SELECT id FROM api.create_task('TSK-SSOT-1', 'SSOT Root Task', 'conform_finish', 'medium', NULL, NULL, NULL, NULL, NULL, NULL, '{}'::jsonb, NULL, now() + interval '1 day', NULL, 'user_task', true)) IS NOT NULL,
+  (SELECT id FROM api.create_task(
+    p_code => 'TSK-SSOT-1',
+    p_name => 'SSOT Root Task',
+    p_priority => 'medium',
+    p_defer_until => now() + interval '1 day',
+    p_is_skipable => true,
+    p_has_task_type => 'https://lynmio.com/ontology/user_task',
+    p_has_task_functional_class => 'https://lynmio.com/ontology/conform_finish'
+  )) IS NOT NULL,
   'created deferred root task in created status'
 );
 
@@ -133,11 +141,23 @@ SELECT ok(
 -- 9-10: suspend / resume cascades to PART_OF child & grandchild with real cascaded_subtask_count
 SELECT set_config('jwt.claims.sub', 'ssot-dir', true);
 SELECT ok(
-  (SELECT id FROM api.create_task('TSK-SSOT-CH1', 'Child 1', 'conform_finish', 'medium', NULL, NULL, NULL, NULL, NULL, NULL, '{}'::jsonb, (SELECT id FROM api.v1_tasks WHERE code = 'TSK-SSOT-1'))) IS NOT NULL,
+  (SELECT id FROM api.create_task(
+    p_code => 'TSK-SSOT-CH1',
+    p_name => 'Child 1',
+    p_priority => 'medium',
+    p_parent_task_id => (SELECT id FROM api.v1_tasks WHERE code = 'TSK-SSOT-1'),
+    p_has_task_functional_class => 'https://lynmio.com/ontology/conform_finish'
+  )) IS NOT NULL,
   'created child subtask'
 );
 SELECT ok(
-  (SELECT id FROM api.create_task('TSK-SSOT-GC1', 'Grandchild 1', 'conform_finish', 'medium', NULL, NULL, NULL, NULL, NULL, NULL, '{}'::jsonb, (SELECT id FROM api.v1_tasks WHERE code = 'TSK-SSOT-CH1'))) IS NOT NULL,
+  (SELECT id FROM api.create_task(
+    p_code => 'TSK-SSOT-GC1',
+    p_name => 'Grandchild 1',
+    p_priority => 'medium',
+    p_parent_task_id => (SELECT id FROM api.v1_tasks WHERE code = 'TSK-SSOT-CH1'),
+    p_has_task_functional_class => 'https://lynmio.com/ontology/conform_finish'
+  )) IS NOT NULL,
   'created grandchild subtask'
 );
 
@@ -258,7 +278,7 @@ SELECT ok(
 SET LOCAL ROLE studio_admin;
 SELECT set_config('jwt.claims.sub', 'ssot-dir', true);
 SELECT ok(
-  (SELECT id FROM api.create_task('TSK-SSOT-SYS', 'System Exit Task', 'conform_finish')) IS NOT NULL,
+  (SELECT id FROM api.create_task('TSK-SSOT-SYS', 'System Exit Task', p_has_task_functional_class => 'https://lynmio.com/ontology/conform_finish')) IS NOT NULL,
   'created active task for system exit'
 );
 
@@ -283,7 +303,15 @@ SELECT ok(
 -- 15: Guard reset within same transaction after task_execute_operation
 SET LOCAL ROLE studio_admin;
 SELECT set_config('jwt.claims.sub', 'ssot-dir', true);
-SELECT api.create_task('TSK-SSOT-GRD', 'Guard Reset Task', 'conform_finish', 'medium', NULL, NULL, NULL, NULL, NULL, NULL, '{}'::jsonb, NULL, now() + interval '1 day', NULL, 'user_task', true);
+SELECT api.create_task(
+  p_code => 'TSK-SSOT-GRD',
+  p_name => 'Guard Reset Task',
+  p_priority => 'medium',
+  p_defer_until => now() + interval '1 day',
+  p_is_skipable => true,
+  p_has_task_type => 'https://lynmio.com/ontology/user_task',
+  p_has_task_functional_class => 'https://lynmio.com/ontology/conform_finish'
+);
 SELECT api.task_execute_operation((SELECT id FROM omc_core.entities WHERE code = 'TSK-SSOT-GRD'), 'activate', '{}'::jsonb);
 
 RESET ROLE;
@@ -321,8 +349,24 @@ SELECT is(
 
 -- 18: created -> skip -> obsolete cascades non-terminal subtask to obsolete
 SELECT set_config('jwt.claims.sub', 'ssot-dir', true);
-SELECT api.create_task('TSK-SSOT-SKP-P', 'Skip Parent Created', 'conform_finish', 'medium', NULL, NULL, NULL, NULL, NULL, NULL, '{}'::jsonb, NULL, now() + interval '1 day', NULL, 'user_task', true);
-SELECT api.create_task('TSK-SSOT-SKP-C', 'Skip Child Ready', 'conform_finish', 'medium', NULL, NULL, NULL, NULL, NULL, NULL, '{}'::jsonb, (SELECT id FROM omc_core.entities WHERE code = 'TSK-SSOT-SKP-P'), NULL, NULL, 'user_task', true);
+SELECT api.create_task(
+  p_code => 'TSK-SSOT-SKP-P',
+  p_name => 'Skip Parent Created',
+  p_priority => 'medium',
+  p_defer_until => now() + interval '1 day',
+  p_is_skipable => true,
+  p_has_task_type => 'https://lynmio.com/ontology/user_task',
+  p_has_task_functional_class => 'https://lynmio.com/ontology/conform_finish'
+);
+SELECT api.create_task(
+  p_code => 'TSK-SSOT-SKP-C',
+  p_name => 'Skip Child Ready',
+  p_priority => 'medium',
+  p_parent_task_id => (SELECT id FROM omc_core.entities WHERE code = 'TSK-SSOT-SKP-P'),
+  p_is_skipable => true,
+  p_has_task_type => 'https://lynmio.com/ontology/user_task',
+  p_has_task_functional_class => 'https://lynmio.com/ontology/conform_finish'
+);
 
 SELECT is(
   (SELECT status FROM api.task_execute_operation(

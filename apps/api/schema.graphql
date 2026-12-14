@@ -45,7 +45,6 @@ input CreateAssetInput {
   pAssetType: String
   pCode: String
   pContextId: UUID
-  pCustomAttrs: JSON
   pCustomData: JSON
   pDccSoftware: String
   pDescription: String
@@ -86,7 +85,6 @@ input CreateContextInput {
   clientMutationId: String
   pCode: String
   pContextType: String
-  pCustomAttrs: JSON
   pCustomData: JSON
   pExtraProperties: JSON
   pFps: BigFloat
@@ -166,7 +164,6 @@ input CreateTaskInput {
   pAssigneeId: UUID
   pCode: String
   pContextId: UUID
-  pCustomAttrs: JSON
   pCustomData: JSON
   pDeferUntil: Datetime
   pDueAt: Datetime
@@ -182,10 +179,7 @@ input CreateTaskInput {
   pParentTaskId: UUID
   pPlannedAt: Datetime
   pPriority: String
-  pServiceConnectorType: String
   pStartAt: Datetime
-  pTaskFunctionalClass: String
-  pTaskStructuralClass: String
 }
 
 """The output of our `createTask` mutation."""
@@ -1423,18 +1417,6 @@ type Mutation {
     """
     input: TaskNominateInput!
   ): TaskNominatePayload
-  taskProtocolError(
-    """
-    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
-    """
-    input: TaskProtocolErrorInput!
-  ): TaskProtocolErrorPayload
-  taskProtocolExit(
-    """
-    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
-    """
-    input: TaskProtocolExitInput!
-  ): TaskProtocolExitPayload
   taskRelease(
     """
     The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
@@ -3432,71 +3414,6 @@ type TaskNominatePayload {
   ): V1TaskEdge
 }
 
-"""All input for the `taskProtocolError` mutation."""
-input TaskProtocolErrorInput {
-  """
-  An arbitrary string value with no semantic meaning. Will be included in the
-  payload verbatim. May be used to track mutations by the client.
-  """
-  clientMutationId: String
-  pFaultData: JSON
-  pFaultName: String
-  pTaskId: UUID
-}
-
-"""The output of our `taskProtocolError` mutation."""
-type TaskProtocolErrorPayload {
-  """
-  The exact same `clientMutationId` that was provided in the mutation input,
-  unchanged and unused. May be used by a client to track mutations.
-  """
-  clientMutationId: String
-
-  """
-  Our root query field type. Allows us to run any query from our mutation payload.
-  """
-  query: Query
-  result: V1Task
-
-  """An edge for our `V1Task`. May be used by Relay 1."""
-  v1TaskEdge(
-    """The method to use when ordering `V1Task`."""
-    orderBy: [V1TaskOrderBy!]! = [PRIMARY_KEY_ASC]
-  ): V1TaskEdge
-}
-
-"""All input for the `taskProtocolExit` mutation."""
-input TaskProtocolExitInput {
-  """
-  An arbitrary string value with no semantic meaning. Will be included in the
-  payload verbatim. May be used to track mutations by the client.
-  """
-  clientMutationId: String
-  pReason: String
-  pTaskId: UUID
-}
-
-"""The output of our `taskProtocolExit` mutation."""
-type TaskProtocolExitPayload {
-  """
-  The exact same `clientMutationId` that was provided in the mutation input,
-  unchanged and unused. May be used by a client to track mutations.
-  """
-  clientMutationId: String
-
-  """
-  Our root query field type. Allows us to run any query from our mutation payload.
-  """
-  query: Query
-  result: V1Task
-
-  """An edge for our `V1Task`. May be used by Relay 1."""
-  v1TaskEdge(
-    """The method to use when ordering `V1Task`."""
-    orderBy: [V1TaskOrderBy!]! = [PRIMARY_KEY_ASC]
-  ): V1TaskEdge
-}
-
 """All input for the `taskRelease` mutation."""
 input TaskReleaseInput {
   """
@@ -3757,7 +3674,6 @@ input UpdateAssetInput {
   clientMutationId: String
   pClearContextId: Boolean
   pContextId: UUID
-  pCustomAttrs: JSON
   pCustomData: JSON
   pDccSoftware: String
   pDescription: String
@@ -3797,7 +3713,6 @@ input UpdateContextInput {
   payload verbatim. May be used to track mutations by the client.
   """
   clientMutationId: String
-  pCustomAttrs: JSON
   pCustomData: JSON
   pDescription: String
   pExtraProperties: JSON
@@ -3880,10 +3795,9 @@ input UpdateTaskInput {
   pClearDeferUntil: Boolean
   pClearDueAt: Boolean
   pClearEstimatedHours: Boolean
+  pClearHasServiceTaskImplementation: Boolean
   pClearPlannedAt: Boolean
-  pClearServiceConnectorType: Boolean
   pContextId: UUID
-  pCustomAttrs: JSON
   pCustomData: JSON
   pDeferUntil: Datetime
   pDescription: String
@@ -3900,10 +3814,7 @@ input UpdateTaskInput {
   pName: String
   pPlannedAt: Datetime
   pPriority: String
-  pServiceConnectorType: String
   pStartAt: Datetime
-  pTaskFunctionalClass: String
-  pTaskStructuralClass: String
 }
 
 """The output of our `updateTask` mutation."""
@@ -4368,7 +4279,6 @@ type V1Asset implements Node {
   contextId: UUID
   createdAt: Datetime
   createdBy: String
-  customAttrs: JSON
   customData: JSON
   dccSoftware: String
   deletedAt: Datetime
@@ -4573,7 +4483,6 @@ type V1Context implements Node {
   contextType: String
   createdAt: Datetime
   createdBy: String
-  customAttrs: JSON
   customData: JSON
   deletedAt: Datetime
   description: String
@@ -4946,7 +4855,6 @@ type V1DistributionChannel implements Node {
   code: String
   createdAt: Datetime
   createdBy: String
-  customAttrs: JSON
   customData: JSON
   deletedAt: Datetime
   description: String
@@ -5123,7 +5031,6 @@ type V1Document implements Node {
   contextId: UUID
   createdAt: Datetime
   createdBy: String
-  customAttrs: JSON
   customData: JSON
   deletedAt: Datetime
   description: String
@@ -5348,16 +5255,20 @@ type V1Entity implements Node {
   code: String
   createdAt: Datetime
   createdBy: String
-  customAttrs: JSON
+  customData: JSON
   deletedAt: Datetime
   description: String
+  entityIri: String
   entityKind: String
+  entityType: String
   externalLinks: JSON
+  extraProperties: JSON
 
   """
   A globally unique identifier. Can be used in various places throughout the system to identify this single value.
   """
   id: ID!
+  jsonldContextIri: String
   name: String
   notes: String
   rowId: UUID!
@@ -5526,8 +5437,17 @@ input V1EntityCondition {
   """Checks for equality with the object’s `description` field."""
   description: String
 
+  """Checks for equality with the object’s `entityIri` field."""
+  entityIri: String
+
   """Checks for equality with the object’s `entityKind` field."""
   entityKind: String
+
+  """Checks for equality with the object’s `entityType` field."""
+  entityType: String
+
+  """Checks for equality with the object’s `jsonldContextIri` field."""
+  jsonldContextIri: String
 
   """Checks for equality with the object’s `name` field."""
   name: String
@@ -5577,11 +5497,15 @@ input V1EntityInput {
   code: String
   createdAt: Datetime
   createdBy: String
-  customAttrs: JSON
+  customData: JSON
   deletedAt: Datetime
   description: String
+  entityIri: String
   entityKind: String
+  entityType: String
   externalLinks: JSON
+  extraProperties: JSON
+  jsonldContextIri: String
   name: String
   notes: String
   rowId: UUID!
@@ -5603,8 +5527,14 @@ enum V1EntityOrderBy {
   DELETED_AT_DESC
   DESCRIPTION_ASC
   DESCRIPTION_DESC
+  ENTITY_IRI_ASC
+  ENTITY_IRI_DESC
   ENTITY_KIND_ASC
   ENTITY_KIND_DESC
+  ENTITY_TYPE_ASC
+  ENTITY_TYPE_DESC
+  JSONLD_CONTEXT_IRI_ASC
+  JSONLD_CONTEXT_IRI_DESC
   NAME_ASC
   NAME_DESC
   NATURAL
@@ -5628,11 +5558,15 @@ input V1EntityPatch {
   code: String
   createdAt: Datetime
   createdBy: String
-  customAttrs: JSON
+  customData: JSON
   deletedAt: Datetime
   description: String
+  entityIri: String
   entityKind: String
+  entityType: String
   externalLinks: JSON
+  extraProperties: JSON
+  jsonldContextIri: String
   name: String
   notes: String
   rowId: UUID
@@ -5756,7 +5690,6 @@ type V1Participant implements Node {
   code: String
   createdAt: Datetime
   createdBy: String
-  customAttrs: JSON
   customData: JSON
   deletedAt: Datetime
   department: String
@@ -6512,7 +6445,6 @@ type V1Task implements Node {
   contextId: UUID
   createdAt: Datetime
   createdBy: String
-  customAttrs: JSON
   customData: JSON
   deferUntil: Datetime
   deletedAt: Datetime
@@ -6545,13 +6477,10 @@ type V1Task implements Node {
   plannedAt: Datetime
   priority: String
   rowId: UUID!
-  serviceConnectorType: String
   sortOrder: Float
   startAt: Datetime
   status: String
   suspendUntil: Datetime
-  taskFunctionalClass: String
-  taskStructuralClass: String
   updatedAt: Datetime
 }
 
@@ -6648,9 +6577,6 @@ input V1TaskCondition {
   """Checks for equality with the object’s `rowId` field."""
   rowId: UUID
 
-  """Checks for equality with the object’s `serviceConnectorType` field."""
-  serviceConnectorType: String
-
   """Checks for equality with the object’s `sortOrder` field."""
   sortOrder: Float
 
@@ -6662,12 +6588,6 @@ input V1TaskCondition {
 
   """Checks for equality with the object’s `suspendUntil` field."""
   suspendUntil: Datetime
-
-  """Checks for equality with the object’s `taskFunctionalClass` field."""
-  taskFunctionalClass: String
-
-  """Checks for equality with the object’s `taskStructuralClass` field."""
-  taskStructuralClass: String
 
   """Checks for equality with the object’s `updatedAt` field."""
   updatedAt: Datetime
@@ -6762,8 +6682,6 @@ enum V1TaskOrderBy {
   PRIORITY_DESC
   ROW_ID_ASC
   ROW_ID_DESC
-  SERVICE_CONNECTOR_TYPE_ASC
-  SERVICE_CONNECTOR_TYPE_DESC
   SORT_ORDER_ASC
   SORT_ORDER_DESC
   START_AT_ASC
@@ -6772,10 +6690,6 @@ enum V1TaskOrderBy {
   STATUS_DESC
   SUSPEND_UNTIL_ASC
   SUSPEND_UNTIL_DESC
-  TASK_FUNCTIONAL_CLASS_ASC
-  TASK_FUNCTIONAL_CLASS_DESC
-  TASK_STRUCTURAL_CLASS_ASC
-  TASK_STRUCTURAL_CLASS_DESC
   UPDATED_AT_ASC
   UPDATED_AT_DESC
 }

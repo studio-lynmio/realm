@@ -24,7 +24,7 @@ describe("lynmioModdle BPMN 2.0 extension descriptor", () => {
     expect(userTaskExt?.name).toBe("UserTaskExtension");
 
     const propNames = userTaskExt?.properties.map((p) => p.name) ?? [];
-    expect(propNames).toContain("taskFunctionalClass");
+    expect(propNames).toContain("hasTaskFunctionalClass");
     expect(propNames).toContain("assigneeId");
     expect(propNames).toContain("isSkipable");
     expect(propNames).toContain("formSchemaKey");
@@ -34,7 +34,7 @@ describe("lynmioModdle BPMN 2.0 extension descriptor", () => {
 
     // Check property types
     const taskFunctionalClassProp = userTaskExt?.properties.find(
-      (p) => p.name === "taskFunctionalClass",
+      (p) => p.name === "hasTaskFunctionalClass",
     );
     expect(taskFunctionalClassProp?.type).toBe("String");
     expect(taskFunctionalClassProp).toHaveProperty("isAttr", true);
@@ -57,8 +57,8 @@ describe("lynmioModdle BPMN 2.0 extension descriptor", () => {
     expect(serviceTaskExt?.name).toBe("ServiceTaskExtension");
 
     const propNames = serviceTaskExt?.properties.map((p) => p.name) ?? [];
-    expect(propNames).toContain("taskFunctionalClass");
-    expect(propNames).toContain("serviceConnectorType");
+    expect(propNames).toContain("hasTaskFunctionalClass");
+    expect(propNames).toContain("hasServiceTaskImplementation");
     expect(propNames).toContain("actionKey");
     expect(propNames).toContain("maxAttempts");
 

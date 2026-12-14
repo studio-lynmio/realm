@@ -39,9 +39,9 @@ describe("WorkflowTaskCompletionDrawer Wiring", () => {
     updatedAt: "2026-01-01T00:00:00Z",
     contextId: null,
     description: "Test task description",
-    taskFunctionalClass: "modeling",
-    taskStructuralClass: "user_task",
-    serviceConnectorType: null,
+    hasTaskFunctionalClass: "https://lynmio.com/ontology/modeling",
+    hasTaskType: "https://lynmio.com/ontology/user_task",
+    hasServiceTaskImplementation: null,
     startAt: null,
     deferUntil: null,
     plannedAt: null,
@@ -56,7 +56,7 @@ describe("WorkflowTaskCompletionDrawer Wiring", () => {
     faultName: null,
     faultData: null,
     outputData: null,
-    customAttrs: {},
+    customData: {},
     deletedAt: null,
   };
 

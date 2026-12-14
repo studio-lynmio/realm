@@ -788,7 +788,7 @@ export function evaluateAvailableTaskOperations(
   const callerRoles = resolveCallerRoles(ctx);
   const isReviewTask =
     ctx.task.hasTaskFunctionalClass === "https://lynmio.com/ontology/review" ||
-    ctx.task.taskFunctionalClass === "review";
+    Boolean(ctx.task.customData?.is_review);
 
   return rules
     .filter((rule) => {

@@ -102,6 +102,9 @@ $$;
 DROP FUNCTION IF EXISTS api.create_asset(
   text, text, text, text, text, text, uuid, jsonb
 );
+DROP FUNCTION IF EXISTS api.create_asset(
+  text, text, text, text, text, text, uuid, jsonb, text, text, jsonb, jsonb
+);
 
 CREATE OR REPLACE FUNCTION api.create_asset(
   p_code text,
@@ -111,7 +114,6 @@ CREATE OR REPLACE FUNCTION api.create_asset(
   p_dcc_software text DEFAULT NULL,
   p_usd_path text DEFAULT NULL,
   p_context_id uuid DEFAULT NULL,
-  p_custom_attrs jsonb DEFAULT '{}'::jsonb,
   p_has_asset_functional_class text DEFAULT NULL,
   p_has_asset_structural_class text DEFAULT NULL,
   p_extra_properties jsonb DEFAULT '{}'::jsonb,
@@ -128,7 +130,6 @@ DECLARE
   v_actor_sub text := COALESCE(v_sub, v_role);
   v_actor_id uuid;
   v_id uuid;
-  v_attrs jsonb := COALESCE(p_custom_attrs, '{}'::jsonb);
   v_has_func_cls text := COALESCE(p_has_asset_functional_class, omc_core.asset_functional_class_to_iri(p_asset_type));
   v_row api.v1_assets;
 BEGIN
@@ -137,18 +138,16 @@ BEGIN
       USING ERRCODE = '42501';
   END IF;
 
-  PERFORM omc_core.assert_valid_custom_attrs('asset', p_asset_type, v_attrs);
-
   SELECT p.entity_id INTO v_actor_id
   FROM omc_core.participants p
   WHERE p.oidc_sub = v_sub
   LIMIT 1;
 
   INSERT INTO omc_core.entities (
-    entity_kind, code, name, description, status, custom_attrs, extra_properties, custom_data, created_by
+    entity_kind, code, name, description, status, extra_properties, custom_data, created_by
   )
   VALUES (
-    'asset', p_code, p_name, COALESCE(p_description, ''), 'draft', v_attrs,
+    'asset', p_code, p_name, COALESCE(p_description, ''), 'draft',
     COALESCE(p_extra_properties, '{}'::jsonb), COALESCE(p_custom_data, '{}'::jsonb), v_actor_sub
   )
   RETURNING id INTO v_id;
@@ -188,6 +187,9 @@ DROP FUNCTION IF EXISTS api.update_asset(
 DROP FUNCTION IF EXISTS api.update_asset(
   uuid, text, text, text, text, uuid, jsonb, boolean
 );
+DROP FUNCTION IF EXISTS api.update_asset(
+  uuid, text, text, text, text, uuid, jsonb, boolean, text, text, jsonb, jsonb
+);
 
 CREATE OR REPLACE FUNCTION api.update_asset(
   p_id uuid,
@@ -196,7 +198,6 @@ CREATE OR REPLACE FUNCTION api.update_asset(
   p_dcc_software text DEFAULT NULL,
   p_usd_path text DEFAULT NULL,
   p_context_id uuid DEFAULT NULL,
-  p_custom_attrs jsonb DEFAULT NULL,
   p_clear_context_id boolean DEFAULT false,
   p_has_asset_functional_class text DEFAULT NULL,
   p_has_asset_structural_class text DEFAULT NULL,
@@ -217,7 +218,6 @@ DECLARE
   v_old_a omc_core.assets%ROWTYPE;
   v_new_e omc_core.entities%ROWTYPE;
   v_new_a omc_core.assets%ROWTYPE;
-  v_next_attrs jsonb;
   v_allowed boolean := false;
   v_changes jsonb := '{}'::jsonb;
   v_old_ctx_name text;
@@ -241,8 +241,6 @@ BEGIN
   FROM omc_core.assets
   WHERE entity_id = p_id;
 
-  v_next_attrs := COALESCE(p_custom_attrs, v_old_e.custom_attrs);
-
   IF pg_has_role(v_role, 'studio_director', 'MEMBER') THEN
     v_allowed := true;
   ELSIF v_sub IS NOT NULL AND (
@@ -264,10 +262,6 @@ BEGIN
       USING ERRCODE = '42501';
   END IF;
 
-  IF p_custom_attrs IS NOT NULL THEN
-    PERFORM omc_core.assert_valid_custom_attrs('asset', v_old_a.asset_type, v_next_attrs);
-  END IF;
-
   SELECT p.entity_id INTO v_actor_id
   FROM omc_core.participants p
   WHERE p.oidc_sub = v_sub
@@ -277,7 +271,6 @@ BEGIN
   SET
     name = COALESCE(p_name, name),
     description = COALESCE(p_description, description),
-    custom_attrs = COALESCE(p_custom_attrs, custom_attrs),
     extra_properties = COALESCE(p_extra_properties, extra_properties),
     custom_data = COALESCE(p_custom_data, custom_data)
   WHERE id = p_id
@@ -344,11 +337,11 @@ DROP FUNCTION IF EXISTS api.create_task(text, text, text, text, uuid, uuid, time
 DROP FUNCTION IF EXISTS api.create_task(text, text, text, text, uuid, uuid, timestamptz, timestamptz, numeric, text, jsonb, uuid, timestamptz, timestamptz, text);
 DROP FUNCTION IF EXISTS api.create_task(text, text, text, text, uuid, uuid, timestamptz, timestamptz, numeric, text, jsonb, uuid, timestamptz, timestamptz, text, boolean);
 DROP FUNCTION IF EXISTS api.create_task(text, text, text, text, uuid, uuid, timestamptz, timestamptz, numeric, text, jsonb, uuid, timestamptz, timestamptz, text, boolean, text);
+DROP FUNCTION IF EXISTS api.create_task(text, text, text, text, uuid, uuid, timestamptz, timestamptz, numeric, text, jsonb, uuid, timestamptz, timestamptz, text, boolean, text, text, text, text, text, jsonb, jsonb);
 
 CREATE OR REPLACE FUNCTION api.create_task(
   p_code text,
   p_name text,
-  p_task_functional_class text,
   p_priority text DEFAULT 'none',
   p_assignee_id uuid DEFAULT NULL,
   p_context_id uuid DEFAULT NULL,
@@ -356,14 +349,11 @@ CREATE OR REPLACE FUNCTION api.create_task(
   p_due_at timestamptz DEFAULT NULL,
   p_estimated_hours numeric DEFAULT NULL,
   p_frame_range text DEFAULT NULL,
-  p_custom_attrs jsonb DEFAULT '{}'::jsonb,
   p_parent_task_id uuid DEFAULT NULL,
   p_defer_until timestamptz DEFAULT NULL,
   p_planned_at timestamptz DEFAULT NULL,
-  p_task_structural_class text DEFAULT 'abstract_task',
   p_is_skipable boolean DEFAULT false,
-  p_service_connector_type text DEFAULT NULL,
-  p_has_task_type text DEFAULT NULL,
+  p_has_task_type text DEFAULT 'https://lynmio.com/ontology/abstract_task',
   p_has_task_status text DEFAULT NULL,
   p_has_task_functional_class text DEFAULT NULL,
   p_has_service_task_implementation text DEFAULT NULL,
@@ -383,10 +373,7 @@ DECLARE
   v_id uuid;
   v_rel_id uuid;
   v_initial_status text;
-  v_attrs jsonb := COALESCE(p_custom_attrs, '{}'::jsonb);
-  v_has_task_type text := COALESCE(p_has_task_type, omc_core.task_type_to_iri(p_task_structural_class));
-  v_has_task_func_cls text := COALESCE(p_has_task_functional_class, omc_core.task_functional_class_to_iri(p_task_functional_class));
-  v_has_svc_impl text := COALESCE(p_has_service_task_implementation, omc_core.service_task_impl_to_iri(p_service_connector_type));
+  v_has_task_type text := COALESCE(p_has_task_type, 'https://lynmio.com/ontology/abstract_task');
   v_has_task_status text;
   v_row api.v1_tasks;
 BEGIN
@@ -407,8 +394,6 @@ BEGIN
     END IF;
   END IF;
 
-  PERFORM omc_core.assert_valid_custom_attrs('task', p_task_functional_class, v_attrs);
-
   SELECT p.entity_id INTO v_actor_id
   FROM omc_core.participants p
   WHERE p.oidc_sub = v_sub
@@ -425,26 +410,26 @@ BEGIN
   v_has_task_status := COALESCE(p_has_task_status, omc_core.task_status_to_iri(v_initial_status));
 
   INSERT INTO omc_core.entities (
-    entity_kind, code, name, description, status, custom_attrs, extra_properties, custom_data, created_by
+    entity_kind, code, name, description, status, extra_properties, custom_data, created_by
   )
   VALUES (
-    'task', p_code, p_name, '', v_initial_status, v_attrs,
+    'task', p_code, p_name, '', v_initial_status,
     COALESCE(p_extra_properties, '{}'::jsonb), COALESCE(p_custom_data, '{}'::jsonb), v_actor_sub
   )
   RETURNING id INTO v_id;
 
   INSERT INTO omc_core.tasks (
-    entity_id, entity_kind, task_functional_class, priority, assignee_id, context_id,
-    start_at, due_at, estimated_hours, frame_range, defer_until, planned_at, task_structural_class,
-    is_skipable, service_connector_type,
+    entity_id, entity_kind, priority, assignee_id, context_id,
+    start_at, due_at, estimated_hours, frame_range, defer_until, planned_at,
+    is_skipable,
     has_task_type, has_task_status, has_task_functional_class, has_service_task_implementation
   )
   VALUES (
-    v_id, 'task', p_task_functional_class, COALESCE(p_priority, 'none'),
+    v_id, 'task', COALESCE(p_priority, 'none'),
     p_assignee_id, p_context_id, p_start_at, p_due_at, p_estimated_hours, p_frame_range,
-    p_defer_until, p_planned_at, COALESCE(p_task_structural_class, 'abstract_task'),
-    COALESCE(p_is_skipable, false), p_service_connector_type,
-    v_has_task_type, v_has_task_status, v_has_task_func_cls, v_has_svc_impl
+    p_defer_until, p_planned_at,
+    COALESCE(p_is_skipable, false),
+    v_has_task_type, v_has_task_status, p_has_task_functional_class, p_has_service_task_implementation
   );
 
   INSERT INTO omc_core.prov_activities (
@@ -458,9 +443,9 @@ BEGIN
     ARRAY[v_id],
     jsonb_build_object(
       'entity_kind', 'task',
-      'task_functional_class', p_task_functional_class,
-      'task_structural_class', COALESCE(p_task_structural_class, 'abstract_task'),
-      'service_connector_type', p_service_connector_type,
+      'has_task_functional_class', p_has_task_functional_class,
+      'has_task_type', v_has_task_type,
+      'has_service_task_implementation', p_has_service_task_implementation,
       'code', p_code,
       'initial_status', v_initial_status
     )
@@ -514,6 +499,9 @@ DROP FUNCTION IF EXISTS api.update_task(
 DROP FUNCTION IF EXISTS api.update_task(
   uuid, text, text, text, uuid, timestamptz, timestamptz, numeric, numeric, text, jsonb, timestamptz, timestamptz, text, text, boolean, boolean, boolean, boolean, uuid, boolean, boolean, text, boolean
 );
+DROP FUNCTION IF EXISTS api.update_task(
+  uuid, text, text, text, uuid, timestamptz, timestamptz, numeric, numeric, text, jsonb, timestamptz, timestamptz, text, text, boolean, boolean, boolean, boolean, uuid, boolean, boolean, text, boolean, text, text, text, text, jsonb, jsonb
+);
 
 CREATE OR REPLACE FUNCTION api.update_task(
   p_id uuid,
@@ -526,11 +514,8 @@ CREATE OR REPLACE FUNCTION api.update_task(
   p_estimated_hours numeric DEFAULT NULL,
   p_actual_hours numeric DEFAULT NULL,
   p_frame_range text DEFAULT NULL,
-  p_custom_attrs jsonb DEFAULT NULL,
   p_defer_until timestamptz DEFAULT NULL,
   p_planned_at timestamptz DEFAULT NULL,
-  p_task_structural_class text DEFAULT NULL,
-  p_task_functional_class text DEFAULT NULL,
   p_clear_defer_until boolean DEFAULT false,
   p_clear_planned_at boolean DEFAULT false,
   p_clear_due_at boolean DEFAULT false,
@@ -538,12 +523,11 @@ CREATE OR REPLACE FUNCTION api.update_task(
   p_context_id uuid DEFAULT NULL,
   p_clear_context_id boolean DEFAULT false,
   p_is_skipable boolean DEFAULT NULL,
-  p_service_connector_type text DEFAULT NULL,
-  p_clear_service_connector_type boolean DEFAULT false,
   p_has_task_type text DEFAULT NULL,
   p_has_task_status text DEFAULT NULL,
   p_has_task_functional_class text DEFAULT NULL,
   p_has_service_task_implementation text DEFAULT NULL,
+  p_clear_has_service_task_implementation boolean DEFAULT false,
   p_extra_properties jsonb DEFAULT NULL,
   p_custom_data jsonb DEFAULT NULL
 )
@@ -561,7 +545,6 @@ DECLARE
   v_old_t omc_core.tasks%ROWTYPE;
   v_new_e omc_core.entities%ROWTYPE;
   v_new_t omc_core.tasks%ROWTYPE;
-  v_next_attrs jsonb;
   v_allowed boolean := false;
   v_changes jsonb := '{}'::jsonb;
   v_old_ctx_name text;
@@ -590,8 +573,6 @@ BEGIN
       USING ERRCODE = '42501';
   END IF;
 
-  v_next_attrs := COALESCE(p_custom_attrs, v_old_e.custom_attrs);
-
   SELECT p.entity_id INTO v_actor_id
   FROM omc_core.participants p
   WHERE p.oidc_sub = v_sub
@@ -619,19 +600,10 @@ BEGIN
       USING ERRCODE = '42501';
   END IF;
 
-  IF p_custom_attrs IS NOT NULL OR p_task_functional_class IS NOT NULL THEN
-    PERFORM omc_core.assert_valid_custom_attrs(
-      'task',
-      COALESCE(p_task_functional_class, v_old_t.task_functional_class),
-      v_next_attrs
-    );
-  END IF;
-
   UPDATE omc_core.entities
   SET
     name = COALESCE(p_name, name),
     description = COALESCE(p_description, description),
-    custom_attrs = COALESCE(p_custom_attrs, custom_attrs),
     extra_properties = COALESCE(p_extra_properties, extra_properties),
     custom_data = COALESCE(p_custom_data, custom_data)
   WHERE id = p_id
@@ -648,35 +620,14 @@ BEGIN
     frame_range = COALESCE(p_frame_range, frame_range),
     defer_until = CASE WHEN p_clear_defer_until THEN NULL ELSE COALESCE(p_defer_until, defer_until) END,
     planned_at = CASE WHEN p_clear_planned_at THEN NULL ELSE COALESCE(p_planned_at, planned_at) END,
-    task_structural_class = COALESCE(p_task_structural_class, task_structural_class),
-    task_functional_class = COALESCE(p_task_functional_class, task_functional_class),
-    service_connector_type = CASE
-      WHEN COALESCE(p_task_structural_class, task_structural_class) <> 'service_task' THEN NULL
-      WHEN p_clear_service_connector_type THEN NULL
-      ELSE COALESCE(p_service_connector_type, service_connector_type)
-    END,
     is_skipable = COALESCE(p_is_skipable, is_skipable),
-    has_task_type = COALESCE(
-      p_has_task_type,
-      CASE
-        WHEN p_task_structural_class IS NOT NULL THEN omc_core.task_type_to_iri(p_task_structural_class)
-        ELSE has_task_type
-      END
-    ),
+    has_task_type = COALESCE(p_has_task_type, has_task_type),
     has_task_status = COALESCE(p_has_task_status, has_task_status),
-    has_task_functional_class = COALESCE(
-      p_has_task_functional_class,
-      CASE
-        WHEN p_task_functional_class IS NOT NULL THEN omc_core.task_functional_class_to_iri(p_task_functional_class)
-        ELSE has_task_functional_class
-      END
-    ),
+    has_task_functional_class = COALESCE(p_has_task_functional_class, has_task_functional_class),
     has_service_task_implementation = CASE
-      WHEN p_has_service_task_implementation IS NOT NULL THEN p_has_service_task_implementation
-      WHEN p_clear_service_connector_type THEN NULL
-      WHEN p_service_connector_type IS NOT NULL THEN omc_core.service_task_impl_to_iri(p_service_connector_type)
-      WHEN p_task_structural_class IS NOT NULL AND p_task_structural_class <> 'service_task' THEN NULL
-      ELSE has_service_task_implementation
+      WHEN COALESCE(p_has_task_type, has_task_type) <> 'https://lynmio.com/ontology/service_task' THEN NULL
+      WHEN p_clear_has_service_task_implementation THEN NULL
+      ELSE COALESCE(p_has_service_task_implementation, has_service_task_implementation)
     END
   WHERE entity_id = p_id
   RETURNING * INTO v_new_t;
@@ -690,14 +641,14 @@ BEGIN
   IF v_new_t.priority IS DISTINCT FROM v_old_t.priority THEN
     v_changes := v_changes || jsonb_build_object('priority', jsonb_build_object('from', v_old_t.priority, 'to', v_new_t.priority));
   END IF;
-  IF v_new_t.task_functional_class IS DISTINCT FROM v_old_t.task_functional_class THEN
-    v_changes := v_changes || jsonb_build_object('task_functional_class', jsonb_build_object('from', v_old_t.task_functional_class, 'to', v_new_t.task_functional_class));
+  IF v_new_t.has_task_functional_class IS DISTINCT FROM v_old_t.has_task_functional_class THEN
+    v_changes := v_changes || jsonb_build_object('has_task_functional_class', jsonb_build_object('from', v_old_t.has_task_functional_class, 'to', v_new_t.has_task_functional_class));
   END IF;
-  IF v_new_t.task_structural_class IS DISTINCT FROM v_old_t.task_structural_class THEN
-    v_changes := v_changes || jsonb_build_object('task_structural_class', jsonb_build_object('from', v_old_t.task_structural_class, 'to', v_new_t.task_structural_class));
+  IF v_new_t.has_task_type IS DISTINCT FROM v_old_t.has_task_type THEN
+    v_changes := v_changes || jsonb_build_object('has_task_type', jsonb_build_object('from', v_old_t.has_task_type, 'to', v_new_t.has_task_type));
   END IF;
-  IF v_new_t.service_connector_type IS DISTINCT FROM v_old_t.service_connector_type THEN
-    v_changes := v_changes || jsonb_build_object('service_connector_type', jsonb_build_object('from', v_old_t.service_connector_type, 'to', v_new_t.service_connector_type));
+  IF v_new_t.has_service_task_implementation IS DISTINCT FROM v_old_t.has_service_task_implementation THEN
+    v_changes := v_changes || jsonb_build_object('has_service_task_implementation', jsonb_build_object('from', v_old_t.has_service_task_implementation, 'to', v_new_t.has_service_task_implementation));
   END IF;
   IF v_new_t.defer_until IS DISTINCT FROM v_old_t.defer_until THEN
     v_changes := v_changes || jsonb_build_object('defer_until', jsonb_build_object('from', v_old_t.defer_until, 'to', v_new_t.defer_until));
@@ -748,6 +699,9 @@ $$;
 DROP FUNCTION IF EXISTS api.create_context(
   text, text, text, uuid, int, int, numeric, jsonb
 );
+DROP FUNCTION IF EXISTS api.create_context(
+  text, text, text, uuid, int, int, numeric, jsonb, text, jsonb, jsonb
+);
 
 CREATE OR REPLACE FUNCTION api.create_context(
   p_code text,
@@ -757,7 +711,6 @@ CREATE OR REPLACE FUNCTION api.create_context(
   p_frame_start int DEFAULT NULL,
   p_frame_end int DEFAULT NULL,
   p_fps numeric DEFAULT NULL,
-  p_custom_attrs jsonb DEFAULT '{}'::jsonb,
   p_has_context_type text DEFAULT NULL,
   p_extra_properties jsonb DEFAULT '{}'::jsonb,
   p_custom_data jsonb DEFAULT '{}'::jsonb
@@ -773,7 +726,6 @@ DECLARE
   v_actor_sub text := COALESCE(v_sub, v_role);
   v_actor_id uuid;
   v_id uuid;
-  v_attrs jsonb := COALESCE(p_custom_attrs, '{}'::jsonb);
   v_has_ctx_type text := COALESCE(p_has_context_type, omc_core.context_type_to_iri(p_context_type));
   v_row api.v1_contexts;
 BEGIN
@@ -782,18 +734,16 @@ BEGIN
       USING ERRCODE = '42501';
   END IF;
 
-  PERFORM omc_core.assert_valid_custom_attrs('context', p_context_type, v_attrs);
-
   SELECT p.entity_id INTO v_actor_id
   FROM omc_core.participants p
   WHERE p.oidc_sub = v_sub
   LIMIT 1;
 
   INSERT INTO omc_core.entities (
-    entity_kind, code, name, description, status, custom_attrs, extra_properties, custom_data, created_by
+    entity_kind, code, name, description, status, extra_properties, custom_data, created_by
   )
   VALUES (
-    'context', p_code, p_name, '', 'planned', v_attrs,
+    'context', p_code, p_name, '', 'planned',
     COALESCE(p_extra_properties, '{}'::jsonb), COALESCE(p_custom_data, '{}'::jsonb), v_actor_sub
   )
   RETURNING id INTO v_id;
@@ -828,6 +778,9 @@ $$;
 DROP FUNCTION IF EXISTS api.update_context(
   uuid, text, text, uuid, int, int, numeric, jsonb
 );
+DROP FUNCTION IF EXISTS api.update_context(
+  uuid, text, text, uuid, int, int, numeric, jsonb, text, jsonb, jsonb
+);
 
 CREATE OR REPLACE FUNCTION api.update_context(
   p_id uuid,
@@ -837,7 +790,6 @@ CREATE OR REPLACE FUNCTION api.update_context(
   p_frame_start int DEFAULT NULL,
   p_frame_end int DEFAULT NULL,
   p_fps numeric DEFAULT NULL,
-  p_custom_attrs jsonb DEFAULT NULL,
   p_has_context_type text DEFAULT NULL,
   p_extra_properties jsonb DEFAULT NULL,
   p_custom_data jsonb DEFAULT NULL
@@ -856,7 +808,6 @@ DECLARE
   v_old_c omc_core.contexts%ROWTYPE;
   v_new_e omc_core.entities%ROWTYPE;
   v_new_c omc_core.contexts%ROWTYPE;
-  v_next_attrs jsonb;
   v_changes jsonb := '{}'::jsonb;
   v_old_ctx_name text;
   v_new_ctx_name text;
@@ -879,12 +830,6 @@ BEGIN
   FROM omc_core.contexts
   WHERE entity_id = p_id;
 
-  v_next_attrs := COALESCE(p_custom_attrs, v_old_e.custom_attrs);
-
-  IF p_custom_attrs IS NOT NULL THEN
-    PERFORM omc_core.assert_valid_custom_attrs('context', v_old_c.context_type, v_next_attrs);
-  END IF;
-
   SELECT p.entity_id INTO v_actor_id
   FROM omc_core.participants p
   WHERE p.oidc_sub = v_sub
@@ -894,7 +839,6 @@ BEGIN
   SET
     name = COALESCE(p_name, name),
     description = COALESCE(p_description, description),
-    custom_attrs = COALESCE(p_custom_attrs, custom_attrs),
     extra_properties = COALESCE(p_extra_properties, extra_properties),
     custom_data = COALESCE(p_custom_data, custom_data)
   WHERE id = p_id
@@ -1127,6 +1071,243 @@ BEGIN
       'to_status', p_to_status,
       'reason', COALESCE(p_reason, '')
     )
+  );
+
+  SELECT * INTO v_row FROM api.v1_entities WHERE id = p_entity_id;
+  RETURN v_row;
+END;
+$$;
+
+-- ---------------------------------------------------------------------------
+-- 14. api.move_context
+-- ---------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION api.move_context(
+  p_context_id uuid,
+  p_new_parent_context_id uuid DEFAULT NULL,
+  p_sort_order double precision DEFAULT NULL
+)
+RETURNS api.v1_contexts
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = api, omc_core, public, pg_temp
+AS $$
+DECLARE
+  v_role text := omc_core.current_caller_role();
+  v_sub text := omc_core.current_caller_sub();
+  v_actor_sub text := COALESCE(v_sub, v_role);
+  v_actor_id uuid;
+  v_created_by text;
+  v_allowed boolean := false;
+  v_is_cycle boolean := false;
+  v_row api.v1_contexts;
+BEGIN
+  IF NOT pg_has_role(v_role, 'studio_artist', 'MEMBER') THEN
+    RAISE EXCEPTION 'Permission denied: studio_artist or higher required to move context'
+      USING ERRCODE = '42501';
+  END IF;
+
+  SELECT e.created_by
+    INTO v_created_by
+  FROM omc_core.entities e
+  JOIN omc_core.contexts c ON c.entity_id = e.id
+  WHERE e.id = p_context_id AND e.entity_kind = 'context' AND e.deleted_at IS NULL;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Context % not found', p_context_id USING ERRCODE = 'P0002';
+  END IF;
+
+  SELECT p.entity_id INTO v_actor_id
+  FROM omc_core.participants p
+  WHERE p.oidc_sub = v_sub
+  LIMIT 1;
+
+  IF pg_has_role(v_role, 'studio_director', 'MEMBER') THEN
+    v_allowed := true;
+  ELSIF v_sub IS NOT NULL AND v_created_by = v_sub THEN
+    v_allowed := true;
+  END IF;
+
+  IF NOT v_allowed THEN
+    RAISE EXCEPTION 'Permission denied: caller cannot move context %', p_context_id
+      USING ERRCODE = '42501';
+  END IF;
+
+  IF p_new_parent_context_id IS NOT NULL THEN
+    IF p_new_parent_context_id = p_context_id THEN
+      RAISE EXCEPTION 'Cannot move context % under itself', p_context_id
+        USING ERRCODE = '22023';
+    END IF;
+
+    PERFORM 1
+    FROM omc_core.entities e
+    WHERE e.id = p_new_parent_context_id
+      AND e.entity_kind = 'context'
+      AND e.deleted_at IS NULL;
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'Target parent context % not found', p_new_parent_context_id
+        USING ERRCODE = 'P0002';
+    END IF;
+
+    WITH RECURSIVE ancestors AS (
+      SELECT p_new_parent_context_id AS id, ARRAY[p_new_parent_context_id] AS path
+
+      UNION ALL
+
+      SELECT next_parent.parent_id AS id, a.path || next_parent.parent_id
+      FROM ancestors a
+      CROSS JOIN LATERAL (
+        SELECT c.parent_context_id AS parent_id
+        FROM omc_core.contexts c
+        WHERE c.entity_id = a.id
+          AND c.parent_context_id IS NOT NULL
+        UNION
+        SELECT r.target_id AS parent_id
+        FROM omc_core.relationships r
+        WHERE r.source_id = a.id
+          AND r.relationship_type = 'PART_OF'
+      ) next_parent
+      WHERE NOT (next_parent.parent_id = ANY(a.path))
+    )
+    SELECT EXISTS (
+      SELECT 1 FROM ancestors WHERE id = p_context_id
+    ) INTO v_is_cycle;
+
+    IF v_is_cycle THEN
+      RAISE EXCEPTION 'Cycle detected: cannot move context % under its descendant %', p_context_id, p_new_parent_context_id
+        USING ERRCODE = '22023';
+    END IF;
+  END IF;
+
+  UPDATE omc_core.contexts
+  SET parent_context_id = p_new_parent_context_id,
+      sort_order = COALESCE(p_sort_order, sort_order)
+  WHERE entity_id = p_context_id;
+
+  DELETE FROM omc_core.relationships
+  WHERE source_id = p_context_id
+    AND relationship_type = 'PART_OF';
+
+  IF p_new_parent_context_id IS NOT NULL THEN
+    INSERT INTO omc_core.relationships (
+      source_id, target_id, relationship_type, metadata, created_by
+    )
+    VALUES (
+      p_context_id, p_new_parent_context_id, 'PART_OF', '{}'::jsonb, v_actor_sub
+    );
+  END IF;
+
+  INSERT INTO omc_core.prov_activities (
+    activity_type, entity_id, actor_id, actor_sub, used_entity_ids, payload
+  )
+  VALUES (
+    'update',
+    p_context_id,
+    v_actor_id,
+    v_actor_sub,
+    CASE
+      WHEN p_new_parent_context_id IS NOT NULL THEN ARRAY[p_context_id, p_new_parent_context_id]
+      ELSE ARRAY[p_context_id]
+    END,
+    jsonb_build_object(
+      'entity_kind', 'context',
+      'action', 'move_context',
+      'new_parent_context_id', p_new_parent_context_id,
+      'sort_order', p_sort_order
+    )
+  );
+
+  SELECT * INTO v_row FROM api.v1_contexts WHERE id = p_context_id;
+  RETURN v_row;
+END;
+$$;
+
+-- ---------------------------------------------------------------------------
+-- 15. api.set_entity_notes
+-- ---------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION api.set_entity_notes(
+  p_entity_id uuid,
+  p_notes text
+)
+RETURNS api.v1_entities
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = api, omc_core, public, pg_temp
+AS $$
+DECLARE
+  v_role text := omc_core.current_caller_role();
+  v_sub text := omc_core.current_caller_sub();
+  v_actor_sub text := COALESCE(v_sub, v_role);
+  v_actor_id uuid;
+  v_kind text;
+  v_created_by text;
+  v_allowed boolean := false;
+  v_notes text := COALESCE(p_notes, '');
+  v_row api.v1_entities;
+BEGIN
+  IF NOT pg_has_role(v_role, 'studio_artist', 'MEMBER') THEN
+    RAISE EXCEPTION 'Permission denied: studio_anon cannot update notes'
+      USING ERRCODE = '42501';
+  END IF;
+
+  SELECT e.entity_kind, e.created_by
+    INTO v_kind, v_created_by
+  FROM omc_core.entities e
+  WHERE e.id = p_entity_id AND e.deleted_at IS NULL;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Entity % not found', p_entity_id USING ERRCODE = 'P0002';
+  END IF;
+
+  SELECT p.entity_id INTO v_actor_id
+  FROM omc_core.participants p
+  WHERE p.oidc_sub = v_sub
+  LIMIT 1;
+
+  IF v_kind = 'participant' THEN
+    v_allowed := pg_has_role(v_role, 'studio_admin', 'MEMBER');
+  ELSIF v_kind IN ('context', 'distribution_channel') THEN
+    v_allowed := pg_has_role(v_role, 'studio_director', 'MEMBER');
+  ELSE
+    IF pg_has_role(v_role, 'studio_director', 'MEMBER') THEN
+      v_allowed := true;
+    ELSIF v_sub IS NOT NULL AND (
+      v_created_by = v_sub
+      OR EXISTS (
+        SELECT 1 FROM omc_core.tasks t
+        WHERE t.entity_id = p_entity_id AND v_actor_id IS NOT NULL AND t.assignee_id = v_actor_id
+      )
+      OR EXISTS (
+        SELECT 1
+        FROM omc_core.relationships r
+        JOIN omc_core.participants p ON p.entity_id = r.target_id
+        WHERE r.source_id = p_entity_id
+          AND r.relationship_type = 'ASSIGNED_TO'
+          AND p.oidc_sub = v_sub
+      )
+    ) THEN
+      v_allowed := true;
+    END IF;
+  END IF;
+
+  IF NOT v_allowed THEN
+    RAISE EXCEPTION 'Permission denied: caller cannot update notes for % %', v_kind, p_entity_id
+      USING ERRCODE = '42501';
+  END IF;
+
+  UPDATE omc_core.entities
+  SET notes = v_notes
+  WHERE id = p_entity_id;
+
+  INSERT INTO omc_core.prov_activities (
+    activity_type, entity_id, actor_id, actor_sub, used_entity_ids, payload
+  )
+  VALUES (
+    'update',
+    p_entity_id,
+    v_actor_id,
+    v_actor_sub,
+    ARRAY[p_entity_id],
+    jsonb_build_object('entity_kind', v_kind, 'action', 'set_entity_notes', 'notes_length', length(v_notes))
   );
 
   SELECT * INTO v_row FROM api.v1_entities WHERE id = p_entity_id;
@@ -1593,6 +1774,243 @@ END;
 $$;
 
 -- ---------------------------------------------------------------------------
+-- 14. api.move_context
+-- ---------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION api.move_context(
+  p_context_id uuid,
+  p_new_parent_context_id uuid DEFAULT NULL,
+  p_sort_order double precision DEFAULT NULL
+)
+RETURNS api.v1_contexts
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = api, omc_core, public, pg_temp
+AS $$
+DECLARE
+  v_role text := omc_core.current_caller_role();
+  v_sub text := omc_core.current_caller_sub();
+  v_actor_sub text := COALESCE(v_sub, v_role);
+  v_actor_id uuid;
+  v_created_by text;
+  v_allowed boolean := false;
+  v_is_cycle boolean := false;
+  v_row api.v1_contexts;
+BEGIN
+  IF NOT pg_has_role(v_role, 'studio_artist', 'MEMBER') THEN
+    RAISE EXCEPTION 'Permission denied: studio_artist or higher required to move context'
+      USING ERRCODE = '42501';
+  END IF;
+
+  SELECT e.created_by
+    INTO v_created_by
+  FROM omc_core.entities e
+  JOIN omc_core.contexts c ON c.entity_id = e.id
+  WHERE e.id = p_context_id AND e.entity_kind = 'context' AND e.deleted_at IS NULL;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Context % not found', p_context_id USING ERRCODE = 'P0002';
+  END IF;
+
+  SELECT p.entity_id INTO v_actor_id
+  FROM omc_core.participants p
+  WHERE p.oidc_sub = v_sub
+  LIMIT 1;
+
+  IF pg_has_role(v_role, 'studio_director', 'MEMBER') THEN
+    v_allowed := true;
+  ELSIF v_sub IS NOT NULL AND v_created_by = v_sub THEN
+    v_allowed := true;
+  END IF;
+
+  IF NOT v_allowed THEN
+    RAISE EXCEPTION 'Permission denied: caller cannot move context %', p_context_id
+      USING ERRCODE = '42501';
+  END IF;
+
+  IF p_new_parent_context_id IS NOT NULL THEN
+    IF p_new_parent_context_id = p_context_id THEN
+      RAISE EXCEPTION 'Cannot move context % under itself', p_context_id
+        USING ERRCODE = '22023';
+    END IF;
+
+    PERFORM 1
+    FROM omc_core.entities e
+    WHERE e.id = p_new_parent_context_id
+      AND e.entity_kind = 'context'
+      AND e.deleted_at IS NULL;
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'Target parent context % not found', p_new_parent_context_id
+        USING ERRCODE = 'P0002';
+    END IF;
+
+    WITH RECURSIVE ancestors AS (
+      SELECT p_new_parent_context_id AS id, ARRAY[p_new_parent_context_id] AS path
+
+      UNION ALL
+
+      SELECT next_parent.parent_id AS id, a.path || next_parent.parent_id
+      FROM ancestors a
+      CROSS JOIN LATERAL (
+        SELECT c.parent_context_id AS parent_id
+        FROM omc_core.contexts c
+        WHERE c.entity_id = a.id
+          AND c.parent_context_id IS NOT NULL
+        UNION
+        SELECT r.target_id AS parent_id
+        FROM omc_core.relationships r
+        WHERE r.source_id = a.id
+          AND r.relationship_type = 'PART_OF'
+      ) next_parent
+      WHERE NOT (next_parent.parent_id = ANY(a.path))
+    )
+    SELECT EXISTS (
+      SELECT 1 FROM ancestors WHERE id = p_context_id
+    ) INTO v_is_cycle;
+
+    IF v_is_cycle THEN
+      RAISE EXCEPTION 'Cycle detected: cannot move context % under its descendant %', p_context_id, p_new_parent_context_id
+        USING ERRCODE = '22023';
+    END IF;
+  END IF;
+
+  UPDATE omc_core.contexts
+  SET parent_context_id = p_new_parent_context_id,
+      sort_order = COALESCE(p_sort_order, sort_order)
+  WHERE entity_id = p_context_id;
+
+  DELETE FROM omc_core.relationships
+  WHERE source_id = p_context_id
+    AND relationship_type = 'PART_OF';
+
+  IF p_new_parent_context_id IS NOT NULL THEN
+    INSERT INTO omc_core.relationships (
+      source_id, target_id, relationship_type, metadata, created_by
+    )
+    VALUES (
+      p_context_id, p_new_parent_context_id, 'PART_OF', '{}'::jsonb, v_actor_sub
+    );
+  END IF;
+
+  INSERT INTO omc_core.prov_activities (
+    activity_type, entity_id, actor_id, actor_sub, used_entity_ids, payload
+  )
+  VALUES (
+    'update',
+    p_context_id,
+    v_actor_id,
+    v_actor_sub,
+    CASE
+      WHEN p_new_parent_context_id IS NOT NULL THEN ARRAY[p_context_id, p_new_parent_context_id]
+      ELSE ARRAY[p_context_id]
+    END,
+    jsonb_build_object(
+      'entity_kind', 'context',
+      'action', 'move_context',
+      'new_parent_context_id', p_new_parent_context_id,
+      'sort_order', p_sort_order
+    )
+  );
+
+  SELECT * INTO v_row FROM api.v1_contexts WHERE id = p_context_id;
+  RETURN v_row;
+END;
+$$;
+
+-- ---------------------------------------------------------------------------
+-- 15. api.set_entity_notes
+-- ---------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION api.set_entity_notes(
+  p_entity_id uuid,
+  p_notes text
+)
+RETURNS api.v1_entities
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = api, omc_core, public, pg_temp
+AS $$
+DECLARE
+  v_role text := omc_core.current_caller_role();
+  v_sub text := omc_core.current_caller_sub();
+  v_actor_sub text := COALESCE(v_sub, v_role);
+  v_actor_id uuid;
+  v_kind text;
+  v_created_by text;
+  v_allowed boolean := false;
+  v_notes text := COALESCE(p_notes, '');
+  v_row api.v1_entities;
+BEGIN
+  IF NOT pg_has_role(v_role, 'studio_artist', 'MEMBER') THEN
+    RAISE EXCEPTION 'Permission denied: studio_anon cannot update notes'
+      USING ERRCODE = '42501';
+  END IF;
+
+  SELECT e.entity_kind, e.created_by
+    INTO v_kind, v_created_by
+  FROM omc_core.entities e
+  WHERE e.id = p_entity_id AND e.deleted_at IS NULL;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Entity % not found', p_entity_id USING ERRCODE = 'P0002';
+  END IF;
+
+  SELECT p.entity_id INTO v_actor_id
+  FROM omc_core.participants p
+  WHERE p.oidc_sub = v_sub
+  LIMIT 1;
+
+  IF v_kind = 'participant' THEN
+    v_allowed := pg_has_role(v_role, 'studio_admin', 'MEMBER');
+  ELSIF v_kind IN ('context', 'distribution_channel') THEN
+    v_allowed := pg_has_role(v_role, 'studio_director', 'MEMBER');
+  ELSE
+    IF pg_has_role(v_role, 'studio_director', 'MEMBER') THEN
+      v_allowed := true;
+    ELSIF v_sub IS NOT NULL AND (
+      v_created_by = v_sub
+      OR EXISTS (
+        SELECT 1 FROM omc_core.tasks t
+        WHERE t.entity_id = p_entity_id AND v_actor_id IS NOT NULL AND t.assignee_id = v_actor_id
+      )
+      OR EXISTS (
+        SELECT 1
+        FROM omc_core.relationships r
+        JOIN omc_core.participants p ON p.entity_id = r.target_id
+        WHERE r.source_id = p_entity_id
+          AND r.relationship_type = 'ASSIGNED_TO'
+          AND p.oidc_sub = v_sub
+      )
+    ) THEN
+      v_allowed := true;
+    END IF;
+  END IF;
+
+  IF NOT v_allowed THEN
+    RAISE EXCEPTION 'Permission denied: caller cannot update notes for % %', v_kind, p_entity_id
+      USING ERRCODE = '42501';
+  END IF;
+
+  UPDATE omc_core.entities
+  SET notes = v_notes
+  WHERE id = p_entity_id;
+
+  INSERT INTO omc_core.prov_activities (
+    activity_type, entity_id, actor_id, actor_sub, used_entity_ids, payload
+  )
+  VALUES (
+    'update',
+    p_entity_id,
+    v_actor_id,
+    v_actor_sub,
+    ARRAY[p_entity_id],
+    jsonb_build_object('entity_kind', v_kind, 'action', 'set_entity_notes', 'notes_length', length(v_notes))
+  );
+
+  SELECT * INTO v_row FROM api.v1_entities WHERE id = p_entity_id;
+  RETURN v_row;
+END;
+$$;
+
+-- ---------------------------------------------------------------------------
 -- 10d. api.soft_delete_entity
 -- ---------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION api.soft_delete_entity(
@@ -1846,14 +2264,251 @@ END;
 $$;
 
 -- ---------------------------------------------------------------------------
+-- 14. api.move_context
+-- ---------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION api.move_context(
+  p_context_id uuid,
+  p_new_parent_context_id uuid DEFAULT NULL,
+  p_sort_order double precision DEFAULT NULL
+)
+RETURNS api.v1_contexts
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = api, omc_core, public, pg_temp
+AS $$
+DECLARE
+  v_role text := omc_core.current_caller_role();
+  v_sub text := omc_core.current_caller_sub();
+  v_actor_sub text := COALESCE(v_sub, v_role);
+  v_actor_id uuid;
+  v_created_by text;
+  v_allowed boolean := false;
+  v_is_cycle boolean := false;
+  v_row api.v1_contexts;
+BEGIN
+  IF NOT pg_has_role(v_role, 'studio_artist', 'MEMBER') THEN
+    RAISE EXCEPTION 'Permission denied: studio_artist or higher required to move context'
+      USING ERRCODE = '42501';
+  END IF;
+
+  SELECT e.created_by
+    INTO v_created_by
+  FROM omc_core.entities e
+  JOIN omc_core.contexts c ON c.entity_id = e.id
+  WHERE e.id = p_context_id AND e.entity_kind = 'context' AND e.deleted_at IS NULL;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Context % not found', p_context_id USING ERRCODE = 'P0002';
+  END IF;
+
+  SELECT p.entity_id INTO v_actor_id
+  FROM omc_core.participants p
+  WHERE p.oidc_sub = v_sub
+  LIMIT 1;
+
+  IF pg_has_role(v_role, 'studio_director', 'MEMBER') THEN
+    v_allowed := true;
+  ELSIF v_sub IS NOT NULL AND v_created_by = v_sub THEN
+    v_allowed := true;
+  END IF;
+
+  IF NOT v_allowed THEN
+    RAISE EXCEPTION 'Permission denied: caller cannot move context %', p_context_id
+      USING ERRCODE = '42501';
+  END IF;
+
+  IF p_new_parent_context_id IS NOT NULL THEN
+    IF p_new_parent_context_id = p_context_id THEN
+      RAISE EXCEPTION 'Cannot move context % under itself', p_context_id
+        USING ERRCODE = '22023';
+    END IF;
+
+    PERFORM 1
+    FROM omc_core.entities e
+    WHERE e.id = p_new_parent_context_id
+      AND e.entity_kind = 'context'
+      AND e.deleted_at IS NULL;
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'Target parent context % not found', p_new_parent_context_id
+        USING ERRCODE = 'P0002';
+    END IF;
+
+    WITH RECURSIVE ancestors AS (
+      SELECT p_new_parent_context_id AS id, ARRAY[p_new_parent_context_id] AS path
+
+      UNION ALL
+
+      SELECT next_parent.parent_id AS id, a.path || next_parent.parent_id
+      FROM ancestors a
+      CROSS JOIN LATERAL (
+        SELECT c.parent_context_id AS parent_id
+        FROM omc_core.contexts c
+        WHERE c.entity_id = a.id
+          AND c.parent_context_id IS NOT NULL
+        UNION
+        SELECT r.target_id AS parent_id
+        FROM omc_core.relationships r
+        WHERE r.source_id = a.id
+          AND r.relationship_type = 'PART_OF'
+      ) next_parent
+      WHERE NOT (next_parent.parent_id = ANY(a.path))
+    )
+    SELECT EXISTS (
+      SELECT 1 FROM ancestors WHERE id = p_context_id
+    ) INTO v_is_cycle;
+
+    IF v_is_cycle THEN
+      RAISE EXCEPTION 'Cycle detected: cannot move context % under its descendant %', p_context_id, p_new_parent_context_id
+        USING ERRCODE = '22023';
+    END IF;
+  END IF;
+
+  UPDATE omc_core.contexts
+  SET parent_context_id = p_new_parent_context_id,
+      sort_order = COALESCE(p_sort_order, sort_order)
+  WHERE entity_id = p_context_id;
+
+  DELETE FROM omc_core.relationships
+  WHERE source_id = p_context_id
+    AND relationship_type = 'PART_OF';
+
+  IF p_new_parent_context_id IS NOT NULL THEN
+    INSERT INTO omc_core.relationships (
+      source_id, target_id, relationship_type, metadata, created_by
+    )
+    VALUES (
+      p_context_id, p_new_parent_context_id, 'PART_OF', '{}'::jsonb, v_actor_sub
+    );
+  END IF;
+
+  INSERT INTO omc_core.prov_activities (
+    activity_type, entity_id, actor_id, actor_sub, used_entity_ids, payload
+  )
+  VALUES (
+    'update',
+    p_context_id,
+    v_actor_id,
+    v_actor_sub,
+    CASE
+      WHEN p_new_parent_context_id IS NOT NULL THEN ARRAY[p_context_id, p_new_parent_context_id]
+      ELSE ARRAY[p_context_id]
+    END,
+    jsonb_build_object(
+      'entity_kind', 'context',
+      'action', 'move_context',
+      'new_parent_context_id', p_new_parent_context_id,
+      'sort_order', p_sort_order
+    )
+  );
+
+  SELECT * INTO v_row FROM api.v1_contexts WHERE id = p_context_id;
+  RETURN v_row;
+END;
+$$;
+
+-- ---------------------------------------------------------------------------
+-- 15. api.set_entity_notes
+-- ---------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION api.set_entity_notes(
+  p_entity_id uuid,
+  p_notes text
+)
+RETURNS api.v1_entities
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = api, omc_core, public, pg_temp
+AS $$
+DECLARE
+  v_role text := omc_core.current_caller_role();
+  v_sub text := omc_core.current_caller_sub();
+  v_actor_sub text := COALESCE(v_sub, v_role);
+  v_actor_id uuid;
+  v_kind text;
+  v_created_by text;
+  v_allowed boolean := false;
+  v_notes text := COALESCE(p_notes, '');
+  v_row api.v1_entities;
+BEGIN
+  IF NOT pg_has_role(v_role, 'studio_artist', 'MEMBER') THEN
+    RAISE EXCEPTION 'Permission denied: studio_anon cannot update notes'
+      USING ERRCODE = '42501';
+  END IF;
+
+  SELECT e.entity_kind, e.created_by
+    INTO v_kind, v_created_by
+  FROM omc_core.entities e
+  WHERE e.id = p_entity_id AND e.deleted_at IS NULL;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Entity % not found', p_entity_id USING ERRCODE = 'P0002';
+  END IF;
+
+  SELECT p.entity_id INTO v_actor_id
+  FROM omc_core.participants p
+  WHERE p.oidc_sub = v_sub
+  LIMIT 1;
+
+  IF v_kind = 'participant' THEN
+    v_allowed := pg_has_role(v_role, 'studio_admin', 'MEMBER');
+  ELSIF v_kind IN ('context', 'distribution_channel') THEN
+    v_allowed := pg_has_role(v_role, 'studio_director', 'MEMBER');
+  ELSE
+    IF pg_has_role(v_role, 'studio_director', 'MEMBER') THEN
+      v_allowed := true;
+    ELSIF v_sub IS NOT NULL AND (
+      v_created_by = v_sub
+      OR EXISTS (
+        SELECT 1 FROM omc_core.tasks t
+        WHERE t.entity_id = p_entity_id AND v_actor_id IS NOT NULL AND t.assignee_id = v_actor_id
+      )
+      OR EXISTS (
+        SELECT 1
+        FROM omc_core.relationships r
+        JOIN omc_core.participants p ON p.entity_id = r.target_id
+        WHERE r.source_id = p_entity_id
+          AND r.relationship_type = 'ASSIGNED_TO'
+          AND p.oidc_sub = v_sub
+      )
+    ) THEN
+      v_allowed := true;
+    END IF;
+  END IF;
+
+  IF NOT v_allowed THEN
+    RAISE EXCEPTION 'Permission denied: caller cannot update notes for % %', v_kind, p_entity_id
+      USING ERRCODE = '42501';
+  END IF;
+
+  UPDATE omc_core.entities
+  SET notes = v_notes
+  WHERE id = p_entity_id;
+
+  INSERT INTO omc_core.prov_activities (
+    activity_type, entity_id, actor_id, actor_sub, used_entity_ids, payload
+  )
+  VALUES (
+    'update',
+    p_entity_id,
+    v_actor_id,
+    v_actor_sub,
+    ARRAY[p_entity_id],
+    jsonb_build_object('entity_kind', v_kind, 'action', 'set_entity_notes', 'notes_length', length(v_notes))
+  );
+
+  SELECT * INTO v_row FROM api.v1_entities WHERE id = p_entity_id;
+  RETURN v_row;
+END;
+$$;
+
+-- ---------------------------------------------------------------------------
 -- Function Execute Grants
 -- ---------------------------------------------------------------------------
-REVOKE ALL ON FUNCTION api.create_asset(text, text, text, text, text, text, uuid, jsonb, text, text, jsonb, jsonb) FROM PUBLIC;
-REVOKE ALL ON FUNCTION api.update_asset(uuid, text, text, text, text, uuid, jsonb, boolean, text, text, jsonb, jsonb) FROM PUBLIC;
-REVOKE ALL ON FUNCTION api.create_task(text, text, text, text, uuid, uuid, timestamptz, timestamptz, numeric, text, jsonb, uuid, timestamptz, timestamptz, text, boolean, text, text, text, text, text, jsonb, jsonb) FROM PUBLIC;
-REVOKE ALL ON FUNCTION api.update_task(uuid, text, text, text, uuid, timestamptz, timestamptz, numeric, numeric, text, jsonb, timestamptz, timestamptz, text, text, boolean, boolean, boolean, boolean, uuid, boolean, boolean, text, boolean, text, text, text, text, jsonb, jsonb) FROM PUBLIC;
-REVOKE ALL ON FUNCTION api.create_context(text, text, text, uuid, int, int, numeric, jsonb, text, jsonb, jsonb) FROM PUBLIC;
-REVOKE ALL ON FUNCTION api.update_context(uuid, text, text, uuid, int, int, numeric, jsonb, text, jsonb, jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION api.create_asset(text, text, text, text, text, text, uuid, text, text, jsonb, jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION api.update_asset(uuid, text, text, text, text, uuid, boolean, text, text, jsonb, jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION api.create_task(text, text, text, uuid, uuid, timestamptz, timestamptz, numeric, text, uuid, timestamptz, timestamptz, boolean, text, text, text, text, jsonb, jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION api.update_task(uuid, text, text, text, uuid, timestamptz, timestamptz, numeric, numeric, text, timestamptz, timestamptz, boolean, boolean, boolean, boolean, uuid, boolean, boolean, text, text, text, text, boolean, jsonb, jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION api.create_context(text, text, text, uuid, int, int, numeric, text, jsonb, jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION api.update_context(uuid, text, text, uuid, int, int, numeric, text, jsonb, jsonb) FROM PUBLIC;
 REVOKE ALL ON FUNCTION api.transition_entity_status(uuid, text, text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION api.link_entities(uuid, uuid, text, jsonb) FROM PUBLIC;
 REVOKE ALL ON FUNCTION api.unlink_entities(uuid) FROM PUBLIC;
@@ -1862,18 +2517,20 @@ REVOKE ALL ON FUNCTION api.move_task(uuid, uuid, double precision) FROM PUBLIC;
 REVOKE ALL ON FUNCTION api.set_entity_archived(uuid, boolean) FROM PUBLIC;
 REVOKE ALL ON FUNCTION api.soft_delete_entity(uuid) FROM PUBLIC;
 REVOKE ALL ON FUNCTION api.set_entity_external_links(uuid, jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION api.move_context(uuid, uuid, double precision) FROM PUBLIC;
+REVOKE ALL ON FUNCTION api.set_entity_notes(uuid, text) FROM PUBLIC;
 
-GRANT EXECUTE ON FUNCTION api.create_asset(text, text, text, text, text, text, uuid, jsonb, text, text, jsonb, jsonb)
+GRANT EXECUTE ON FUNCTION api.create_asset(text, text, text, text, text, text, uuid, text, text, jsonb, jsonb)
   TO studio_artist, studio_director, studio_admin;
-GRANT EXECUTE ON FUNCTION api.update_asset(uuid, text, text, text, text, uuid, jsonb, boolean, text, text, jsonb, jsonb)
+GRANT EXECUTE ON FUNCTION api.update_asset(uuid, text, text, text, text, uuid, boolean, text, text, jsonb, jsonb)
   TO studio_artist, studio_director, studio_admin;
-GRANT EXECUTE ON FUNCTION api.create_task(text, text, text, text, uuid, uuid, timestamptz, timestamptz, numeric, text, jsonb, uuid, timestamptz, timestamptz, text, boolean, text, text, text, text, text, jsonb, jsonb)
+GRANT EXECUTE ON FUNCTION api.create_task(text, text, text, uuid, uuid, timestamptz, timestamptz, numeric, text, uuid, timestamptz, timestamptz, boolean, text, text, text, text, jsonb, jsonb)
   TO studio_artist, studio_director, studio_admin;
-GRANT EXECUTE ON FUNCTION api.update_task(uuid, text, text, text, uuid, timestamptz, timestamptz, numeric, numeric, text, jsonb, timestamptz, timestamptz, text, text, boolean, boolean, boolean, boolean, uuid, boolean, boolean, text, boolean, text, text, text, text, jsonb, jsonb)
+GRANT EXECUTE ON FUNCTION api.update_task(uuid, text, text, text, uuid, timestamptz, timestamptz, numeric, numeric, text, timestamptz, timestamptz, boolean, boolean, boolean, boolean, uuid, boolean, boolean, text, text, text, text, boolean, jsonb, jsonb)
   TO studio_artist, studio_director, studio_admin;
-GRANT EXECUTE ON FUNCTION api.create_context(text, text, text, uuid, int, int, numeric, jsonb, text, jsonb, jsonb)
+GRANT EXECUTE ON FUNCTION api.create_context(text, text, text, uuid, int, int, numeric, text, jsonb, jsonb)
   TO studio_director, studio_admin;
-GRANT EXECUTE ON FUNCTION api.update_context(uuid, text, text, uuid, int, int, numeric, jsonb, text, jsonb, jsonb)
+GRANT EXECUTE ON FUNCTION api.update_context(uuid, text, text, uuid, int, int, numeric, text, jsonb, jsonb)
   TO studio_director, studio_admin;
 GRANT EXECUTE ON FUNCTION api.transition_entity_status(uuid, text, text)
   TO studio_artist, studio_director, studio_admin;
@@ -1890,4 +2547,8 @@ GRANT EXECUTE ON FUNCTION api.set_entity_archived(uuid, boolean)
 GRANT EXECUTE ON FUNCTION api.soft_delete_entity(uuid)
   TO studio_artist, studio_director, studio_admin;
 GRANT EXECUTE ON FUNCTION api.set_entity_external_links(uuid, jsonb)
+  TO studio_artist, studio_director, studio_admin;
+GRANT EXECUTE ON FUNCTION api.move_context(uuid, uuid, double precision)
+  TO studio_artist, studio_director, studio_admin;
+GRANT EXECUTE ON FUNCTION api.set_entity_notes(uuid, text)
   TO studio_artist, studio_director, studio_admin;

@@ -11,7 +11,7 @@ SELECT lives_ok(
 );
 
 SELECT lives_ok(
-  $$SELECT api.create_task('TSK-SM1', 'SM Task', 'modeling')$$,
+  $$SELECT api.create_task('TSK-SM1', 'SM Task', p_has_task_functional_class => 'https://lynmio.com/ontology/create_set')$$,
   'artist creates task in ready'
 );
 
@@ -72,27 +72,24 @@ SELECT is(
   'PROV-O status_transition activity is recorded with actor_sub and payload'
 );
 
--- 9: pg_jsonschema rejects invalid custom_attrs via RPC
+-- 9: pg_jsonschema rejects invalid extra_properties via RPC
 SELECT throws_ok(
-  $$SELECT api.create_asset('AST-BADJSON', 'Bad JSON Asset', 'character', '', NULL, NULL, NULL, '{"poly_budget": -10}'::jsonb)$$,
+  $$SELECT api.create_asset('AST-BADJSON', 'Bad JSON Asset', 'character', '', NULL, NULL, NULL, NULL, NULL, '{"label": 123}'::jsonb)$$,
   '23514',
   NULL,
-  'api.create_asset rejects custom_attrs violating pg_jsonschema'
+  'api.create_asset rejects extra_properties violating pg_jsonschema'
 );
 
--- 10: pg_jsonschema constraint trigger rejects invalid custom_attrs on direct table insert
+-- 10: pg_jsonschema check constraint rejects invalid extra_properties on direct table insert
 RESET ROLE;
 SELECT throws_ok(
   $$
-    INSERT INTO omc_core.entities (id, entity_kind, code, name, status, custom_attrs, created_by)
-    VALUES ('22222222-2222-4222-8222-222222222201', 'asset', 'AST-TRIGBAD', 'Trig Bad', 'draft', '{"unknown_prop": true}'::jsonb, 'realm');
-    INSERT INTO omc_core.assets (entity_id, entity_kind, asset_type)
-    VALUES ('22222222-2222-4222-8222-222222222201', 'asset', 'character');
-    SET CONSTRAINTS ALL IMMEDIATE;
+    INSERT INTO omc_core.entities (id, entity_kind, code, name, status, extra_properties, created_by)
+    VALUES ('22222222-2222-4222-8222-222222222201', 'asset', 'AST-TRIGBAD', 'Trig Bad', 'draft', '{"label": 123}'::jsonb, 'realm');
   $$,
   '23514',
   NULL,
-  'constraint trigger rejects custom_attrs violating pg_jsonschema'
+  'check constraint rejects extra_properties violating pg_jsonschema'
 );
 
 -- 11-14: create_task with p_parent_task_id creates PART_OF relationship and PROV-O activity, or throws P0002
@@ -101,18 +98,11 @@ SELECT set_config('jwt.claims.sub', 'artist-sm', true);
 
 SELECT lives_ok(
   $$SELECT api.create_task(
-    'TSK-SUB1',
-    'Subtask 1',
-    'modeling',
-    'medium',
-    NULL,
-    NULL,
-    NULL,
-    NULL,
-    NULL,
-    NULL,
-    '{}'::jsonb,
-    (SELECT id FROM api.v1_tasks WHERE code = 'TSK-SM1')
+    p_code => 'TSK-SUB1',
+    p_name => 'Subtask 1',
+    p_priority => 'medium',
+    p_parent_task_id => (SELECT id FROM api.v1_tasks WHERE code = 'TSK-SM1'),
+    p_has_task_functional_class => 'https://lynmio.com/ontology/create_set'
   )$$,
   'artist creates subtask with p_parent_task_id'
 );
@@ -140,18 +130,11 @@ SELECT is(
 
 SELECT throws_ok(
   $$SELECT api.create_task(
-    'TSK-BADPARENT',
-    'Bad Parent Subtask',
-    'modeling',
-    'medium',
-    NULL,
-    NULL,
-    NULL,
-    NULL,
-    NULL,
-    NULL,
-    '{}'::jsonb,
-    '99999999-9999-4999-8999-999999999999'::uuid
+    p_code => 'TSK-BADPARENT',
+    p_name => 'Bad Parent Subtask',
+    p_priority => 'medium',
+    p_parent_task_id => '99999999-9999-4999-8999-999999999999'::uuid,
+    p_has_task_functional_class => 'https://lynmio.com/ontology/create_set'
   )$$,
   'P0002',
   NULL,
@@ -226,18 +209,11 @@ SELECT is(
 -- 23-26: api.soft_delete_entity cascades PART_OF descendants, logs PROV-O soft_delete, and blocks unauthorized artist
 SELECT lives_ok(
   $$SELECT api.create_task(
-    'TSK-DEL-CHILD',
-    'Child To Cascade Delete',
-    'modeling',
-    'medium',
-    NULL,
-    NULL,
-    NULL,
-    NULL,
-    NULL,
-    NULL,
-    '{}'::jsonb,
-    (SELECT id FROM api.v1_tasks WHERE code = 'TSK-SM1')
+    p_code => 'TSK-DEL-CHILD',
+    p_name => 'Child To Cascade Delete',
+    p_priority => 'medium',
+    p_parent_task_id => (SELECT id FROM api.v1_tasks WHERE code = 'TSK-SM1'),
+    p_has_task_functional_class => 'https://lynmio.com/ontology/create_set'
   )$$,
   'artist creates child task under TSK-SM1 for cascade delete test'
 );
@@ -265,7 +241,7 @@ SELECT is(
 
 -- 27-28: Task status is read-only via api.transition_entity_status (42501)
 SELECT lives_ok(
-  $$SELECT api.create_task('TSK-SM2', 'SM Task 2', 'modeling')$$,
+  $$SELECT api.create_task('TSK-SM2', 'SM Task 2', p_has_task_functional_class => 'https://lynmio.com/ontology/create_set')$$,
   'artist creates task 2'
 );
 

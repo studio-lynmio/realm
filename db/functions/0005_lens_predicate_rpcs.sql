@@ -25,6 +25,7 @@ DECLARE
   v_asset_type text;
   v_task_functional_class text;
   v_task_structural_class text;
+  v_custom_data jsonb;
   v_context_type text;
   v_ancestor_ids text[];
   v_upstream_id uuid;
@@ -38,7 +39,7 @@ BEGIN
 
   p_visited := array_append(p_visited, p_entity_id);
 
-  SELECT entity_kind INTO v_kind
+  SELECT entity_kind, custom_data INTO v_kind, v_custom_data
   FROM omc_core.entities
   WHERE id = p_entity_id;
 
@@ -53,8 +54,19 @@ BEGIN
     SELECT context_id, asset_type INTO v_context_id, v_asset_type
     FROM omc_core.assets WHERE entity_id = p_entity_id;
   ELSIF v_kind = 'task' THEN
-    SELECT context_id, task_functional_class, task_structural_class INTO v_context_id, v_task_functional_class, v_task_structural_class
-    FROM omc_core.tasks WHERE entity_id = p_entity_id;
+    SELECT
+      t.context_id,
+      COALESCE(
+        sc_fn.notation,
+        replace(t.has_task_functional_class, 'https://lynmio.com/ontology/', ''),
+        CASE WHEN COALESCE((v_custom_data->>'is_review')::boolean, false) THEN 'review' ELSE v_custom_data->>'task_functional_class' END
+      ),
+      COALESCE(sc_tp.notation, replace(t.has_task_type, 'https://lynmio.com/ontology/', ''))
+    INTO v_context_id, v_task_functional_class, v_task_structural_class
+    FROM omc_core.tasks t
+    LEFT JOIN omc_meta.skos_concepts sc_fn ON sc_fn.concept_iri = t.has_task_functional_class
+    LEFT JOIN omc_meta.skos_concepts sc_tp ON sc_tp.concept_iri = t.has_task_type
+    WHERE t.entity_id = p_entity_id;
   ELSIF v_kind = 'document' THEN
     SELECT context_id INTO v_context_id
     FROM omc_core.documents WHERE entity_id = p_entity_id;
@@ -143,8 +155,10 @@ BEGIN
         WHERE a.context_id = p_entity_id AND 'rd_tool_asset' = ANY(sc.ancestor_ids)
       ) OR EXISTS (
         SELECT 1 FROM omc_core.tasks t
-        JOIN omc_core.skos_concepts sc ON sc.scheme = 'task_function' AND sc.concept_id = t.task_functional_class
-        WHERE t.context_id = p_entity_id AND ('rd_engineering_task' = ANY(sc.ancestor_ids) OR t.task_structural_class = 'service_task')
+        LEFT JOIN omc_meta.skos_concepts msc ON msc.concept_iri = t.has_task_functional_class
+        LEFT JOIN omc_core.skos_concepts sc ON sc.scheme = 'task_function' AND sc.concept_id = COALESCE(msc.notation, replace(t.has_task_functional_class, 'https://lynmio.com/ontology/', ''))
+        WHERE t.context_id = p_entity_id
+          AND ('rd_engineering_task' = ANY(sc.ancestor_ids) OR t.has_task_type = 'https://lynmio.com/ontology/service_task')
       ) THEN
         v_lenses := array_append(v_lenses, 'rnd');
       END IF;
@@ -424,7 +438,6 @@ SELECT
   e.name,
   e.description,
   e.status,
-  e.custom_attrs,
   e.created_by,
   e.created_at,
   e.updated_at,
@@ -464,7 +477,6 @@ SELECT
   e.name,
   e.description,
   e.status,
-  e.custom_attrs,
   e.created_by,
   e.created_at,
   e.updated_at,
@@ -508,12 +520,10 @@ SELECT
   e.name,
   e.description,
   e.status,
-  e.custom_attrs,
   e.created_by,
   e.created_at,
   e.updated_at,
   e.deleted_at,
-  t.task_functional_class,
   t.priority,
   t.assignee_id,
   t.context_id,
@@ -526,8 +536,6 @@ SELECT
   e.archived_at,
   t.defer_until,
   t.planned_at,
-  t.task_structural_class,
-  t.service_connector_type,
   e.external_links,
   e.notes,
   t.completed_at,
@@ -565,7 +573,6 @@ SELECT
   e.name,
   e.description,
   e.status,
-  e.custom_attrs,
   e.created_by,
   e.created_at,
   e.updated_at,
@@ -618,7 +625,6 @@ SELECT
   e.name,
   e.description,
   e.status,
-  e.custom_attrs,
   e.created_by,
   e.created_at,
   e.updated_at,

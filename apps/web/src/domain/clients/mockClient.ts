@@ -6,7 +6,6 @@ import omcTaskSchema from "../../../../../ontology/generated/json-schema/omc-tas
 import omdDistributionChannelSchema from "../../../../../ontology/generated/json-schema/omd-distribution-channel.schema.json";
 import provActivitySchema from "../../../../../ontology/generated/json-schema/prov-activity.schema.json";
 import skosConceptsJson from "../../../../../ontology/generated/skos-concepts.json";
-import { validateCustomAttrs } from "../customAttrsSchemas";
 import { isDescendantDoc } from "../docTree";
 import {
   ALL_FIXTURE_ENTITIES,
@@ -235,11 +234,6 @@ export class MockRealmClient implements RealmDataClient {
     if (auth.role === "studio_anon") {
       throw new Error("Permission denied: studio_anon cannot create assets");
     }
-    const customAttrs = input.customAttrs ?? {};
-    const errs = validateCustomAttrs("asset", input.assetType, customAttrs);
-    if (errs.length > 0) {
-      throw new Error(errs.map((e) => e.message).join("; "));
-    }
     const now = new Date().toISOString();
     const created: Asset = {
       id: makeUuid(),
@@ -257,7 +251,8 @@ export class MockRealmClient implements RealmDataClient {
       byteSize: null,
       checksumSha256: null,
       contextId: input.contextId ?? null,
-      customAttrs,
+      extraProperties: input.extraProperties ?? {},
+      customData: input.customData ?? {},
       lensKeys: input.lensKeys,
       createdBy: auth.sub ?? `dev:${auth.role}`,
       createdAt: now,
@@ -276,35 +271,14 @@ export class MockRealmClient implements RealmDataClient {
     if (auth.role === "studio_anon") {
       throw new Error("Permission denied: studio_anon cannot create tasks");
     }
-    const customAttrs = input.customAttrs ?? {};
-    const structuralClass: TaskStructuralClass = input.hasTaskType
-      ? fromTaskTypeIri(input.hasTaskType)
-      : (input.taskStructuralClass ?? "abstract_task");
-
-    const functionalClass: TaskFunctionalClass =
-      (input.hasTaskFunctionalClass
-        ? (fromSkosConceptIri(
-            input.hasTaskFunctionalClass,
-          ) as TaskFunctionalClass)
-        : undefined) ??
-      input.taskFunctionalClass ??
-      "modeling";
-
-    const connectorType: ServiceConnectorType | null =
+    const hasTaskType = input.hasTaskType ?? toTaskTypeIri("abstract_task");
+    const structuralClass = fromTaskTypeIri(hasTaskType);
+    const hasTaskFunctionalClass = input.hasTaskFunctionalClass ?? null;
+    const hasServiceTaskImplementation =
       structuralClass === "service_task"
-        ? ((input.hasServiceTaskImplementation
-            ? (fromSkosConceptIri(
-                input.hasServiceTaskImplementation,
-              ) as ServiceConnectorType)
-            : undefined) ??
-          input.serviceConnectorType ??
-          null)
+        ? (input.hasServiceTaskImplementation ?? null)
         : null;
 
-    const errs = validateCustomAttrs("task", functionalClass, customAttrs);
-    if (errs.length > 0) {
-      throw new Error(errs.map((e) => e.message).join("; "));
-    }
     if (input.parentTaskId) {
       const parent = this.entities.get(input.parentTaskId);
       if (!parent || parent.entityKind !== "task" || parent.deletedAt) {
@@ -332,17 +306,10 @@ export class MockRealmClient implements RealmDataClient {
       name: input.name,
       description: "",
       status,
-      taskFunctionalClass: functionalClass,
-      taskStructuralClass: structuralClass,
-      serviceConnectorType: connectorType,
-      hasTaskType: input.hasTaskType ?? toTaskTypeIri(structuralClass),
+      hasTaskType,
       hasTaskStatus: input.hasTaskStatus ?? toTaskStatusIri(status),
-      hasTaskFunctionalClass:
-        input.hasTaskFunctionalClass ??
-        toTaskFunctionalClassIri(functionalClass),
-      hasServiceTaskImplementation:
-        input.hasServiceTaskImplementation ??
-        toServiceTaskImplementationIri(connectorType),
+      hasTaskFunctionalClass,
+      hasServiceTaskImplementation,
       extraProperties: input.extraProperties ?? {},
       customData: input.customData ?? {},
       priority: input.priority ?? "none",
@@ -362,7 +329,6 @@ export class MockRealmClient implements RealmDataClient {
       outputData: null,
       faultName: null,
       faultData: null,
-      customAttrs,
       lensKeys: input.lensKeys,
       createdBy: auth.sub ?? `dev:${auth.role}`,
       createdAt: now,
@@ -400,11 +366,6 @@ export class MockRealmClient implements RealmDataClient {
         "Permission denied: context creation requires director/admin",
       );
     }
-    const customAttrs = input.customAttrs ?? {};
-    const errs = validateCustomAttrs("context", input.contextType, customAttrs);
-    if (errs.length > 0) {
-      throw new Error(errs.map((e) => e.message).join("; "));
-    }
     const now = new Date().toISOString();
     const existingContexts = Array.from(this.entities.values()).filter(
       (e): e is Context => e.entityKind === "context" && !e.deletedAt,
@@ -426,7 +387,8 @@ export class MockRealmClient implements RealmDataClient {
       frameEnd: input.frameEnd ?? null,
       fps: input.fps ?? 24,
       sortOrder: maxSortOrder + 1000,
-      customAttrs,
+      extraProperties: input.extraProperties ?? {},
+      customData: input.customData ?? {},
       lensKeys: input.lensKeys,
       createdBy: auth.sub ?? `dev:${auth.role}`,
       createdAt: now,
@@ -447,15 +409,6 @@ export class MockRealmClient implements RealmDataClient {
         "Permission denied: channel creation requires director/admin",
       );
     }
-    const customAttrs = input.customAttrs ?? {};
-    const errs = validateCustomAttrs(
-      "distribution_channel",
-      input.channelType,
-      customAttrs,
-    );
-    if (errs.length > 0) {
-      throw new Error(errs.map((e) => e.message).join("; "));
-    }
     const now = new Date().toISOString();
     const created: DistributionChannel = {
       id: makeUuid(),
@@ -469,7 +422,8 @@ export class MockRealmClient implements RealmDataClient {
       channelUrl: input.channelUrl ?? null,
       targetRegion: input.targetRegion ?? null,
       ownerId: input.ownerId ?? null,
-      customAttrs,
+      extraProperties: input.extraProperties ?? {},
+      customData: input.customData ?? {},
       createdBy: auth.sub ?? `dev:${auth.role}`,
       createdAt: now,
       updatedAt: now,
@@ -499,22 +453,13 @@ export class MockRealmClient implements RealmDataClient {
       throw new Error("Permission denied: cannot edit this entity");
     }
 
-    const nextAttrs = input.customAttrs ?? existing.customAttrs;
-    const errs = validateCustomAttrs(
-      existing.entityKind,
-      getEntitySubtype(existing),
-      nextAttrs,
-    );
-    if (errs.length > 0) {
-      throw new Error(errs.map((e) => e.message).join("; "));
-    }
-
     const now = new Date().toISOString();
     const updated: RealmEntity = {
       ...existing,
       name: input.name ?? existing.name,
       description: input.description ?? existing.description,
-      customAttrs: nextAttrs,
+      extraProperties: input.extraProperties ?? existing.extraProperties,
+      customData: input.customData ?? existing.customData,
       updatedAt: now,
     } as RealmEntity;
 
@@ -524,49 +469,23 @@ export class MockRealmClient implements RealmDataClient {
       if (input.usdPath !== undefined) updated.usdPath = input.usdPath;
       if (input.contextId !== undefined) updated.contextId = input.contextId;
     } else if (updated.entityKind === "task") {
-      const newFunctional = input.hasTaskFunctionalClass
-        ? (fromSkosConceptIri(
-            input.hasTaskFunctionalClass,
-          ) as TaskFunctionalClass)
-        : input.taskFunctionalClass;
-      if (newFunctional !== undefined) {
-        updated.taskFunctionalClass = newFunctional;
-        updated.hasTaskFunctionalClass =
-          input.hasTaskFunctionalClass ??
-          toTaskFunctionalClassIri(newFunctional);
+      if (input.hasTaskFunctionalClass !== undefined) {
+        updated.hasTaskFunctionalClass = input.hasTaskFunctionalClass;
       }
-      const rawStructural = input.hasTaskType
-        ? fromTaskTypeIri(input.hasTaskType)
-        : input.taskStructuralClass;
-      if (rawStructural !== undefined) {
-        const newStructural: TaskStructuralClass =
-          (rawStructural as string) === "task"
-            ? "abstract_task"
-            : (rawStructural as TaskStructuralClass);
-        updated.taskStructuralClass = newStructural;
-        updated.hasTaskType = input.hasTaskType ?? toTaskTypeIri(newStructural);
-        if (newStructural !== "service_task") {
-          updated.serviceConnectorType = null;
+      if (input.hasTaskType !== undefined) {
+        updated.hasTaskType = input.hasTaskType;
+        if (input.hasTaskType !== "https://lynmio.com/ontology/service_task") {
           updated.hasServiceTaskImplementation = null;
         }
       }
-      if (input.clearServiceConnectorType) {
-        updated.serviceConnectorType = null;
+      if (input.clearHasServiceTaskImplementation) {
         updated.hasServiceTaskImplementation = null;
-      } else if (
-        input.serviceConnectorType !== undefined ||
-        input.hasServiceTaskImplementation !== undefined
-      ) {
-        if (updated.taskStructuralClass === "service_task") {
-          const nextConnector = input.hasServiceTaskImplementation
-            ? (fromSkosConceptIri(
-                input.hasServiceTaskImplementation,
-              ) as ServiceConnectorType)
-            : (input.serviceConnectorType ?? null);
-          updated.serviceConnectorType = nextConnector;
+      } else if (input.hasServiceTaskImplementation !== undefined) {
+        if (
+          updated.hasTaskType === "https://lynmio.com/ontology/service_task"
+        ) {
           updated.hasServiceTaskImplementation =
-            input.hasServiceTaskImplementation ??
-            toServiceTaskImplementationIri(nextConnector);
+            input.hasServiceTaskImplementation;
         }
       }
       if (input.priority !== undefined) updated.priority = input.priority;
@@ -644,22 +563,25 @@ export class MockRealmClient implements RealmDataClient {
       if (updated.priority !== existing.priority) {
         changes.priority = { from: existing.priority, to: updated.priority };
       }
-      if (updated.taskFunctionalClass !== existing.taskFunctionalClass) {
-        changes.task_functional_class = {
-          from: existing.taskFunctionalClass,
-          to: updated.taskFunctionalClass,
+      if (updated.hasTaskFunctionalClass !== existing.hasTaskFunctionalClass) {
+        changes.has_task_functional_class = {
+          from: existing.hasTaskFunctionalClass,
+          to: updated.hasTaskFunctionalClass,
         };
       }
-      if (updated.taskStructuralClass !== existing.taskStructuralClass) {
-        changes.task_structural_class = {
-          from: existing.taskStructuralClass,
-          to: updated.taskStructuralClass,
+      if (updated.hasTaskType !== existing.hasTaskType) {
+        changes.has_task_type = {
+          from: existing.hasTaskType,
+          to: updated.hasTaskType,
         };
       }
-      if (updated.serviceConnectorType !== existing.serviceConnectorType) {
-        changes.service_connector_type = {
-          from: existing.serviceConnectorType,
-          to: updated.serviceConnectorType,
+      if (
+        updated.hasServiceTaskImplementation !==
+        existing.hasServiceTaskImplementation
+      ) {
+        changes.has_service_task_implementation = {
+          from: existing.hasServiceTaskImplementation,
+          to: updated.hasServiceTaskImplementation,
         };
       }
       if ((updated.deferUntil ?? null) !== (existing.deferUntil ?? null)) {
@@ -1234,7 +1156,7 @@ export class MockRealmClient implements RealmDataClient {
           toStatus: "completed",
         });
 
-        const round = Number(task.customAttrs?.review_round ?? 1);
+        const round = Number(task.customData?.review_round ?? 1);
         const makerId = task.assigneeId;
         const reviewTaskId = makeUuid();
         const reviewTask: Task = {
@@ -1244,9 +1166,6 @@ export class MockRealmClient implements RealmDataClient {
           name: `${task.name} [Review #${round}]`,
           description: `Review round ${round} for ${task.name}`,
           status: payload.reviewerId ? "reserved" : "ready",
-          taskFunctionalClass: "review",
-          taskStructuralClass: "abstract_task",
-          serviceConnectorType: null,
           hasTaskType: toTaskTypeIri("abstract_task"),
           hasTaskStatus: toTaskStatusIri(
             payload.reviewerId ? "reserved" : "ready",
@@ -1270,11 +1189,12 @@ export class MockRealmClient implements RealmDataClient {
           outputData: null,
           faultName: null,
           faultData: null,
-          customAttrs: {
+          customData: {
+            is_review: true,
             review_round: round,
             maker_id: makerId,
             source_task_id: task.id,
-            original_task_type: task.taskFunctionalClass,
+            original_task_type: task.hasTaskFunctionalClass ?? null,
           },
           createdBy: auth.sub ?? `dev:${auth.role}`,
           createdAt: now,
@@ -1334,10 +1254,14 @@ export class MockRealmClient implements RealmDataClient {
           return structuredClone(updatedTask);
         }
 
-        const round = Number(task.customAttrs?.review_round ?? 1) + 1;
+        const round = Number(task.customData?.review_round ?? 1) + 1;
         const makerId =
-          (task.customAttrs?.maker_id as string | undefined) ?? null;
+          (task.customData?.maker_id as string | undefined) ?? null;
         const baseName = task.name.replace(/\s*\[Review #\d+\]/, "");
+        const origTaskType =
+          (task.customData?.original_task_type as string | null | undefined) ??
+          task.hasTaskFunctionalClass ??
+          null;
         const reworkTaskId = makeUuid();
         const reworkTask: Task = {
           id: reworkTaskId,
@@ -1346,19 +1270,9 @@ export class MockRealmClient implements RealmDataClient {
           name: `${baseName} [Rework #${round}]`,
           description: payload.comment ?? "",
           status: makerId ? "reserved" : "ready",
-          taskFunctionalClass:
-            (task.customAttrs?.original_task_type as
-              | TaskFunctionalClass
-              | undefined) ?? task.taskFunctionalClass,
-          taskStructuralClass: "abstract_task",
-          serviceConnectorType: null,
           hasTaskType: toTaskTypeIri("abstract_task"),
           hasTaskStatus: toTaskStatusIri(makerId ? "reserved" : "ready"),
-          hasTaskFunctionalClass: toTaskFunctionalClassIri(
-            (task.customAttrs?.original_task_type as
-              | TaskFunctionalClass
-              | undefined) ?? task.taskFunctionalClass,
-          ),
+          hasTaskFunctionalClass: origTaskType,
           hasServiceTaskImplementation: null,
           priority: task.priority,
           assigneeId: makerId,
@@ -1377,11 +1291,11 @@ export class MockRealmClient implements RealmDataClient {
           outputData: null,
           faultName: null,
           faultData: null,
-          customAttrs: {
+          customData: {
             review_round: round,
             maker_id: makerId,
             source_task_id: task.id,
-            original_task_type: task.taskFunctionalClass,
+            original_task_type: origTaskType,
           },
           createdBy: auth.sub ?? `dev:${auth.role}`,
           createdAt: now,
@@ -2604,7 +2518,7 @@ export class MockRealmClient implements RealmDataClient {
       contentMd: input.contentMd ?? "",
       notes: "",
       externalLinks: [],
-      customAttrs: {},
+      customData: {},
       createdBy: auth.sub ?? `dev:${auth.role}`,
       createdAt: now,
       updatedAt: now,

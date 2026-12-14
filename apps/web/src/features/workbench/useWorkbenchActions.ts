@@ -12,7 +12,9 @@ import type {
   RealmEntity,
   Relationship,
   Task,
+  TaskFunctionalClass,
   TaskPriority,
+  TaskStructuralClass,
 } from "../../domain/types";
 import type { InlineTaskDraft } from "../../ui/InlineTaskComposer";
 import type { DetailContainerMode } from "../EntityDetailView";
@@ -83,22 +85,18 @@ export function useWorkbenchActions(params: {
       setErrorMsg(null);
       const suffix = Date.now().toString(36).toUpperCase().slice(-4);
       try {
-        const nextFunctionalClass =
-          (draft?.hasTaskFunctionalClass as
-            | Task["taskFunctionalClass"]
-            | undefined) ?? parentTask.taskFunctionalClass;
+        const nextFunctionalClassIri = draft?.hasTaskFunctionalClass
+          ? toTaskFunctionalClassIri(draft.hasTaskFunctionalClass)
+          : (parentTask.hasTaskFunctionalClass ?? null);
         const nextStructuralClass =
-          (draft?.hasTaskType as Task["taskStructuralClass"] | undefined) ??
+          (draft?.hasTaskType as TaskStructuralClass | undefined) ??
           "abstract_task";
         const created = await client.createTask(
           {
             code: `${parentTask.code}-${suffix}`,
             name: title,
-            taskFunctionalClass: nextFunctionalClass,
-            taskStructuralClass: nextStructuralClass,
             hasTaskType: toTaskTypeIri(nextStructuralClass),
-            hasTaskFunctionalClass:
-              toTaskFunctionalClassIri(nextFunctionalClass),
+            hasTaskFunctionalClass: nextFunctionalClassIri,
             priority: (draft?.priority as TaskPriority) ?? parentTask.priority,
             contextId:
               draft?.contextId !== undefined
@@ -185,18 +183,15 @@ export function useWorkbenchActions(params: {
       const suffix = Date.now().toString(36).toUpperCase().slice(-5);
       try {
         const nextFunctionalClass =
-          (draft?.hasTaskFunctionalClass as
-            | Task["taskFunctionalClass"]
-            | undefined) ?? "animation";
+          (draft?.hasTaskFunctionalClass as TaskFunctionalClass | undefined) ??
+          "animation";
         const nextStructuralClass =
-          (draft?.hasTaskType as Task["taskStructuralClass"] | undefined) ??
+          (draft?.hasTaskType as TaskStructuralClass | undefined) ??
           "abstract_task";
         const created = await client.createTask(
           {
             code: `TSK-${suffix}`,
             name: title,
-            taskFunctionalClass: nextFunctionalClass,
-            taskStructuralClass: nextStructuralClass,
             hasTaskType: toTaskTypeIri(nextStructuralClass),
             hasTaskFunctionalClass:
               toTaskFunctionalClassIri(nextFunctionalClass),

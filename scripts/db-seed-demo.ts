@@ -42,7 +42,7 @@ async function ensureEntity(
   const inserted = await client.query<{ id: string }>(
     `
       INSERT INTO omc_core.entities (
-        entity_kind, code, name, description, status, custom_attrs, created_by
+        entity_kind, code, name, description, status, custom_data, created_by
       )
       VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7)
       ON CONFLICT (code) DO NOTHING
@@ -467,9 +467,9 @@ async function main(): Promise<void> {
       await client.query(
         `
           INSERT INTO omc_core.tasks (
-            entity_id, entity_kind, task_functional_class, task_structural_class, priority, assignee_id, context_id, estimated_hours, frame_range, sort_order
+            entity_id, entity_kind, has_task_functional_class, has_task_type, has_task_status, priority, assignee_id, context_id, estimated_hours, frame_range, sort_order
           )
-          VALUES ($1, 'task', $2, 'abstract_task', $3, $4, $5, $6, $7, $8)
+          VALUES ($1, 'task', omc_core.task_functional_class_to_iri($2), 'https://lynmio.com/ontology/abstract_task', omc_core.task_status_to_iri($9), $3, $4, $5, $6, $7, $8)
           ON CONFLICT (entity_id) DO NOTHING
         `,
         [
@@ -481,6 +481,7 @@ async function main(): Promise<void> {
           t.estimatedHours,
           t.frameRange,
           t.sortOrder,
+          t.status,
         ],
       );
     }

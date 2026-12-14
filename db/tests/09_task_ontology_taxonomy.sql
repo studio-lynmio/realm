@@ -16,11 +16,11 @@ VALUES
 -- 1. Schema & Column Assertions
 -- ============================================================================
 
-SELECT has_column('omc_core', 'tasks', 'task_functional_class', 'omc_core.tasks has column task_functional_class');
-SELECT has_column('omc_core', 'tasks', 'task_structural_class', 'omc_core.tasks has column task_structural_class');
-SELECT has_column('omc_core', 'tasks', 'service_connector_type', 'omc_core.tasks has column service_connector_type');
-SELECT hasnt_column('omc_core', 'tasks', 'task_type', 'omc_core.tasks no longer has column task_type');
-SELECT hasnt_column('omc_core', 'tasks', 'task_kind', 'omc_core.tasks no longer has column task_kind');
+SELECT has_column('omc_core', 'tasks', 'has_task_functional_class', 'omc_core.tasks has column has_task_functional_class');
+SELECT has_column('omc_core', 'tasks', 'has_task_type', 'omc_core.tasks has column has_task_type');
+SELECT has_column('omc_core', 'tasks', 'has_service_task_implementation', 'omc_core.tasks has column has_service_task_implementation');
+SELECT hasnt_column('omc_core', 'tasks', 'task_functional_class', 'omc_core.tasks no longer has column task_functional_class');
+SELECT hasnt_column('omc_core', 'tasks', 'task_structural_class', 'omc_core.tasks no longer has column task_structural_class');
 SELECT has_column('omc_core', 'skos_concepts', 'pref_label', 'omc_core.skos_concepts has column pref_label');
 
 SELECT is(
@@ -28,9 +28,9 @@ SELECT is(
    FROM information_schema.columns
    WHERE table_schema = 'api'
      AND table_name = 'v1_tasks'
-     AND column_name IN ('task_functional_class', 'task_structural_class', 'service_connector_type')),
+     AND column_name IN ('has_task_functional_class', 'has_task_type', 'has_service_task_implementation')),
   3,
-  'api.v1_tasks exposes task_functional_class, task_structural_class, and service_connector_type'
+  'api.v1_tasks exposes has_task_functional_class, has_task_type, and has_service_task_implementation'
 );
 
 -- ============================================================================
@@ -40,15 +40,15 @@ SELECT is(
 SET LOCAL ROLE studio_artist;
 SELECT set_config('jwt.claims.sub', 'tax-art1', true);
 
--- Test 8: task_functional_class check constraint
+-- Test 8: has_task_functional_class SKOS FK constraint
 SELECT throws_ok(
-  $$SELECT api.create_task('TSK-TAX-INVALID-FC', 'Invalid FC Task', 'invalid_discipline')$$,
-  '23514',
+  $$SELECT api.create_task('TSK-TAX-INVALID-FC', 'Invalid FC Task', p_has_task_functional_class => 'https://lynmio.com/ontology/invalid_discipline')$$,
+  '23503',
   NULL,
-  'invalid task_functional_class violates check constraint'
+  'invalid has_task_functional_class violates SKOS FK constraint'
 );
 
--- Test 9: All 9 task_structural_class permissible values work
+-- Test 9: All 9 has_task_type permissible IRIs work
 SELECT lives_ok(
   $$
   DO $do$
@@ -62,11 +62,10 @@ SELECT lives_ok(
   BEGIN
     FOREACH v_cls IN ARRAY v_classes LOOP
       PERFORM api.create_task(
-        'TSK-TAX-STR-' || upper(v_cls),
-        'Structural Task ' || v_cls,
-        'modeling',
-        'none', NULL, NULL, NULL, NULL, NULL, NULL, '{}'::jsonb, NULL, NULL, NULL,
-        v_cls
+        p_code => 'TSK-TAX-STR-' || upper(v_cls),
+        p_name => 'Structural Task ' || v_cls,
+        p_has_task_type => 'https://lynmio.com/ontology/' || v_cls,
+        p_has_task_functional_class => 'https://lynmio.com/ontology/create_set'
       );
     END LOOP;
   END
@@ -75,21 +74,20 @@ SELECT lives_ok(
   'all 8 BPMN structural classes and milestone are accepted'
 );
 
--- Test 10: Invalid task_structural_class rejected
+-- Test 10: Invalid has_task_type rejected
 SELECT throws_ok(
   $$SELECT api.create_task(
-    'TSK-TAX-INVALID-SC',
-    'Invalid SC Task',
-    'modeling',
-    'none', NULL, NULL, NULL, NULL, NULL, NULL, '{}'::jsonb, NULL, NULL, NULL,
-    'custom_task'
+    p_code => 'TSK-TAX-INVALID-SC',
+    p_name => 'Invalid SC Task',
+    p_has_task_type => 'https://lynmio.com/ontology/custom_task',
+    p_has_task_functional_class => 'https://lynmio.com/ontology/create_set'
   )$$,
-  '23514',
+  '23503',
   NULL,
-  'invalid task_structural_class violates chk_tasks_task_structural_class'
+  'invalid has_task_type violates SKOS FK constraint'
 );
 
--- Test 11: All 10 service_connector_type permissible values work with service_task
+-- Test 11: All 10 has_service_task_implementation permissible IRIs work with service_task
 SELECT lives_ok(
   $$
   DO $do$
@@ -102,96 +100,97 @@ SELECT lives_ok(
   BEGIN
     FOREACH v_conn IN ARRAY v_connectors LOOP
       PERFORM api.create_task(
-        'TSK-TAX-CONN-' || upper(v_conn),
-        'Connector Task ' || v_conn,
-        'ci_automation',
-        'none', NULL, NULL, NULL, NULL, NULL, NULL, '{}'::jsonb, NULL, NULL, NULL,
-        'service_task', false, v_conn
+        p_code => 'TSK-TAX-CONN-' || upper(v_conn),
+        p_name => 'Connector Task ' || v_conn,
+        p_has_task_type => 'https://lynmio.com/ontology/service_task',
+        p_has_task_functional_class => 'https://lynmio.com/ontology/conform_finish',
+        p_has_service_task_implementation => 'https://lynmio.com/ontology/' || v_conn
       );
     END LOOP;
   END
   $do$;
   $$,
-  'all 10 service connector types are accepted for service_task'
+  'all 10 service task implementation IRIs are accepted for service_task'
 );
 
--- Test 12: Invalid service_connector_type rejected
+-- Test 12: Invalid has_service_task_implementation rejected
 SELECT throws_ok(
   $$SELECT api.create_task(
-    'TSK-TAX-INVALID-CONN',
-    'Invalid Conn Task',
-    'ci_automation',
-    'none', NULL, NULL, NULL, NULL, NULL, NULL, '{}'::jsonb, NULL, NULL, NULL,
-    'service_task', false, 'grpc'
+    p_code => 'TSK-TAX-INVALID-CONN',
+    p_name => 'Invalid Conn Task',
+    p_has_task_type => 'https://lynmio.com/ontology/service_task',
+    p_has_task_functional_class => 'https://lynmio.com/ontology/conform_finish',
+    p_has_service_task_implementation => 'https://lynmio.com/ontology/grpc'
   )$$,
-  '23514',
+  '23503',
   NULL,
-  'invalid service_connector_type violates chk_tasks_service_connector_type'
+  'invalid has_service_task_implementation violates SKOS FK constraint'
 );
 
--- Test 13: Cross-column check chk_tasks_service_connector_task_structural
+-- Test 13: Cross-scheme IRI in has_service_task_implementation rejected
 SELECT throws_ok(
   $$SELECT api.create_task(
-    'TSK-TAX-CROSS-VIOL',
-    'Cross Violation Task',
-    'modeling',
-    'none', NULL, NULL, NULL, NULL, NULL, NULL, '{}'::jsonb, NULL, NULL, NULL,
-    'user_task', false, 'http'
+    p_code => 'TSK-TAX-CROSS-VIOL',
+    p_name => 'Cross Violation Task',
+    p_has_task_type => 'https://lynmio.com/ontology/user_task',
+    p_has_task_functional_class => 'https://lynmio.com/ontology/create_set',
+    p_has_service_task_implementation => 'https://lynmio.com/ontology/user_task'
   )$$,
-  '23514',
+  '23503',
   NULL,
-  'service_connector_type on non-service_task violates chk_tasks_service_connector_task_structural'
+  'cross-scheme IRI in has_service_task_implementation rejected with 23503'
 );
 
 -- ============================================================================
 -- 3. RPC Behavior (create_task, update_task & auto-clearing)
 -- ============================================================================
 
--- Test 14: Default task_structural_class is 'abstract_task'
+-- Test 14: Default has_task_type is 'https://lynmio.com/ontology/abstract_task'
 SELECT lives_ok(
-  $$SELECT api.create_task('TSK-TAX-DEFAULT-SC', 'Default SC Task', 'animation')$$,
-  'create_task with default structural class succeeds'
+  $$SELECT api.create_task('TSK-TAX-DEFAULT-SC', 'Default SC Task', p_has_task_functional_class => 'https://lynmio.com/ontology/perform_scene')$$,
+  'create_task with default has_task_type succeeds'
 );
 
 SELECT is(
-  (SELECT task_structural_class FROM api.v1_tasks WHERE code = 'TSK-TAX-DEFAULT-SC'),
-  'abstract_task',
-  'default task_structural_class is abstract_task'
+  (SELECT has_task_type FROM api.v1_tasks WHERE code = 'TSK-TAX-DEFAULT-SC'),
+  'https://lynmio.com/ontology/abstract_task',
+  'default has_task_type is abstract_task IRI'
 );
 
--- Test 15 & 16: Creation and state verification of service task with connector
+-- Test 15 & 16: Creation and state verification of service task with implementation
 SELECT lives_ok(
   $$SELECT api.create_task(
-    'TSK-TAX-SVC-HTTP', 'HTTP Service Task', 'ci_automation',
-    'none', NULL, NULL, NULL, NULL, NULL, NULL, '{}'::jsonb, NULL, NULL, NULL,
-    'service_task', false, 'http'
+    p_code => 'TSK-TAX-SVC-HTTP',
+    p_name => 'HTTP Service Task',
+    p_has_task_type => 'https://lynmio.com/ontology/service_task',
+    p_has_task_functional_class => 'https://lynmio.com/ontology/conform_finish',
+    p_has_service_task_implementation => 'https://lynmio.com/ontology/http'
   )$$,
-  'create_task for service_task with http connector succeeds'
+  'create_task for service_task with http implementation succeeds'
 );
 
 SELECT is(
-  (SELECT service_connector_type FROM api.v1_tasks WHERE code = 'TSK-TAX-SVC-HTTP'),
-  'http',
-  'service_connector_type is correctly persisted'
+  (SELECT has_service_task_implementation FROM api.v1_tasks WHERE code = 'TSK-TAX-SVC-HTTP'),
+  'https://lynmio.com/ontology/http',
+  'has_service_task_implementation is correctly persisted'
 );
 
--- Test 17: Switching structural class away from service_task auto-clears service_connector_type to NULL
+-- Test 17: Switching has_task_type away from service_task auto-clears has_service_task_implementation to NULL
 SELECT lives_ok(
   $$SELECT api.update_task(
-    (SELECT id FROM api.v1_tasks WHERE code = 'TSK-TAX-SVC-HTTP'),
-    NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL,
-    NULL, NULL, 'user_task'
+    p_id => (SELECT id FROM api.v1_tasks WHERE code = 'TSK-TAX-SVC-HTTP'),
+    p_has_task_type => 'https://lynmio.com/ontology/user_task'
   )$$,
   'update_task changing service_task to user_task succeeds'
 );
 
 SELECT is(
-  (SELECT service_connector_type FROM api.v1_tasks WHERE code = 'TSK-TAX-SVC-HTTP'),
+  (SELECT has_service_task_implementation FROM api.v1_tasks WHERE code = 'TSK-TAX-SVC-HTTP'),
   NULL,
-  'service_connector_type is auto-cleared to NULL when structural class changes away from service_task'
+  'has_service_task_implementation is auto-cleared to NULL when has_task_type changes away from service_task'
 );
 
--- Test 18: p_clear_service_connector_type explicitly clears connector on service_task
+-- Test 18: p_clear_has_service_task_implementation explicitly clears implementation on service_task
 SELECT lives_ok(
   $$
   DO $do$
@@ -199,20 +198,20 @@ SELECT lives_ok(
     v_id uuid;
   BEGIN
     SELECT id INTO v_id FROM api.create_task(
-      'TSK-TAX-SVC-SHELL', 'Shell Service Task', 'ci_automation',
-      'none', NULL, NULL, NULL, NULL, NULL, NULL, '{}'::jsonb, NULL, NULL, NULL,
-      'service_task', false, 'shell'
+      p_code => 'TSK-TAX-SVC-SHELL',
+      p_name => 'Shell Service Task',
+      p_has_task_type => 'https://lynmio.com/ontology/service_task',
+      p_has_task_functional_class => 'https://lynmio.com/ontology/conform_finish',
+      p_has_service_task_implementation => 'https://lynmio.com/ontology/shell'
     );
     PERFORM api.update_task(
-      v_id,
-      NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL,
-      NULL, NULL, NULL, NULL, false, false, false, false, NULL, false, NULL,
-      NULL, true
+      p_id => v_id,
+      p_clear_has_service_task_implementation => true
     );
   END
   $do$;
   $$,
-  'p_clear_service_connector_type = true successfully clears service_connector_type'
+  'p_clear_has_service_task_implementation = true successfully clears has_service_task_implementation'
 );
 
 -- ============================================================================

@@ -203,7 +203,7 @@ DO $$
 DECLARE
   v_task api.v1_tasks;
 BEGIN
-  v_task := api.create_task('TSK-WF-001', 'Bound Task 1', 'modeling');
+  v_task := api.create_task('TSK-WF-001', 'Bound Task 1', p_has_task_functional_class => 'https://lynmio.com/ontology/create_set');
   PERFORM api.task_claim(v_task.id);
   PERFORM api.task_start(v_task.id);
 END;
@@ -269,7 +269,7 @@ DO $$
 DECLARE
   v_task api.v1_tasks;
 BEGIN
-  v_task := api.create_task('TSK-WF-002', 'Bound Task 2', 'modeling');
+  v_task := api.create_task('TSK-WF-002', 'Bound Task 2', p_has_task_functional_class => 'https://lynmio.com/ontology/create_set');
   PERFORM api.task_claim(v_task.id);
   PERFORM api.task_start(v_task.id);
 END;
@@ -335,7 +335,7 @@ DO $$
 DECLARE
   v_task api.v1_tasks;
 BEGIN
-  v_task := api.create_task('TSK-WF-003', 'Bound Task 3', 'modeling');
+  v_task := api.create_task('TSK-WF-003', 'Bound Task 3', p_has_task_functional_class => 'https://lynmio.com/ontology/create_set');
   PERFORM api.task_claim(v_task.id);
   PERFORM api.task_start(v_task.id);
 END;
@@ -368,7 +368,7 @@ DECLARE
   v_task_id uuid;
 BEGIN
   SELECT id INTO v_task_id FROM omc_core.entities WHERE code = 'TSK-WF-003';
-  PERFORM api.task_protocol_exit(v_task_id, 'Process aborted by director');
+  PERFORM api.task_exit(v_task_id, 'Process aborted by director');
 END;
 $$;
 
@@ -383,7 +383,7 @@ SELECT is(
     WHERE e.code = 'TSK-WF-003'
   ),
   'cancelled',
-  'api.task_protocol_exit flips binding_status to cancelled with zero outbox events'
+  'api.task_exit flips binding_status to cancelled with zero outbox events'
 );
 
 SELECT * FROM finish();

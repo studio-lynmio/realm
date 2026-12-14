@@ -21,7 +21,7 @@ SET LOCAL ROLE studio_artist;
 SELECT set_config('jwt.claims.sub', 'ws-art1', true);
 
 SELECT lives_ok(
-  $$SELECT api.create_task('TSK-WS-1', 'WS Task 1', 'modeling')$$,
+  $$SELECT api.create_task('TSK-WS-1', 'WS Task 1', p_has_task_functional_class => 'https://lynmio.com/ontology/create_set')$$,
   'artist creates task in ready state'
 );
 
@@ -144,7 +144,7 @@ SELECT throws_ok(
 
 -- 18-21: EXCLUDED_OWNER guard vs Open Pool
 SELECT lives_ok(
-  $$SELECT api.create_task('TSK-WS-EXCL', 'Task with Exclusion', 'modeling')$$,
+  $$SELECT api.create_task('TSK-WS-EXCL', 'Task with Exclusion', p_has_task_functional_class => 'https://lynmio.com/ontology/create_set')$$,
   'create task for exclusion test'
 );
 
@@ -186,12 +186,10 @@ SELECT lives_ok(
 -- 22-24: skipable check
 SELECT lives_ok(
   $$SELECT api.create_task(
-    'TSK-WS-SKIP',
-    'Skipable Task',
-    'modeling',
-    'none',
-    NULL, NULL, NULL, NULL, NULL, NULL,
-    '{}'::jsonb, NULL, NULL, NULL, 'abstract_task', false
+    p_code => 'TSK-WS-SKIP',
+    p_name => 'Skipable Task',
+    p_is_skipable => false,
+    p_has_task_functional_class => 'https://lynmio.com/ontology/create_set'
   )$$,
   'create unskipable task'
 );
@@ -204,7 +202,7 @@ SELECT throws_ok(
 );
 
 SELECT lives_ok(
-  $$SELECT api.update_task((SELECT id FROM api.v1_tasks WHERE code = 'TSK-WS-SKIP'), NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, false, false, false, false, NULL, false, true)$$,
+  $$SELECT api.update_task((SELECT id FROM api.v1_tasks WHERE code = 'TSK-WS-SKIP'), p_is_skipable => true)$$,
   'set is_skipable to true via update_task'
 );
 
@@ -214,27 +212,29 @@ SELECT is(
   'task_skip transitions task to obsolete when is_skipable is true'
 );
 
--- 25-28: task_protocol_exit cascades to PART_OF child tasks without touching already completed tasks
+-- 25-28: task_exit cascades to PART_OF child tasks without touching already completed tasks
 SET LOCAL ROLE studio_director;
 SELECT set_config('jwt.claims.sub', 'director-1', true);
 
 SELECT lives_ok(
-  $$SELECT api.create_task('TSK-TREE-ROOT', 'Tree Root', 'modeling')$$,
+  $$SELECT api.create_task('TSK-TREE-ROOT', 'Tree Root', p_has_task_functional_class => 'https://lynmio.com/ontology/create_set')$$,
   'director creates tree root task'
 );
 
 SELECT lives_ok(
   $$SELECT api.create_task(
-    'TSK-TREE-C1', 'Child 1', 'modeling', 'none', NULL, NULL, NULL, NULL, NULL, NULL,
-    '{}'::jsonb, (SELECT id FROM api.v1_tasks WHERE code = 'TSK-TREE-ROOT')
+    p_code => 'TSK-TREE-C1', p_name => 'Child 1',
+    p_parent_task_id => (SELECT id FROM api.v1_tasks WHERE code = 'TSK-TREE-ROOT'),
+    p_has_task_functional_class => 'https://lynmio.com/ontology/create_set'
   )$$,
   'create child 1 linked to root'
 );
 
 SELECT lives_ok(
   $$SELECT api.create_task(
-    'TSK-TREE-C2', 'Child 2 (Done)', 'modeling', 'none', NULL, NULL, NULL, NULL, NULL, NULL,
-    '{}'::jsonb, (SELECT id FROM api.v1_tasks WHERE code = 'TSK-TREE-ROOT')
+    p_code => 'TSK-TREE-C2', p_name => 'Child 2 (Done)',
+    p_parent_task_id => (SELECT id FROM api.v1_tasks WHERE code = 'TSK-TREE-ROOT'),
+    p_has_task_functional_class => 'https://lynmio.com/ontology/create_set'
   )$$,
   'create child 2 linked to root'
 );
@@ -249,23 +249,23 @@ SELECT is(
   'child 2 is completed prior to exit'
 );
 
--- Protocol exit on root
+-- Exit on root
 SELECT is(
-  (SELECT (api.task_protocol_exit((SELECT id FROM api.v1_tasks WHERE code = 'TSK-TREE-ROOT'), 'project cancelled')).status),
+  (SELECT (api.task_exit((SELECT id FROM api.v1_tasks WHERE code = 'TSK-TREE-ROOT'), 'project cancelled')).status),
   'exited',
-  'protocol exit marks root task as exited'
+  'exit marks root task as exited'
 );
 
 SELECT is(
   (SELECT status FROM api.v1_tasks WHERE code = 'TSK-TREE-C1'),
   'exited',
-  'protocol exit cascades to non-final child 1'
+  'exit cascades to non-final child 1'
 );
 
 SELECT is(
   (SELECT status FROM api.v1_tasks WHERE code = 'TSK-TREE-C2'),
   'completed',
-  'protocol exit does not alter already completed child 2'
+  'exit does not alter already completed child 2'
 );
 
 -- 29-37: Zero-Camunda Review Loop:
@@ -274,7 +274,7 @@ SET LOCAL ROLE studio_artist;
 SELECT set_config('jwt.claims.sub', 'ws-art1', true);
 
 SELECT lives_ok(
-  $$SELECT api.create_task('TSK-REV-SRC', 'Execution Task', 'modeling')$$,
+  $$SELECT api.create_task('TSK-REV-SRC', 'Execution Task', p_has_task_functional_class => 'https://lynmio.com/ontology/create_set')$$,
   'artist 1 creates execution task'
 );
 
@@ -318,7 +318,7 @@ SELECT is(
 );
 
 SELECT is(
-  (SELECT count(*)::int FROM api.v1_tasks WHERE task_functional_class = 'review' AND custom_attrs->>'source_task_id' = (SELECT id::text FROM api.v1_tasks WHERE code = 'TSK-REV-SRC')),
+  (SELECT count(*)::int FROM api.v1_tasks WHERE COALESCE((custom_data->>'is_review')::boolean, false) AND custom_data->>'source_task_id' = (SELECT id::text FROM api.v1_tasks WHERE code = 'TSK-REV-SRC')),
   1,
   'review task is created linked to source task'
 );
@@ -327,18 +327,18 @@ SELECT is(
 SELECT set_config('jwt.claims.sub', 'ws-rev1', true);
 
 SELECT is(
-  (SELECT status FROM api.v1_tasks WHERE task_functional_class = 'review' AND custom_attrs->>'source_task_id' = (SELECT id::text FROM api.v1_tasks WHERE code = 'TSK-REV-SRC')),
+  (SELECT status FROM api.v1_tasks WHERE COALESCE((custom_data->>'is_review')::boolean, false) AND custom_data->>'source_task_id' = (SELECT id::text FROM api.v1_tasks WHERE code = 'TSK-REV-SRC')),
   'reserved',
   'review task is reserved to specified reviewer'
 );
 
 -- Reviewer starts review
-SELECT api.task_start((SELECT id FROM api.v1_tasks WHERE task_functional_class = 'review' AND custom_attrs->>'source_task_id' = (SELECT id::text FROM api.v1_tasks WHERE code = 'TSK-REV-SRC')));
+SELECT api.task_start((SELECT id FROM api.v1_tasks WHERE COALESCE((custom_data->>'is_review')::boolean, false) AND custom_data->>'source_task_id' = (SELECT id::text FROM api.v1_tasks WHERE code = 'TSK-REV-SRC')));
 
 -- Reviewer rejects with feedback
 SELECT lives_ok(
   $$SELECT api.task_complete_review(
-    (SELECT id FROM api.v1_tasks WHERE task_functional_class = 'review' AND custom_attrs->>'source_task_id' = (SELECT id::text FROM api.v1_tasks WHERE code = 'TSK-REV-SRC')),
+    (SELECT id FROM api.v1_tasks WHERE COALESCE((custom_data->>'is_review')::boolean, false) AND custom_data->>'source_task_id' = (SELECT id::text FROM api.v1_tasks WHERE code = 'TSK-REV-SRC')),
     'rejected',
     'Fix topology on nose'
   )$$,
@@ -395,13 +395,13 @@ SELECT lives_ok(
 
 -- Check Round 2 review task naming (no suffix stacking)
 SELECT is(
-  (SELECT name FROM api.v1_tasks WHERE task_functional_class = 'review' AND custom_attrs->>'review_round' = '2'),
+  (SELECT name FROM api.v1_tasks WHERE COALESCE((custom_data->>'is_review')::boolean, false) AND custom_data->>'review_round' = '2'),
   'Execution Task [Review #2]',
   'round 2 review task has clean name without stacking'
 );
 
 SELECT is(
-  (SELECT (code LIKE 'TSK-REV-SRC-REV-2-%') FROM api.v1_tasks WHERE task_functional_class = 'review' AND custom_attrs->>'review_round' = '2'),
+  (SELECT (code LIKE 'TSK-REV-SRC-REV-2-%') FROM api.v1_tasks WHERE COALESCE((custom_data->>'is_review')::boolean, false) AND custom_data->>'review_round' = '2'),
   true,
   'round 2 review task code matches TSK-REV-SRC-REV-2-%'
 );
@@ -409,11 +409,11 @@ SELECT is(
 -- Reviewer approves round 2
 SELECT set_config('jwt.claims.sub', 'ws-rev1', true);
 
-SELECT api.task_start((SELECT id FROM api.v1_tasks WHERE task_functional_class = 'review' AND custom_attrs->>'review_round' = '2'));
+SELECT api.task_start((SELECT id FROM api.v1_tasks WHERE COALESCE((custom_data->>'is_review')::boolean, false) AND custom_data->>'review_round' = '2'));
 
 SELECT is(
   (SELECT (api.task_complete_review(
-    (SELECT id FROM api.v1_tasks WHERE task_functional_class = 'review' AND custom_attrs->>'review_round' = '2'),
+    (SELECT id FROM api.v1_tasks WHERE COALESCE((custom_data->>'is_review')::boolean, false) AND custom_data->>'review_round' = '2'),
     'approved',
     'LGTM'
   )).status),
@@ -427,7 +427,7 @@ SELECT is(
 -- Reset to artist1 and create a task, claim it to reserved
 SET LOCAL ROLE studio_artist;
 SELECT set_config('jwt.claims.sub', 'ws-art1', true);
-SELECT api.create_task('TSK-AUTH-PARITY', 'Auth Parity Task', 'modeling');
+SELECT api.create_task('TSK-AUTH-PARITY', 'Auth Parity Task', p_has_task_functional_class => 'https://lynmio.com/ontology/create_set');
 SELECT api.task_claim((SELECT id FROM api.v1_tasks WHERE code = 'TSK-AUTH-PARITY'));
 
 -- Switch to studio_director (Business Administrator).
@@ -477,10 +477,10 @@ SELECT throws_ok(
   '§7.1.1: Business Admin cannot fail in_progress task owned by another user'
 );
 
--- 55: But Director CAN perform coordination/lifecycle operations: e.g. protocol_exit
+-- 55: But Director CAN perform coordination/lifecycle operations: e.g. task_exit
 SELECT lives_ok(
-  $$SELECT api.task_protocol_exit((SELECT id FROM api.v1_tasks WHERE code = 'TSK-AUTH-PARITY'), 'Administrative cancel')$$,
-  '§7.1.1: Business Admin CAN perform coordination operation protocol_exit'
+  $$SELECT api.task_exit((SELECT id FROM api.v1_tasks WHERE code = 'TSK-AUTH-PARITY'), 'Administrative cancel')$$,
+  '§7.1.1: Business Admin CAN perform coordination operation task_exit'
 );
 
 -- =========================================================================
@@ -490,9 +490,9 @@ SET LOCAL ROLE studio_artist;
 SELECT set_config('jwt.claims.sub', 'ws-art1', true);
 
 -- Create parent task and two subtasks
-SELECT api.create_task('TSK-PARENT-1', 'Parent Task 1', 'modeling');
-SELECT api.create_task('TSK-CHILD-READY', 'Child Task Ready', 'modeling');
-SELECT api.create_task('TSK-CHILD-DONE', 'Child Task Done', 'modeling');
+SELECT api.create_task('TSK-PARENT-1', 'Parent Task 1', p_has_task_functional_class => 'https://lynmio.com/ontology/create_set');
+SELECT api.create_task('TSK-CHILD-READY', 'Child Task Ready', p_has_task_functional_class => 'https://lynmio.com/ontology/create_set');
+SELECT api.create_task('TSK-CHILD-DONE', 'Child Task Done', p_has_task_functional_class => 'https://lynmio.com/ontology/create_set');
 
 RESET ROLE;
 -- Form PART_OF relationships
@@ -533,8 +533,8 @@ SELECT is(
 );
 
 -- Test Suspend cascade
-SELECT api.create_task('TSK-PARENT-SUSP', 'Parent Suspend Task', 'modeling');
-SELECT api.create_task('TSK-CHILD-ACT', 'Child Active Task', 'modeling');
+SELECT api.create_task('TSK-PARENT-SUSP', 'Parent Suspend Task', p_has_task_functional_class => 'https://lynmio.com/ontology/create_set');
+SELECT api.create_task('TSK-CHILD-ACT', 'Child Active Task', p_has_task_functional_class => 'https://lynmio.com/ontology/create_set');
 
 RESET ROLE;
 INSERT INTO omc_core.relationships (source_id, target_id, relationship_type, created_by)

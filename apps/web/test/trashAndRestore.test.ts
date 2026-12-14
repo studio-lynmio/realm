@@ -74,11 +74,19 @@ describe("MockRealmClient Trash and Restore", () => {
     const client = new MockRealmClient();
 
     const t1 = await client.createTask(
-      { code: "TSK-1", name: "Task 1", taskFunctionalClass: "modeling" },
+      {
+        code: "TSK-1",
+        name: "Task 1",
+        hasTaskFunctionalClass: "https://lynmio.com/ontology/modeling",
+      },
       ARTIST1_AUTH,
     );
     const t2 = await client.createTask(
-      { code: "TSK-2", name: "Task 2", taskFunctionalClass: "modeling" },
+      {
+        code: "TSK-2",
+        name: "Task 2",
+        hasTaskFunctionalClass: "https://lynmio.com/ontology/modeling",
+      },
       ARTIST1_AUTH,
     );
 
@@ -95,7 +103,11 @@ describe("MockRealmClient Trash and Restore", () => {
       DIRECTOR_AUTH,
     );
     const t3 = await client.createTask(
-      { code: "TSK-3", name: "Task 3", taskFunctionalClass: "modeling" },
+      {
+        code: "TSK-3",
+        name: "Task 3",
+        hasTaskFunctionalClass: "https://lynmio.com/ontology/modeling",
+      },
       ARTIST1_AUTH,
     );
 
@@ -184,7 +196,7 @@ describe("MockRealmClient Trash and Restore", () => {
       {
         code: "TSK-A2",
         name: "Artist 2 Task",
-        taskFunctionalClass: "modeling",
+        hasTaskFunctionalClass: "https://lynmio.com/ontology/modeling",
       },
       ARTIST2_AUTH,
     );
@@ -223,7 +235,7 @@ describe("MockRealmClient Trash and Restore", () => {
       {
         code: "TSK-PURGE",
         name: "Task Purge",
-        taskFunctionalClass: "modeling",
+        hasTaskFunctionalClass: "https://lynmio.com/ontology/modeling",
       },
       ARTIST1_AUTH,
     );

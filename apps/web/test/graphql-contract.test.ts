@@ -161,11 +161,11 @@ describe("GraphqlRealmClient <-> PostGraphile schema.graphql contract", () => {
       {
         code: "TSK-1",
         name: "Task 1",
-        taskFunctionalClass: "modeling",
+        hasTaskFunctionalClass: "https://lynmio.com/ontology/create_set",
         parentTaskId: dummyId,
         deferUntil: "2026-12-10T09:00:00.000Z",
         plannedAt: "2026-12-12T09:00:00.000Z",
-        taskStructuralClass: "milestone",
+        hasTaskType: "https://lynmio.com/ontology/milestone",
       },
       TEST_AUTH,
     );
@@ -173,9 +173,9 @@ describe("GraphqlRealmClient <-> PostGraphile schema.graphql contract", () => {
       {
         code: "TSK-SVC-1",
         name: "Service Task 1",
-        taskFunctionalClass: "tool_dev",
-        taskStructuralClass: "service_task",
-        serviceConnectorType: "http",
+        hasTaskFunctionalClass: "https://lynmio.com/ontology/conform_finish",
+        hasTaskType: "https://lynmio.com/ontology/service_task",
+        hasServiceTaskImplementation: "https://lynmio.com/ontology/http",
       },
       TEST_AUTH,
     );
@@ -192,12 +192,12 @@ describe("GraphqlRealmClient <-> PostGraphile schema.graphql contract", () => {
         id: dummyId,
         entityKind: "task",
         name: "Task 1b",
-        taskFunctionalClass: "animation",
+        hasTaskFunctionalClass: "https://lynmio.com/ontology/perform_scene",
         deferUntil: "2026-12-10T09:00:00.000Z",
         plannedAt: "2026-12-12T09:00:00.000Z",
-        taskStructuralClass: "service_task",
-        serviceConnectorType: "mail",
-        clearServiceConnectorType: false,
+        hasTaskType: "https://lynmio.com/ontology/service_task",
+        hasServiceTaskImplementation: "https://lynmio.com/ontology/mail",
+        clearHasServiceTaskImplementation: false,
         clearDeferUntil: false,
         clearPlannedAt: false,
         clearDueAt: true,
@@ -386,12 +386,15 @@ describe("GraphqlRealmClient <-> PostGraphile schema.graphql contract", () => {
       expect(taskFields.outputData).toBeDefined();
       expect(taskFields.faultName).toBeDefined();
       expect(taskFields.faultData).toBeDefined();
-      expect(taskFields.taskFunctionalClass).toBeDefined();
-      expect(taskFields.taskStructuralClass).toBeDefined();
-      expect(taskFields.serviceConnectorType).toBeDefined();
+      expect(taskFields.hasTaskFunctionalClass).toBeDefined();
+      expect(taskFields.hasTaskType).toBeDefined();
+      expect(taskFields.hasServiceTaskImplementation).toBeDefined();
+      expect(taskFields.taskFunctionalClass).toBeUndefined();
+      expect(taskFields.taskStructuralClass).toBeUndefined();
+      expect(taskFields.serviceConnectorType).toBeUndefined();
     }
 
-    // Verify all 17 WS-HumanTask mutations
+    // Verify canonical WS-HumanTask mutations (and absence of dropped legacy protocol RPCs)
     const mutationType = schema.getMutationType();
     expect(mutationType).toBeDefined();
     if (isObjectType(mutationType)) {
@@ -410,14 +413,17 @@ describe("GraphqlRealmClient <-> PostGraphile schema.graphql contract", () => {
         "taskSkip",
         "taskDelegate",
         "taskForward",
-        "taskProtocolExit",
-        "taskProtocolError",
+        "taskExit",
+        "taskError",
         "taskCompleteAndRequestReview",
         "taskCompleteReview",
+        "taskExecuteOperation",
       ];
       for (const m of requiredMutations) {
         expect(mutFields[m], `Missing mutation: ${m}`).toBeDefined();
       }
+      expect(mutFields.taskProtocolExit).toBeUndefined();
+      expect(mutFields.taskProtocolError).toBeUndefined();
     }
 
     // Verify key input types and fields

@@ -100,8 +100,10 @@ export function CreateEntityModal({
           {
             code,
             name,
-            taskFunctionalClass: values.subtype as TaskFunctionalClass,
-            taskStructuralClass: "abstract_task",
+            hasTaskFunctionalClass: values.subtype
+              ? `https://lynmio.com/ontology/${values.subtype}`
+              : null,
+            hasTaskType: "https://lynmio.com/ontology/abstract_task",
             parentTaskId: parentTask?.id ?? null,
           },
           auth,

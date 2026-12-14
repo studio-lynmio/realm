@@ -31,7 +31,7 @@ describe("MockRealmClient WS-HumanTask 1.1 Operation Execution", () => {
       {
         name: "Modeling hero prop",
         code: "TSK-PROP-01",
-        taskFunctionalClass: "modeling",
+        hasTaskFunctionalClass: "https://lynmio.com/ontology/modeling",
       },
       ARTIST_AUTH,
     );
@@ -114,7 +114,7 @@ describe("MockRealmClient WS-HumanTask 1.1 Operation Execution", () => {
       {
         name: "Rigging test",
         code: "TSK-RIG-01",
-        taskFunctionalClass: "rigging",
+        hasTaskFunctionalClass: "https://lynmio.com/ontology/rigging",
       },
       ARTIST_AUTH,
     );
@@ -141,7 +141,7 @@ describe("MockRealmClient WS-HumanTask 1.1 Operation Execution", () => {
       {
         name: "Optional polish",
         code: "TSK-POL-01",
-        taskFunctionalClass: "animation",
+        hasTaskFunctionalClass: "https://lynmio.com/ontology/animation",
         isSkipable: true,
       },
       ARTIST_AUTH,
@@ -158,7 +158,7 @@ describe("MockRealmClient WS-HumanTask 1.1 Operation Execution", () => {
       {
         name: "Dead branch task",
         code: "TSK-DEAD-01",
-        taskFunctionalClass: "layout",
+        hasTaskFunctionalClass: "https://lynmio.com/ontology/layout",
       },
       ADMIN_AUTH,
     );
@@ -176,7 +176,7 @@ describe("MockRealmClient WS-HumanTask 1.1 Operation Execution", () => {
       {
         name: "Animation blocking",
         code: "TSK-ANIM-01",
-        taskFunctionalClass: "animation",
+        hasTaskFunctionalClass: "https://lynmio.com/ontology/animation",
         deferUntil: new Date(Date.now() + 86400_000).toISOString(),
       },
       ADMIN_AUTH,
@@ -233,7 +233,7 @@ describe("MockRealmClient WS-HumanTask 1.1 Operation Execution", () => {
         {
           name: "Character Shading",
           code: "TSK-SHD-01",
-          taskFunctionalClass: "lookdev",
+          hasTaskFunctionalClass: "https://lynmio.com/ontology/lookdev",
         },
         ARTIST_AUTH,
       );
@@ -259,7 +259,7 @@ describe("MockRealmClient WS-HumanTask 1.1 Operation Execution", () => {
 
       // Check review task attributes
       expect(reviewTask.entityKind).toBe("task");
-      expect(reviewTask.taskFunctionalClass).toBe("review");
+      expect(reviewTask.customData?.is_review).toBe(true);
       expect(reviewTask.name).toContain("[Review #1]");
       expect(reviewTask.code).toContain("-REV-1");
       expect(reviewTask.status).toBe("reserved");
@@ -299,7 +299,7 @@ describe("MockRealmClient WS-HumanTask 1.1 Operation Execution", () => {
         {
           name: "Hair Groom",
           code: "TSK-GRM-01",
-          taskFunctionalClass: "lookdev",
+          hasTaskFunctionalClass: "https://lynmio.com/ontology/lookdev",
         },
         ARTIST_AUTH,
       );
@@ -357,7 +357,7 @@ describe("MockRealmClient WS-HumanTask 1.1 Operation Execution", () => {
         {
           name: "Lighting Shot 010",
           code: "TSK-LGT-01",
-          taskFunctionalClass: "lighting",
+          hasTaskFunctionalClass: "https://lynmio.com/ontology/lighting",
         },
         ARTIST_AUTH,
       );
@@ -399,7 +399,9 @@ describe("MockRealmClient WS-HumanTask 1.1 Operation Execution", () => {
       expect(reworkTask.description).toBe(
         "Key light is blown out on character forehead",
       );
-      expect(reworkTask.taskFunctionalClass).toBe("lighting");
+      expect(reworkTask.hasTaskFunctionalClass).toBe(
+        "https://lynmio.com/ontology/lighting",
+      );
       expect(reworkTask.status).toBe("reserved");
       expect(reworkTask.assigneeId).toBe(ARTIST_AUTH.actorId);
 
@@ -434,7 +436,7 @@ describe("MockRealmClient WS-HumanTask 1.1 Operation Execution", () => {
         {
           name: "Rigging Hero",
           code: "TSK-RIG-01",
-          taskFunctionalClass: "rigging",
+          hasTaskFunctionalClass: "https://lynmio.com/ontology/rigging",
         },
         ARTIST_AUTH,
       );
@@ -519,7 +521,7 @@ describe("MockRealmClient WS-HumanTask 1.1 Operation Execution", () => {
         {
           name: "Parent Epic",
           code: "TSK-PAR-01",
-          taskFunctionalClass: "modeling",
+          hasTaskFunctionalClass: "https://lynmio.com/ontology/modeling",
         },
         ARTIST_AUTH,
       );
@@ -534,7 +536,7 @@ describe("MockRealmClient WS-HumanTask 1.1 Operation Execution", () => {
         {
           name: "Child Subtask 1",
           code: "TSK-CH1-01",
-          taskFunctionalClass: "modeling",
+          hasTaskFunctionalClass: "https://lynmio.com/ontology/modeling",
         },
         ARTIST_AUTH,
       );
@@ -544,7 +546,7 @@ describe("MockRealmClient WS-HumanTask 1.1 Operation Execution", () => {
         {
           name: "Child Subtask 2",
           code: "TSK-CH2-01",
-          taskFunctionalClass: "modeling",
+          hasTaskFunctionalClass: "https://lynmio.com/ontology/modeling",
         },
         ARTIST_AUTH,
       );
@@ -564,7 +566,7 @@ describe("MockRealmClient WS-HumanTask 1.1 Operation Execution", () => {
         {
           name: "Grandchild Subtask",
           code: "TSK-GC-01",
-          taskFunctionalClass: "modeling",
+          hasTaskFunctionalClass: "https://lynmio.com/ontology/modeling",
         },
         ARTIST_AUTH,
       );
@@ -613,7 +615,7 @@ describe("MockRealmClient WS-HumanTask 1.1 Operation Execution", () => {
         {
           name: "Parent Suspend",
           code: "TSK-PS-01",
-          taskFunctionalClass: "modeling",
+          hasTaskFunctionalClass: "https://lynmio.com/ontology/modeling",
         },
         ARTIST_AUTH,
       );
@@ -627,7 +629,7 @@ describe("MockRealmClient WS-HumanTask 1.1 Operation Execution", () => {
         {
           name: "Child Ready",
           code: "TSK-CR-01",
-          taskFunctionalClass: "modeling",
+          hasTaskFunctionalClass: "https://lynmio.com/ontology/modeling",
         },
         ARTIST_AUTH,
       );
@@ -636,7 +638,7 @@ describe("MockRealmClient WS-HumanTask 1.1 Operation Execution", () => {
         {
           name: "Child InProgress",
           code: "TSK-CIP-01",
-          taskFunctionalClass: "modeling",
+          hasTaskFunctionalClass: "https://lynmio.com/ontology/modeling",
         },
         ARTIST_AUTH,
       );
@@ -702,7 +704,7 @@ describe("MockRealmClient WS-HumanTask 1.1 Operation Execution", () => {
         {
           name: "Director Directed Task",
           code: "TSK-DIR-01",
-          taskFunctionalClass: "modeling",
+          hasTaskFunctionalClass: "https://lynmio.com/ontology/modeling",
         },
         directorAuth,
       );

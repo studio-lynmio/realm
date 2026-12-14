@@ -13,16 +13,16 @@ VALUES
   ('33333333-3333-4333-8333-333333333302', 'participant', 'artist', 'lens-artist', 'studio_artist');
 
 -- Seed entities requiring direct omc_core access (as superuser)
-INSERT INTO omc_core.entities (id, entity_kind, code, name, status, created_by)
+INSERT INTO omc_core.entities (id, entity_kind, code, name, status, created_by, custom_data)
 VALUES
-  ('44444444-4444-4444-8444-444444444401', 'distribution_channel', 'DC-POST-YT', 'YouTube Main', 'live', 'admin-1'),
-  ('55555555-5555-4555-8555-555555555501', 'task', 'TSK-RND-SVC', 'Nightly Build Service', 'ready', 'admin-1');
+  ('44444444-4444-4444-8444-444444444401', 'distribution_channel', 'DC-POST-YT', 'YouTube Main', 'live', 'admin-1', '{}'::jsonb),
+  ('55555555-5555-4555-8555-555555555501', 'task', 'TSK-RND-SVC', 'Nightly Build Service', 'ready', 'admin-1', '{"task_functional_class": "ci_automation"}'::jsonb);
 
 INSERT INTO omc_core.distribution_channels (entity_id, channel_type, platform, channel_url, target_region)
 VALUES ('44444444-4444-4444-8444-444444444401', 'streaming_platform', 'youtube', 'https://youtube.com', 'global');
 
-INSERT INTO omc_core.tasks (entity_id, task_functional_class, task_structural_class)
-VALUES ('55555555-5555-4555-8555-555555555501', 'ci_automation', 'service_task');
+INSERT INTO omc_core.tasks (entity_id, has_task_type)
+VALUES ('55555555-5555-4555-8555-555555555501', 'https://lynmio.com/ontology/service_task');
 
 -- Set role to studio_admin
 SET LOCAL ROLE studio_admin;
@@ -44,10 +44,11 @@ SELECT api.create_context('CTX-CD-SCENE', 'Opening Scene', 'narrative_scene');
 SELECT api.create_asset(
   'AST-CD-SCRIPT', 'Draft Script', 'script',
   p_context_id => (SELECT id FROM api.v1_contexts WHERE code = 'CTX-CD-SCENE'),
-  p_custom_attrs => '{"revision_tag": "rev-A"}'::jsonb
+  p_custom_data => '{"revision_tag": "rev-A"}'::jsonb
 );
 SELECT api.create_task(
-  'TSK-CD-WRITE', 'Screenplay Writing', 'writing',
+  'TSK-CD-WRITE', 'Screenplay Writing',
+  p_custom_data => '{"task_functional_class": "writing"}'::jsonb,
   p_context_id => (SELECT id FROM api.v1_contexts WHERE code = 'CTX-CD-SCENE')
 );
 
@@ -76,7 +77,8 @@ SELECT api.create_asset(
   p_context_id => (SELECT id FROM api.v1_contexts WHERE code = 'CTX-AC-PROJ')
 );
 SELECT api.create_task(
-  'TSK-AC-MODEL', 'Character Modeling', 'modeling',
+  'TSK-AC-MODEL', 'Character Modeling',
+  p_custom_data => '{"task_functional_class": "modeling"}'::jsonb,
   p_context_id => (SELECT id FROM api.v1_contexts WHERE code = 'CTX-AC-PROJ')
 );
 
@@ -105,7 +107,8 @@ SELECT api.create_asset(
   p_context_id => (SELECT id FROM api.v1_contexts WHERE code = 'CTX-SC-SHOT')
 );
 SELECT api.create_task(
-  'TSK-SC-LIGHT', 'Shot Lighting', 'lighting',
+  'TSK-SC-LIGHT', 'Shot Lighting',
+  p_custom_data => '{"task_functional_class": "lighting"}'::jsonb,
   p_context_id => (SELECT id FROM api.v1_contexts WHERE code = 'CTX-SC-SHOT')
 );
 
@@ -134,7 +137,8 @@ SELECT api.create_asset(
   p_context_id => (SELECT id FROM api.v1_contexts WHERE code = 'CTX-PP-SEQ')
 );
 SELECT api.create_task(
-  'TSK-PP-EDIT', 'Offline Editorial', 'editorial',
+  'TSK-PP-EDIT', 'Offline Editorial',
+  p_custom_data => '{"task_functional_class": "editorial"}'::jsonb,
   p_context_id => (SELECT id FROM api.v1_contexts WHERE code = 'CTX-PP-SEQ')
 );
 
@@ -164,7 +168,7 @@ SELECT is(
 
 -- R&D (pipeline_tool, tool_dev, service_task)
 SELECT api.create_asset('AST-RND-TOOL', 'Publish TD Tool', 'pipeline_tool');
-SELECT api.create_task('TSK-RND-DEV', 'Develop Tool', 'tool_dev');
+SELECT api.create_task('TSK-RND-DEV', 'Develop Tool', p_custom_data => '{"task_functional_class": "tool_dev"}'::jsonb);
 
 SELECT is(
   (SELECT lens_keys FROM api.v1_assets WHERE code = 'AST-RND-TOOL'),
@@ -201,11 +205,13 @@ SELECT api.create_asset(
 );
 
 SELECT api.create_task(
-  'TSK-INFRA-WEB', 'Nginx Ingress Maintenance', 'web_maintenance',
+  'TSK-INFRA-WEB', 'Nginx Ingress Maintenance',
+  p_custom_data => '{"task_functional_class": "web_maintenance"}'::jsonb,
   p_context_id => (SELECT id FROM api.v1_contexts WHERE code = 'CTX-INFRA-WEB')
 );
 SELECT api.create_task(
-  'TSK-INFRA-SRV', 'Worker Node Patching', 'server_ops',
+  'TSK-INFRA-SRV', 'Worker Node Patching',
+  p_custom_data => '{"task_functional_class": "server_ops"}'::jsonb,
   p_context_id => (SELECT id FROM api.v1_contexts WHERE code = 'CTX-INFRA-CLUSTER')
 );
 
@@ -285,7 +291,8 @@ SELECT is(
 -- Studio Ops Infrastructure Lens (Audit Finding 1 & Regression)
 SELECT api.create_context('CTX-INFRA-OPS', 'Studio IT Ops', 'studio_ops_system');
 SELECT api.create_task(
-  'TSK-INFRA-OPS', 'Audit Studio Backup', 'backup_security',
+  'TSK-INFRA-OPS', 'Audit Studio Backup',
+  p_custom_data => '{"task_functional_class": "backup_security"}'::jsonb,
   p_context_id => (SELECT id FROM api.v1_contexts WHERE code = 'CTX-INFRA-OPS')
 );
 
@@ -312,11 +319,13 @@ SELECT is(
 -- ============================================================================
 
 SELECT api.create_task(
-  'TSK-COMP-SHOT', 'Shot Nuke Comp', 'compositing',
+  'TSK-COMP-SHOT', 'Shot Nuke Comp',
+  p_custom_data => '{"task_functional_class": "compositing"}'::jsonb,
   p_context_id => (SELECT id FROM api.v1_contexts WHERE code = 'CTX-SC-SHOT')
 );
 SELECT api.create_task(
-  'TSK-COMP-EDIT', 'Conform Online Comp', 'compositing',
+  'TSK-COMP-EDIT', 'Conform Online Comp',
+  p_custom_data => '{"task_functional_class": "compositing"}'::jsonb,
   p_context_id => (SELECT id FROM api.v1_contexts WHERE code = 'CTX-PP-SEQ')
 );
 
@@ -351,7 +360,8 @@ SELECT api.create_context(
 );
 
 SELECT api.create_task(
-  'TSK-COMP-NESTED', 'Nested Conform Comp', 'compositing',
+  'TSK-COMP-NESTED', 'Nested Conform Comp',
+  p_custom_data => '{"task_functional_class": "compositing"}'::jsonb,
   p_context_id => (SELECT id FROM api.v1_contexts WHERE code = 'CTX-COMP-NESTED-ED')
 );
 
@@ -366,7 +376,7 @@ SELECT is(
 -- ============================================================================
 
 -- Review task derived from shot lighting task
-SELECT api.create_task('TSK-REV-SHOT', 'Review Shot Lighting', 'review');
+SELECT api.create_task('TSK-REV-SHOT', 'Review Shot Lighting', p_custom_data => '{"is_review": true}'::jsonb);
 SELECT api.link_entities(
   (SELECT id FROM api.v1_tasks WHERE code = 'TSK-REV-SHOT'),
   (SELECT id FROM api.v1_tasks WHERE code = 'TSK-SC-LIGHT'),
@@ -380,7 +390,7 @@ SELECT is(
 );
 
 -- Review task derived from editorial cut task
-SELECT api.create_task('TSK-REV-EDIT', 'Review Conform Cut', 'review');
+SELECT api.create_task('TSK-REV-EDIT', 'Review Conform Cut', p_custom_data => '{"is_review": true}'::jsonb);
 SELECT api.link_entities(
   (SELECT id FROM api.v1_tasks WHERE code = 'TSK-REV-EDIT'),
   (SELECT id FROM api.v1_tasks WHERE code = 'TSK-PP-EDIT'),
@@ -394,7 +404,7 @@ SELECT is(
 );
 
 -- Review subtask part of parent writing task
-SELECT api.create_task('TSK-REV-SCRIPT', 'Review Screenplay Notes', 'review');
+SELECT api.create_task('TSK-REV-SCRIPT', 'Review Screenplay Notes', p_custom_data => '{"is_review": true}'::jsonb);
 SELECT api.link_entities(
   (SELECT id FROM api.v1_tasks WHERE code = 'TSK-REV-SCRIPT'),
   (SELECT id FROM api.v1_tasks WHERE code = 'TSK-CD-WRITE'),
@@ -467,7 +477,8 @@ SELECT api.create_asset(
 
 -- Task inside shot producing the procedural asset
 SELECT api.create_task(
-  'TSK-SHOT-PROC', 'Procedural City Gen', 'lighting',
+  'TSK-SHOT-PROC', 'Procedural City Gen',
+  p_custom_data => '{"task_functional_class": "lighting"}'::jsonb,
   p_context_id => (SELECT id FROM api.v1_contexts WHERE code = 'CTX-SC-SHOT')
 );
 

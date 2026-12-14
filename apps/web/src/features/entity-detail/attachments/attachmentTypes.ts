@@ -26,7 +26,7 @@ export function formatAttachmentSize(bytes: number): string {
 export function extractEntityAttachments(
   entity: RealmEntity,
 ): EntityAttachmentItem[] {
-  const custom = entity.customAttrs as
+  const custom = entity.customData as
     | { attachments?: EntityAttachmentItem[] }
     | undefined;
   return Array.isArray(custom?.attachments) ? custom.attachments : [];

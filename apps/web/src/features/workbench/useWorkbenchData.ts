@@ -373,14 +373,20 @@ export function useWorkbenchData(params: {
         }
       }
       if (target?.taskTypes && entity.entityKind === "task") {
-        if (!target.taskTypes.includes(entity.taskFunctionalClass)) {
+        const fc = (entity.hasTaskFunctionalClass ?? "").replace(
+          "https://lynmio.com/ontology/",
+          "",
+        );
+        if (!target.taskTypes.includes(fc)) {
           return false;
         }
       }
-      if (target?.taskStructuralClasses && entity.entityKind === "task") {
-        if (
-          !target.taskStructuralClasses.includes(entity.taskStructuralClass)
-        ) {
+      if (target?.hasTaskTypes && entity.entityKind === "task") {
+        const tt = (entity.hasTaskType ?? "").replace(
+          "https://lynmio.com/ontology/",
+          "",
+        );
+        if (!target.hasTaskTypes.includes(tt)) {
           return false;
         }
       }
@@ -738,7 +744,11 @@ export function useWorkbenchData(params: {
         };
         cur.total += 1;
         if (isDone) cur.done += 1;
-        const tType = task.taskFunctionalClass || "general";
+        const tType =
+          (task.hasTaskFunctionalClass ?? "").replace(
+            "https://lynmio.com/ontology/",
+            "",
+          ) || "general";
         const typeEntry = cur.byType.get(tType) ?? {
           total: 0,
           done: 0,

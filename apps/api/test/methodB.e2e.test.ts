@@ -157,8 +157,9 @@ describe.runIf(Boolean(testDatabaseUrl))(
           input: {
             pCode: code,
             pName: "Method B E2E Task",
-            pTaskFunctionalClass: "conform_finish",
-            pTaskStructuralClass: "user_task",
+            pHasTaskFunctionalClass:
+              "https://lynmio.com/ontology/conform_finish",
+            pHasTaskType: "https://lynmio.com/ontology/user_task",
           },
         },
       );
@@ -279,7 +280,8 @@ describe.runIf(Boolean(testDatabaseUrl))(
           input: {
             pCode: `TSK-BAD-EP1-${Date.now()}`,
             pName: "Bad Extra Props Type",
-            pTaskFunctionalClass: "conform_finish",
+            pHasTaskFunctionalClass:
+              "https://lynmio.com/ontology/conform_finish",
             pExtraProperties: { used: "not-an-array" },
           },
         },
@@ -303,7 +305,8 @@ describe.runIf(Boolean(testDatabaseUrl))(
           input: {
             pCode: `TSK-BAD-EP2-${Date.now()}`,
             pName: "Duplicate Fixed Key",
-            pTaskFunctionalClass: "conform_finish",
+            pHasTaskFunctionalClass:
+              "https://lynmio.com/ontology/conform_finish",
             pExtraProperties: { isSkipable: true },
           },
         },
@@ -329,7 +332,8 @@ describe.runIf(Boolean(testDatabaseUrl))(
           input: {
             pCode: `TSK-BAD-FK-${Date.now()}`,
             pName: "Cross Scheme FK Task",
-            pTaskFunctionalClass: "conform_finish",
+            pHasTaskFunctionalClass:
+              "https://lynmio.com/ontology/conform_finish",
             pHasTaskType: "https://lynmio.com/ontology/task_status_ready",
           },
         },
@@ -355,7 +359,8 @@ describe.runIf(Boolean(testDatabaseUrl))(
           input: {
             pCode: `TSK-EXIT-${Date.now()}`,
             pName: "Task For Canonical Exit",
-            pTaskFunctionalClass: "conform_finish",
+            pHasTaskFunctionalClass:
+              "https://lynmio.com/ontology/conform_finish",
           },
         },
       );
@@ -409,7 +414,8 @@ describe.runIf(Boolean(testDatabaseUrl))(
           input: {
             pCode: `TSK-ERR-${Date.now()}`,
             pName: "Task For Canonical Error",
-            pTaskFunctionalClass: "conform_finish",
+            pHasTaskFunctionalClass:
+              "https://lynmio.com/ontology/conform_finish",
           },
         },
       );

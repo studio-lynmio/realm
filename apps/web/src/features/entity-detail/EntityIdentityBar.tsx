@@ -58,17 +58,26 @@ export function EntityIdentityBar({
 }: EntityIdentityBarProps) {
   const task: Task | null = entity.entityKind === "task" ? entity : null;
 
-  const rawStructural = task
-    ? (task.taskStructuralClass ?? "abstract_task")
+  const rawStructural = task?.hasTaskType
+    ? task.hasTaskType.replace("https://lynmio.com/ontology/", "")
     : "abstract_task";
   const currentStructural: TaskStructuralClass =
-    (rawStructural as string) === "task"
+    rawStructural === "task"
       ? "abstract_task"
       : (rawStructural as TaskStructuralClass);
 
-  const currentFunctional: TaskFunctionalClass = task
-    ? ((task.taskFunctionalClass ?? "modeling") as TaskFunctionalClass)
-    : "modeling";
+  const currentFunctional: TaskFunctionalClass = (
+    task?.hasTaskFunctionalClass
+      ? task.hasTaskFunctionalClass.replace("https://lynmio.com/ontology/", "")
+      : "modeling"
+  ) as TaskFunctionalClass;
+
+  const currentServiceImpl = task?.hasServiceTaskImplementation
+    ? (task.hasServiceTaskImplementation.replace(
+        "https://lynmio.com/ontology/",
+        "",
+      ) as ServiceConnectorType)
+    : null;
 
   const structuralItems: MenuProps["items"] = TASK_STRUCTURAL_CLASSES.map(
     (opt) => {
@@ -117,7 +126,7 @@ export function EntityIdentityBar({
       type: "group" as const,
       label: group,
       children: SERVICE_CONNECTOR_GROUPS[group].map((connector) => {
-        const isCurrent = task?.serviceConnectorType === connector;
+        const isCurrent = currentServiceImpl === connector;
         const label = getServiceConnectorPrefLabel(connector);
         return {
           key: connector,
@@ -153,7 +162,7 @@ export function EntityIdentityBar({
     { type: "divider" as const },
     {
       key: "none",
-      disabled: !task?.serviceConnectorType,
+      disabled: !currentServiceImpl,
       label: (
         <span
           style={{
@@ -166,13 +175,13 @@ export function EntityIdentityBar({
           }}
         >
           <span>None (Unspecified Connector)</span>
-          {!task?.serviceConnectorType && (
+          {!currentServiceImpl && (
             <Check size={12} weight="bold" color={REALM_PALETTE.textTertiary} />
           )}
         </span>
       ),
       onClick: () => {
-        if (task?.serviceConnectorType) {
+        if (currentServiceImpl) {
           void onChangeServiceConnectorType?.(null);
         }
       },
@@ -323,8 +332,8 @@ export function EntityIdentityBar({
             >
               <IconServiceTask size={13} />
               <span>
-                {task.serviceConnectorType
-                  ? getServiceConnectorPrefLabel(task.serviceConnectorType)
+                {currentServiceImpl
+                  ? getServiceConnectorPrefLabel(currentServiceImpl)
                   : "Select Connector"}
               </span>
               <IconChevronDown size={11} />
@@ -345,8 +354,8 @@ export function EntityIdentityBar({
           >
             <IconServiceTask size={13} />
             <span>
-              {task.serviceConnectorType
-                ? getServiceConnectorPrefLabel(task.serviceConnectorType)
+              {currentServiceImpl
+                ? getServiceConnectorPrefLabel(currentServiceImpl)
                 : "No Connector"}
             </span>
           </span>

@@ -96,7 +96,7 @@ export function useEntityDetailMutations(params: {
   };
 
   const handleTaskFunctionalClassChange = async (
-    taskFunctionalClass: TaskFunctionalClass,
+    nextFunctionalClass: TaskFunctionalClass,
   ) => {
     if (entity?.entityKind !== "task" || !editable) return;
     await runEntityUpdate(() =>
@@ -104,7 +104,7 @@ export function useEntityDetailMutations(params: {
         {
           id: entity.id,
           entityKind: "task",
-          taskFunctionalClass,
+          hasTaskFunctionalClass: `https://lynmio.com/ontology/${nextFunctionalClass}`,
         },
         auth,
       ),
@@ -112,21 +112,24 @@ export function useEntityDetailMutations(params: {
   };
 
   const handleTaskStructuralClassChange = async (
-    taskStructuralClass: TaskStructuralClass,
+    nextStructuralClass: TaskStructuralClass,
   ) => {
     if (entity?.entityKind !== "task" || !editable) return;
     const isMovingAwayFromServiceTask =
-      taskStructuralClass !== "service_task" &&
-      entity.taskStructuralClass === "service_task";
+      nextStructuralClass !== "service_task" &&
+      entity.hasTaskType === "https://lynmio.com/ontology/service_task";
 
     await runEntityUpdate(() =>
       client.updateEntity(
         {
           id: entity.id,
           entityKind: "task",
-          taskStructuralClass,
+          hasTaskType: `https://lynmio.com/ontology/${nextStructuralClass}`,
           ...(isMovingAwayFromServiceTask
-            ? { serviceConnectorType: null, clearServiceConnectorType: true }
+            ? {
+                hasServiceTaskImplementation: null,
+                clearHasServiceTaskImplementation: true,
+              }
             : {}),
         },
         auth,
@@ -135,7 +138,7 @@ export function useEntityDetailMutations(params: {
   };
 
   const handleServiceConnectorTypeChange = async (
-    serviceConnectorType: ServiceConnectorType | null,
+    nextImplementation: ServiceConnectorType | null,
   ) => {
     if (entity?.entityKind !== "task" || !editable) return;
     await runEntityUpdate(() =>
@@ -143,9 +146,11 @@ export function useEntityDetailMutations(params: {
         {
           id: entity.id,
           entityKind: "task",
-          serviceConnectorType,
-          ...(serviceConnectorType === null
-            ? { clearServiceConnectorType: true }
+          hasServiceTaskImplementation: nextImplementation
+            ? `https://lynmio.com/ontology/${nextImplementation}`
+            : null,
+          ...(nextImplementation === null
+            ? { clearHasServiceTaskImplementation: true }
             : {}),
         },
         auth,

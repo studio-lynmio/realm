@@ -22,7 +22,7 @@ export interface PerspectiveTarget {
   kind: "task" | "asset" | "context";
   view?: "outliner" | "grid" | "kanban" | "calendar";
   taskTypes?: readonly string[];
-  taskStructuralClasses?: readonly string[];
+  hasTaskTypes?: readonly string[];
   contextTypes?: readonly string[];
   unassignedOnly?: boolean;
 }
@@ -174,7 +174,7 @@ export const WORK_DOMAINS: readonly WorkDomainSpec[] = [
         target: {
           kind: "task",
           view: "outliner",
-          taskStructuralClasses: ["service_task"],
+          hasTaskTypes: ["service_task"],
         },
       },
     ],
