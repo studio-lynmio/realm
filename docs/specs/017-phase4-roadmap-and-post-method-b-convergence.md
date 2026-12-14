@@ -1,21 +1,24 @@
 # 017 — Phase 4+ Convergence Roadmap (Post-Method B: Naming, WS-HumanTask SSOT, Actions Routing & Feature Readiness)
 
-- **Status**: Draft (For Review)
-- **Date**: 2026-12-14
-- **Baseline**: Phases 1–3 completed and pushed to `main` (`f85f9d5` → `28e1691` → `911dff4`), Forgejo CI green.
+- **Status**: Completed (Phases 1–5 Shipped)
+- **Superseded for ongoing architecture by**: [docs/architecture.md](../architecture.md)
+- **Date**: 2026-12-14 (Closed 2026-12-15)
+- **Baseline**: Phases 1–5 completed and pushed to `main` (HEAD `94ad8a2`).
 - **Supreme SSOT Authority (takes precedence over all pre-ADR-002 specs)**:
   1. [ADR 002: Pure W3C Ontology SSOT & Whole-Row JSON-LD Validation](../adr/002-pure-w3c-ontology-ssot.md)
   2. [Cross-Layer Naming Conventions](../standards/naming-conventions.md)
   3. [013 — Naming Review Checklist](./013-naming-review-checklist.md)（以每条「最终决议（已锁定）」为准）
 - **Reconciled Upstream Specs**: `012` (Terminology & Triage Filter), `013` (WS-HumanTask Transition SSOT), `014` (Windmill Connector Runtime), `015` (Outliner Actions Column Routing), `016` (OMC Task Closed-Loop Verification — GO).
 
-## 0. Current Baseline (Phases 1–3 Completed)
+## 0. Current Baseline (Phases 1–5 Completed)
 
 | Phase       | Commit               | Delivered Scope                                                                                                                                                                                                                                                                | Status          |
 | :---------- | :------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------------- |
 | **Phase 1** | `f85f9d5`, `0e4ad2a` | Pure W3C dual-file SSOT (`ontology/lynmio-profile.ttl` + `ontology/lynmio-shapes.shacl.ttl`), LinkML retired, host-mode Forgejo CI (`ROBOT` + `pyshacl -m` + `SHACL Play!`).                                                                                                   | Done & CI Green |
 | **Phase 2** | `28e1691`            | Migrations `0024` (`omc_meta.skos_concepts`, `omc_meta.validation_schemas`, `workflow.task_transition_rules`, 94 Full-IRI SKOS concepts) & `0025` (Method B 6 entity tables, single `*_to_jsonld` assembly, whole-row `pg_jsonschema` triggers on child + parent `entities`).  | Done & CI Green |
 | **Phase 3** | `911dff4`            | Method B RPC sync (`0001_api_rpcs.sql`, `0004_task_humantask_rpcs.sql` with canonical `api.task_exit` / `api.task_error`), PostGraphile v5 `23503` FK error pass-through, regenerated `schema.graphql` + `@realm/web` codegen, real GraphQL E2E tests (`methodB.e2e.test.ts`). | Done & Pushed   |
+| **Phase 4** | `4585cda`, `e83a4d6`, `39d4c37` | Pure OMC v2.8 convergence (`0029`), 4-Schema physical isolation across `omc_core`, `omc_meta`, `app`, and `workflow` (`0030`), `CreativeWork` type convergence, and schema-driven dynamic `extra_properties` UI (`EntityExtraPropertiesSection`). | Done & Pushed   |
+| **Phase 5** | `a13c80d`, `98cfba6`, `94ad8a2` | Windmill CE Layer-2 runtime (`0031`), `--profile windmill` compose stack, async dispatcher + Pull reconciler + Camunda 3-state semantics, Hono `/ext/workflows/connectors` + `WORKFLOW_SERVICE_TOKEN`, Modeler/Viewer UI & `connectors/windmill/` scripts. | Done & Pushed   |
 
 ## 1. Supersession Guardrails (Preventing Pre-ADR-002 Spec Drift)
 
@@ -134,12 +137,12 @@ Specs `012`, `013-ws-humantask-transition-ssot`, `014`, and `015` were authored 
 
 Only after **Phases 4A + 4B** are merged and green should feature expansion resume:
 
-1. **Phase 5 — Windmill Connector Runtime & Distributed DCC Workers (`014`)**:
-   - Migration: `0031_windmill_connector_runtime.sql`.
-   - Use `has_service_task_implementation` (instead of retired `service_connector_type`) in `workflow.workflow_async_jobs` and `api.v1_workflow_async_jobs`.
-   - Deliver Wave 0–3 from `014` (`WindmillClient`, Camunda 3-state pull reconciliation worker + optional callback, `connectors/windmill/` GitOps scripts, `BpmnPropertiesPanel` connector catalog & `WorkflowInstanceViewer` live logs).
-2. **Phase 6+ — Studio Pipeline & Knowledge Graph Extensions**:
-   - Production DCC/AYON/Rez bridges and R2 media QC workflows.
+1. **Phase 5 — Windmill CE Layer-2 Connector Runtime (`014`) — Completed (`a13c80d`, `98cfba6`, `94ad8a2`)**:
+   - Migration `0031_windmill_connector_runtime.sql` (`has_service_task_implementation`, `api.v1_workflow_async_jobs` with column-level redaction).
+   - Delivered Wave 0–3 (`WindmillClient`, Camunda 3-state pull reconciliation worker + optional callback, Hono proxy & `WORKFLOW_SERVICE_TOKEN`, `BpmnPropertiesPanel` connector catalog & `WorkflowInstanceViewer` live logs, `connectors/windmill/` Layer-2 scripts).
+2. **Phase 6+ — Production Deployment & One-Way AYON Integration**:
+   - Deploy Windmill CE in `studio-lynmio/k8s-gitops` (separate `windmill-db`, Authentik OIDC).
+   - Realm × AYON one-way integration via Windmill CE (Realm remains sole core SSOT; AYON handles multi-machine remote DCC Launcher, Pyblish QC, and publish/load; zero bidirectional master-data sync).
    - Offline RDF/JSON-LD Knowledge Graph analytics pipeline strictly following `ADR 002`: **SHACL entry validation (`inference="none"`) → OWL/RDFS reasoning → optional SHACL post-check**.
 
 ## 6. Resolved Product Decisions (Locked for Phase 4B-2)
