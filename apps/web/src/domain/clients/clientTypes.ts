@@ -26,6 +26,7 @@ import type {
   SavedViewConfig,
   SavedViewState,
   ServiceConnectorType,
+  SkosConcept,
   SoftDeleteBatchResult,
   Task,
   TaskFunctionalClass,
@@ -34,6 +35,7 @@ import type {
   TaskStructuralClass,
   TaskTransitionRule,
   TrashEntityItem,
+  ValidationSchemaRecord,
   ViewConfigRecord,
 } from "../types";
 
@@ -200,6 +202,8 @@ export interface RealmDataClient {
   listTaskTransitionRules(
     auth: AuthSessionContext,
   ): Promise<TaskTransitionRule[]>;
+  listSkosConcepts(schemeIri?: string): Promise<SkosConcept[]>;
+  listValidationSchemas(entityType?: string): Promise<ValidationSchemaRecord[]>;
   getTaskAvailableOperations(
     taskId: string,
     auth: AuthSessionContext,

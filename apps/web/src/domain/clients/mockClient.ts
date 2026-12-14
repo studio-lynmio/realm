@@ -1,3 +1,11 @@
+import omcAssetSchema from "../../../../../ontology/generated/json-schema/omc-asset.schema.json";
+import omcDigitalDocumentSchema from "../../../../../ontology/generated/json-schema/omc-digital-document.schema.json";
+import omcMediaCreationContextSchema from "../../../../../ontology/generated/json-schema/omc-media-creation-context.schema.json";
+import omcParticipantSchema from "../../../../../ontology/generated/json-schema/omc-participant.schema.json";
+import omcTaskSchema from "../../../../../ontology/generated/json-schema/omc-task.schema.json";
+import omdDistributionChannelSchema from "../../../../../ontology/generated/json-schema/omd-distribution-channel.schema.json";
+import provActivitySchema from "../../../../../ontology/generated/json-schema/prov-activity.schema.json";
+import skosConceptsJson from "../../../../../ontology/generated/skos-concepts.json";
 import { validateCustomAttrs } from "../customAttrsSchemas";
 import { isDescendantDoc } from "../docTree";
 import {
@@ -42,6 +50,7 @@ import {
   type SavedView,
   type SavedViewConfig,
   type ServiceConnectorType,
+  type SkosConcept,
   type SoftDeleteBatchResult,
   type Task,
   type TaskFunctionalClass,
@@ -50,6 +59,7 @@ import {
   type TaskStructuralClass,
   type TaskTransitionRule,
   type TrashEntityItem,
+  type ValidationSchemaRecord,
   type ViewConfigRecord,
 } from "../types";
 import type {
@@ -883,6 +893,88 @@ export class MockRealmClient implements RealmDataClient {
         }
       }
     }
+  }
+
+  async listSkosConcepts(schemeIri?: string): Promise<SkosConcept[]> {
+    const rows = (
+      skosConceptsJson as Array<{
+        concept_iri: string;
+        scheme_iri: string;
+        exact_match_iri?: string | null;
+        notation: string;
+        curie?: string | null;
+        pref_label: string;
+      }>
+    ).map((r) => ({
+      conceptIri: r.concept_iri,
+      schemeIri: r.scheme_iri,
+      exactMatchIri: r.exact_match_iri ?? null,
+      notation: r.notation,
+      curie: r.curie ?? null,
+      prefLabel: r.pref_label,
+    }));
+    return schemeIri ? rows.filter((r) => r.schemeIri === schemeIri) : rows;
+  }
+
+  async listValidationSchemas(
+    entityType?: string,
+  ): Promise<ValidationSchemaRecord[]> {
+    const contextIri = "https://lynmio.com/contexts/v1.0/realm.jsonld";
+    const createdAt = "2026-01-01T00:00:00.000Z";
+    const allSchemas: ValidationSchemaRecord[] = [
+      {
+        entityType: "omc:Asset",
+        jsonldContextIri: contextIri,
+        schemaJson: omcAssetSchema as Record<string, unknown>,
+        isActive: true,
+        createdAt,
+      },
+      {
+        entityType: "omc:DigitalDocument",
+        jsonldContextIri: contextIri,
+        schemaJson: omcDigitalDocumentSchema as Record<string, unknown>,
+        isActive: true,
+        createdAt,
+      },
+      {
+        entityType: "omc:MediaCreationContext",
+        jsonldContextIri: contextIri,
+        schemaJson: omcMediaCreationContextSchema as Record<string, unknown>,
+        isActive: true,
+        createdAt,
+      },
+      {
+        entityType: "omc:Participant",
+        jsonldContextIri: contextIri,
+        schemaJson: omcParticipantSchema as Record<string, unknown>,
+        isActive: true,
+        createdAt,
+      },
+      {
+        entityType: "omc:Task",
+        jsonldContextIri: contextIri,
+        schemaJson: omcTaskSchema as Record<string, unknown>,
+        isActive: true,
+        createdAt,
+      },
+      {
+        entityType: "omd:DistributionChannel",
+        jsonldContextIri: contextIri,
+        schemaJson: omdDistributionChannelSchema as Record<string, unknown>,
+        isActive: true,
+        createdAt,
+      },
+      {
+        entityType: "prov:Activity",
+        jsonldContextIri: contextIri,
+        schemaJson: provActivitySchema as Record<string, unknown>,
+        isActive: true,
+        createdAt,
+      },
+    ];
+    return entityType
+      ? allSchemas.filter((s) => s.entityType === entityType)
+      : allSchemas;
   }
 
   async listTaskTransitionRules(

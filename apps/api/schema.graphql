@@ -2410,6 +2410,63 @@ type Query implements Node {
     orderBy: [V1SavedViewOrderBy!]
   ): [V1SavedView!]
 
+  """Get a single `V1SkosConcept`."""
+  v1SkosConcept(conceptIri: String!): V1SkosConcept
+
+  """Reads a single `V1SkosConcept` using its globally unique `ID`."""
+  v1SkosConceptById(
+    """
+    The globally unique `ID` to be used in selecting a single `V1SkosConcept`.
+    """
+    id: ID!
+  ): V1SkosConcept
+
+  """Reads and enables pagination through a set of `V1SkosConcept`."""
+  v1SkosConcepts(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """
+    A condition to be used in determining which values should be returned by the collection.
+    """
+    condition: V1SkosConceptCondition
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `V1SkosConcept`."""
+    orderBy: [V1SkosConceptOrderBy!] = [PRIMARY_KEY_ASC]
+  ): V1SkosConceptConnection
+
+  """Reads a set of `V1SkosConcept`."""
+  v1SkosConceptsList(
+    """
+    A condition to be used in determining which values should be returned by the collection.
+    """
+    condition: V1SkosConceptCondition
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Skip the first `n` values."""
+    offset: Int
+
+    """The method to use when ordering `V1SkosConcept`."""
+    orderBy: [V1SkosConceptOrderBy!]
+  ): [V1SkosConcept!]
+
   """Get a single `V1Task`."""
   v1Task(rowId: UUID!): V1Task
 
@@ -2510,6 +2567,63 @@ type Query implements Node {
     """The method to use when ordering `V1Task`."""
     orderBy: [V1TaskOrderBy!]
   ): [V1Task!]
+
+  """Get a single `V1ValidationSchema`."""
+  v1ValidationSchema(entityType: String!, jsonldContextIri: String!): V1ValidationSchema
+
+  """Reads a single `V1ValidationSchema` using its globally unique `ID`."""
+  v1ValidationSchemaById(
+    """
+    The globally unique `ID` to be used in selecting a single `V1ValidationSchema`.
+    """
+    id: ID!
+  ): V1ValidationSchema
+
+  """Reads and enables pagination through a set of `V1ValidationSchema`."""
+  v1ValidationSchemata(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """
+    A condition to be used in determining which values should be returned by the collection.
+    """
+    condition: V1ValidationSchemaCondition
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `V1ValidationSchema`."""
+    orderBy: [V1ValidationSchemaOrderBy!] = [PRIMARY_KEY_ASC]
+  ): V1ValidationSchemaConnection
+
+  """Reads a set of `V1ValidationSchema`."""
+  v1ValidationSchemataList(
+    """
+    A condition to be used in determining which values should be returned by the collection.
+    """
+    condition: V1ValidationSchemaCondition
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Skip the first `n` values."""
+    offset: Int
+
+    """The method to use when ordering `V1ValidationSchema`."""
+    orderBy: [V1ValidationSchemaOrderBy!]
+  ): [V1ValidationSchema!]
 
   """Get a single `V1ViewConfig`."""
   v1ViewConfig(scopeKey: String!): V1ViewConfig
@@ -6299,6 +6413,89 @@ input V1SavedViewPatch {
   viewState: JSON
 }
 
+type V1SkosConcept implements Node {
+  conceptIri: String!
+  curie: String
+  exactMatchIri: String
+
+  """
+  A globally unique identifier. Can be used in various places throughout the system to identify this single value.
+  """
+  id: ID!
+  notation: String
+  prefLabel: String
+  schemeIri: String
+}
+
+"""
+A condition to be used against `V1SkosConcept` object types. All fields are
+tested for equality and combined with a logical ‘and.’
+"""
+input V1SkosConceptCondition {
+  """Checks for equality with the object’s `conceptIri` field."""
+  conceptIri: String
+
+  """Checks for equality with the object’s `curie` field."""
+  curie: String
+
+  """Checks for equality with the object’s `exactMatchIri` field."""
+  exactMatchIri: String
+
+  """Checks for equality with the object’s `notation` field."""
+  notation: String
+
+  """Checks for equality with the object’s `prefLabel` field."""
+  prefLabel: String
+
+  """Checks for equality with the object’s `schemeIri` field."""
+  schemeIri: String
+}
+
+"""A connection to a list of `V1SkosConcept` values."""
+type V1SkosConceptConnection {
+  """
+  A list of edges which contains the `V1SkosConcept` and cursor to aid in pagination.
+  """
+  edges: [V1SkosConceptEdge]!
+
+  """A list of `V1SkosConcept` objects."""
+  nodes: [V1SkosConcept]!
+
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+
+  """The count of *all* `V1SkosConcept` you could get from the connection."""
+  totalCount: Int!
+}
+
+"""A `V1SkosConcept` edge in the connection."""
+type V1SkosConceptEdge {
+  """A cursor for use in pagination."""
+  cursor: Cursor
+
+  """The `V1SkosConcept` at the end of the edge."""
+  node: V1SkosConcept
+}
+
+"""Methods to use when ordering `V1SkosConcept`."""
+enum V1SkosConceptOrderBy {
+  CONCEPT_IRI_ASC
+  CONCEPT_IRI_DESC
+  CURIE_ASC
+  CURIE_DESC
+  EXACT_MATCH_IRI_ASC
+  EXACT_MATCH_IRI_DESC
+  NATURAL
+  NOTATION_ASC
+  NOTATION_DESC
+  PREF_LABEL_ASC
+  PREF_LABEL_DESC
+  PRIMARY_KEY_ASC
+  PRIMARY_KEY_DESC
+  SCHEME_IRI_ASC
+  SCHEME_IRI_DESC
+}
+
 type V1Task implements Node {
   actualHours: BigFloat
   archivedAt: Datetime
@@ -6702,6 +6899,80 @@ enum V1TaskTransitionRuleOrderBy {
   TO_STATUS_DESC
   TO_STATUS_IRI_ASC
   TO_STATUS_IRI_DESC
+}
+
+type V1ValidationSchema implements Node {
+  createdAt: Datetime
+  entityType: String!
+
+  """
+  A globally unique identifier. Can be used in various places throughout the system to identify this single value.
+  """
+  id: ID!
+  isActive: Boolean
+  jsonldContextIri: String!
+  schemaJson: JSON
+}
+
+"""
+A condition to be used against `V1ValidationSchema` object types. All fields are
+tested for equality and combined with a logical ‘and.’
+"""
+input V1ValidationSchemaCondition {
+  """Checks for equality with the object’s `createdAt` field."""
+  createdAt: Datetime
+
+  """Checks for equality with the object’s `entityType` field."""
+  entityType: String
+
+  """Checks for equality with the object’s `isActive` field."""
+  isActive: Boolean
+
+  """Checks for equality with the object’s `jsonldContextIri` field."""
+  jsonldContextIri: String
+}
+
+"""A connection to a list of `V1ValidationSchema` values."""
+type V1ValidationSchemaConnection {
+  """
+  A list of edges which contains the `V1ValidationSchema` and cursor to aid in pagination.
+  """
+  edges: [V1ValidationSchemaEdge]!
+
+  """A list of `V1ValidationSchema` objects."""
+  nodes: [V1ValidationSchema]!
+
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+
+  """
+  The count of *all* `V1ValidationSchema` you could get from the connection.
+  """
+  totalCount: Int!
+}
+
+"""A `V1ValidationSchema` edge in the connection."""
+type V1ValidationSchemaEdge {
+  """A cursor for use in pagination."""
+  cursor: Cursor
+
+  """The `V1ValidationSchema` at the end of the edge."""
+  node: V1ValidationSchema
+}
+
+"""Methods to use when ordering `V1ValidationSchema`."""
+enum V1ValidationSchemaOrderBy {
+  CREATED_AT_ASC
+  CREATED_AT_DESC
+  ENTITY_TYPE_ASC
+  ENTITY_TYPE_DESC
+  IS_ACTIVE_ASC
+  IS_ACTIVE_DESC
+  JSONLD_CONTEXT_IRI_ASC
+  JSONLD_CONTEXT_IRI_DESC
+  NATURAL
+  PRIMARY_KEY_ASC
+  PRIMARY_KEY_DESC
 }
 
 type V1ViewConfig implements Node {

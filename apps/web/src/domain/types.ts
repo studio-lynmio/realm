@@ -708,6 +708,23 @@ export interface PurgeEntityResult {
   purgedCount: number;
 }
 
+export interface SkosConcept {
+  conceptIri: string;
+  schemeIri: string;
+  exactMatchIri: string | null;
+  notation: string;
+  curie: string | null;
+  prefLabel: string;
+}
+
+export interface ValidationSchemaRecord {
+  entityType: string;
+  jsonldContextIri: string;
+  schemaJson: Record<string, unknown>;
+  isActive: boolean;
+  createdAt: string;
+}
+
 export function getEntitySubtype(entity: RealmEntity): string {
   switch (entity.entityKind) {
     case "asset":

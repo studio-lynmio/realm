@@ -256,6 +256,8 @@ describe("GraphqlRealmClient <-> PostGraphile schema.graphql contract", () => {
     await client.listProvActivities(dummyId, TEST_AUTH);
     await client.listStatusTransitions(TEST_AUTH);
     await client.listTaskTransitionRules(TEST_AUTH);
+    await client.listSkosConcepts();
+    await client.listValidationSchemas();
     await client.getTaskAvailableOperations(dummyId, TEST_AUTH);
 
     // WS-HumanTask 1.1 operations

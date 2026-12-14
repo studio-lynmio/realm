@@ -86,7 +86,7 @@ Specs `012`, `013-ws-humantask-transition-ssot`, `014`, and `015` were authored 
 
 - Replace both raw `UPDATE omc_core.entities SET status = 'exited'` blocks (`cancel_instance` and `_project_workflow_state`) with `SELECT omc_core.ht_system_exit_task(...)` so terminal `error`/`obsolete` tasks are never overwritten, subtasks cascade cleanly, PROV-O audit rows are recorded, and the new DB guard trigger passes.
 
-### 3.3 Frontend Thin-Client Refactor & `015` `More Actions` Column Routing (`apps/web`)
+### 3.3 Frontend Thin-Client Refactor & `015` `More Actions` Column Routing (`apps/web`) — **Completed (`a0e223a`)**
 
 1. **Thin-Client State Machine**:
    - Replace the ~550-line duplicated transition/role matrix in `stateMachine.ts` with pure presentation metadata (`OPERATION_UI_META`: icon, i18n label, intent color, popover placement, modal form key — strictly frontend-owned).
@@ -107,13 +107,16 @@ Specs `012`, `013-ws-humantask-transition-ssot`, `014`, and `015` were authored 
 - Regenerate `apps/api/schema.graphql` + `@realm/web` codegen
 - `pnpm --filter @realm/api test && pnpm --filter @realm/web test && pnpm verify`
 
-## 4. Phase 4C — Dynamic Schema-Driven Forms & Legacy Contract Cleanup
+## 4. Phase 4C — Ontology Metadata Contract, Dynamic Schema-Driven Forms & Legacy Contract Cleanup
 
-**Objective**: Unlock schema-driven `extra_properties` editing in the UI and retire superseded legacy DB columns/wrappers once zero callers remain.
+**Objective**: Expose `omc_meta` readonly views, unlock schema-driven `extra_properties` editing in the UI, and retire superseded legacy DB columns/wrappers once zero callers remain.
 
-1. **Dynamic JSON Schema Forms (`apps/web`)**:
+1. **Phase 4C-1: `omc_meta` Readonly Views & Frontend Metadata Contract (`db/migrations/0027_omc_meta_readonly_views.sql`) — Completed**:
+   - Expose `api.v1_skos_concepts` and `api.v1_validation_schemas` (`WITH (security_invoker = true)`, `@behavior -insert -update -delete`, `SELECT`-only grants).
+   - Wire `listSkosConcepts` / `listValidationSchemas` on `RealmDataClient`, `useOntologyMetadata` React Query hook, and `extractDynamicExtraProperties` Draft 2020-12 schema extractor.
+2. **Phase 4C-2: Dynamic JSON Schema Forms (`apps/web`)**:
    - Render `extra_properties` fields in Entity Detail / creation forms directly from Draft 2020-12 JSON Schemas (`omc_meta.validation_schemas` / generated artifacts), using SHACL `sh:name` for narrow labels and `omc_meta.skos_concepts` for vocabulary dropdowns (`pref_label` display, Full-IRI value).
-2. **Database Contract Cleanup (`db/migrations/0027_drop_legacy_entity_columns.sql`)**:
+3. **Phase 4C-2: Database Contract Cleanup (`db/migrations/0028_drop_legacy_entity_columns.sql`)**:
    - Audit zero remaining references across `apps/web`, `apps/api`, `apps/workflow-engine`, and `db/functions/`.
    - Drop retired legacy columns (`task_functional_class`, `task_structural_class`, `service_connector_type`, `custom_attrs`, legacy compatibility wrappers `api.task_protocol_exit` / `api.task_protocol_error`, and legacy `assignee_id` once migrated to `actual_owner_id` if scheduled).
 
@@ -122,7 +125,7 @@ Specs `012`, `013-ws-humantask-transition-ssot`, `014`, and `015` were authored 
 Only after **Phases 4A + 4B** are merged and green should feature expansion resume:
 
 1. **Phase 5 — Windmill Connector Runtime & Distributed DCC Workers (`014`)**:
-   - Renumber migration to `0028_windmill_connector_runtime.sql`.
+   - Renumber migration to `0029_windmill_connector_runtime.sql`.
    - Use `has_service_task_implementation` (instead of retired `service_connector_type`) in `workflow_async_jobs` and `api.v1_workflow_async_jobs`.
    - Deliver Wave 0–3 from `014` (`WindmillClient`, push callback + pull reconciliation worker, `connectors/windmill/` GitOps scripts, `BpmnPropertiesPanel` connector catalog & `WorkflowInstanceViewer` live logs).
 2. **Phase 6+ — Studio Pipeline & Knowledge Graph Extensions**:

@@ -26,6 +26,7 @@ import type {
   SavedView,
   SavedViewConfig,
   ServiceConnectorType,
+  SkosConcept,
   SoftDeleteBatchResult,
   Task,
   TaskFunctionalClass,
@@ -33,6 +34,7 @@ import type {
   TaskStructuralClass,
   TaskTransitionRule,
   TrashEntityItem,
+  ValidationSchemaRecord,
   ViewConfigRecord,
 } from "../types";
 import {
@@ -554,6 +556,80 @@ export class GraphqlRealmClient implements RealmDataClient {
         return doc;
       }
     }
+  }
+
+  async listSkosConcepts(schemeIri?: string): Promise<SkosConcept[]> {
+    const anonAuth: AuthSessionContext = {
+      role: "studio_anon",
+      sub: null,
+      actorId: null,
+      accessToken: null,
+    };
+    const data = await this.execute<{
+      v1SkosConceptsList: SkosConcept[];
+    }>(
+      schemeIri
+        ? `query ListSkosConceptsByScheme($schemeIri: String!) {
+            v1SkosConceptsList(condition: { schemeIri: $schemeIri }) {
+              conceptIri
+              schemeIri
+              exactMatchIri
+              notation
+              curie
+              prefLabel
+            }
+          }`
+        : `query ListAllSkosConcepts {
+            v1SkosConceptsList {
+              conceptIri
+              schemeIri
+              exactMatchIri
+              notation
+              curie
+              prefLabel
+            }
+          }`,
+      schemeIri ? { schemeIri } : {},
+      anonAuth,
+    );
+    return data.v1SkosConceptsList ?? [];
+  }
+
+  async listValidationSchemas(
+    entityType?: string,
+  ): Promise<ValidationSchemaRecord[]> {
+    const anonAuth: AuthSessionContext = {
+      role: "studio_anon",
+      sub: null,
+      actorId: null,
+      accessToken: null,
+    };
+    const data = await this.execute<{
+      v1ValidationSchemataList: ValidationSchemaRecord[];
+    }>(
+      entityType
+        ? `query ListValidationSchemasByEntityType($entityType: String!) {
+            v1ValidationSchemataList(condition: { entityType: $entityType }) {
+              entityType
+              jsonldContextIri
+              schemaJson
+              isActive
+              createdAt
+            }
+          }`
+        : `query ListAllValidationSchemas {
+            v1ValidationSchemataList {
+              entityType
+              jsonldContextIri
+              schemaJson
+              isActive
+              createdAt
+            }
+          }`,
+      entityType ? { entityType } : {},
+      anonAuth,
+    );
+    return data.v1ValidationSchemataList ?? [];
   }
 
   async listTaskTransitionRules(
