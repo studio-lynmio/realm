@@ -55,7 +55,6 @@ describe("GraphqlRealmClient <-> PostGraphile schema.graphql contract", () => {
               v1TasksList: [],
               v1ContextsList: [],
               v1ParticipantsList: [],
-              v1DistributionChannelsList: [],
               v1DocumentsList: [],
               v1RelationshipsList: [],
               v1ProvActivitiesList: [],

@@ -1,4 +1,4 @@
-import { Megaphone, User } from "@phosphor-icons/react";
+import { User } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
 import { Button, Popover, Select, Tooltip, Typography } from "antd";
 import { useEffect, useMemo, useState } from "react";
@@ -24,8 +24,6 @@ function renderEntityKindIcon(kind?: string) {
       return <IconPage size={14} />;
     case "participant":
       return <User size={14} weight="bold" />;
-    case "distribution_channel":
-      return <Megaphone size={14} weight="bold" />;
     default:
       return <IconPage size={14} />;
   }

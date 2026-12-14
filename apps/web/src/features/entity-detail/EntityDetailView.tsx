@@ -34,6 +34,7 @@ import {
   EntityDetailShell,
   readStoredDetailMode,
 } from "./EntityDetailShell";
+import { EntityExtraPropertiesSection } from "./EntityExtraPropertiesSection";
 import { EntityIdentityBar } from "./EntityIdentityBar";
 import { EntityNotesSection } from "./EntityNotesSection";
 import { EntityPropertyGrid } from "./EntityPropertyGrid";
@@ -448,6 +449,29 @@ export function EntityDetailView(props: EntityDetailViewProps) {
               }
             : {})}
           {...(onSelectEntityId ? { onSelectEntityId } : {})}
+        />
+
+        <EntityExtraPropertiesSection
+          entity={entity}
+          client={client}
+          editable={
+            editable &&
+            entity.entityKind !== "participant" &&
+            entity.entityKind !== "document"
+          }
+          saving={saving}
+          onSaveExtraProperties={(nextExtra) =>
+            runEntityUpdate(() =>
+              client.updateEntity(
+                {
+                  id: entity.id,
+                  entityKind: entity.entityKind,
+                  extraProperties: nextExtra,
+                },
+                auth,
+              ),
+            )
+          }
         />
 
         <div

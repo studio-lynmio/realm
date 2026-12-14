@@ -31,7 +31,7 @@ export type EntityKind =
   | "participant"
   | "omc_entity";
 
-export type AnyEntityKind = EntityKind | "document" | "distribution_channel";
+export type AnyEntityKind = EntityKind | "document";
 
 export const ENTITY_KINDS: readonly EntityKind[] = [
   "creative_work",
@@ -187,25 +187,6 @@ export const PARTICIPANT_TYPES: readonly ParticipantType[] = [
   "pipeline_tool",
 ] as const;
 
-export type ChannelType =
-  | "app_store"
-  | "web_portal"
-  | "streaming_platform"
-  | "social_video"
-  | "internal_review"
-  | "package_registry"
-  | "other";
-
-export const CHANNEL_TYPES: readonly ChannelType[] = [
-  "app_store",
-  "web_portal",
-  "streaming_platform",
-  "social_video",
-  "internal_review",
-  "package_registry",
-  "other",
-] as const;
-
 export type RelationshipType =
   | "DEPENDS_ON"
   | "PART_OF"
@@ -278,13 +259,6 @@ export type ContextStatus =
   | "completed"
   | "archived";
 
-export type DistributionStatus =
-  | "planned"
-  | "submitted"
-  | "live"
-  | "deprecated"
-  | "archived";
-
 export type ParticipantStatus = "active" | "inactive" | "archived";
 
 export type DocumentType = "page" | "brief" | "meeting_note" | "spec";
@@ -308,7 +282,6 @@ export type EntityStatus =
   | AssetStatus
   | TaskStatus
   | ContextStatus
-  | DistributionStatus
   | ParticipantStatus
   | DocumentStatus;
 
@@ -491,14 +464,9 @@ export interface Participant extends BaseEntity {
   email: string | null;
 }
 
-export interface DistributionChannel extends BaseEntity {
-  entityKind: "distribution_channel";
-  status: DistributionStatus;
-  channelType: ChannelType;
-  platform: string;
-  channelUrl: string | null;
-  targetRegion: string | null;
-  ownerId: string | null;
+export interface CreativeWork extends BaseEntity {
+  entityKind: "creative_work";
+  contextId?: string | null;
 }
 
 export interface DocumentEntity extends BaseEntity {
@@ -518,7 +486,7 @@ export type RealmEntity =
   | Task
   | Context
   | Participant
-  | DistributionChannel
+  | CreativeWork
   | DocumentEntity;
 
 export interface Relationship {
@@ -741,8 +709,8 @@ export function getEntitySubtype(entity: RealmEntity): string {
       return entity.contextType;
     case "participant":
       return entity.participantType;
-    case "distribution_channel":
-      return entity.channelType;
+    case "creative_work":
+      return entity.entityType ?? "omc:CreativeWork";
     case "document":
       return entity.docType;
   }

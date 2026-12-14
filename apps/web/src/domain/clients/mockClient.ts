@@ -31,7 +31,7 @@ import {
   type AnyEntityKind,
   type Asset,
   type Context,
-  type DistributionChannel,
+  type CreativeWork,
   type DocumentEntity,
   type EntityExternalLink,
   type EntityKind,
@@ -65,8 +65,8 @@ import {
 import type {
   AuthSessionContext,
   CreateAssetInput,
-  CreateChannelInput,
   CreateContextInput,
+  CreateCreativeWorkInput,
   CreateDocumentInput,
   CreateTaskInput,
   RealmDataClient,
@@ -402,28 +402,25 @@ export class MockRealmClient implements RealmDataClient {
     return structuredClone(created);
   }
 
-  async createDistributionChannel(
-    input: CreateChannelInput,
+  async createCreativeWork(
+    input: CreateCreativeWorkInput,
     auth: AuthSessionContext,
-  ): Promise<DistributionChannel> {
-    if (auth.role !== "studio_director" && auth.role !== "studio_admin") {
+  ): Promise<CreativeWork> {
+    if (auth.role === "studio_anon") {
       throw new Error(
-        "Permission denied: channel creation requires director/admin",
+        "Permission denied: creative work creation requires authentication",
       );
     }
     const now = new Date().toISOString();
-    const created: DistributionChannel = {
+    const created: CreativeWork = {
       id: makeUuid(),
-      entityKind: "distribution_channel",
+      entityKind: "creative_work",
       code: input.code,
       name: input.name,
-      description: "",
-      status: "planned",
-      channelType: input.channelType,
-      platform: input.platform,
-      channelUrl: input.channelUrl ?? null,
-      targetRegion: input.targetRegion ?? null,
-      ownerId: input.ownerId ?? null,
+      description: input.description ?? "",
+      status: "draft",
+      entityType: "omc:CreativeWork",
+      contextId: input.contextId ?? null,
       extraProperties: input.extraProperties ?? {},
       customData: input.customData ?? {},
       createdBy: auth.sub ?? `dev:${auth.role}`,
@@ -541,12 +538,6 @@ export class MockRealmClient implements RealmDataClient {
       if (input.frameStart !== undefined) updated.frameStart = input.frameStart;
       if (input.frameEnd !== undefined) updated.frameEnd = input.frameEnd;
       if (input.fps !== undefined) updated.fps = input.fps;
-    } else if (updated.entityKind === "distribution_channel") {
-      if (input.platform !== undefined) updated.platform = input.platform;
-      if (input.channelUrl !== undefined) updated.channelUrl = input.channelUrl;
-      if (input.targetRegion !== undefined)
-        updated.targetRegion = input.targetRegion;
-      if (input.ownerId !== undefined) updated.ownerId = input.ownerId;
     }
 
     this.entities.set(updated.id, updated);

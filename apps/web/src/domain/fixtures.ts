@@ -1,7 +1,6 @@
 import type {
   Asset,
   Context,
-  DistributionChannel,
   DocumentEntity,
   Participant,
   ProvActivity,
@@ -564,55 +563,6 @@ export const FIXTURE_TASKS: Task[] = [
   },
 ];
 
-export const FIXTURE_CHANNELS: DistributionChannel[] = [
-  {
-    id: "50000000-0000-4000-8000-000000000001",
-    entityKind: "distribution_channel",
-    code: "CHN-REVIEW-PORTAL",
-    name: "Studio Lynmio 内部审片平台",
-    description: "导演与制片内部 Daily/Turntable 审片通道",
-    status: "live",
-    channelType: "internal_review",
-    platform: "Lynmio Review Portal",
-    channelUrl: "https://review.lynmio.com/neo-kyoto",
-    targetRegion: "Global-Internal",
-    ownerId: "10000000-0000-4000-8000-000000000002",
-    customData: {
-      release_cadence: "continuous",
-      is_public_listing: false,
-      legacy_notion_id: "notion-chn-001",
-    },
-    createdBy: "dev:studio_admin",
-    createdAt: NOW,
-    updatedAt: NOW,
-    deletedAt: null,
-    archivedAt: null,
-  },
-  {
-    id: "50000000-0000-4000-8000-000000000002",
-    entityKind: "distribution_channel",
-    code: "CHN-BILIBILI-4K",
-    name: "Bilibili 动画成片发布渠道",
-    description: "对外 4K 60fps 杜比视界/HDR 成片分发",
-    status: "planned",
-    channelType: "social_video",
-    platform: "Bilibili",
-    channelUrl: "https://space.bilibili.com/lynmio",
-    targetRegion: "CN",
-    ownerId: "10000000-0000-4000-8000-000000000001",
-    customData: {
-      release_cadence: "milestone",
-      is_public_listing: true,
-      legacy_notion_id: "notion-chn-002",
-    },
-    createdBy: "dev:studio_director",
-    createdAt: NOW,
-    updatedAt: NOW,
-    deletedAt: null,
-    archivedAt: null,
-  },
-];
-
 export const FIXTURE_RELATIONSHIPS: Relationship[] = [
   {
     id: "60000000-0000-4000-8000-000000000001",
@@ -916,6 +866,5 @@ export const ALL_FIXTURE_ENTITIES: RealmEntity[] = [
   ...FIXTURE_TASKS,
   ...FIXTURE_CONTEXTS,
   ...FIXTURE_PARTICIPANTS,
-  ...FIXTURE_CHANNELS,
   ...FIXTURE_DOCUMENTS,
 ];

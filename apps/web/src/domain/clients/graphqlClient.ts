@@ -9,7 +9,7 @@ import type {
   AnyEntityKind,
   Asset,
   Context,
-  DistributionChannel,
+  CreativeWork,
   DocumentEntity,
   EntityExternalLink,
   EntityKind,
@@ -72,8 +72,8 @@ function normalizeTask(raw: Record<string, unknown>): Task {
 import type {
   AuthSessionContext,
   CreateAssetInput,
-  CreateChannelInput,
   CreateContextInput,
+  CreateCreativeWorkInput,
   CreateDocumentInput,
   CreateTaskInput,
   RealmDataClient,
@@ -175,9 +175,6 @@ export class GraphqlRealmClient implements RealmDataClient {
           auth,
         );
         return data.v1ParticipantsList;
-      }
-      case "distribution_channel": {
-        return [];
       }
       case "creative_work": {
         const data = await this.execute<{ v1CreativeWorksList: RealmEntity[] }>(
@@ -330,13 +327,29 @@ export class GraphqlRealmClient implements RealmDataClient {
     return data.createContext.result;
   }
 
-  async createDistributionChannel(
-    _input: CreateChannelInput,
-    _auth: AuthSessionContext,
-  ): Promise<DistributionChannel> {
-    throw new Error(
-      "DistributionChannel has been retired in Pure OMC Core (0029)",
+  async createCreativeWork(
+    input: CreateCreativeWorkInput,
+    auth: AuthSessionContext,
+  ): Promise<CreativeWork> {
+    const data = await this.execute<{
+      createCreativeWork: { result: CreativeWork };
+    }>(
+      `mutation CreateCreativeWork($input: CreateCreativeWorkInput!) {
+        createCreativeWork(input: $input) { result { ${CREATIVE_WORK_FIELDS} } }
+      }`,
+      {
+        input: {
+          pCode: input.code,
+          pName: input.name,
+          pDescription: input.description ?? "",
+          pContextId: input.contextId ?? null,
+          pExtraProperties: input.extraProperties ?? {},
+          pCustomData: input.customData ?? {},
+        },
+      },
+      auth,
     );
+    return data.createCreativeWork.result;
   }
 
   async updateEntity(
@@ -439,10 +452,25 @@ export class GraphqlRealmClient implements RealmDataClient {
         );
         return data.updateContext.result;
       }
-      case "distribution_channel": {
-        throw new Error(
-          "DistributionChannel has been retired in Pure OMC Core (0029)",
+      case "creative_work": {
+        const data = await this.execute<{
+          updateCreativeWork: { result: CreativeWork };
+        }>(
+          `mutation UpdateCreativeWork($input: UpdateCreativeWorkInput!) {
+            updateCreativeWork(input: $input) { result { ${CREATIVE_WORK_FIELDS} } }
+          }`,
+          {
+            input: {
+              pId: input.id,
+              pName: input.name ?? null,
+              pDescription: input.description ?? null,
+              pExtraProperties: input.extraProperties ?? null,
+              pCustomData: input.customData ?? null,
+            },
+          },
+          auth,
         );
+        return data.updateCreativeWork.result;
       }
       case "participant": {
         throw new Error("Participant updates use upsertParticipant admin RPC");

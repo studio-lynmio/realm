@@ -3,7 +3,6 @@ import type {
   AnyEntityKind,
   AssetStatus,
   ContextStatus,
-  DistributionStatus,
   ParticipantStatus,
   RealmEntity,
   Relationship,
@@ -132,13 +131,6 @@ const STATUS_CATEGORY_MAP: Record<
     active: "active",
     archived: "closed",
   },
-  distribution_channel: {
-    planned: "not_started",
-    submitted: "active",
-    live: "done",
-    deprecated: "closed",
-    archived: "closed",
-  },
   document: {
     draft: "not_started",
     active: "active",
@@ -181,13 +173,6 @@ export const STATUS_OPTIONS_BY_KIND: Record<AnyEntityKind, readonly string[]> =
     participant: ["active", "inactive", "archived"],
     creative_work: ["draft", "active", "archived"],
     omc_entity: ["draft", "active", "archived"],
-    distribution_channel: [
-      "planned",
-      "submitted",
-      "live",
-      "deprecated",
-      "archived",
-    ],
     document: ["draft", "active", "archived"],
   };
 
@@ -293,20 +278,6 @@ export function canTransitionStatus(
       : {
           allowed: false,
           reason: "Context 状态变更需要 studio_director 或 studio_admin",
-        };
-  }
-
-  if (kind === "distribution_channel") {
-    const allowedStatuses =
-      STATUS_OPTIONS_BY_KIND.distribution_channel as readonly DistributionStatus[];
-    if (!allowedStatuses.includes(toStatus as DistributionStatus)) {
-      return { allowed: false, reason: `无效 Distribution 状态: ${toStatus}` };
-    }
-    return hasRoleAtLeast(ctx.role, "studio_director")
-      ? { allowed: true }
-      : {
-          allowed: false,
-          reason: "分发渠道状态变更需要 studio_director 或 studio_admin",
         };
   }
 
@@ -883,10 +854,7 @@ export function canEditEntity(ctx: TransitionContext): boolean {
   if (hasRoleAtLeast(ctx.role, "studio_director")) {
     return true;
   }
-  if (
-    ctx.entity.entityKind === "context" ||
-    ctx.entity.entityKind === "distribution_channel"
-  ) {
+  if (ctx.entity.entityKind === "context") {
     return false;
   }
   return isArtistOwnerOrAssignee(ctx);

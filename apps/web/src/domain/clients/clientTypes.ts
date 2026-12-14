@@ -2,11 +2,10 @@ import type {
   AnyEntityKind,
   Asset,
   AssetType,
-  ChannelType,
   Context,
   ContextType,
+  CreativeWork,
   DccSoftware,
-  DistributionChannel,
   DocumentEntity,
   DocumentType,
   EntityExternalLink,
@@ -96,14 +95,11 @@ export interface CreateContextInput {
   lensKeys?: readonly string[];
 }
 
-export interface CreateChannelInput {
+export interface CreateCreativeWorkInput {
   code: string;
   name: string;
-  channelType: ChannelType;
-  platform: string;
-  channelUrl?: string | null;
-  targetRegion?: string | null;
-  ownerId?: string | null;
+  description?: string;
+  contextId?: string | null;
   extraProperties?: Record<string, unknown>;
   customData?: Record<string, unknown>;
 }
@@ -163,11 +159,6 @@ export interface UpdateEntityInput {
   frameStart?: number | null;
   frameEnd?: number | null;
   fps?: number | null;
-  // Channel fields
-  platform?: string;
-  channelUrl?: string | null;
-  targetRegion?: string | null;
-  ownerId?: string | null;
 }
 
 export interface UpsertSavedViewInput {
@@ -213,10 +204,10 @@ export interface RealmDataClient {
     input: CreateContextInput,
     auth: AuthSessionContext,
   ): Promise<Context>;
-  createDistributionChannel(
-    input: CreateChannelInput,
+  createCreativeWork(
+    input: CreateCreativeWorkInput,
     auth: AuthSessionContext,
-  ): Promise<DistributionChannel>;
+  ): Promise<CreativeWork>;
   updateEntity(
     input: UpdateEntityInput,
     auth: AuthSessionContext,

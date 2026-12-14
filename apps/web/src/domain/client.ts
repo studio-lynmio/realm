@@ -1,8 +1,8 @@
 export type {
   AuthSessionContext,
   CreateAssetInput,
-  CreateChannelInput,
   CreateContextInput,
+  CreateCreativeWorkInput,
   CreateTaskInput,
   RealmDataClient,
   UpdateEntityInput,
