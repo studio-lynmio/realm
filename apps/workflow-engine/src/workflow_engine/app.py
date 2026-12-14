@@ -3,13 +3,16 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
+import hmac
 import logging
 import os
+import time
 import uuid
 from contextlib import asynccontextmanager
-from typing import Any
+from typing import Any, Literal
 
-from fastapi import FastAPI, HTTPException, status
+from fastapi import FastAPI, Header, HTTPException, Query, status
 from pydantic import BaseModel
 
 from workflow_engine.db import get_connection, get_db_url
@@ -19,7 +22,14 @@ from workflow_engine.engine import (
     start_instance,
     validate_definition_xml,
 )
-from workflow_engine.workers import run_worker_loop
+from workflow_engine.windmill_client import WindmillClient, WindmillConfig
+from workflow_engine.workers import (
+    PayloadTooLargeError,
+    apply_job_outcome,
+    default_registry,
+    run_worker_loop,
+    validate_output_payload_size,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -44,6 +54,21 @@ class StartInstanceRequest(BaseModel):
 class SignalInstanceRequest(BaseModel):
     signal_name: str
     payload: dict[str, Any] | None = None
+
+
+class JobCallbackRequest(BaseModel):
+    status: Literal["completed", "failed", "bpmn_error"]
+    output_data: dict[str, Any] | None = None
+    error: str | None = None
+    fault_name: str | None = None
+    fault_data: dict[str, Any] | None = None
+
+
+_CONNECTOR_CACHE: dict[str, Any] = {
+    "expires_at": 0.0,
+    "payload": None,
+}
+_CONNECTOR_CACHE_TTL_SEC = 60.0
 
 
 # ---------------------------------------------------------------------------
@@ -192,3 +217,123 @@ def signal_workflow_instance(
             immediate=True,
         )
     return {"status": "signaled", "instance_id": str(instance_id)}
+
+
+@app.post("/internal/jobs/{job_id}/callback")
+def job_callback(
+    job_id: uuid.UUID,
+    req: JobCallbackRequest,
+    authorization: str | None = Header(default=None),
+) -> dict[str, Any]:
+    """Optional push callback endpoint for async Windmill connector jobs."""
+    if not authorization or not authorization.startswith("Bearer "):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Missing Bearer callback token",
+        )
+    raw_token = authorization.removeprefix("Bearer ").strip()
+    if not raw_token:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Empty Bearer callback token",
+        )
+    provided_hash = hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
+
+    cfg = WindmillConfig.from_env()
+    if req.output_data is not None:
+        try:
+            validate_output_payload_size(
+                req.output_data, max_bytes=cfg.max_output_bytes
+            )
+        except PayloadTooLargeError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_413_CONTENT_TOO_LARGE,
+                detail=str(exc),
+            ) from exc
+
+    dsn = get_db_url()
+    with get_connection(dsn) as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT status, callback_token_hash
+                FROM workflow.workflow_async_jobs
+                WHERE id = %s
+                """,
+                (str(job_id),),
+            )
+            row = cur.fetchone()
+        if not row:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Async job {job_id} not found",
+            )
+        stored_hash = row.get("callback_token_hash")
+        if not stored_hash or not hmac.compare_digest(
+            provided_hash, str(stored_hash)
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid callback token",
+            )
+
+        outcome_result = apply_job_outcome(
+            conn,
+            job_id,
+            outcome=req.status,
+            output_data=req.output_data,
+            error=req.error,
+            fault_name=req.fault_name,
+            fault_data=req.fault_data,
+            max_output_bytes=cfg.max_output_bytes,
+        )
+
+    return {"status": outcome_result, "job_id": str(job_id)}
+
+
+@app.get("/internal/connectors")
+def list_connectors(refresh: int = Query(default=0)) -> dict[str, Any]:
+    """Lists available connectors from Windmill (or local registry fallback)."""
+    now = time.monotonic()
+    if (
+        refresh != 1
+        and _CONNECTOR_CACHE["payload"] is not None
+        and now < _CONNECTOR_CACHE["expires_at"]
+    ):
+        return _CONNECTOR_CACHE["payload"]
+
+    cfg = WindmillConfig.from_env()
+    if cfg.connector_backend != "windmill":
+        payload = {
+            "provider": "local",
+            "degraded": False,
+            "connectors": default_registry.list_descriptors(),
+        }
+        _CONNECTOR_CACHE["payload"] = payload
+        _CONNECTOR_CACHE["expires_at"] = now + _CONNECTOR_CACHE_TTL_SEC
+        return payload
+
+    injected_client: WindmillClient | None = getattr(
+        app.state, "windmill_client", None
+    )
+    wm_client = injected_client or WindmillClient(cfg)
+    try:
+        connectors = wm_client.list_connector_scripts()
+        payload = {
+            "provider": "windmill",
+            "degraded": False,
+            "connectors": connectors,
+        }
+        _CONNECTOR_CACHE["payload"] = payload
+        _CONNECTOR_CACHE["expires_at"] = now + _CONNECTOR_CACHE_TTL_SEC
+        return payload
+    except Exception as exc:
+        logger.warning("Windmill connector discovery failed, degrading to local: %s", exc)
+        return {
+            "provider": "local",
+            "degraded": True,
+            "connectors": default_registry.list_descriptors(),
+        }
+    finally:
+        if injected_client is None:
+            wm_client.close()

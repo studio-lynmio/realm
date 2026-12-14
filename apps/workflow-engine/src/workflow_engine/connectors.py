@@ -33,6 +33,23 @@ class ConnectorRegistry:
         """Returns the registered handler, or None if not found."""
         return self._handlers.get((service_connector_type, action_key))
 
+    def list_descriptors(self) -> list[dict[str, Any]]:
+        """Returns normalized connector descriptors for local/degraded catalog discovery."""
+        descriptors: list[dict[str, Any]] = []
+        for (conn_type, action_key), handler in sorted(self._handlers.items()):
+            descriptors.append(
+                {
+                    "actionKey": action_key,
+                    "scriptPath": f"local/{action_key.replace('.', '/')}",
+                    "summary": action_key,
+                    "description": (handler.__doc__ or "").strip(),
+                    "workerTag": conn_type,
+                    "dispatchMode": "sync",
+                    "inputSchema": {"type": "object", "properties": {}},
+                }
+            )
+        return descriptors
+
     def execute(
         self,
         service_connector_type: str,
