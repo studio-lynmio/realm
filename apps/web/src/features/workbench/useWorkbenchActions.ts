@@ -97,7 +97,7 @@ export function useWorkbenchActions(params: {
             name: title,
             hasTaskType: toTaskTypeIri(nextStructuralClass),
             hasTaskFunctionalClass: nextFunctionalClassIri,
-            priority: (draft?.priority as TaskPriority) ?? parentTask.priority,
+            priority: draft?.priority ?? parentTask.priority,
             contextId:
               draft?.contextId !== undefined
                 ? draft.contextId
@@ -197,8 +197,10 @@ export function useWorkbenchActions(params: {
               toTaskFunctionalClassIri(nextFunctionalClass),
             priority:
               groupBy === "priority"
-                ? (groupKey as TaskPriority)
-                : ((draft?.priority as TaskPriority) ?? "none"),
+                ? groupKey === "none"
+                  ? null
+                  : Number(groupKey)
+                : (draft?.priority ?? null),
             contextId:
               draft?.contextId !== undefined
                 ? draft.contextId

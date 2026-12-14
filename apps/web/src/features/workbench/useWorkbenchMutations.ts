@@ -820,15 +820,22 @@ export function useWorkbenchMutations(params: {
         if (target.entityKind !== "task") {
           return;
         }
-        const nextPriority =
+        const raw =
           typeof value === "string" ? value.trim() : String(value ?? "").trim();
-        const currentPriority = (target as Task).priority ?? "medium";
-        if (!nextPriority || nextPriority === currentPriority) {
+        const nextPriority = raw === "" || raw === "none" ? null : Number(raw);
+        if (
+          nextPriority !== null &&
+          (!Number.isInteger(nextPriority) || nextPriority < 0)
+        ) {
+          return;
+        }
+        const currentPriority = (target as Task).priority;
+        if (nextPriority === currentPriority) {
           return;
         }
         updateEntityMutation.mutate({
           entity: target,
-          priority: nextPriority as TaskPriority,
+          priority: nextPriority,
         });
       }
     },

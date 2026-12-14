@@ -23,7 +23,7 @@ export type EntityTypeIri =
   | "https://movielabs.com/omc/rdf/schema/v2.8#Participant"
   | "https://movielabs.com/omc/rdf/schema/v2.8#MediaCreationContext"
   | "https://movielabs.com/omc/rdf/schema/v2.8#DigitalDocument"
-  | "https://movielabs.com/omd/rdf/schema/v2.8#DistributionChannel"
+  | "https://movielabs.com/omc/rdf/schema/v2.8#CreativeWork"
   | "http://www.w3.org/ns/prov#Activity";
 
 export type TaskFunctionalClassNotation =
@@ -78,12 +78,3 @@ export type TaskStatusNotation =
   | "suspended_in_progress"
   | "suspended_ready"
   | "suspended_reserved";
-
-export type ContextTypeNotation =
-  never;
-
-export type AssetFunctionalClassNotation =
-  never;
-
-export type AssetStructuralClassNotation =
-  never;

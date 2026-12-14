@@ -67,6 +67,7 @@ describe("GraphqlRealmClient <-> PostGraphile schema.graphql contract", () => {
               updateAsset: { result: {} },
               updateTask: { result: {} },
               updateContext: { result: {} },
+              v1CreativeWorksList: [],
               updateDocumentContent: { result: {} },
               moveTask: { result: {} },
               moveDocument: { result: {} },
@@ -141,7 +142,6 @@ describe("GraphqlRealmClient <-> PostGraphile schema.graphql contract", () => {
     await client.listEntities("task", TEST_AUTH);
     await client.listEntities("context", TEST_AUTH);
     await client.listEntities("participant", TEST_AUTH);
-    await client.listEntities("distribution_channel", TEST_AUTH);
     await client.listEntities("document", TEST_AUTH);
     await client.listDocuments(null, TEST_AUTH);
     await client.createDocument({ name: "Doc 1", docType: "page" }, TEST_AUTH);
@@ -243,12 +243,6 @@ describe("GraphqlRealmClient <-> PostGraphile schema.graphql contract", () => {
     const purgeRes = await client.purgeEntity(dummyId, TEST_AUTH);
     expect(purgeRes.purgedCount).toBeGreaterThan(0);
     expect(purgeRes.purgedIds.length).toBeGreaterThan(0);
-    await client.transitionEntityStatus(
-      dummyId,
-      "in_progress",
-      "contract test",
-      TEST_AUTH,
-    );
     await client.listRelationships(TEST_AUTH);
     await client.linkEntities(dummyId, dummyId, "DEPENDS_ON", TEST_AUTH);
     await client.unlinkEntities(dummyId, TEST_AUTH);

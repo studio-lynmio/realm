@@ -32,7 +32,7 @@ describe("WorkflowTaskCompletionDrawer Wiring", () => {
     code: "TSK-001",
     name: "Model Avatar High-Poly",
     status: "in_progress",
-    priority: "high",
+    priority: 1,
     assigneeId: "actor-001",
     createdBy: "actor-001",
     createdAt: "2026-01-01T00:00:00Z",

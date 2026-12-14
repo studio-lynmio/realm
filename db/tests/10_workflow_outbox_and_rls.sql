@@ -2,15 +2,15 @@ BEGIN;
 SELECT plan(28);
 
 -- Seed test participants
-INSERT INTO omc_core.entities (id, entity_kind, code, name, status, created_by)
+INSERT INTO omc_core.entities (id, entity_kind, code, name, created_by)
 VALUES
-  ('88888888-8888-4888-8888-888888888801', 'participant', 'PRT-WF-ART1', 'Workflow Artist 1', 'active', 'admin-1'),
-  ('88888888-8888-4888-8888-888888888802', 'participant', 'PRT-WF-DIR1', 'Workflow Director 1', 'active', 'admin-1');
+  ('88888888-8888-4888-8888-888888888801', 'participant', 'PRT-WF-ART1', 'Workflow Artist 1', 'admin-1'),
+  ('88888888-8888-4888-8888-888888888802', 'participant', 'PRT-WF-DIR1', 'Workflow Director 1', 'admin-1');
 
-INSERT INTO omc_core.participants (entity_id, entity_kind, participant_type, oidc_sub, role_tier)
+INSERT INTO omc_core.participants (entity_id, entity_kind, oidc_sub, role_tier)
 VALUES
-  ('88888888-8888-4888-8888-888888888801', 'participant', 'artist', 'wf-art1', 'studio_artist'),
-  ('88888888-8888-4888-8888-888888888802', 'participant', 'director', 'wf-dir1', 'studio_director');
+  ('88888888-8888-4888-8888-888888888801', 'participant', 'wf-art1', 'studio_artist'),
+  ('88888888-8888-4888-8888-888888888802', 'participant', 'wf-dir1', 'studio_director');
 
 -- ============================================================================
 -- 1. Schema & Column Assertions

@@ -1,11 +1,11 @@
 BEGIN;
-SELECT plan(33);
+SELECT plan(31);
 
 -- 1-2: Metadata registries populated
 SELECT is(
   (SELECT count(*)::int FROM omc_meta.skos_concepts),
-  94,
-  'omc_meta.skos_concepts contains all 94 canonical Full-IRI concepts'
+  45,
+  'omc_meta.skos_concepts contains all 45 canonical Full-IRI Task concepts'
 );
 
 SELECT is(
@@ -14,39 +14,39 @@ SELECT is(
   'omc_meta.validation_schemas contains all 7 active Draft 2020-12 schemas'
 );
 
--- Seed valid parent entities for all 6 classes
-INSERT INTO omc_core.entities (id, entity_kind, code, name, status, created_by)
+-- Seed valid parent entities for all 5 OMC core trees + DigitalDocument under asset
+INSERT INTO omc_core.entities (id, entity_kind, entity_type, code, name, created_by)
 VALUES
-  ('aaaaaaaa-0000-4000-8000-000000000001', 'context', 'CTX-MB-1', 'Method B Context', 'active', 'admin-1'),
-  ('aaaaaaaa-0000-4000-8000-000000000002', 'participant', 'PRT-MB-1', 'Method B Participant', 'active', 'admin-1'),
-  ('aaaaaaaa-0000-4000-8000-000000000003', 'asset', 'AST-MB-1', 'Method B Asset', 'draft', 'admin-1'),
-  ('aaaaaaaa-0000-4000-8000-000000000004', 'task', 'TSK-MB-1', 'Method B Task', 'ready', 'admin-1'),
-  ('aaaaaaaa-0000-4000-8000-000000000005', 'document', 'DOC-MB-1', 'Method B Document', 'draft', 'admin-1'),
-  ('aaaaaaaa-0000-4000-8000-000000000006', 'distribution_channel', 'DST-MB-1', 'Method B Channel', 'planned', 'admin-1'),
-  ('aaaaaaaa-0000-4000-8000-000000000007', 'task', 'TSK-MB-BAD1', 'Bad Task 1', 'ready', 'admin-1'),
-  ('aaaaaaaa-0000-4000-8000-000000000008', 'context', 'CTX-MB-BAD1', 'Bad Context 1', 'active', 'admin-1'),
-  ('aaaaaaaa-0000-4000-8000-000000000009', 'asset', 'AST-MB-BAD1', 'Bad Asset 1', 'draft', 'admin-1'),
-  ('aaaaaaaa-0000-4000-8000-000000000010', 'task', 'TSK-MB-BAD2', '', 'ready', 'admin-1');
+  ('aaaaaaaa-0000-4000-8000-000000000001', 'context', 'omc:MediaCreationContext', 'CTX-MB-1', 'Method B Context', 'admin-1'),
+  ('aaaaaaaa-0000-4000-8000-000000000002', 'participant', 'omc:Participant', 'PRT-MB-1', 'Method B Participant', 'admin-1'),
+  ('aaaaaaaa-0000-4000-8000-000000000003', 'asset', 'omc:Asset', 'AST-MB-1', 'Method B Asset', 'admin-1'),
+  ('aaaaaaaa-0000-4000-8000-000000000004', 'task', 'omc:Task', 'TSK-MB-1', 'Method B Task', 'admin-1'),
+  ('aaaaaaaa-0000-4000-8000-000000000005', 'asset', 'omc:DigitalDocument', 'DOC-MB-1', 'Method B Document', 'admin-1'),
+  ('aaaaaaaa-0000-4000-8000-000000000006', 'creative_work', 'omc:CreativeWork', 'CW-MB-1', 'Method B CreativeWork', 'admin-1'),
+  ('aaaaaaaa-0000-4000-8000-000000000007', 'task', 'omc:Task', 'TSK-MB-BAD1', 'Bad Task 1', 'admin-1'),
+  ('aaaaaaaa-0000-4000-8000-000000000010', 'task', 'omc:Task', 'TSK-MB-BAD2', '', 'admin-1');
 
-INSERT INTO omc_core.contexts (entity_id, entity_kind, context_type, has_context_type)
-VALUES ('aaaaaaaa-0000-4000-8000-000000000001', 'context', 'project', 'https://lynmio.com/ontology/production_context');
+INSERT INTO omc_core.contexts (entity_id, entity_kind)
+VALUES ('aaaaaaaa-0000-4000-8000-000000000001', 'context');
 
-INSERT INTO omc_core.participants (entity_id, entity_kind, participant_type, role_tier, oidc_sub)
-VALUES ('aaaaaaaa-0000-4000-8000-000000000002', 'participant', 'artist', 'studio_artist', 'admin-1');
+INSERT INTO omc_core.participants (entity_id, entity_kind, role_tier, oidc_sub)
+VALUES ('aaaaaaaa-0000-4000-8000-000000000002', 'participant', 'studio_artist', 'admin-1');
 
-INSERT INTO omc_core.assets (entity_id, entity_kind, asset_type, has_asset_functional_class, has_asset_structural_class)
-VALUES ('aaaaaaaa-0000-4000-8000-000000000003', 'asset', 'character', 'https://lynmio.com/ontology/fc_production_character', 'https://lynmio.com/ontology/sc_geometry');
+INSERT INTO omc_core.assets (entity_id, entity_kind)
+VALUES
+  ('aaaaaaaa-0000-4000-8000-000000000003', 'asset'),
+  ('aaaaaaaa-0000-4000-8000-000000000005', 'asset');
 
 INSERT INTO omc_core.tasks (entity_id, entity_kind, has_task_type, has_task_status)
 VALUES ('aaaaaaaa-0000-4000-8000-000000000004', 'task', 'https://lynmio.com/ontology/user_task', 'https://lynmio.com/ontology/task_status_ready');
 
-INSERT INTO omc_core.documents (entity_id, entity_kind, doc_type)
-VALUES ('aaaaaaaa-0000-4000-8000-000000000005', 'document', 'page');
+INSERT INTO omc_core.documents (entity_id)
+VALUES ('aaaaaaaa-0000-4000-8000-000000000005');
 
-INSERT INTO omc_core.distribution_channels (entity_id, entity_kind, channel_type, platform)
-VALUES ('aaaaaaaa-0000-4000-8000-000000000006', 'distribution_channel', 'web_portal', 'YouTube');
+INSERT INTO omc_core.creative_works (entity_id, entity_kind)
+VALUES ('aaaaaaaa-0000-4000-8000-000000000006', 'creative_work');
 
--- 3-5: Cross-scheme SKOS composite FK rejections (SQLSTATE 23503)
+-- 3: Cross-scheme SKOS composite FK rejection (SQLSTATE 23503)
 SELECT throws_ok(
   $$INSERT INTO omc_core.tasks (entity_id, entity_kind, has_task_type, has_task_status, has_task_functional_class)
     VALUES ('aaaaaaaa-0000-4000-8000-000000000007', 'task',
@@ -56,24 +56,6 @@ SELECT throws_ok(
   '23503',
   NULL,
   'cross-scheme TaskStatusScheme IRI in tasks.has_task_type rejected with 23503'
-);
-
-SELECT throws_ok(
-  $$INSERT INTO omc_core.contexts (entity_id, entity_kind, context_type, has_context_type)
-    VALUES ('aaaaaaaa-0000-4000-8000-000000000008', 'context', 'project',
-            'https://lynmio.com/ontology/user_task')$$,
-  '23503',
-  NULL,
-  'cross-scheme TaskTypeScheme IRI in contexts.has_context_type rejected with 23503'
-);
-
-SELECT throws_ok(
-  $$INSERT INTO omc_core.assets (entity_id, entity_kind, asset_type, has_asset_functional_class)
-    VALUES ('aaaaaaaa-0000-4000-8000-000000000009', 'asset', 'character',
-            'https://lynmio.com/ontology/sc_geometry')$$,
-  '23503',
-  NULL,
-  'cross-scheme AssetStructuralClassScheme IRI in assets.has_asset_functional_class rejected with 23503'
 );
 
 -- 6-12: Single *_to_jsonld() helpers match api.v1_*.as_jsonld and strip NULL optional cols
@@ -108,9 +90,9 @@ SELECT is(
 );
 
 SELECT is(
-  (SELECT as_jsonld FROM api.v1_distribution_channels WHERE id = 'aaaaaaaa-0000-4000-8000-000000000006'),
-  (SELECT omc_core.distribution_channel_to_jsonld(dc) FROM omc_core.distribution_channels dc WHERE dc.entity_id = 'aaaaaaaa-0000-4000-8000-000000000006'),
-  'api.v1_distribution_channels.as_jsonld matches omc_core.distribution_channel_to_jsonld(dc)'
+  (SELECT as_jsonld FROM api.v1_creative_works WHERE id = 'aaaaaaaa-0000-4000-8000-000000000006'),
+  (SELECT omc_core.creative_work_to_jsonld(cw) FROM omc_core.creative_works cw WHERE cw.entity_id = 'aaaaaaaa-0000-4000-8000-000000000006'),
+  'api.v1_creative_works.as_jsonld matches omc_core.creative_work_to_jsonld(cw)'
 );
 
 SELECT ok(
@@ -225,7 +207,7 @@ SELECT throws_ok(
   'studio_anon cannot insert into omc_meta.skos_concepts'
 );
 SELECT ok(
-  (SELECT count(*) FROM omc_meta.skos_concepts) = 94
+  (SELECT count(*) FROM omc_meta.skos_concepts) = 45
   AND (SELECT as_jsonld FROM api.v1_tasks WHERE id = 'aaaaaaaa-0000-4000-8000-000000000004') IS NOT NULL,
   'studio_anon can read omc_meta.skos_concepts and api.v1_tasks.as_jsonld'
 );
@@ -272,8 +254,7 @@ WITH created AS (
   )
 )
 SELECT ok(
-  (SELECT status FROM created) = 'ready'
-  AND (SELECT has_task_type FROM created) = 'https://lynmio.com/ontology/user_task'
+  (SELECT has_task_type FROM created) = 'https://lynmio.com/ontology/user_task'
   AND (SELECT has_task_status FROM created) = 'https://lynmio.com/ontology/task_status_ready'
   AND (SELECT has_task_functional_class FROM created) = 'https://lynmio.com/ontology/conform_finish',
   'api.create_task synchronizes has_task_type, has_task_status, and has_task_functional_class'
@@ -283,8 +264,7 @@ WITH started AS (
   SELECT * FROM api.task_start((SELECT id FROM api.v1_tasks WHERE code = 'TSK-MB-RPC-1'))
 )
 SELECT ok(
-  (SELECT status FROM started) = 'in_progress'
-  AND (SELECT has_task_status FROM started) = 'https://lynmio.com/ontology/task_status_in_progress',
+  (SELECT has_task_status FROM started) = 'https://lynmio.com/ontology/task_status_in_progress',
   'api.task_start synchronizes has_task_status to task_status_in_progress'
 );
 
@@ -292,8 +272,7 @@ WITH exited AS (
   SELECT * FROM api.task_exit((SELECT id FROM api.v1_tasks WHERE code = 'TSK-MB-RPC-1'), 'pgTAP canonical exit')
 )
 SELECT ok(
-  (SELECT status FROM exited) = 'exited'
-  AND (SELECT has_task_status FROM exited) = 'https://lynmio.com/ontology/task_status_exited',
+  (SELECT has_task_status FROM exited) = 'https://lynmio.com/ontology/task_status_exited',
   'api.task_exit synchronizes has_task_status to task_status_exited'
 );
 

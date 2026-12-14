@@ -31,7 +31,7 @@ export type InlineTaskType =
 
 export interface InlineTaskDraft {
   title: string;
-  priority: string;
+  priority: number | null;
   deferUntil: string | null;
   plannedAt: string | null;
   dueAt: string | null;
@@ -48,7 +48,7 @@ export interface InlineTaskComposerProps {
   onChangeVisibleFields?: ((keys: string[]) => void) | undefined;
   taskTypeOptions?: readonly string[] | undefined;
   defaultTaskType?: string | undefined;
-  defaultPriority?: string | undefined;
+  defaultPriority?: number | null | undefined;
   defaultContextId?: string | null | undefined;
   contextOptions?: ReadonlyArray<{ id: string; label: string }> | undefined;
   placeholder?: string | undefined;
@@ -58,7 +58,7 @@ export interface InlineTaskComposerProps {
   onCancel: () => void;
 }
 
-const PRIORITY_VALUES = ["urgent", "high", "medium", "low", "none"] as const;
+const PRIORITY_VALUES = [0, 1, 2, 3, null] as const;
 
 export const TASK_STRUCTURAL_OPTIONS: ReadonlyArray<{
   value: InlineTaskType;
@@ -106,7 +106,7 @@ export function InlineTaskComposer({
   onChangeVisibleFields,
   taskTypeOptions = ["animation", "modeling", "rigging", "fx", "lighting"],
   defaultTaskType = "animation",
-  defaultPriority = "none",
+  defaultPriority = null,
   defaultContextId = null,
   contextOptions,
   placeholder = "Task name... (Enter to save, Esc to cancel)",
@@ -117,7 +117,7 @@ export function InlineTaskComposer({
 }: InlineTaskComposerProps) {
   const inputRef = useRef<InputRef>(null);
   const [title, setTitle] = useState("");
-  const [priority, setPriority] = useState(defaultPriority);
+  const [priority, setPriority] = useState<number | null>(defaultPriority);
   const [deferUntil, setDeferUntil] = useState<string | null>(null);
   const [plannedAt, setPlannedAt] = useState<string | null>(null);
   const [dueAt, setDueAt] = useState<string | null>(null);
@@ -307,7 +307,7 @@ export function InlineTaskComposer({
               trigger={["click"]}
               menu={{
                 items: PRIORITY_VALUES.map((p) => ({
-                  key: p,
+                  key: p === null ? "none" : String(p),
                   label: (
                     <span
                       style={{
@@ -316,7 +316,7 @@ export function InlineTaskComposer({
                         gap: 8,
                       }}
                     >
-                      {p === "none" ? (
+                      {p === null ? (
                         <FIELD_ICONS.priority size={13} color="var(--text-5)" />
                       ) : (
                         <PriorityFlagIcon
@@ -328,11 +328,12 @@ export function InlineTaskComposer({
                     </span>
                   ),
                 })),
-                onClick: ({ key }) => setPriority(key),
+                onClick: ({ key }) =>
+                  setPriority(key === "none" ? null : Number(key)),
               }}
             >
               <button type="button" style={slotBtnBase}>
-                {priority === "none" ? (
+                {priority === null ? (
                   <FIELD_ICONS.priority size={13} color="var(--text-5)" />
                 ) : (
                   <PriorityFlagIcon

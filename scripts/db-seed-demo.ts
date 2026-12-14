@@ -31,10 +31,10 @@ async function ensureEntity(
   client: Client,
   params: {
     entityKind: "participant" | "context" | "asset" | "task";
+    entityType: string;
     code: string;
     name: string;
     description: string;
-    status: string;
     customAttrs?: Record<string, unknown>;
     createdBy: string;
   },
@@ -42,7 +42,7 @@ async function ensureEntity(
   const inserted = await client.query<{ id: string }>(
     `
       INSERT INTO omc_core.entities (
-        entity_kind, code, name, description, status, custom_data, created_by
+        entity_kind, entity_type, code, name, description, custom_data, created_by
       )
       VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7)
       ON CONFLICT (code) DO NOTHING
@@ -50,10 +50,10 @@ async function ensureEntity(
     `,
     [
       params.entityKind,
+      params.entityType,
       params.code,
       params.name,
       params.description,
-      params.status,
       JSON.stringify(params.customAttrs ?? {}),
       params.createdBy,
     ],
@@ -100,29 +100,35 @@ async function ensureEntity(
   return { id: entityId, inserted: wasInserted };
 }
 
+const PREDICATE_IRIS = {
+  DEPENDS_ON: "https://lynmio.com/ontology/dependsOn",
+  PART_OF: "https://movielabs.com/omc/rdf/schema/v2.8#isTaskComponentOf",
+  HAS_CONTEXT_COMPONENT:
+    "https://movielabs.com/omc/rdf/schema/v2.8#hasContextComponent",
+  INPUT_TO: "http://www.w3.org/ns/prov#used",
+  OUTPUT_OF: "http://www.w3.org/ns/prov#wasGeneratedBy",
+  ASSIGNED_TO: "https://lynmio.com/ontology/assignedTo",
+  IN_CONTEXT: "https://movielabs.com/omc/rdf/schema/v2.8#hasContext",
+} as const;
+
 async function ensureRelationship(
   client: Client,
   sourceId: string,
   targetId: string,
-  relationshipType:
-    | "DEPENDS_ON"
-    | "PART_OF"
-    | "INPUT_TO"
-    | "OUTPUT_OF"
-    | "ASSIGNED_TO"
-    | "IN_CONTEXT",
+  relationshipType: keyof typeof PREDICATE_IRIS,
   createdBy: string,
 ): Promise<boolean> {
+  const predicateIri = PREDICATE_IRIS[relationshipType];
   const res = await client.query<{ id: string }>(
     `
       INSERT INTO omc_core.relationships (
-        source_id, target_id, relationship_type, metadata, created_by
+        source_id, target_id, predicate_iri, metadata, created_by
       )
       VALUES ($1, $2, $3, '{}'::jsonb, $4)
-      ON CONFLICT (source_id, target_id, relationship_type) DO NOTHING
+      ON CONFLICT (source_id, target_id, predicate_iri) DO NOTHING
       RETURNING id
     `,
-    [sourceId, targetId, relationshipType, createdBy],
+    [sourceId, targetId, predicateIri, createdBy],
   );
   return (res.rowCount ?? 0) > 0;
 }
@@ -184,10 +190,10 @@ async function main(): Promise<void> {
     for (const p of participants) {
       const entity = await ensureEntity(client, {
         entityKind: "participant",
+        entityType: "https://movielabs.com/omc/rdf/schema/v2.8#Person",
         code: p.code,
         name: p.name,
         description: p.description,
-        status: "active",
         createdBy: "dev-admin",
       });
       if (entity.inserted) {
@@ -198,29 +204,29 @@ async function main(): Promise<void> {
       await client.query(
         `
           INSERT INTO omc_core.participants (
-            entity_id, entity_kind, participant_type, oidc_sub, role_tier, department, is_active
+            entity_id, entity_kind, oidc_sub, role_tier, is_active
           )
-          VALUES ($1, 'participant', $2, $3, $4, $5, true)
+          VALUES ($1, 'participant', $2, $3, true)
           ON CONFLICT (entity_id) DO NOTHING
         `,
-        [entity.id, p.participantType, p.oidcSub, p.roleTier, p.department],
+        [entity.id, p.oidcSub, p.roleTier],
       );
     }
 
     // 2. Contexts
     const prj = await ensureEntity(client, {
       entityKind: "context",
+      entityType: "https://movielabs.com/omc/rdf/schema/v2.8#ProductionContext",
       code: "PRJ-ELEPHANT",
       name: "把大象放进冰箱",
       description: "Studio Lynmio 经典三步曲 3D 动画测试短片",
-      status: "active",
       createdBy: "dev-director",
     });
     if (prj.inserted) insertedEntities += 1;
     await client.query(
       `
-        INSERT INTO omc_core.contexts (entity_id, entity_kind, context_type, parent_context_id, frame_start, frame_end, fps)
-        VALUES ($1, 'context', 'project', NULL, 1, 720, 24.000)
+        INSERT INTO omc_core.contexts (entity_id, entity_kind)
+        VALUES ($1, 'context')
         ON CONFLICT (entity_id) DO NOTHING
       `,
       [prj.id],
@@ -228,21 +234,32 @@ async function main(): Promise<void> {
 
     const seq = await ensureEntity(client, {
       entityKind: "context",
+      entityType: "https://movielabs.com/omc/rdf/schema/v2.8#SequenceContext",
       code: "SEQ-010",
       name: "厨房三步曲",
       description: "主序列：开门 -> 塞大象 -> 关门",
-      status: "active",
       createdBy: "dev-director",
     });
     if (seq.inserted) insertedEntities += 1;
     await client.query(
       `
-        INSERT INTO omc_core.contexts (entity_id, entity_kind, context_type, parent_context_id, frame_start, frame_end, fps)
-        VALUES ($1, 'context', 'sequence', $2, 101, 460, 24.000)
+        INSERT INTO omc_core.contexts (entity_id, entity_kind)
+        VALUES ($1, 'context')
         ON CONFLICT (entity_id) DO NOTHING
       `,
-      [seq.id, prj.id],
+      [seq.id],
     );
+    if (
+      await ensureRelationship(
+        client,
+        prj.id,
+        seq.id,
+        "HAS_CONTEXT_COMPONENT",
+        "dev-director",
+      )
+    ) {
+      insertedRelationships += 1;
+    }
 
     const shots = [
       {
@@ -275,10 +292,10 @@ async function main(): Promise<void> {
     for (const s of shots) {
       const shot = await ensureEntity(client, {
         entityKind: "context",
+        entityType: "https://movielabs.com/omc/rdf/schema/v2.8#ShotContext",
         code: s.code,
         name: s.name,
         description: s.description,
-        status: s.status,
         createdBy: "dev-director",
       });
       if (shot.inserted) insertedEntities += 1;
@@ -286,12 +303,23 @@ async function main(): Promise<void> {
 
       await client.query(
         `
-          INSERT INTO omc_core.contexts (entity_id, entity_kind, context_type, parent_context_id, frame_start, frame_end, fps)
-          VALUES ($1, 'context', 'shot', $2, $3, $4, 24.000)
+          INSERT INTO omc_core.contexts (entity_id, entity_kind)
+          VALUES ($1, 'context')
           ON CONFLICT (entity_id) DO NOTHING
         `,
-        [shot.id, seq.id, s.frameStart, s.frameEnd],
+        [shot.id],
       );
+      if (
+        await ensureRelationship(
+          client,
+          seq.id,
+          shot.id,
+          "HAS_CONTEXT_COMPONENT",
+          "dev-director",
+        )
+      ) {
+        insertedRelationships += 1;
+      }
     }
 
     // 3. Assets
@@ -352,10 +380,10 @@ async function main(): Promise<void> {
     for (const a of assets) {
       const entity = await ensureEntity(client, {
         entityKind: "asset",
+        entityType: "https://movielabs.com/omc/rdf/schema/v2.8#DigitalAsset",
         code: a.code,
         name: a.name,
         description: a.description,
-        status: a.status,
         customAttrs: a.customAttrs,
         createdBy: a.createdBy,
       });
@@ -365,13 +393,26 @@ async function main(): Promise<void> {
       await client.query(
         `
           INSERT INTO omc_core.assets (
-            entity_id, entity_kind, asset_type, dcc_software, usd_path, context_id
+            entity_id, entity_kind
           )
-          VALUES ($1, 'asset', $2, $3, $4, $5)
+          VALUES ($1, 'asset')
           ON CONFLICT (entity_id) DO NOTHING
         `,
-        [entity.id, a.assetType, a.dccSoftware, a.usdPath, a.contextId],
+        [entity.id],
       );
+      if (a.contextId) {
+        if (
+          await ensureRelationship(
+            client,
+            entity.id,
+            a.contextId,
+            "IN_CONTEXT",
+            a.createdBy,
+          )
+        ) {
+          insertedRelationships += 1;
+        }
+      }
     }
 
     // 4. Tasks
@@ -385,7 +426,7 @@ async function main(): Promise<void> {
         description: "制作冰箱门开启的阻尼动画与门框光影变化",
         status: "done",
         taskType: "animation",
-        priority: "high",
+        priority: 1,
         assigneeId: artist1Id,
         contextId: shotIds.get("SH-010") ?? null,
         frameRange: "101-200",
@@ -399,7 +440,7 @@ async function main(): Promise<void> {
         description: "将大象绑定体塞入冰箱冷藏室，处理碰撞与挤压变形",
         status: "in_progress",
         taskType: "animation",
-        priority: "urgent",
+        priority: 0,
         assigneeId: artist1Id,
         contextId: shotIds.get("SH-020") ?? null,
         frameRange: "201-360",
@@ -413,7 +454,7 @@ async function main(): Promise<void> {
         description: "核对双开门开启角度与大象肩宽空间余量",
         status: "done",
         taskType: "layout",
-        priority: "high",
+        priority: 1,
         assigneeId: artist1Id,
         contextId: shotIds.get("SH-020") ?? null,
         frameRange: "201-240",
@@ -427,7 +468,7 @@ async function main(): Promise<void> {
         description: "收拢象鼻与前肢动作以通过冰箱门框",
         status: "in_progress",
         taskType: "animation",
-        priority: "medium",
+        priority: 2,
         assigneeId: artist1Id,
         contextId: shotIds.get("SH-020") ?? null,
         frameRange: "241-300",
@@ -441,7 +482,7 @@ async function main(): Promise<void> {
         description: "完成冰箱门闭合动作与镜头收尾卡点",
         status: "todo",
         taskType: "animation",
-        priority: "medium",
+        priority: 2,
         assigneeId: artist2Id,
         contextId: shotIds.get("SH-030") ?? null,
         frameRange: "361-460",
@@ -455,10 +496,10 @@ async function main(): Promise<void> {
     for (const t of tasks) {
       const entity = await ensureEntity(client, {
         entityKind: "task",
+        entityType: "https://movielabs.com/omc/rdf/schema/v2.8#Task",
         code: t.code,
         name: t.name,
         description: t.description,
-        status: t.status,
         createdBy: t.createdBy,
       });
       if (entity.inserted) insertedEntities += 1;
@@ -467,9 +508,9 @@ async function main(): Promise<void> {
       await client.query(
         `
           INSERT INTO omc_core.tasks (
-            entity_id, entity_kind, has_task_functional_class, has_task_type, has_task_status, priority, assignee_id, context_id, estimated_hours, frame_range, sort_order
+            entity_id, entity_kind, has_task_functional_class, has_task_type, has_task_status, priority, actual_owner_id, estimated_hours, frame_range, sort_order
           )
-          VALUES ($1, 'task', omc_core.task_functional_class_to_iri($2), 'https://lynmio.com/ontology/abstract_task', omc_core.task_status_to_iri($9), $3, $4, $5, $6, $7, $8)
+          VALUES ($1, 'task', omc_core.task_functional_class_to_iri($2), 'https://lynmio.com/ontology/abstract_task', omc_core.task_status_to_iri($8), $3, $4, $5, $6, $7)
           ON CONFLICT (entity_id) DO NOTHING
         `,
         [
@@ -477,7 +518,6 @@ async function main(): Promise<void> {
           t.taskType,
           t.priority,
           t.assigneeId,
-          t.contextId,
           t.estimatedHours,
           t.frameRange,
           t.sortOrder,

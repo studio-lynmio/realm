@@ -151,7 +151,6 @@
   - `omc_core.assets` 技术列（除 `r2_object_key` 外）
   - `omc_core.contexts` 帧规格列（`frame_start`、`frame_end`、`fps`）
   - `omc_core.participants.department`
-  - `omc_core.tasks.priority`
   - `omc_core.digital_documents` / `documents` 领域列（如 `doc_type`）
   - 非 Task `omc_core.entities.status`
   - `omc_core.distribution_channels` 表
@@ -178,3 +177,10 @@
 
 - **路径 1 — 领域事实或业务状态**：必须先在 VocBench 建模，再通过机械落库（或入 `extra_properties`）同步至 PostgreSQL 与 GraphQL。
 - **路径 2 — 运行底座技术列**：严格套用 7.4 第 3 条的 4 种模板，UI 类必须进 `app` Schema，并在迁移脚本注释中显式标注 `-- non-ontology: runtime substrate`。
+
+### 7.6 `omc:CreativeWork` 与文档类资产（`omc:DigitalDocument` / `lynmio-docs`）语义区分红线
+
+- **`omc:CreativeWork`**：仅表达要创作与发行的**抽象内容作品本身**（如动画短片、MV、番剧、原创 IP 作品），绝不用于存放具体文档文件或文档站点。
+- **工作室管线规范、SOP、技术架构文档（如 `lynmio-docs` / Zensical / MkDocs 技术文档）**：属于 **`omc:Asset`**（结构为 `omc:DigitalDocument` / `omc:DigitalStructuredDocument`，功能角色挂 **`omc:TechnicalReferenceMaterial`**，必要时用 `omc:isTechnicalReferenceMaterialFor` 关联到对应管线实体或上下文）。
+- **某部作品的世界观设定、美术 Bible、剧本大纲**：文档载体本身依然是 **`omc:DigitalDocument`**（属于 `omc:Asset`），功能角色挂 **`omc:CreativeReferenceMaterial`** 或 **`omc:Script`**，再通过原生关系（`omc:isCreativeReferenceMaterialFor` / `omc:hasContext`）连向那部作品对应的 **`omc:CreativeWork`**。
+- **工程边界**：富文本编辑器载荷（`yjs_state`、`content_json`、`content_md`）属于运行底座，绝不改变文档在本体与 JSON-LD 中的 `omc:DigitalDocument`（`Asset` 子类）身份。

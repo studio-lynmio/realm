@@ -6,6 +6,7 @@ import {
   toTaskTypeIri,
 } from "../taskTaxonomy";
 import type {
+  AnyEntityKind,
   Asset,
   Context,
   DistributionChannel,
@@ -40,8 +41,8 @@ import type {
 import {
   ASSET_FIELDS,
   buildAuthHeaders,
-  CHANNEL_FIELDS,
   CONTEXT_FIELDS,
+  CREATIVE_WORK_FIELDS,
   DOCUMENT_FIELDS,
   type GraphqlResponse,
   PARTICIPANT_FIELDS,
@@ -139,7 +140,7 @@ export class GraphqlRealmClient implements RealmDataClient {
   }
 
   async listEntities(
-    kind: EntityKind,
+    kind: AnyEntityKind,
     auth: AuthSessionContext,
   ): Promise<RealmEntity[]> {
     switch (kind) {
@@ -176,14 +177,15 @@ export class GraphqlRealmClient implements RealmDataClient {
         return data.v1ParticipantsList;
       }
       case "distribution_channel": {
-        const data = await this.execute<{
-          v1DistributionChannelsList: DistributionChannel[];
-        }>(
-          `query ListChannels { v1DistributionChannelsList { ${CHANNEL_FIELDS} } }`,
+        return [];
+      }
+      case "creative_work": {
+        const data = await this.execute<{ v1CreativeWorksList: RealmEntity[] }>(
+          `query ListCreativeWorks { v1CreativeWorksList { ${CREATIVE_WORK_FIELDS} } }`,
           {},
           auth,
         );
-        return data.v1DistributionChannelsList;
+        return data.v1CreativeWorksList;
       }
       case "document": {
         const data = await this.execute<{ v1DocumentsList: DocumentEntity[] }>(
@@ -193,17 +195,20 @@ export class GraphqlRealmClient implements RealmDataClient {
         );
         return data.v1DocumentsList;
       }
+      default: {
+        return [];
+      }
     }
   }
 
   async listAllEntities(auth: AuthSessionContext): Promise<RealmEntity[]> {
-    const [assets, tasks, contexts, participants, channels, documents] =
+    const [assets, tasks, contexts, participants, creativeWorks, documents] =
       await Promise.all([
         this.listEntities("asset", auth),
         this.listEntities("task", auth),
         this.listEntities("context", auth),
         this.listEntities("participant", auth),
-        this.listEntities("distribution_channel", auth),
+        this.listEntities("creative_work" as EntityKind, auth),
         this.listEntities("document", auth),
       ]);
     return [
@@ -211,7 +216,7 @@ export class GraphqlRealmClient implements RealmDataClient {
       ...tasks,
       ...contexts,
       ...participants,
-      ...channels,
+      ...creativeWorks,
       ...documents,
     ];
   }
@@ -240,11 +245,10 @@ export class GraphqlRealmClient implements RealmDataClient {
         input: {
           pCode: input.code,
           pName: input.name,
-          pAssetType: input.assetType,
           pDescription: input.description ?? "",
-          pDccSoftware: input.dccSoftware ?? null,
-          pUsdPath: input.usdPath ?? null,
+          pR2ObjectKey: null,
           pContextId: input.contextId ?? null,
+          pEntityType: "omc:Asset",
           pExtraProperties: input.extraProperties ?? {},
           pCustomData: input.customData ?? {},
         },
@@ -281,8 +285,8 @@ export class GraphqlRealmClient implements RealmDataClient {
           pHasServiceTaskImplementation: hasServiceTaskImplementation,
           pExtraProperties: input.extraProperties ?? {},
           pCustomData: input.customData ?? {},
-          pPriority: input.priority ?? "none",
-          pAssigneeId: input.assigneeId ?? null,
+          pPriority: typeof input.priority === "number" ? input.priority : null,
+          pActualOwnerId: input.assigneeId ?? null,
           pContextId: input.contextId ?? null,
           pStartAt: input.startAt ?? null,
           pDueAt: input.dueAt ?? null,
@@ -315,11 +319,8 @@ export class GraphqlRealmClient implements RealmDataClient {
         input: {
           pCode: input.code,
           pName: input.name,
-          pContextType: input.contextType,
+          pDescription: "",
           pParentContextId: input.parentContextId ?? null,
-          pFrameStart: input.frameStart ?? null,
-          pFrameEnd: input.frameEnd ?? null,
-          pFps: input.fps ?? null,
           pExtraProperties: input.extraProperties ?? {},
           pCustomData: input.customData ?? {},
         },
@@ -330,31 +331,12 @@ export class GraphqlRealmClient implements RealmDataClient {
   }
 
   async createDistributionChannel(
-    input: CreateChannelInput,
-    auth: AuthSessionContext,
+    _input: CreateChannelInput,
+    _auth: AuthSessionContext,
   ): Promise<DistributionChannel> {
-    const data = await this.execute<{
-      createDistributionChannel: { v1DistributionChannel: DistributionChannel };
-    }>(
-      `mutation CreateDistributionChannel($input: CreateDistributionChannelInput!) {
-        createDistributionChannel(input: $input) {
-          v1DistributionChannel { ${CHANNEL_FIELDS} }
-        }
-      }`,
-      {
-        input: {
-          pCode: input.code,
-          pName: input.name,
-          pChannelType: input.channelType,
-          pPlatform: input.platform,
-          pChannelUrl: input.channelUrl ?? null,
-          pTargetRegion: input.targetRegion ?? null,
-          pOwnerId: input.ownerId ?? null,
-        },
-      },
-      auth,
+    throw new Error(
+      "DistributionChannel has been retired in Pure OMC Core (0029)",
     );
-    return data.createDistributionChannel.v1DistributionChannel;
   }
 
   async updateEntity(
@@ -372,8 +354,7 @@ export class GraphqlRealmClient implements RealmDataClient {
               pId: input.id,
               pName: input.name ?? null,
               pDescription: input.description ?? null,
-              pDccSoftware: input.dccSoftware ?? null,
-              pUsdPath: input.usdPath ?? null,
+              pR2ObjectKey: null,
               pContextId: input.contextId ?? null,
               pExtraProperties: input.extraProperties ?? null,
               pCustomData: input.customData ?? null,
@@ -405,8 +386,10 @@ export class GraphqlRealmClient implements RealmDataClient {
               pId: input.id,
               pName: input.name ?? null,
               pDescription: input.description ?? null,
-              pPriority: input.priority ?? null,
-              pAssigneeId: null,
+              pPriority:
+                typeof input.priority === "number" ? input.priority : null,
+              pClearPriority: input.priority === null,
+              pActualOwnerId: null,
               pContextId: input.contextId ?? null,
               pStartAt: input.startAt ?? null,
               pDueAt: input.dueAt ?? null,
@@ -447,9 +430,7 @@ export class GraphqlRealmClient implements RealmDataClient {
               pName: input.name ?? null,
               pDescription: input.description ?? null,
               pParentContextId: input.parentContextId ?? null,
-              pFrameStart: input.frameStart ?? null,
-              pFrameEnd: input.frameEnd ?? null,
-              pFps: input.fps ?? null,
+              pClearParentContextId: input.parentContextId === null,
               pExtraProperties: input.extraProperties ?? null,
               pCustomData: input.customData ?? null,
             },
@@ -459,30 +440,9 @@ export class GraphqlRealmClient implements RealmDataClient {
         return data.updateContext.result;
       }
       case "distribution_channel": {
-        const data = await this.execute<{
-          updateDistributionChannel: {
-            v1DistributionChannel: DistributionChannel;
-          };
-        }>(
-          `mutation UpdateChannel($input: UpdateDistributionChannelInput!) {
-            updateDistributionChannel(input: $input) {
-              v1DistributionChannel { ${CHANNEL_FIELDS} }
-            }
-          }`,
-          {
-            input: {
-              pId: input.id,
-              pName: input.name ?? null,
-              pDescription: input.description ?? null,
-              pPlatform: input.platform ?? null,
-              pChannelUrl: input.channelUrl ?? null,
-              pTargetRegion: input.targetRegion ?? null,
-              pOwnerId: input.ownerId ?? null,
-            },
-          },
-          auth,
+        throw new Error(
+          "DistributionChannel has been retired in Pure OMC Core (0029)",
         );
-        return data.updateDistributionChannel.v1DistributionChannel;
       }
       case "participant": {
         throw new Error("Participant updates use upsertParticipant admin RPC");
@@ -494,6 +454,11 @@ export class GraphqlRealmClient implements RealmDataClient {
         }
         const doc = await this.updateDocumentContent(input.id, patch, auth);
         return doc;
+      }
+      default: {
+        throw new Error(
+          `Unsupported updateEntity kind: ${(input as { entityKind: string }).entityKind}`,
+        );
       }
     }
   }
@@ -850,16 +815,23 @@ export class GraphqlRealmClient implements RealmDataClient {
   }
 
   async listRelationships(auth: AuthSessionContext): Promise<Relationship[]> {
-    const data = await this.execute<{ v1RelationshipsList: Relationship[] }>(
+    const data = await this.execute<{
+      v1RelationshipsList: Array<
+        Omit<Relationship, "relationshipType"> & { predicateIri: string }
+      >;
+    }>(
       `query ListRelationships {
         v1RelationshipsList {
-          id: rowId sourceId targetId relationshipType metadata createdBy createdAt
+          id: rowId sourceId targetId predicateIri metadata createdBy createdAt
         }
       }`,
       {},
       auth,
     );
-    return data.v1RelationshipsList;
+    return data.v1RelationshipsList.map((r) => ({
+      ...r,
+      relationshipType: r.predicateIri as RelationshipType,
+    }));
   }
 
   async linkEntities(
@@ -869,12 +841,16 @@ export class GraphqlRealmClient implements RealmDataClient {
     auth: AuthSessionContext,
   ): Promise<Relationship> {
     const data = await this.execute<{
-      linkEntities: { result: Relationship };
+      linkEntities: {
+        result: Omit<Relationship, "relationshipType"> & {
+          predicateIri: string;
+        };
+      };
     }>(
       `mutation LinkEntities($input: LinkEntitiesInput!) {
         linkEntities(input: $input) {
           result {
-            id: rowId sourceId targetId relationshipType metadata createdBy createdAt
+            id: rowId sourceId targetId predicateIri metadata createdBy createdAt
           }
         }
       }`,
@@ -882,13 +858,17 @@ export class GraphqlRealmClient implements RealmDataClient {
         input: {
           pSourceId: sourceId,
           pTargetId: targetId,
-          pRelationshipType: relationshipType,
+          pPredicateIri: relationshipType,
           pMetadata: {},
         },
       },
       auth,
     );
-    return data.linkEntities.result;
+    const res = data.linkEntities.result;
+    return {
+      ...res,
+      relationshipType: res.predicateIri as RelationshipType,
+    };
   }
 
   async unlinkEntities(
@@ -917,21 +897,20 @@ export class GraphqlRealmClient implements RealmDataClient {
         entityKind: EntityKind;
         code: string;
         name: string;
-        status: string;
         hop: number;
         edgeId: string | null;
         sourceId: string | null;
         targetId: string | null;
-        relationshipType: RelationshipType | null;
+        predicateIri: string | null;
       }>;
     }>(
       `query GetNeighborhood($rootId: UUID!, $maxHops: Int, $types: [String!]) {
         getEntityNeighborhoodList(
           pRootId: $rootId
           pMaxHops: $maxHops
-          pRelationshipTypes: $types
+          pPredicateIris: $types
         ) {
-          nodeId entityKind code name status hop edgeId sourceId targetId relationshipType
+          nodeId entityKind code name hop edgeId sourceId targetId predicateIri
         }
       }`,
       {
@@ -954,16 +933,16 @@ export class GraphqlRealmClient implements RealmDataClient {
           entityKind: row.entityKind,
           code: row.code,
           name: row.name,
-          status: row.status,
+          status: "",
           hop: row.hop,
         });
       }
-      if (row.edgeId && row.sourceId && row.targetId && row.relationshipType) {
+      if (row.edgeId && row.sourceId && row.targetId && row.predicateIri) {
         edgeMap.set(row.edgeId, {
           id: row.edgeId,
           sourceId: row.sourceId,
           targetId: row.targetId,
-          relationshipType: row.relationshipType,
+          relationshipType: row.predicateIri as RelationshipType,
         });
       }
     }
@@ -1223,24 +1202,31 @@ export class GraphqlRealmClient implements RealmDataClient {
     contextId: string | null | undefined,
     auth: AuthSessionContext,
   ): Promise<DocumentEntity[]> {
-    if (contextId === undefined) {
-      const data = await this.execute<{ v1DocumentsList: DocumentEntity[] }>(
-        `query ListDocuments { v1DocumentsList(orderBy: SORT_ORDER_ASC) { ${DOCUMENT_FIELDS} } }`,
-        {},
-        auth,
-      );
-      return data.v1DocumentsList;
-    }
     const data = await this.execute<{ v1DocumentsList: DocumentEntity[] }>(
-      `query ListDocumentsByContext($condition: V1DocumentCondition!) {
-        v1DocumentsList(condition: $condition, orderBy: SORT_ORDER_ASC) {
-          ${DOCUMENT_FIELDS}
-        }
-      }`,
-      { condition: { contextId } },
+      `query ListDocuments { v1DocumentsList(orderBy: CREATED_AT_ASC) { ${DOCUMENT_FIELDS} } }`,
+      {},
       auth,
     );
-    return data.v1DocumentsList;
+    if (contextId === undefined) {
+      return data.v1DocumentsList;
+    }
+    const rels = await this.listRelationships(auth);
+    const hasContextIds = new Set(
+      rels
+        .filter(
+          (r) =>
+            r.relationshipType ===
+              "https://movielabs.com/omc/rdf/schema/v2.8#hasContext" &&
+            (contextId === null ? true : r.targetId === contextId),
+        )
+        .map((r) => r.sourceId),
+    );
+    if (contextId === null) {
+      return (data.v1DocumentsList ?? []).filter(
+        (d) => !hasContextIds.has(d.id),
+      );
+    }
+    return (data.v1DocumentsList ?? []).filter((d) => hasContextIds.has(d.id));
   }
 
   async createDocument(
@@ -1259,10 +1245,8 @@ export class GraphqlRealmClient implements RealmDataClient {
         input: {
           pName: input.name,
           pCode: input.code ?? null,
-          pDocType: input.docType ?? "page",
           pParentDocId: input.parentDocId ?? null,
           pContextId: input.contextId ?? null,
-          pIcon: input.icon ?? null,
           pContentJson: input.contentJson ?? null,
           pContentMd: input.contentMd ?? null,
         },
@@ -1291,7 +1275,6 @@ export class GraphqlRealmClient implements RealmDataClient {
           pName: input.name ?? null,
           pContentJson: input.contentJson ?? null,
           pContentMd: input.contentMd ?? null,
-          pIcon: input.icon ?? null,
           pExpectedUpdatedAt: input.expectedUpdatedAt ?? null,
         },
       },
@@ -1487,7 +1470,6 @@ export class GraphqlRealmClient implements RealmDataClient {
         entityKind: string;
         code: string;
         name: string;
-        status: string;
         createdBy: string;
         deletedAt: string;
         deletedBy: string | null;
@@ -1500,7 +1482,6 @@ export class GraphqlRealmClient implements RealmDataClient {
           entityKind
           code
           name
-          status
           createdBy
           deletedAt
           deletedBy
@@ -1519,7 +1500,7 @@ export class GraphqlRealmClient implements RealmDataClient {
       entityKind: item.entityKind as EntityKind,
       code: item.code,
       name: item.name,
-      status: item.status,
+      status: "",
       createdBy: item.createdBy,
       deletedAt: item.deletedAt,
       deletedBy: item.deletedBy ?? null,

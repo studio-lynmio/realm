@@ -1,22 +1,21 @@
 BEGIN;
-SELECT plan(60);
+SELECT plan(59);
 
 -- Seed test participants
-INSERT INTO omc_core.entities (id, entity_kind, code, name, status, created_by)
+INSERT INTO omc_core.entities (id, entity_kind, code, name, created_by)
 VALUES
-  ('33333333-3333-4333-8333-333333333301', 'participant', 'PRT-WS-ART1', 'WS Artist 1', 'active', 'admin-1'),
-  ('33333333-3333-4333-8333-333333333302', 'participant', 'PRT-WS-ART2', 'WS Artist 2', 'active', 'admin-1'),
-  ('33333333-3333-4333-8333-333333333303', 'participant', 'PRT-WS-REV1', 'WS Reviewer 1', 'active', 'admin-1'),
-  ('33333333-3333-4333-8333-333333333304', 'participant', 'PRT-WS-DIR1', 'WS Director 1', 'active', 'admin-1');
+  ('33333333-3333-4333-8333-333333333301', 'participant', 'PRT-WS-ART1', 'WS Artist 1', 'admin-1'),
+  ('33333333-3333-4333-8333-333333333302', 'participant', 'PRT-WS-ART2', 'WS Artist 2', 'admin-1'),
+  ('33333333-3333-4333-8333-333333333303', 'participant', 'PRT-WS-REV1', 'WS Reviewer 1', 'admin-1'),
+  ('33333333-3333-4333-8333-333333333304', 'participant', 'PRT-WS-DIR1', 'WS Director 1', 'admin-1');
 
-INSERT INTO omc_core.participants (entity_id, entity_kind, participant_type, oidc_sub, role_tier)
+INSERT INTO omc_core.participants (entity_id, entity_kind, oidc_sub, role_tier)
 VALUES
-  ('33333333-3333-4333-8333-333333333301', 'participant', 'artist', 'ws-art1', 'studio_artist'),
-  ('33333333-3333-4333-8333-333333333302', 'participant', 'artist', 'ws-art2', 'studio_artist'),
-  ('33333333-3333-4333-8333-333333333303', 'participant', 'artist', 'ws-rev1', 'studio_artist'),
-  ('33333333-3333-4333-8333-333333333304', 'participant', 'director', 'director-1', 'studio_director');
+  ('33333333-3333-4333-8333-333333333301', 'participant', 'ws-art1', 'studio_artist'),
+  ('33333333-3333-4333-8333-333333333302', 'participant', 'ws-art2', 'studio_artist'),
+  ('33333333-3333-4333-8333-333333333303', 'participant', 'ws-rev1', 'studio_artist'),
+  ('33333333-3333-4333-8333-333333333304', 'participant', 'director-1', 'studio_director');
 
--- 1-2: Direct api.transition_entity_status on task -> rejected (42501)
 SET LOCAL ROLE studio_artist;
 SELECT set_config('jwt.claims.sub', 'ws-art1', true);
 
@@ -25,91 +24,83 @@ SELECT lives_ok(
   'artist creates task in ready state'
 );
 
-SELECT throws_ok(
-  $$SELECT api.transition_entity_status((SELECT id FROM api.v1_tasks WHERE code = 'TSK-WS-1'), 'in_progress')$$,
-  '42501',
-  NULL,
-  'direct transition_entity_status on task is rejected with 42501'
-);
-
--- 3: Direct api.update_task changing assignee_id -> rejected (42501)
+-- 2: Direct api.update_task changing actual_owner_id -> rejected (42501)
 SELECT throws_ok(
   $$SELECT api.update_task(
-    (SELECT id FROM api.v1_tasks WHERE code = 'TSK-WS-1'),
-    NULL, NULL, NULL,
-    '33333333-3333-4333-8333-333333333302'::uuid
+    p_id => (SELECT id FROM api.v1_tasks WHERE code = 'TSK-WS-1'),
+    p_actual_owner_id => '33333333-3333-4333-8333-333333333302'::uuid
   )$$,
   '42501',
   NULL,
-  'direct update_task changing assignee_id is rejected with 42501'
+  'direct update_task changing actual_owner_id is rejected with 42501'
 );
 
 -- 4-13: Full happy path: ready -> claim (reserved) -> start (in_progress) -> stop (reserved) -> release (ready) -> start (in_progress) -> suspend (suspended_in_progress) -> resume (in_progress) -> complete (completed)
 SELECT is(
-  (SELECT status FROM api.v1_tasks WHERE code = 'TSK-WS-1'),
+  (SELECT replace(has_task_status, 'https://lynmio.com/ontology/task_status_', '') FROM api.v1_tasks WHERE code = 'TSK-WS-1'),
   'ready',
   'initial unassigned task is ready'
 );
 
 SELECT is(
-  (SELECT (api.task_claim((SELECT id FROM api.v1_tasks WHERE code = 'TSK-WS-1'))).status),
+  (SELECT replace((api.task_claim((SELECT id FROM api.v1_tasks WHERE code = 'TSK-WS-1'))).has_task_status, 'https://lynmio.com/ontology/task_status_', '')),
   'reserved',
   'potential owner claims ready task -> reserved'
 );
 
 SELECT is(
-  (SELECT assignee_id FROM api.v1_tasks WHERE code = 'TSK-WS-1'),
+  (SELECT actual_owner_id FROM api.v1_tasks WHERE code = 'TSK-WS-1'),
   '33333333-3333-4333-8333-333333333301'::uuid,
-  'claim sets assignee_id to claiming artist'
+  'claim sets actual_owner_id to claiming artist'
 );
 
 SELECT is(
-  (SELECT (api.task_start((SELECT id FROM api.v1_tasks WHERE code = 'TSK-WS-1'))).status),
+  (SELECT replace((api.task_start((SELECT id FROM api.v1_tasks WHERE code = 'TSK-WS-1'))).has_task_status, 'https://lynmio.com/ontology/task_status_', '')),
   'in_progress',
   'actual owner starts reserved task -> in_progress'
 );
 
 SELECT is(
-  (SELECT (api.task_stop((SELECT id FROM api.v1_tasks WHERE code = 'TSK-WS-1'))).status),
+  (SELECT replace((api.task_stop((SELECT id FROM api.v1_tasks WHERE code = 'TSK-WS-1'))).has_task_status, 'https://lynmio.com/ontology/task_status_', '')),
   'reserved',
   'actual owner stops in_progress task -> reserved'
 );
 
 SELECT is(
-  (SELECT (api.task_release((SELECT id FROM api.v1_tasks WHERE code = 'TSK-WS-1'))).status),
+  (SELECT replace((api.task_release((SELECT id FROM api.v1_tasks WHERE code = 'TSK-WS-1'))).has_task_status, 'https://lynmio.com/ontology/task_status_', '')),
   'ready',
   'actual owner releases reserved task -> ready'
 );
 
 SELECT is(
-  (SELECT assignee_id FROM api.v1_tasks WHERE code = 'TSK-WS-1'),
+  (SELECT actual_owner_id FROM api.v1_tasks WHERE code = 'TSK-WS-1'),
   NULL,
-  'release clears assignee_id'
+  'release clears actual_owner_id'
 );
 
 SELECT is(
-  (SELECT (api.task_start((SELECT id FROM api.v1_tasks WHERE code = 'TSK-WS-1'))).status),
+  (SELECT replace((api.task_start((SELECT id FROM api.v1_tasks WHERE code = 'TSK-WS-1'))).has_task_status, 'https://lynmio.com/ontology/task_status_', '')),
   'in_progress',
   'potential owner directly starts ready task -> auto-claims to in_progress'
 );
 
 SELECT is(
-  (SELECT (api.task_suspend((SELECT id FROM api.v1_tasks WHERE code = 'TSK-WS-1'))).status),
+  (SELECT replace((api.task_suspend((SELECT id FROM api.v1_tasks WHERE code = 'TSK-WS-1'))).has_task_status, 'https://lynmio.com/ontology/task_status_', '')),
   'suspended_in_progress',
   'actual owner suspends in_progress task -> suspended_in_progress'
 );
 
 SELECT is(
-  (SELECT (api.task_resume((SELECT id FROM api.v1_tasks WHERE code = 'TSK-WS-1'))).status),
+  (SELECT replace((api.task_resume((SELECT id FROM api.v1_tasks WHERE code = 'TSK-WS-1'))).has_task_status, 'https://lynmio.com/ontology/task_status_', '')),
   'in_progress',
   'actual owner resumes suspended task -> in_progress'
 );
 
 SELECT is(
-  (SELECT (api.task_complete(
+  (SELECT replace((api.task_complete(
     (SELECT id FROM api.v1_tasks WHERE code = 'TSK-WS-1'),
     '{"render_url": "s3://renders/out.exr"}'::jsonb
-  )).status),
+  )).has_task_status, 'https://lynmio.com/ontology/task_status_', '')),
   'completed',
   'actual owner completes task -> completed'
 );
@@ -152,7 +143,7 @@ SELECT lives_ok(
 SELECT api.link_entities(
   (SELECT id FROM api.v1_tasks WHERE code = 'TSK-WS-EXCL'),
   '33333333-3333-4333-8333-333333333302'::uuid,
-  'EXCLUDED_OWNER',
+  'https://lynmio.com/ontology/excludedOwner',
   '{}'::jsonb
 );
 
@@ -207,7 +198,7 @@ SELECT lives_ok(
 );
 
 SELECT is(
-  (SELECT (api.task_skip((SELECT id FROM api.v1_tasks WHERE code = 'TSK-WS-SKIP'), 'skipped test')).status),
+  (SELECT replace((api.task_skip((SELECT id FROM api.v1_tasks WHERE code = 'TSK-WS-SKIP'), 'skipped test')).has_task_status, 'https://lynmio.com/ontology/task_status_', '')),
   'obsolete',
   'task_skip transitions task to obsolete when is_skipable is true'
 );
@@ -244,26 +235,26 @@ SELECT api.task_start((SELECT id FROM api.v1_tasks WHERE code = 'TSK-TREE-C2'));
 SELECT api.task_complete((SELECT id FROM api.v1_tasks WHERE code = 'TSK-TREE-C2'));
 
 SELECT is(
-  (SELECT status FROM api.v1_tasks WHERE code = 'TSK-TREE-C2'),
+  (SELECT replace(has_task_status, 'https://lynmio.com/ontology/task_status_', '') FROM api.v1_tasks WHERE code = 'TSK-TREE-C2'),
   'completed',
   'child 2 is completed prior to exit'
 );
 
 -- Exit on root
 SELECT is(
-  (SELECT (api.task_exit((SELECT id FROM api.v1_tasks WHERE code = 'TSK-TREE-ROOT'), 'project cancelled')).status),
+  (SELECT replace((api.task_exit((SELECT id FROM api.v1_tasks WHERE code = 'TSK-TREE-ROOT'), 'project cancelled')).has_task_status, 'https://lynmio.com/ontology/task_status_', '')),
   'exited',
   'exit marks root task as exited'
 );
 
 SELECT is(
-  (SELECT status FROM api.v1_tasks WHERE code = 'TSK-TREE-C1'),
+  (SELECT replace(has_task_status, 'https://lynmio.com/ontology/task_status_', '') FROM api.v1_tasks WHERE code = 'TSK-TREE-C1'),
   'exited',
   'exit cascades to non-final child 1'
 );
 
 SELECT is(
-  (SELECT status FROM api.v1_tasks WHERE code = 'TSK-TREE-C2'),
+  (SELECT replace(has_task_status, 'https://lynmio.com/ontology/task_status_', '') FROM api.v1_tasks WHERE code = 'TSK-TREE-C2'),
   'completed',
   'exit does not alter already completed child 2'
 );
@@ -295,7 +286,7 @@ SELECT throws_ok(
 
 -- Verify task is still in_progress
 SELECT is(
-  (SELECT status FROM api.v1_tasks WHERE code = 'TSK-REV-SRC'),
+  (SELECT replace(has_task_status, 'https://lynmio.com/ontology/task_status_', '') FROM api.v1_tasks WHERE code = 'TSK-REV-SRC'),
   'in_progress',
   'task remains in_progress after rejected request_review'
 );
@@ -312,7 +303,7 @@ SELECT lives_ok(
 );
 
 SELECT is(
-  (SELECT status FROM api.v1_tasks WHERE code = 'TSK-REV-SRC'),
+  (SELECT replace(has_task_status, 'https://lynmio.com/ontology/task_status_', '') FROM api.v1_tasks WHERE code = 'TSK-REV-SRC'),
   'completed',
   'source execution task is marked completed'
 );
@@ -327,7 +318,7 @@ SELECT is(
 SELECT set_config('jwt.claims.sub', 'ws-rev1', true);
 
 SELECT is(
-  (SELECT status FROM api.v1_tasks WHERE COALESCE((custom_data->>'is_review')::boolean, false) AND custom_data->>'source_task_id' = (SELECT id::text FROM api.v1_tasks WHERE code = 'TSK-REV-SRC')),
+  (SELECT replace(has_task_status, 'https://lynmio.com/ontology/task_status_', '') FROM api.v1_tasks WHERE COALESCE((custom_data->>'is_review')::boolean, false) AND custom_data->>'source_task_id' = (SELECT id::text FROM api.v1_tasks WHERE code = 'TSK-REV-SRC')),
   'reserved',
   'review task is reserved to specified reviewer'
 );
@@ -353,13 +344,13 @@ SELECT is(
 );
 
 SELECT is(
-  (SELECT assignee_id FROM api.v1_tasks WHERE description = 'Fix topology on nose'),
+  (SELECT actual_owner_id FROM api.v1_tasks WHERE description = 'Fix topology on nose'),
   '33333333-3333-4333-8333-333333333301'::uuid,
   'rework task is automatically reserved to original maker'
 );
 
 SELECT is(
-  (SELECT status FROM api.v1_tasks WHERE description = 'Fix topology on nose'),
+  (SELECT replace(has_task_status, 'https://lynmio.com/ontology/task_status_', '') FROM api.v1_tasks WHERE description = 'Fix topology on nose'),
   'reserved',
   'rework task has status reserved'
 );
@@ -412,11 +403,11 @@ SELECT set_config('jwt.claims.sub', 'ws-rev1', true);
 SELECT api.task_start((SELECT id FROM api.v1_tasks WHERE COALESCE((custom_data->>'is_review')::boolean, false) AND custom_data->>'review_round' = '2'));
 
 SELECT is(
-  (SELECT (api.task_complete_review(
+  (SELECT replace((api.task_complete_review(
     (SELECT id FROM api.v1_tasks WHERE COALESCE((custom_data->>'is_review')::boolean, false) AND custom_data->>'review_round' = '2'),
     'approved',
     'LGTM'
-  )).status),
+  )).has_task_status, 'https://lynmio.com/ontology/task_status_', '')),
   'completed',
   'approved review completes successfully'
 );
@@ -496,10 +487,10 @@ SELECT api.create_task('TSK-CHILD-DONE', 'Child Task Done', p_has_task_functiona
 
 RESET ROLE;
 -- Form PART_OF relationships
-INSERT INTO omc_core.relationships (source_id, target_id, relationship_type, created_by)
+INSERT INTO omc_core.relationships (source_id, target_id, predicate_iri, created_by)
 VALUES
-  ((SELECT id FROM api.v1_tasks WHERE code = 'TSK-CHILD-READY'), (SELECT id FROM api.v1_tasks WHERE code = 'TSK-PARENT-1'), 'PART_OF', (SELECT entity_id FROM omc_core.participants WHERE oidc_sub = 'ws-art1' LIMIT 1)),
-  ((SELECT id FROM api.v1_tasks WHERE code = 'TSK-CHILD-DONE'), (SELECT id FROM api.v1_tasks WHERE code = 'TSK-PARENT-1'), 'PART_OF', (SELECT entity_id FROM omc_core.participants WHERE oidc_sub = 'ws-art1' LIMIT 1));
+  ((SELECT id FROM api.v1_tasks WHERE code = 'TSK-CHILD-READY'), (SELECT id FROM api.v1_tasks WHERE code = 'TSK-PARENT-1'), 'https://movielabs.com/omc/rdf/schema/v2.8#isAssetComponentOf', (SELECT entity_id FROM omc_core.participants WHERE oidc_sub = 'ws-art1' LIMIT 1)),
+  ((SELECT id FROM api.v1_tasks WHERE code = 'TSK-CHILD-DONE'), (SELECT id FROM api.v1_tasks WHERE code = 'TSK-PARENT-1'), 'https://movielabs.com/omc/rdf/schema/v2.8#isAssetComponentOf', (SELECT entity_id FROM omc_core.participants WHERE oidc_sub = 'ws-art1' LIMIT 1));
 SET LOCAL ROLE studio_artist;
 SELECT set_config('jwt.claims.sub', 'ws-art1', true);
 
@@ -520,14 +511,14 @@ SELECT lives_ok(
 
 -- 57: Verify unfinished child was cascaded to exited
 SELECT is(
-  (SELECT status FROM api.v1_tasks WHERE code = 'TSK-CHILD-READY'),
+  (SELECT replace(has_task_status, 'https://lynmio.com/ontology/task_status_', '') FROM api.v1_tasks WHERE code = 'TSK-CHILD-READY'),
   'exited',
   '§4.10.4: non-final subtask cascaded to exited when parent completed'
 );
 
 -- 58: Verify already completed child remains completed
 SELECT is(
-  (SELECT status FROM api.v1_tasks WHERE code = 'TSK-CHILD-DONE'),
+  (SELECT replace(has_task_status, 'https://lynmio.com/ontology/task_status_', '') FROM api.v1_tasks WHERE code = 'TSK-CHILD-DONE'),
   'completed',
   '§4.10.4: already completed subtask remains completed'
 );
@@ -537,9 +528,9 @@ SELECT api.create_task('TSK-PARENT-SUSP', 'Parent Suspend Task', p_has_task_func
 SELECT api.create_task('TSK-CHILD-ACT', 'Child Active Task', p_has_task_functional_class => 'https://lynmio.com/ontology/create_set');
 
 RESET ROLE;
-INSERT INTO omc_core.relationships (source_id, target_id, relationship_type, created_by)
+INSERT INTO omc_core.relationships (source_id, target_id, predicate_iri, created_by)
 VALUES
-  ((SELECT id FROM api.v1_tasks WHERE code = 'TSK-CHILD-ACT'), (SELECT id FROM api.v1_tasks WHERE code = 'TSK-PARENT-SUSP'), 'PART_OF', (SELECT entity_id FROM omc_core.participants WHERE oidc_sub = 'ws-art1' LIMIT 1));
+  ((SELECT id FROM api.v1_tasks WHERE code = 'TSK-CHILD-ACT'), (SELECT id FROM api.v1_tasks WHERE code = 'TSK-PARENT-SUSP'), 'https://movielabs.com/omc/rdf/schema/v2.8#isAssetComponentOf', (SELECT entity_id FROM omc_core.participants WHERE oidc_sub = 'ws-art1' LIMIT 1));
 SET LOCAL ROLE studio_artist;
 SELECT set_config('jwt.claims.sub', 'ws-art1', true);
 
@@ -554,7 +545,7 @@ SELECT lives_ok(
 
 -- 60: Verify child (which was ready) was cascaded to suspended_ready with suspend_until
 SELECT is(
-  (SELECT status FROM api.v1_tasks WHERE code = 'TSK-CHILD-ACT'),
+  (SELECT replace(has_task_status, 'https://lynmio.com/ontology/task_status_', '') FROM api.v1_tasks WHERE code = 'TSK-CHILD-ACT'),
   'suspended_ready',
   '§4.10.4: ready subtask cascaded to suspended_ready when parent suspended'
 );

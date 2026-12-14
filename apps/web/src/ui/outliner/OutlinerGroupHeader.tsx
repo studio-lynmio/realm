@@ -182,7 +182,14 @@ export function OutlinerGroupHeader<TTask extends OutlinerTaskItem>({
         {groupByMode === "status" ? (
           <StatusTag status={group.key} />
         ) : groupByMode === "priority" ? (
-          <PriorityTag priority={group.key} showEmptyLabel />
+          <PriorityTag
+            priority={
+              group.key === "none" || group.key === "__no_priority__"
+                ? null
+                : Number(group.key)
+            }
+            showEmptyLabel
+          />
         ) : groupByMode === "context" ? (
           <ContextTag
             label={group.label}

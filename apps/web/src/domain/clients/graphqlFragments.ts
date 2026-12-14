@@ -11,7 +11,6 @@ export const ENTITY_BASE_FIELDS = `
   code
   name
   description
-  status
   createdBy
   createdAt
   updatedAt
@@ -28,17 +27,14 @@ export const ENTITY_BASE_FIELDS = `
 export const ASSET_FIELDS = `
   ${ENTITY_BASE_FIELDS}
   lensKeys
-  assetType
-  versionLabel
-  dccSoftware
-  usdPath
   r2ObjectKey
-  mimeType
-  byteSize
-  checksumSha256
-  contextId
   externalLinks
-  notes
+`;
+
+export const CREATIVE_WORK_FIELDS = `
+  ${ENTITY_BASE_FIELDS}
+  lensKeys
+  externalLinks
 `;
 
 export const TASK_FIELDS = `
@@ -49,8 +45,7 @@ export const TASK_FIELDS = `
   hasTaskFunctionalClass
   hasServiceTaskImplementation
   priority
-  assigneeId
-  contextId
+  actualOwnerId
   startAt
   deferUntil
   plannedAt
@@ -66,51 +61,27 @@ export const TASK_FIELDS = `
   faultName
   faultData
   externalLinks
-  notes
 `;
 
 export const CONTEXT_FIELDS = `
   ${ENTITY_BASE_FIELDS}
   lensKeys
-  contextType
-  parentContextId
-  frameStart
-  frameEnd
-  fps
   sortOrder
   externalLinks
-  notes
 `;
 
 export const PARTICIPANT_FIELDS = `
   ${ENTITY_BASE_FIELDS}
-  participantType
   roleTier
-  department
   isActive
-`;
-
-export const CHANNEL_FIELDS = `
-  ${ENTITY_BASE_FIELDS}
-  lensKeys
-  channelType
-  platform
-  channelUrl
-  targetRegion
-  ownerId
 `;
 
 export const DOCUMENT_FIELDS = `
   ${ENTITY_BASE_FIELDS}
   lensKeys
-  docType
-  parentDocId
-  contextId
-  sortOrder
-  icon
+  r2ObjectKey
   contentJson
   contentMd
-  notes
   externalLinks
 `;
 

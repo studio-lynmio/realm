@@ -55,19 +55,11 @@ import { STATUS_LABELS } from "../../ui/theme";
 import type { CoreKind } from "../CreateEntityModal";
 import type { ViewMode } from "./useWorkbenchUrlState";
 
-function priorityToKanbanRank(priority: string): number {
-  switch (priority) {
-    case "urgent":
-      return 1;
-    case "high":
-      return 2;
-    case "medium":
-      return 3;
-    case "low":
-      return 4;
-    default:
-      return 5;
+function priorityToKanbanRank(priority: number | null): number {
+  if (priority === null) {
+    return 5;
   }
+  return Math.max(1, Math.min(4, priority + 1));
 }
 
 function mapTaskTreeToSidebarNodes(

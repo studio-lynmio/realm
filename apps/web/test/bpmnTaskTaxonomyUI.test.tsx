@@ -42,7 +42,7 @@ function makeTask(overrides: Partial<Task> = {}): Task {
     name: "Taxonomy UI Task",
     description: "Testing Spec 010 UI",
     status: "ready",
-    priority: "medium",
+    priority: 2,
     hasTaskFunctionalClass: "https://lynmio.com/ontology/animation",
     hasTaskType: "https://lynmio.com/ontology/abstract_task",
     hasServiceTaskImplementation: null,

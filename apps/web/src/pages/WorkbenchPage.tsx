@@ -1332,7 +1332,7 @@ function WorkbenchPageInner({
                 onChangePriority={(task, priority) => {
                   updateEntityMutation.mutate({
                     entity: task,
-                    priority: priority as TaskPriority,
+                    priority,
                   });
                 }}
                 onUpdateSchedule={(task, patch) => {
@@ -1450,7 +1450,7 @@ function WorkbenchPageInner({
         onChangeTaskPriority={(task, priority) => {
           updateEntityMutation.mutate({
             entity: task,
-            priority: priority as TaskPriority,
+            priority,
           });
         }}
         onMoveTask={handleMoveTask}

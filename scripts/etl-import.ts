@@ -97,8 +97,8 @@ export const TASK_STRUCTURAL_CLASSES = [
 ] as const;
 export type TaskStructuralClass = (typeof TASK_STRUCTURAL_CLASSES)[number];
 
-export const TASK_PRIORITIES = ["low", "medium", "high", "urgent"] as const;
-export type TaskPriority = (typeof TASK_PRIORITIES)[number];
+export const TASK_PRIORITIES = [0, 1, 2, 3, null] as const;
+export type TaskPriority = number | null;
 
 export const CONTEXT_TYPES = [
   "project",
@@ -284,7 +284,7 @@ export interface RawRecordInput {
   task_kind?: unknown;
   service_connector_type?: unknown;
   priority?: unknown;
-  assignee_id?: unknown;
+  actual_owner_id?: unknown;
   assignee_source_id?: unknown;
   start_at?: unknown;
   due_at?: unknown;
@@ -855,7 +855,7 @@ export function parseStructuredInput(
   pushTyped(parsed.participants, "participant");
   pushTyped(parsed.assets, "asset");
   pushTyped(parsed.tasks, "task");
-  pushTyped(parsed.distribution_channels, "distribution_channel");
+  pushTyped(parsed.omc_entities, "distribution_channel");
 
   const relationships = Array.isArray(parsed.relationships)
     ? parsed.relationships.filter((r): r is RawRelationshipInput =>
@@ -1201,22 +1201,41 @@ export function normalizeTaskStructuralClass(
 }
 
 export function normalizeTaskPriority(value: unknown): TaskPriority {
-  return normalizeFromMap(
-    value,
-    TASK_PRIORITIES,
-    {
-      p0: "urgent",
-      critical: "urgent",
-      blocker: "urgent",
-      p1: "high",
-      p2: "medium",
-      normal: "medium",
-      p3: "low",
-      minor: "low",
-    },
-    "TaskPriority",
-    "medium",
-  );
+  if (value === null || value === undefined || value === "") {
+    return null;
+  }
+  if (typeof value === "number" && Number.isInteger(value) && value >= 0) {
+    return value;
+  }
+  const raw = asNonEmptyString(value);
+  if (!raw) {
+    return null;
+  }
+  const lower = raw.trim().toLowerCase();
+  if (lower === "none" || lower === "null") {
+    return null;
+  }
+  if (/^\d+$/.test(lower)) {
+    return Number.parseInt(lower, 10);
+  }
+  const aliasMap: Record<string, number> = {
+    urgent: 0,
+    p0: 0,
+    critical: 0,
+    blocker: 0,
+    high: 1,
+    p1: 1,
+    medium: 2,
+    p2: 2,
+    normal: 2,
+    low: 3,
+    p3: 3,
+    minor: 3,
+  };
+  if (lower in aliasMap) {
+    return aliasMap[lower]!;
+  }
+  throw new Error(`Unsupported TaskPriority: "${raw}"`);
 }
 
 export function normalizeContextType(value: unknown): ContextType {
@@ -1770,7 +1789,7 @@ export function normalizeRecords(
               : null,
             priority: normalizeTaskPriority(raw.priority),
             assigneeId: resolveRef(
-              raw.assignee_id,
+              raw.actual_owner_id,
               raw.assignee_source_id,
               "participant",
             ),
@@ -2186,7 +2205,7 @@ export function checkFkIntegrity(
         checkedReferences += 1;
         if (!hasParticipant(record.assigneeId)) {
           errors.push(
-            `task ${record.id} (${record.code}) has dangling assignee_id ${record.assigneeId}`,
+            `task ${record.id} (${record.code}) has dangling actual_owner_id ${record.assigneeId}`,
           );
         }
       }
@@ -2251,31 +2270,55 @@ export async function createPgDbExecutor(
   };
 }
 
+const ENTITY_TYPE_IRIS: Record<EntityKind, string> = {
+  context: "https://movielabs.com/omc/rdf/schema/v2.8#Context",
+  participant: "https://movielabs.com/omc/rdf/schema/v2.8#Participant",
+  asset: "https://movielabs.com/omc/rdf/schema/v2.8#Asset",
+  task: "https://movielabs.com/omc/rdf/schema/v2.8#Task",
+  distribution_channel: "https://movielabs.com/omc/rdf/schema/v2.8#Entity",
+};
+
+const RELATIONSHIP_PREDICATE_IRIS: Record<RelationshipType, string> = {
+  IN_CONTEXT: "https://movielabs.com/omc/rdf/schema/v2.8#hasContext",
+  PART_OF: "https://movielabs.com/omc/rdf/schema/v2.8#isAssetComponentOf",
+  INSTANCE_OF: "http://www.w3.org/1999/02/22-rdf-syntax-ns#type",
+  DERIVED_FROM: "https://movielabs.com/omc/rdf/schema/v2.8#isDerivationOf",
+  DEPENDS_ON: "https://lynmio.com/ontology/dependsOn",
+  ASSIGNED_TO: "https://lynmio.com/ontology/assignedTo",
+  INPUT_TO: "http://www.w3.org/ns/prov#used",
+  OUTPUT_OF: "http://www.w3.org/ns/prov#wasGeneratedBy",
+  DELIVERED_TO: "https://lynmio.com/ontology/deliveredTo",
+};
+
 async function upsertBaseEntity(
   db: DbExecutor,
   record: NormalizedRecord,
 ): Promise<void> {
+  const dbEntityKind =
+    record.entityKind === "distribution_channel"
+      ? "omc_entity"
+      : record.entityKind;
   await db.query(
     `INSERT INTO omc_core.entities (
-       id, entity_kind, code, name, description, status, custom_data, created_by
+       id, entity_kind, entity_type, code, name, description, custom_data, created_by
      )
      VALUES ($1::uuid, $2, $3, $4, $5, $6, $7::jsonb, $8)
      ON CONFLICT (id) DO UPDATE SET
        entity_kind = EXCLUDED.entity_kind,
+       entity_type = EXCLUDED.entity_type,
        code = EXCLUDED.code,
        name = EXCLUDED.name,
        description = EXCLUDED.description,
-       status = EXCLUDED.status,
        custom_data = EXCLUDED.custom_data,
        updated_at = now(),
        deleted_at = NULL`,
     [
       record.id,
-      record.entityKind,
+      dbEntityKind,
+      ENTITY_TYPE_IRIS[record.entityKind],
       record.code,
       record.name,
       record.description,
-      record.status,
       JSON.stringify(record.customAttrs),
       record.createdBy,
     ],
@@ -2290,45 +2333,39 @@ async function upsertSubtypeRecord(
     case "context":
       await db.query(
         `INSERT INTO omc_core.contexts (
-           entity_id, entity_kind, context_type, parent_context_id, frame_start, frame_end, fps
+           entity_id, entity_kind
          )
-         VALUES ($1::uuid, 'context', $2, $3::uuid, $4::int, $5::int, $6::numeric)
-         ON CONFLICT (entity_id) DO UPDATE SET
-           context_type = EXCLUDED.context_type,
-           parent_context_id = EXCLUDED.parent_context_id,
-           frame_start = EXCLUDED.frame_start,
-           frame_end = EXCLUDED.frame_end,
-           fps = EXCLUDED.fps`,
-        [
-          record.id,
-          record.contextType,
-          record.parentContextId,
-          record.frameStart,
-          record.frameEnd,
-          record.fps,
-        ],
+         VALUES ($1::uuid, 'context')
+         ON CONFLICT (entity_id) DO NOTHING`,
+        [record.id],
       );
+      if (record.parentContextId) {
+        await db.query(
+          `INSERT INTO omc_core.relationships (
+             source_id, target_id, predicate_iri, metadata, created_by
+           )
+           VALUES ($1::uuid, $2::uuid, 'https://movielabs.com/omc/rdf/schema/v2.8#hasContextComponent', '{}'::jsonb, $3)
+           ON CONFLICT (source_id, target_id, predicate_iri) DO NOTHING`,
+          [record.parentContextId, record.id, record.createdBy],
+        );
+      }
       break;
     case "participant":
       await db.query(
         `INSERT INTO omc_core.participants (
-           entity_id, entity_kind, participant_type, oidc_sub, role_tier, email, department, is_active
+           entity_id, entity_kind, oidc_sub, role_tier, email, is_active
          )
-         VALUES ($1::uuid, 'participant', $2, $3, $4, $5, $6, $7::boolean)
+         VALUES ($1::uuid, 'participant', $2, $3, $4, $5::boolean)
          ON CONFLICT (entity_id) DO UPDATE SET
-           participant_type = EXCLUDED.participant_type,
            oidc_sub = EXCLUDED.oidc_sub,
            role_tier = EXCLUDED.role_tier,
            email = EXCLUDED.email,
-           department = EXCLUDED.department,
            is_active = EXCLUDED.is_active`,
         [
           record.id,
-          record.participantType,
           record.oidcSub,
           record.roleTier,
           record.email,
-          record.department,
           record.isActive,
         ],
       );
@@ -2336,38 +2373,28 @@ async function upsertSubtypeRecord(
     case "asset":
       await db.query(
         `INSERT INTO omc_core.assets (
-           entity_id, entity_kind, asset_type, version_label, dcc_software, usd_path,
-           r2_object_key, mime_type, byte_size, checksum_sha256, context_id
+           entity_id, entity_kind, r2_object_key
          )
-         VALUES ($1::uuid, 'asset', $2, $3, $4, $5, $6, $7, $8::bigint, $9, $10::uuid)
+         VALUES ($1::uuid, 'asset', $2)
          ON CONFLICT (entity_id) DO UPDATE SET
-           asset_type = EXCLUDED.asset_type,
-           version_label = EXCLUDED.version_label,
-           dcc_software = EXCLUDED.dcc_software,
-           usd_path = EXCLUDED.usd_path,
-           r2_object_key = EXCLUDED.r2_object_key,
-           mime_type = EXCLUDED.mime_type,
-           byte_size = EXCLUDED.byte_size,
-           checksum_sha256 = EXCLUDED.checksum_sha256,
-           context_id = EXCLUDED.context_id`,
-        [
-          record.id,
-          record.assetType,
-          record.versionLabel,
-          record.dccSoftware,
-          record.usdPath,
-          record.r2ObjectKey,
-          record.mimeType,
-          record.byteSize,
-          record.checksumSha256,
-          record.contextId,
-        ],
+           r2_object_key = EXCLUDED.r2_object_key`,
+        [record.id, record.r2ObjectKey],
       );
+      if (record.contextId) {
+        await db.query(
+          `INSERT INTO omc_core.relationships (
+             source_id, target_id, predicate_iri, metadata, created_by
+           )
+           VALUES ($1::uuid, $2::uuid, 'https://movielabs.com/omc/rdf/schema/v2.8#hasContext', '{}'::jsonb, $3)
+           ON CONFLICT (source_id, target_id, predicate_iri) DO NOTHING`,
+          [record.id, record.contextId, record.createdBy],
+        );
+      }
       break;
     case "task":
       await db.query(
         `INSERT INTO omc_core.tasks (
-           entity_id, entity_kind, has_task_functional_class, has_task_type, has_service_task_implementation, priority, assignee_id, context_id,
+           entity_id, entity_kind, has_task_functional_class, has_task_type, has_service_task_implementation, priority, actual_owner_id,
            start_at, due_at, estimated_hours, actual_hours, frame_range
          )
          VALUES (
@@ -2375,15 +2402,14 @@ async function upsertSubtypeRecord(
            omc_core.task_functional_class_to_iri($2),
            COALESCE(omc_core.task_type_to_iri($3), 'https://lynmio.com/ontology/abstract_task'),
            omc_core.service_task_impl_to_iri($4),
-           $5, $6::uuid, $7::uuid, $8::timestamptz, $9::timestamptz, $10::numeric, $11::numeric, $12
+           $5, $6::uuid, $7::timestamptz, $8::timestamptz, $9::numeric, $10::numeric, $11
          )
          ON CONFLICT (entity_id) DO UPDATE SET
            has_task_functional_class = EXCLUDED.has_task_functional_class,
            has_task_type = EXCLUDED.has_task_type,
            has_service_task_implementation = EXCLUDED.has_service_task_implementation,
            priority = EXCLUDED.priority,
-           assignee_id = EXCLUDED.assignee_id,
-           context_id = EXCLUDED.context_id,
+           actual_owner_id = EXCLUDED.actual_owner_id,
            start_at = EXCLUDED.start_at,
            due_at = EXCLUDED.due_at,
            estimated_hours = EXCLUDED.estimated_hours,
@@ -2396,7 +2422,6 @@ async function upsertSubtypeRecord(
           record.serviceConnectorType ?? null,
           record.priority,
           record.assigneeId,
-          record.contextId,
           record.startAt,
           record.dueAt,
           record.estimatedHours,
@@ -2404,28 +2429,19 @@ async function upsertSubtypeRecord(
           record.frameRange,
         ],
       );
+      if (record.contextId) {
+        await db.query(
+          `INSERT INTO omc_core.relationships (
+             source_id, target_id, predicate_iri, metadata, created_by
+           )
+           VALUES ($1::uuid, $2::uuid, 'https://movielabs.com/omc/rdf/schema/v2.8#hasContext', '{}'::jsonb, $3)
+           ON CONFLICT (source_id, target_id, predicate_iri) DO NOTHING`,
+          [record.id, record.contextId, record.createdBy],
+        );
+      }
       break;
     case "distribution_channel":
-      await db.query(
-        `INSERT INTO omc_core.distribution_channels (
-           entity_id, entity_kind, channel_type, platform, channel_url, target_region, owner_id
-         )
-         VALUES ($1::uuid, 'distribution_channel', $2, $3, $4, $5, $6::uuid)
-         ON CONFLICT (entity_id) DO UPDATE SET
-           channel_type = EXCLUDED.channel_type,
-           platform = EXCLUDED.platform,
-           channel_url = EXCLUDED.channel_url,
-           target_region = EXCLUDED.target_region,
-           owner_id = EXCLUDED.owner_id`,
-        [
-          record.id,
-          record.channelType,
-          record.platform,
-          record.channelUrl,
-          record.targetRegion,
-          record.ownerId,
-        ],
-      );
+      // Stored as omc_entity in omc_core.entities; no separate subtype table.
       break;
   }
 }
@@ -2589,7 +2605,7 @@ export async function runEtlImport(
         );
       }
 
-      // Topological upsert: contexts -> participants -> assets/tasks/distribution_channels
+      // Topological upsert: contexts -> participants -> assets/tasks/omc_entities
       for (const record of resolvedRecords) {
         await upsertBaseEntity(dbExecutor, record);
         await upsertSubtypeRecord(dbExecutor, record);
@@ -2599,16 +2615,16 @@ export async function runEtlImport(
       for (const rel of normalized.relationships) {
         await dbExecutor.query(
           `INSERT INTO omc_core.relationships (
-             id, source_id, target_id, relationship_type, metadata, created_by
+             id, source_id, target_id, predicate_iri, metadata, created_by
            )
            VALUES ($1::uuid, $2::uuid, $3::uuid, $4, $5::jsonb, $6)
-           ON CONFLICT (source_id, target_id, relationship_type) DO UPDATE SET
+           ON CONFLICT (source_id, target_id, predicate_iri) DO UPDATE SET
              metadata = EXCLUDED.metadata`,
           [
             rel.id,
             rel.sourceId,
             rel.targetId,
-            rel.relationshipType,
+            RELATIONSHIP_PREDICATE_IRIS[rel.relationshipType],
             JSON.stringify(rel.metadata),
             rel.createdBy,
           ],

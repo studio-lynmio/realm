@@ -45,7 +45,7 @@ BEGIN
     FROM omc_core.relationships r
     WHERE r.source_id = p_task_id
       AND r.target_id = p_actor_id
-      AND r.relationship_type = 'EXCLUDED_OWNER'
+      AND r.predicate_iri = 'https://lynmio.com/ontology/excludedOwner'
   );
 END;
 $$;
@@ -76,7 +76,7 @@ BEGIN
     SELECT 1
     FROM omc_core.relationships r
     WHERE r.source_id = p_task_id
-      AND r.relationship_type = 'POTENTIAL_OWNER'
+      AND r.predicate_iri = 'https://lynmio.com/ontology/potentialOwner'
   ) INTO v_has_explicit_pool;
 
   IF NOT v_has_explicit_pool THEN
@@ -92,7 +92,7 @@ BEGIN
     FROM omc_core.relationships r
     WHERE r.source_id = p_task_id
       AND r.target_id = p_actor_id
-      AND r.relationship_type = 'POTENTIAL_OWNER'
+      AND r.predicate_iri = 'https://lynmio.com/ontology/potentialOwner'
   );
 END;
 $$;
@@ -177,7 +177,7 @@ BEGIN
     v_roles := array_append(v_roles, 'business_admin');
   END IF;
 
-  IF p_actor_id IS NOT NULL AND v_t.assignee_id = p_actor_id THEN
+  IF p_actor_id IS NOT NULL AND v_t.actual_owner_id = p_actor_id THEN
     v_roles := array_append(v_roles, 'actual_owner');
   END IF;
 
@@ -191,7 +191,7 @@ BEGIN
       FROM omc_core.relationships r
       WHERE r.source_id = p_task_id
         AND r.target_id = p_actor_id
-        AND r.relationship_type = 'INITIATOR'
+        AND r.predicate_iri = 'https://lynmio.com/ontology/initiator'
     )
   ) THEN
     v_roles := array_append(v_roles, 'initiator');
@@ -202,7 +202,7 @@ BEGIN
     FROM omc_core.relationships r
     WHERE r.source_id = p_task_id
       AND r.target_id = p_actor_id
-      AND r.relationship_type = 'STAKEHOLDER'
+      AND r.predicate_iri = 'https://lynmio.com/ontology/stakeholder'
   ) THEN
     v_roles := array_append(v_roles, 'stakeholder');
   END IF;
@@ -244,7 +244,7 @@ BEGIN
       FROM omc_core.relationships r
       JOIN omc_core.entities child ON child.id = r.source_id
       WHERE r.target_id = p_parent_task_id
-        AND r.relationship_type = 'PART_OF'
+        AND r.predicate_iri = 'https://movielabs.com/omc/rdf/schema/v2.8#isAssetComponentOf'
         AND child.entity_kind = 'task'
         AND child.deleted_at IS NULL
 
@@ -254,21 +254,17 @@ BEGIN
       FROM omc_core.relationships r
       JOIN task_tree tt ON tt.id = r.target_id
       JOIN omc_core.entities child ON child.id = r.source_id
-      WHERE r.relationship_type = 'PART_OF'
+      WHERE r.predicate_iri = 'https://movielabs.com/omc/rdf/schema/v2.8#isAssetComponentOf'
         AND child.entity_kind = 'task'
         AND child.deleted_at IS NULL
         AND NOT (r.source_id = ANY(tt.path))
     )
-    SELECT e.id, e.status
-    FROM omc_core.entities e
-    JOIN task_tree tt ON tt.id = e.id
-    WHERE e.status NOT IN ('completed', 'failed', 'error', 'exited', 'obsolete')
-    FOR UPDATE OF e
+    SELECT t.entity_id, replace(t.has_task_status, 'https://lynmio.com/ontology/task_status_', '')
+    FROM omc_core.tasks t
+    JOIN task_tree tt ON tt.id = t.entity_id
+    WHERE replace(t.has_task_status, 'https://lynmio.com/ontology/task_status_', '') NOT IN ('completed', 'failed', 'error', 'exited', 'obsolete')
+    FOR UPDATE OF t
   LOOP
-    UPDATE omc_core.entities
-    SET status = 'exited'
-    WHERE id = v_descendant_id;
-
     UPDATE omc_core.tasks
     SET
       completed_at = now(),
@@ -337,7 +333,7 @@ BEGIN
         FROM omc_core.relationships r
         JOIN omc_core.entities child ON child.id = r.source_id
         WHERE r.target_id = p_parent_task_id
-          AND r.relationship_type = 'PART_OF'
+          AND r.predicate_iri = 'https://movielabs.com/omc/rdf/schema/v2.8#isAssetComponentOf'
           AND child.entity_kind = 'task'
           AND child.deleted_at IS NULL
 
@@ -347,16 +343,16 @@ BEGIN
         FROM omc_core.relationships r
         JOIN task_tree tt ON tt.id = r.target_id
         JOIN omc_core.entities child ON child.id = r.source_id
-        WHERE r.relationship_type = 'PART_OF'
+        WHERE r.predicate_iri = 'https://movielabs.com/omc/rdf/schema/v2.8#isAssetComponentOf'
           AND child.entity_kind = 'task'
           AND child.deleted_at IS NULL
           AND NOT (r.source_id = ANY(tt.path))
       )
-      SELECT e.id, e.status
-      FROM omc_core.entities e
-      JOIN task_tree tt ON tt.id = e.id
-      WHERE e.status IN ('ready', 'reserved', 'in_progress')
-    FOR UPDATE OF e
+      SELECT t.entity_id, replace(t.has_task_status, 'https://lynmio.com/ontology/task_status_', '')
+      FROM omc_core.tasks t
+      JOIN task_tree tt ON tt.id = t.entity_id
+      WHERE replace(t.has_task_status, 'https://lynmio.com/ontology/task_status_', '') IN ('ready', 'reserved', 'in_progress')
+    FOR UPDATE OF t
   LOOP
     IF v_desc_status = 'ready' THEN
       v_new_status := 'suspended_ready';
@@ -367,10 +363,6 @@ BEGIN
     ELSE
       CONTINUE;
     END IF;
-
-    UPDATE omc_core.entities
-    SET status = v_new_status
-    WHERE id = v_descendant_id;
 
     UPDATE omc_core.tasks
     SET
@@ -434,7 +426,7 @@ BEGIN
         FROM omc_core.relationships r
         JOIN omc_core.entities child ON child.id = r.source_id
         WHERE r.target_id = p_parent_task_id
-          AND r.relationship_type = 'PART_OF'
+          AND r.predicate_iri = 'https://movielabs.com/omc/rdf/schema/v2.8#isAssetComponentOf'
           AND child.entity_kind = 'task'
           AND child.deleted_at IS NULL
 
@@ -444,16 +436,16 @@ BEGIN
         FROM omc_core.relationships r
         JOIN task_tree tt ON tt.id = r.target_id
         JOIN omc_core.entities child ON child.id = r.source_id
-        WHERE r.relationship_type = 'PART_OF'
+        WHERE r.predicate_iri = 'https://movielabs.com/omc/rdf/schema/v2.8#isAssetComponentOf'
           AND child.entity_kind = 'task'
           AND child.deleted_at IS NULL
           AND NOT (r.source_id = ANY(tt.path))
       )
-      SELECT e.id, e.status
-      FROM omc_core.entities e
-      JOIN task_tree tt ON tt.id = e.id
-      WHERE e.status IN ('suspended_ready', 'suspended_reserved', 'suspended_in_progress')
-    FOR UPDATE OF e
+      SELECT t.entity_id, replace(t.has_task_status, 'https://lynmio.com/ontology/task_status_', '')
+      FROM omc_core.tasks t
+      JOIN task_tree tt ON tt.id = t.entity_id
+      WHERE replace(t.has_task_status, 'https://lynmio.com/ontology/task_status_', '') IN ('suspended_ready', 'suspended_reserved', 'suspended_in_progress')
+    FOR UPDATE OF t
   LOOP
     IF v_desc_status = 'suspended_ready' THEN
       v_new_status := 'ready';
@@ -464,10 +456,6 @@ BEGIN
     ELSE
       CONTINUE;
     END IF;
-
-    UPDATE omc_core.entities
-    SET status = v_new_status
-    WHERE id = v_descendant_id;
 
     UPDATE omc_core.tasks
     SET
@@ -532,7 +520,7 @@ BEGIN
       FROM omc_core.relationships r
       JOIN omc_core.entities child ON child.id = r.source_id
       WHERE r.target_id = p_parent_task_id
-        AND r.relationship_type = 'PART_OF'
+        AND r.predicate_iri = 'https://movielabs.com/omc/rdf/schema/v2.8#isAssetComponentOf'
         AND child.entity_kind = 'task'
         AND child.deleted_at IS NULL
 
@@ -542,21 +530,17 @@ BEGIN
       FROM omc_core.relationships r
       JOIN task_tree tt ON tt.id = r.target_id
       JOIN omc_core.entities child ON child.id = r.source_id
-      WHERE r.relationship_type = 'PART_OF'
+      WHERE r.predicate_iri = 'https://movielabs.com/omc/rdf/schema/v2.8#isAssetComponentOf'
         AND child.entity_kind = 'task'
         AND child.deleted_at IS NULL
         AND NOT (r.source_id = ANY(tt.path))
     )
-    SELECT e.id, e.status
-    FROM omc_core.entities e
-    JOIN task_tree tt ON tt.id = e.id
-    WHERE e.status NOT IN ('completed', 'failed', 'error', 'exited', 'obsolete')
-    FOR UPDATE OF e
+    SELECT t.entity_id, replace(t.has_task_status, 'https://lynmio.com/ontology/task_status_', '')
+    FROM omc_core.tasks t
+    JOIN task_tree tt ON tt.id = t.entity_id
+    WHERE replace(t.has_task_status, 'https://lynmio.com/ontology/task_status_', '') NOT IN ('completed', 'failed', 'error', 'exited', 'obsolete')
+    FOR UPDATE OF t
   LOOP
-    UPDATE omc_core.entities
-    SET status = 'obsolete'
-    WHERE id = v_descendant_id;
-
     UPDATE omc_core.tasks
     SET
       completed_at = now(),
@@ -696,7 +680,7 @@ BEGIN
     v_t.has_task_functional_class = 'https://lynmio.com/ontology/review'
     OR COALESCE((v_e.custom_data->>'is_review')::boolean, false)
   );
-  v_from_status_iri := COALESCE(v_t.has_task_status, omc_core.task_status_to_iri(v_e.status));
+  v_from_status_iri := COALESCE(v_t.has_task_status, omc_core.task_status_to_iri('created'));
 
   RETURN QUERY
   SELECT r.*
@@ -809,8 +793,8 @@ BEGIN
   WHERE entity_id = p_task_id
   FOR UPDATE;
 
-  v_from_status := v_e.status;
-  v_from_status_iri := COALESCE(v_t.has_task_status, omc_core.task_status_to_iri(v_from_status));
+  v_from_status_iri := COALESCE(v_t.has_task_status, omc_core.task_status_to_iri('created'));
+  v_from_status := replace(v_from_status_iri, 'https://lynmio.com/ontology/task_status_', '');
 
   SELECT * INTO v_rule
   FROM workflow.task_transition_rules r
@@ -869,7 +853,7 @@ BEGIN
   IF p_operation = 'activate' THEN
     v_to_status := 'ready';
     v_to_status_iri := omc_core.task_status_to_iri(v_to_status);
-    UPDATE omc_core.entities SET status = v_to_status WHERE id = p_task_id;
+    -- task status is stored solely on omc_core.tasks.has_task_status
     UPDATE omc_core.tasks SET has_task_status = v_to_status_iri WHERE entity_id = p_task_id;
 
   ELSIF p_operation = 'nominate' THEN
@@ -904,24 +888,24 @@ BEGIN
       v_target_id := v_target_ids[1];
       v_to_status := 'reserved';
       v_to_status_iri := omc_core.task_status_to_iri(v_to_status);
-      UPDATE omc_core.entities SET status = v_to_status WHERE id = p_task_id;
+      -- task status is stored solely on omc_core.tasks.has_task_status
       UPDATE omc_core.tasks
-      SET assignee_id = v_target_id, has_task_status = v_to_status_iri
+      SET actual_owner_id = v_target_id, has_task_status = v_to_status_iri
       WHERE entity_id = p_task_id;
     ELSE
       v_to_status := 'ready';
       v_to_status_iri := omc_core.task_status_to_iri(v_to_status);
-      UPDATE omc_core.entities SET status = v_to_status WHERE id = p_task_id;
+      -- task status is stored solely on omc_core.tasks.has_task_status
       UPDATE omc_core.tasks
-      SET assignee_id = NULL, has_task_status = v_to_status_iri
+      SET actual_owner_id = NULL, has_task_status = v_to_status_iri
       WHERE entity_id = p_task_id;
 
       FOREACH v_pid IN ARRAY v_target_ids LOOP
-        INSERT INTO omc_core.relationships (source_id, target_id, relationship_type, metadata, created_by)
-        SELECT p_task_id, v_pid, 'POTENTIAL_OWNER', '{}'::jsonb, v_actor_sub
+        INSERT INTO omc_core.relationships (source_id, target_id, predicate_iri, metadata, created_by)
+        SELECT p_task_id, v_pid, 'https://lynmio.com/ontology/potentialOwner', '{}'::jsonb, v_actor_sub
         WHERE NOT EXISTS (
           SELECT 1 FROM omc_core.relationships r
-          WHERE r.source_id = p_task_id AND r.target_id = v_pid AND r.relationship_type = 'POTENTIAL_OWNER'
+          WHERE r.source_id = p_task_id AND r.target_id = v_pid AND r.predicate_iri = 'https://lynmio.com/ontology/potentialOwner'
         );
       END LOOP;
     END IF;
@@ -929,19 +913,19 @@ BEGIN
   ELSIF p_operation = 'claim' THEN
     v_to_status := 'reserved';
     v_to_status_iri := omc_core.task_status_to_iri(v_to_status);
-    UPDATE omc_core.entities SET status = v_to_status WHERE id = p_task_id;
+    -- task status is stored solely on omc_core.tasks.has_task_status
     UPDATE omc_core.tasks
-    SET assignee_id = v_actor_id, has_task_status = v_to_status_iri
+    SET actual_owner_id = v_actor_id, has_task_status = v_to_status_iri
     WHERE entity_id = p_task_id;
 
   ELSIF p_operation = 'start' THEN
-    v_target_id := CASE WHEN v_from_status = 'ready' THEN v_actor_id ELSE v_t.assignee_id END;
+    v_target_id := CASE WHEN v_from_status = 'ready' THEN v_actor_id ELSE v_t.actual_owner_id END;
     v_to_status := 'in_progress';
     v_to_status_iri := omc_core.task_status_to_iri(v_to_status);
-    UPDATE omc_core.entities SET status = v_to_status WHERE id = p_task_id;
+    -- task status is stored solely on omc_core.tasks.has_task_status
     UPDATE omc_core.tasks
     SET
-      assignee_id = v_target_id,
+      actual_owner_id = v_target_id,
       start_at = COALESCE(start_at, now()),
       has_task_status = v_to_status_iri
     WHERE entity_id = p_task_id;
@@ -949,15 +933,15 @@ BEGIN
   ELSIF p_operation = 'stop' THEN
     v_to_status := 'reserved';
     v_to_status_iri := omc_core.task_status_to_iri(v_to_status);
-    UPDATE omc_core.entities SET status = v_to_status WHERE id = p_task_id;
+    -- task status is stored solely on omc_core.tasks.has_task_status
     UPDATE omc_core.tasks SET has_task_status = v_to_status_iri WHERE entity_id = p_task_id;
 
   ELSIF p_operation = 'release' THEN
     v_to_status := 'ready';
     v_to_status_iri := omc_core.task_status_to_iri(v_to_status);
-    UPDATE omc_core.entities SET status = v_to_status WHERE id = p_task_id;
+    -- task status is stored solely on omc_core.tasks.has_task_status
     UPDATE omc_core.tasks
-    SET assignee_id = NULL, has_task_status = v_to_status_iri
+    SET actual_owner_id = NULL, has_task_status = v_to_status_iri
     WHERE entity_id = p_task_id;
 
   ELSIF p_operation = 'delegate' THEN
@@ -981,22 +965,22 @@ BEGIN
 
     v_to_status := 'reserved';
     v_to_status_iri := omc_core.task_status_to_iri(v_to_status);
-    UPDATE omc_core.entities SET status = v_to_status WHERE id = p_task_id;
+    -- task status is stored solely on omc_core.tasks.has_task_status
     UPDATE omc_core.tasks
-    SET assignee_id = v_target_id, has_task_status = v_to_status_iri
+    SET actual_owner_id = v_target_id, has_task_status = v_to_status_iri
     WHERE entity_id = p_task_id;
 
     -- OASIS WS-HT §4.10.3: if task has an explicit POTENTIAL_OWNER pool, add delegatee to pool
     SELECT EXISTS (
       SELECT 1 FROM omc_core.relationships r
-      WHERE r.source_id = p_task_id AND r.relationship_type = 'POTENTIAL_OWNER'
+      WHERE r.source_id = p_task_id AND r.predicate_iri = 'https://lynmio.com/ontology/potentialOwner'
     ) INTO v_has_explicit_pool;
     IF v_has_explicit_pool THEN
-      INSERT INTO omc_core.relationships (source_id, target_id, relationship_type, metadata, created_by)
-      SELECT p_task_id, v_target_id, 'POTENTIAL_OWNER', '{}'::jsonb, v_actor_sub
+      INSERT INTO omc_core.relationships (source_id, target_id, predicate_iri, metadata, created_by)
+      SELECT p_task_id, v_target_id, 'https://lynmio.com/ontology/potentialOwner', '{}'::jsonb, v_actor_sub
       WHERE NOT EXISTS (
         SELECT 1 FROM omc_core.relationships r
-        WHERE r.source_id = p_task_id AND r.target_id = v_target_id AND r.relationship_type = 'POTENTIAL_OWNER'
+        WHERE r.source_id = p_task_id AND r.target_id = v_target_id AND r.predicate_iri = 'https://lynmio.com/ontology/potentialOwner'
       );
     END IF;
 
@@ -1029,25 +1013,25 @@ BEGIN
 
     v_to_status := 'ready';
     v_to_status_iri := omc_core.task_status_to_iri(v_to_status);
-    UPDATE omc_core.entities SET status = v_to_status WHERE id = p_task_id;
+    -- task status is stored solely on omc_core.tasks.has_task_status
     UPDATE omc_core.tasks
-    SET assignee_id = NULL, has_task_status = v_to_status_iri
+    SET actual_owner_id = NULL, has_task_status = v_to_status_iri
     WHERE entity_id = p_task_id;
 
     -- OASIS WS-HT §4.10.3: remove ONLY the forwarding caller's POTENTIAL_OWNER edge, preserving others
     IF v_actor_id IS NOT NULL THEN
       DELETE FROM omc_core.relationships
       WHERE source_id = p_task_id
-        AND relationship_type = 'POTENTIAL_OWNER'
+        AND predicate_iri = 'https://lynmio.com/ontology/potentialOwner'
         AND target_id = v_actor_id;
     END IF;
 
     FOREACH v_pid IN ARRAY v_target_ids LOOP
-      INSERT INTO omc_core.relationships (source_id, target_id, relationship_type, metadata, created_by)
-      SELECT p_task_id, v_pid, 'POTENTIAL_OWNER', '{}'::jsonb, v_actor_sub
+      INSERT INTO omc_core.relationships (source_id, target_id, predicate_iri, metadata, created_by)
+      SELECT p_task_id, v_pid, 'https://lynmio.com/ontology/potentialOwner', '{}'::jsonb, v_actor_sub
       WHERE NOT EXISTS (
         SELECT 1 FROM omc_core.relationships r
-        WHERE r.source_id = p_task_id AND r.target_id = v_pid AND r.relationship_type = 'POTENTIAL_OWNER'
+        WHERE r.source_id = p_task_id AND r.target_id = v_pid AND r.predicate_iri = 'https://lynmio.com/ontology/potentialOwner'
       );
     END LOOP;
 
@@ -1058,7 +1042,7 @@ BEGIN
     END IF;
     v_to_status_iri := v_rule.to_status_iri;
     v_to_status := replace(v_to_status_iri, 'https://lynmio.com/ontology/task_status_', '');
-    UPDATE omc_core.entities SET status = v_to_status WHERE id = p_task_id;
+    -- task status is stored solely on omc_core.tasks.has_task_status
     UPDATE omc_core.tasks
     SET suspend_until = v_until, has_task_status = v_to_status_iri
     WHERE entity_id = p_task_id;
@@ -1066,17 +1050,17 @@ BEGIN
   ELSIF p_operation = 'resume' THEN
     v_to_status_iri := v_rule.to_status_iri;
     v_to_status := replace(v_to_status_iri, 'https://lynmio.com/ontology/task_status_', '');
-    UPDATE omc_core.entities SET status = v_to_status WHERE id = p_task_id;
+    -- task status is stored solely on omc_core.tasks.has_task_status
     UPDATE omc_core.tasks
     SET suspend_until = NULL, has_task_status = v_to_status_iri
     WHERE entity_id = p_task_id;
 
   ELSIF p_operation = 'complete' THEN
     v_output_data := COALESCE(v_payload->'outputData', v_payload->'output_data');
-    PERFORM omc_core.assert_stage_gate(p_task_id, 'completed');
+    -- Validation handled by whole-row pg_jsonschema triggers
     v_to_status := 'completed';
     v_to_status_iri := omc_core.task_status_to_iri(v_to_status);
-    UPDATE omc_core.entities SET status = v_to_status WHERE id = p_task_id;
+    -- task status is stored solely on omc_core.tasks.has_task_status
     UPDATE omc_core.tasks
     SET
       completed_at = now(),
@@ -1098,7 +1082,7 @@ BEGIN
     v_fault_data := COALESCE(v_payload->'faultData', v_payload->'fault_data');
     v_to_status := 'failed';
     v_to_status_iri := omc_core.task_status_to_iri(v_to_status);
-    UPDATE omc_core.entities SET status = v_to_status WHERE id = p_task_id;
+    -- task status is stored solely on omc_core.tasks.has_task_status
     UPDATE omc_core.tasks
     SET
       completed_at = now(),
@@ -1118,7 +1102,7 @@ BEGIN
     v_reason := COALESCE(v_payload->>'reason', '');
     v_to_status := 'obsolete';
     v_to_status_iri := omc_core.task_status_to_iri(v_to_status);
-    UPDATE omc_core.entities SET status = v_to_status WHERE id = p_task_id;
+    -- task status is stored solely on omc_core.tasks.has_task_status
     UPDATE omc_core.tasks
     SET completed_at = now(), has_task_status = v_to_status_iri
     WHERE entity_id = p_task_id;
@@ -1130,7 +1114,7 @@ BEGIN
     v_reason := COALESCE(v_payload->>'reason', '');
     v_to_status := 'exited';
     v_to_status_iri := omc_core.task_status_to_iri(v_to_status);
-    UPDATE omc_core.entities SET status = v_to_status WHERE id = p_task_id;
+    -- task status is stored solely on omc_core.tasks.has_task_status
     UPDATE omc_core.tasks
     SET completed_at = now(), has_task_status = v_to_status_iri
     WHERE entity_id = p_task_id;
@@ -1145,7 +1129,7 @@ BEGIN
     v_fault_data := COALESCE(v_payload->'faultData', v_payload->'fault_data');
     v_to_status := 'error';
     v_to_status_iri := omc_core.task_status_to_iri(v_to_status);
-    UPDATE omc_core.entities SET status = v_to_status WHERE id = p_task_id;
+    -- task status is stored solely on omc_core.tasks.has_task_status
     UPDATE omc_core.tasks
     SET
       completed_at = now(),
@@ -1167,7 +1151,7 @@ BEGIN
       (v_payload->>'exclude_maker')::boolean,
       true
     );
-    v_maker_id := COALESCE(v_t.assignee_id, v_actor_id);
+    v_maker_id := COALESCE(v_t.actual_owner_id, v_actor_id);
 
     IF v_reviewer_id IS NOT NULL THEN
       PERFORM 1 FROM omc_core.participants p
@@ -1181,11 +1165,11 @@ BEGIN
       END IF;
     END IF;
 
-    PERFORM omc_core.assert_stage_gate(p_task_id, 'completed');
+    -- Validation handled by whole-row pg_jsonschema triggers
 
     v_to_status := 'completed';
     v_to_status_iri := omc_core.task_status_to_iri(v_to_status);
-    UPDATE omc_core.entities SET status = v_to_status WHERE id = p_task_id;
+    -- task status is stored solely on omc_core.tasks.has_task_status
     UPDATE omc_core.tasks
     SET
       completed_at = now(),
@@ -1196,7 +1180,7 @@ BEGIN
     v_round := COALESCE((v_e.custom_data->>'review_round')::int, 1);
     SELECT r.target_id INTO v_parent_task_id
     FROM omc_core.relationships r
-    WHERE r.source_id = p_task_id AND r.relationship_type = 'PART_OF'
+    WHERE r.source_id = p_task_id AND r.predicate_iri = 'https://movielabs.com/omc/rdf/schema/v2.8#isAssetComponentOf'
     LIMIT 1;
 
     v_root_code := COALESCE(NULLIF(v_e.custom_data->>'root_code', ''), v_e.code);
@@ -1214,24 +1198,31 @@ BEGIN
     );
 
     INSERT INTO omc_core.entities (
-      entity_kind, code, name, description, status, custom_data, created_by
+      entity_kind, code, name, description, custom_data, created_by
     )
     VALUES (
       'task', v_rev_code, v_rev_name, 'Review of task ' || v_e.code,
-      v_rev_status, v_rev_attrs, v_actor_sub
+      v_rev_attrs, v_actor_sub
     )
     RETURNING id INTO v_rev_task_id;
 
     INSERT INTO omc_core.tasks (
-      entity_id, entity_kind, priority, assignee_id, context_id,
+      entity_id, entity_kind, priority, actual_owner_id,
       is_skipable, has_task_type, has_task_status
     )
     VALUES (
-      v_rev_task_id, 'task', v_t.priority, v_reviewer_id, v_t.context_id,
+      v_rev_task_id, 'task', v_t.priority, v_reviewer_id,
       false,
       'https://lynmio.com/ontology/user_task',
       omc_core.task_status_to_iri(v_rev_status)
     );
+
+    INSERT INTO omc_core.relationships (source_id, target_id, predicate_iri, metadata, created_by)
+    SELECT v_rev_task_id, r.target_id, 'https://movielabs.com/omc/rdf/schema/v2.8#hasContext', '{}'::jsonb, v_actor_sub
+    FROM omc_core.relationships r
+    WHERE r.source_id = p_task_id
+      AND r.predicate_iri = 'https://movielabs.com/omc/rdf/schema/v2.8#hasContext'
+    ON CONFLICT (source_id, target_id, predicate_iri) DO NOTHING;
 
     INSERT INTO omc_core.prov_activities (
       activity_type, entity_id, actor_id, actor_sub, generated_entity_ids, used_entity_ids, payload
@@ -1246,17 +1237,17 @@ BEGIN
       )
     );
 
-    INSERT INTO omc_core.relationships (source_id, target_id, relationship_type, metadata, created_by)
-    VALUES (v_rev_task_id, p_task_id, 'DERIVED_FROM', '{}'::jsonb, v_actor_sub);
+    INSERT INTO omc_core.relationships (source_id, target_id, predicate_iri, metadata, created_by)
+    VALUES (v_rev_task_id, p_task_id, 'https://movielabs.com/omc/rdf/schema/v2.8#isDerivationOf', '{}'::jsonb, v_actor_sub);
 
     IF v_parent_task_id IS NOT NULL THEN
-      INSERT INTO omc_core.relationships (source_id, target_id, relationship_type, metadata, created_by)
-      VALUES (v_rev_task_id, v_parent_task_id, 'PART_OF', '{}'::jsonb, v_actor_sub);
+      INSERT INTO omc_core.relationships (source_id, target_id, predicate_iri, metadata, created_by)
+      VALUES (v_rev_task_id, v_parent_task_id, 'https://movielabs.com/omc/rdf/schema/v2.8#isAssetComponentOf', '{}'::jsonb, v_actor_sub);
     END IF;
 
     IF v_exclude_maker AND v_maker_id IS NOT NULL THEN
-      INSERT INTO omc_core.relationships (source_id, target_id, relationship_type, metadata, created_by)
-      VALUES (v_rev_task_id, v_maker_id, 'EXCLUDED_OWNER', '{}'::jsonb, v_actor_sub);
+      INSERT INTO omc_core.relationships (source_id, target_id, predicate_iri, metadata, created_by)
+      VALUES (v_rev_task_id, v_maker_id, 'https://lynmio.com/ontology/excludedOwner', '{}'::jsonb, v_actor_sub);
     END IF;
 
     v_wf_event_type := 'human_task_completed';
@@ -1274,7 +1265,7 @@ BEGIN
     v_to_status := 'completed';
     v_to_status_iri := omc_core.task_status_to_iri(v_to_status);
 
-    UPDATE omc_core.entities SET status = v_to_status WHERE id = p_task_id;
+    -- task status is stored solely on omc_core.tasks.has_task_status
     UPDATE omc_core.tasks
     SET
       completed_at = now(),
@@ -1292,7 +1283,7 @@ BEGIN
     IF v_decision = 'rejected' THEN
       SELECT r.target_id INTO v_source_task_id
       FROM omc_core.relationships r
-      WHERE r.source_id = p_task_id AND r.relationship_type = 'DERIVED_FROM'
+      WHERE r.source_id = p_task_id AND r.predicate_iri = 'https://movielabs.com/omc/rdf/schema/v2.8#isDerivationOf'
       LIMIT 1;
       IF v_source_task_id IS NULL THEN
         v_source_task_id := (v_e.custom_data->>'source_task_id')::uuid;
@@ -1304,16 +1295,16 @@ BEGIN
 
       v_round := COALESCE((v_e.custom_data->>'review_round')::int, 1);
       v_next_round := v_round + 1;
-      v_maker_id := COALESCE((v_e.custom_data->>'maker_id')::uuid, v_src_t.assignee_id);
+      v_maker_id := COALESCE((v_e.custom_data->>'maker_id')::uuid, v_src_t.actual_owner_id);
 
       SELECT r.target_id INTO v_parent_task_id
       FROM omc_core.relationships r
-      WHERE r.source_id = p_task_id AND r.relationship_type = 'PART_OF'
+      WHERE r.source_id = p_task_id AND r.predicate_iri = 'https://movielabs.com/omc/rdf/schema/v2.8#isAssetComponentOf'
       LIMIT 1;
       IF v_parent_task_id IS NULL AND v_source_task_id IS NOT NULL THEN
         SELECT r.target_id INTO v_parent_task_id
         FROM omc_core.relationships r
-        WHERE r.source_id = v_source_task_id AND r.relationship_type = 'PART_OF'
+        WHERE r.source_id = v_source_task_id AND r.predicate_iri = 'https://movielabs.com/omc/rdf/schema/v2.8#isAssetComponentOf'
         LIMIT 1;
       END IF;
 
@@ -1332,16 +1323,16 @@ BEGIN
       );
 
       INSERT INTO omc_core.entities (
-        entity_kind, code, name, description, status, custom_data, created_by
+        entity_kind, code, name, description, custom_data, created_by
       )
       VALUES (
         'task', v_rework_code, v_rework_name, v_comment,
-        v_rework_status, v_rework_attrs, v_actor_sub
+        v_rework_attrs, v_actor_sub
       )
       RETURNING id INTO v_rework_id;
 
       INSERT INTO omc_core.tasks (
-        entity_id, entity_kind, priority, assignee_id, context_id,
+        entity_id, entity_kind, priority, actual_owner_id,
         is_skipable,
         has_task_type, has_task_status, has_task_functional_class, has_service_task_implementation
       )
@@ -1349,13 +1340,19 @@ BEGIN
         v_rework_id, 'task',
         COALESCE(v_src_t.priority, v_t.priority),
         v_maker_id,
-        COALESCE(v_src_t.context_id, v_t.context_id),
         COALESCE(v_src_t.is_skipable, false),
         COALESCE(v_src_t.has_task_type, 'https://lynmio.com/ontology/abstract_task'),
         omc_core.task_status_to_iri(v_rework_status),
         v_src_t.has_task_functional_class,
         v_src_t.has_service_task_implementation
       );
+
+      INSERT INTO omc_core.relationships (source_id, target_id, predicate_iri, metadata, created_by)
+      SELECT v_rework_id, r.target_id, 'https://movielabs.com/omc/rdf/schema/v2.8#hasContext', '{}'::jsonb, v_actor_sub
+      FROM omc_core.relationships r
+      WHERE r.source_id = COALESCE(v_source_task_id, p_task_id)
+        AND r.predicate_iri = 'https://movielabs.com/omc/rdf/schema/v2.8#hasContext'
+      ON CONFLICT (source_id, target_id, predicate_iri) DO NOTHING;
 
       INSERT INTO omc_core.prov_activities (
         activity_type, entity_id, actor_id, actor_sub, generated_entity_ids, used_entity_ids, payload
@@ -1366,16 +1363,16 @@ BEGIN
         jsonb_build_object(
           'entity_kind', 'task', 'operation', 'spawn_rework',
           'code', v_rework_code, 'initial_status', v_rework_status,
-          'review_task_id', p_task_id, 'review_round', v_next_round, 'assignee_id', v_maker_id
+          'review_task_id', p_task_id, 'review_round', v_next_round, 'actual_owner_id', v_maker_id
         )
       );
 
-      INSERT INTO omc_core.relationships (source_id, target_id, relationship_type, metadata, created_by)
-      VALUES (v_rework_id, p_task_id, 'DERIVED_FROM', '{}'::jsonb, v_actor_sub);
+      INSERT INTO omc_core.relationships (source_id, target_id, predicate_iri, metadata, created_by)
+      VALUES (v_rework_id, p_task_id, 'https://movielabs.com/omc/rdf/schema/v2.8#isDerivationOf', '{}'::jsonb, v_actor_sub);
 
       IF v_parent_task_id IS NOT NULL THEN
-        INSERT INTO omc_core.relationships (source_id, target_id, relationship_type, metadata, created_by)
-        VALUES (v_rework_id, v_parent_task_id, 'PART_OF', '{}'::jsonb, v_actor_sub);
+        INSERT INTO omc_core.relationships (source_id, target_id, predicate_iri, metadata, created_by)
+        VALUES (v_rework_id, v_parent_task_id, 'https://movielabs.com/omc/rdf/schema/v2.8#isAssetComponentOf', '{}'::jsonb, v_actor_sub);
       END IF;
     END IF;
   END IF;
@@ -1447,7 +1444,7 @@ BEGIN
         'fromStatus', v_from_status,
         'toStatus', v_to_status,
         'actorSub', v_actor_sub,
-        'assigneeId', v_t.assignee_id,
+        'assigneeId', v_t.actual_owner_id,
         'reason', v_reason,
         'faultName', v_fault_name,
         'reviewTaskId', v_rev_task_id,
@@ -1488,8 +1485,9 @@ AS $$
 DECLARE
   v_status text;
 BEGIN
-  SELECT e.status INTO v_status
+  SELECT replace(t.has_task_status, 'https://lynmio.com/ontology/task_status_', '') INTO v_status
   FROM omc_core.entities e
+  JOIN omc_core.tasks t ON t.entity_id = e.id
   WHERE e.id = p_task_id
     AND e.entity_kind = 'task'
     AND e.deleted_at IS NULL
@@ -1541,7 +1539,8 @@ BEGIN
 END;
 $$;
 
-CREATE OR REPLACE FUNCTION api.task_nominate(p_task_id uuid, p_assignee_id uuid)
+DROP FUNCTION IF EXISTS api.task_nominate(uuid, uuid);
+CREATE OR REPLACE FUNCTION api.task_nominate(p_task_id uuid, p_actual_owner_id uuid)
 RETURNS api.v1_tasks
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -1551,7 +1550,7 @@ BEGIN
   RETURN api.task_execute_operation(
     p_task_id,
     'nominate',
-    jsonb_build_object('potentialOwnerIds', jsonb_build_array(p_assignee_id))
+    jsonb_build_object('potentialOwnerIds', jsonb_build_array(p_actual_owner_id))
   );
 END;
 $$;

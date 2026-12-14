@@ -24,6 +24,7 @@ import type {
   SortDirection,
   StatusColumnConfig,
   Task,
+  TaskPriority,
   TaskSortBy,
   TaskStatus,
 } from "../../domain/types";
@@ -88,7 +89,7 @@ export interface EntitySubtasksSectionProps {
     | ((task: Task, toStatus: string) => Promise<void> | void)
     | undefined;
   onChangeTaskPriority?:
-    | ((task: Task, priority: string) => Promise<void> | void)
+    | ((task: Task, priority: TaskPriority) => Promise<void> | void)
     | undefined;
   onMoveTask?:
     | ((
@@ -348,7 +349,7 @@ export function EntitySubtasksSection({
         onCreateSubtask?.(parentTask, title),
       onTransitionStatus: (task: Task, toStatus: string) =>
         onTransitionTaskStatus?.(task, toStatus),
-      onChangePriority: (task: Task, priority: string) =>
+      onChangePriority: (task: Task, priority: number | null) =>
         onChangeTaskPriority?.(task, priority),
       ...(onMoveTask ? { onMoveTask } : {}),
       ...(getTaskOwnerLabel ? { getTaskOwnerLabel } : {}),

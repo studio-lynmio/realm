@@ -38,7 +38,7 @@ function createTestTask(
     name: partial.name,
     description: "",
     status: "ready",
-    priority: "medium",
+    priority: 2,
     assigneeId: null,
     contextId: null,
     startAt: null,

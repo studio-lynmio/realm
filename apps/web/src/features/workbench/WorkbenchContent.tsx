@@ -55,6 +55,7 @@ import {
   type OutlinerGroup,
   TaskOutlinerTable,
 } from "../../ui/TaskOutlinerTable";
+import { formatPriorityLabel } from "../../ui/theme";
 import type { SubtasksDisplayMode } from "../../ui/ViewTopBar";
 import type { CoreKind } from "../CreateEntityModal";
 import { DocsView } from "../docs/DocsView";
@@ -136,7 +137,7 @@ export interface WorkbenchContentProps {
   onTransitionEntityStatus?:
     | ((entity: RealmEntity, toStatus: string) => void)
     | undefined;
-  onChangePriority: (task: Task, priority: string) => void;
+  onChangePriority: (task: Task, priority: TaskPriority) => void;
   onUpdateSchedule: (task: Task, patch: SchedulePatch) => void;
   onMoveTask: (
     taskId: string,
@@ -443,8 +444,8 @@ export function WorkbenchContent({
     }));
 
     const taskPriorityOptions = TASK_PRIORITIES.map((p) => ({
-      id: p,
-      label: p.charAt(0).toUpperCase() + p.slice(1),
+      id: p === null ? "none" : String(p),
+      label: formatPriorityLabel(p),
     }));
 
     const baseCols: GridColumnDef[] = [
@@ -566,8 +567,8 @@ export function WorkbenchContent({
     const priorityChildren =
       target.entityKind === "task"
         ? TASK_PRIORITIES.map((p) => ({
-            key: `priority-${p}`,
-            label: p.charAt(0).toUpperCase() + p.slice(1),
+            key: `priority-${p === null ? "none" : String(p)}`,
+            label: formatPriorityLabel(p),
             onClick: () => {
               onChangePriority(target as Task, p);
               setGridMenuState((prev) => ({ ...prev, open: false }));
@@ -793,7 +794,7 @@ export function WorkbenchContent({
               onCreateTaskInGroup={onCreateTaskInGroup}
               onTransitionStatus={onTransitionStatus}
               onChangePriority={(task, priority) =>
-                onChangePriority(task, priority as TaskPriority)
+                onChangePriority(task, priority)
               }
               onUpdateSchedule={onUpdateSchedule}
               onMoveTask={onMoveTask}

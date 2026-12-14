@@ -354,7 +354,7 @@ export function WorkbenchBulkBar({
         trigger={["click"]}
         menu={{
           items: TASK_PRIORITIES.map((p) => ({
-            key: p,
+            key: p === null ? "none" : String(p),
             label: (
               <span
                 style={{
@@ -363,7 +363,7 @@ export function WorkbenchBulkBar({
                   gap: 8,
                 }}
               >
-                {p === "none" ? (
+                {p === null ? (
                   <FIELD_ICONS.priority size={13} color="var(--text-5)" />
                 ) : (
                   <Flag
@@ -377,7 +377,7 @@ export function WorkbenchBulkBar({
             ),
           })),
           onClick: ({ key }) => {
-            void handleBatchPriority(key as TaskPriority);
+            void handleBatchPriority(key === "none" ? null : Number(key));
           },
         }}
       >

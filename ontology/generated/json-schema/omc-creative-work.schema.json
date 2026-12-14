@@ -1,0 +1,2780 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "CreativeReferenceMaterialShape": {
+      "type": "object",
+      "title": "Creative Reference Material",
+      "required": [
+        "id",
+        "label"
+      ],
+      "properties": {
+        "isCreativeReferenceMaterialFor": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Creative Reference For",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "id": {
+          "format": "iri-reference",
+          "type": "string"
+        },
+        "label": {
+          "type": "string",
+          "title": "Title"
+        }
+      }
+    },
+    "CGVolumeShape": {
+      "type": "object",
+      "title": "CG Volume",
+      "required": [
+        "id",
+        "label"
+      ],
+      "properties": {
+        "hasVolumeFileType": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Volume File Type",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "hasCGVolumePurpose": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Volume Purpose",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "id": {
+          "format": "iri-reference",
+          "type": "string"
+        },
+        "hasPurpose": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Purpose",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "label": {
+          "type": "string",
+          "title": "Name"
+        },
+        "hasOrientation": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Orientation",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        }
+      }
+    },
+    "ColorSpaceConfigurationShape": {
+      "type": "object",
+      "title": "Color Space Configuration",
+      "required": [
+        "id",
+        "label"
+      ],
+      "properties": {
+        "hasVersion": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Version",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "id": {
+          "format": "iri-reference",
+          "type": "string"
+        },
+        "label": {
+          "type": "string",
+          "title": "Name"
+        }
+      }
+    },
+    "FileDetailsShape": {
+      "type": "object",
+      "title": "File Details",
+      "required": ["id"],
+      "properties": {
+        "hasFilePath": {
+          "type": "string",
+          "title": "File Path"
+        },
+        "hasFileExtension": {
+          "type": "string",
+          "title": "File Extension"
+        },
+        "hasMediaType": {
+          "type": "string",
+          "title": "Media Type"
+        },
+        "id": {
+          "format": "iri-reference",
+          "type": "string"
+        }
+      }
+    },
+    "OrientationShape": {
+      "type": "object",
+      "title": "Orientation",
+      "required": ["id"],
+      "properties": {
+        "hasHandedness": {
+          "type": "string",
+          "title": "Handedness"
+        },
+        "id": {
+          "format": "iri-reference",
+          "type": "string"
+        }
+      }
+    },
+    "NarrativeWardrobeShape": {
+      "type": "object",
+      "title": "Narrative Wardrobe",
+      "required": [
+        "id",
+        "label"
+      ],
+      "properties": {
+        "isWardrobeFor": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Wardrobe For Character",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "id": {
+          "format": "iri-reference",
+          "type": "string"
+        },
+        "label": {
+          "type": "string",
+          "title": "Wardrobe Name"
+        },
+        "isSubjectOf": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Concept",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        }
+      }
+    },
+    "GeometryShape": {
+      "type": "object",
+      "title": "Geometry",
+      "required": [
+        "id",
+        "label"
+      ],
+      "properties": {
+        "hasGeometryType": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Geometry Type",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "id": {
+          "format": "iri-reference",
+          "type": "string"
+        },
+        "hasPurpose": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Purpose",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "label": {
+          "type": "string",
+          "title": "Name"
+        },
+        "hasOrientation": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Orientation",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        }
+      }
+    },
+    "NarrativeSceneShape": {
+      "type": "object",
+      "title": "Narrative Scene",
+      "required": [
+        "id",
+        "label"
+      ],
+      "properties": {
+        "isFromScript": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Is From Script",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "id": {
+          "format": "iri-reference",
+          "type": "string"
+        },
+        "hasSlugline": {
+          "type": "string",
+          "title": "Slugline"
+        },
+        "label": {
+          "type": "string",
+          "title": "Name"
+        },
+        "isFromWork": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Is From Work",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        }
+      }
+    },
+    "NarrativeLocationShape": {
+      "type": "object",
+      "title": "Narrative Location",
+      "required": [
+        "id",
+        "label"
+      ],
+      "properties": {
+        "hasConceptArt": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Concept Art",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "id": {
+          "format": "iri-reference",
+          "type": "string"
+        },
+        "label": {
+          "type": "string",
+          "title": "Location Name"
+        },
+        "isSubjectOf": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Concept",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        }
+      }
+    },
+    "GeometryAssemblyShape": {
+      "type": "object",
+      "title": "Geometry Assembly",
+      "required": [
+        "id",
+        "label"
+      ],
+      "properties": {
+        "includesGeometryAssembly": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Includes Geometry Assembly",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "includesGeometry": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Includes Geometry",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "id": {
+          "format": "iri-reference",
+          "type": "string"
+        },
+        "hasPurpose": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Purpose",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "label": {
+          "type": "string",
+          "title": "Name"
+        }
+      }
+    },
+    "EditorialSequenceContextShape": {
+      "type": "object",
+      "title": "Editorial Sequence Context",
+      "required": ["id"],
+      "properties": {
+        "hasEditorialSequence": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Has Editorial Sequence",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "id": {
+          "format": "iri-reference",
+          "type": "string"
+        }
+      }
+    },
+    "ShotShape": {
+      "type": "object",
+      "title": "Shot",
+      "required": [
+        "id",
+        "label"
+      ],
+      "properties": {
+        "hasStart": {
+          "type": "string",
+          "title": "Start"
+        },
+        "hasSource": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Has Source",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "hasEnd": {
+          "type": "string",
+          "title": "End"
+        },
+        "hasDescription": {
+          "type": "string",
+          "title": "Description"
+        },
+        "id": {
+          "format": "iri-reference",
+          "type": "string"
+        },
+        "isSourceForShot": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Is Source For Shot",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "label": {
+          "type": "string",
+          "title": "Name"
+        }
+      }
+    },
+    "MeasurementShape": {
+      "type": "object",
+      "title": "Measurement",
+      "required": ["id"],
+      "properties": {
+        "hasUnit": {
+          "type": "string",
+          "title": "Unit"
+        },
+        "id": {
+          "format": "iri-reference",
+          "type": "string"
+        }
+      }
+    },
+    "CompositeMaterialShape": {
+      "type": "object",
+      "title": "Composite Material",
+      "required": [
+        "id",
+        "label"
+      ],
+      "properties": {
+        "includesMaterial": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Includes Material",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "includesMap": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Includes Map",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "id": {
+          "format": "iri-reference",
+          "type": "string"
+        },
+        "hasPurpose": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Purpose",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "label": {
+          "type": "string",
+          "title": "Name"
+        },
+        "includesCompositeMaterial": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Includes Composite Material",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        }
+      }
+    },
+    "PortrayalShape": {
+      "type": "object",
+      "title": "Portrayal",
+      "required": [
+        "id",
+        "hasPortrayer",
+        "portrays"
+      ],
+      "properties": {
+        "usesCostume": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Costume",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "id": {
+          "format": "iri-reference",
+          "type": "string"
+        },
+        "portrays": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Portrays Character",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "hasPortrayer": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Portrayer",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        }
+      }
+    },
+    "MapShape": {
+      "type": "object",
+      "title": "Map",
+      "required": [
+        "id",
+        "label"
+      ],
+      "properties": {
+        "id": {
+          "format": "iri-reference",
+          "type": "string"
+        },
+        "label": {
+          "type": "string",
+          "title": "Name"
+        },
+        "hasMapFormat": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Map Format",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "hasMapType": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Map Type",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        }
+      }
+    },
+    "DigitalImageShape": {
+      "type": "object",
+      "title": "Digital Image",
+      "required": [
+        "id",
+        "label"
+      ],
+      "properties": {
+        "hasColorSpace": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Color Space",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "id": {
+          "format": "iri-reference",
+          "type": "string"
+        },
+        "hasFileFormat": {
+          "type": "string",
+          "title": "File Format"
+        },
+        "label": {
+          "type": "string",
+          "title": "Name"
+        },
+        "hasDimensions": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Dimensions",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        }
+      }
+    },
+    "ServiceShape": {
+      "type": "object",
+      "title": "Service",
+      "required": [
+        "id",
+        "label"
+      ],
+      "properties": {
+        "id": {
+          "format": "iri-reference",
+          "type": "string"
+        },
+        "label": {
+          "type": "string",
+          "title": "Service Name"
+        },
+        "hasContext": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Context",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        }
+      }
+    },
+    "TechnicalReferenceMaterialShape": {
+      "type": "object",
+      "title": "Technical Reference Material",
+      "required": [
+        "id",
+        "label"
+      ],
+      "properties": {
+        "isTechnicalReferenceMaterialFor": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Technical Reference For",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "id": {
+          "format": "iri-reference",
+          "type": "string"
+        },
+        "label": {
+          "type": "string",
+          "title": "Title"
+        }
+      }
+    },
+    "MediaCreationContextShape": {
+      "type": "object",
+      "title": "Media Creation Context",
+      "required": [
+        "id",
+        "label"
+      ],
+      "properties": {
+        "hasContextComponent": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Has Context Component",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "isContextFor": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Is Context For",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "hasDescription": {
+          "type": "string",
+          "title": "Description"
+        },
+        "id": {
+          "format": "iri-reference",
+          "type": "string"
+        },
+        "label": {
+          "type": "string",
+          "title": "Name"
+        }
+      }
+    },
+    "AssetShape": {
+      "type": "object",
+      "title": "Asset",
+      "required": [
+        "id",
+        "label"
+      ],
+      "properties": {
+        "isDerivationOf": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Derivation Of",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "hasAssetFunctionalCharacteristic": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Functional Characteristic",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "hasVersion": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Version",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "hasAlternative": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Alternative",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "isVariantOf": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Variant Of",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "label": {
+          "type": "string",
+          "title": "Name"
+        },
+        "isRevisionOf": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Revision Of",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "hasContext": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Context",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "hasProvenance": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Provenance",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "hasVersionNumber": {
+          "type": "string",
+          "title": "Version Number"
+        },
+        "wasGeneratedBy": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Generated By",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "isCreatedByTask": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Created By Task",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "hasRepresentation": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Representation",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "isAssetComponentOf": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Component Of",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "hasAssetStructuralCharacteristic": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Structural Characteristic",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "id": {
+          "format": "iri-reference",
+          "type": "string"
+        },
+        "isVersionOf": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Version Of",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "hasAssetGroup": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Asset Group",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        }
+      }
+    },
+    "CGPointCloudShape": {
+      "type": "object",
+      "title": "CG Point Cloud",
+      "required": [
+        "id",
+        "label"
+      ],
+      "properties": {
+        "id": {
+          "format": "iri-reference",
+          "type": "string"
+        },
+        "hasPurpose": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Purpose",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "label": {
+          "type": "string",
+          "title": "Name"
+        },
+        "hasOrientation": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Orientation",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        }
+      }
+    },
+    "CompositionShape": {
+      "type": "object",
+      "title": "Composition",
+      "required": [
+        "id",
+        "label"
+      ],
+      "properties": {
+        "isDerivationOf": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Derivation Of",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "hasVersion": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Version",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "hasAlternative": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Alternative",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "hasSoftware": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Software",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "isVariantOf": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Variant Of",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "id": {
+          "format": "iri-reference",
+          "type": "string"
+        },
+        "isVersionOf": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Version Of",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "label": {
+          "type": "string",
+          "title": "Name"
+        },
+        "includesAsset": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Includes Asset",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "isRevisionOf": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Revision Of",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        }
+      }
+    },
+    "AssetGroupShape": {
+      "type": "object",
+      "title": "Asset Group",
+      "required": [
+        "id",
+        "label"
+      ],
+      "properties": {
+        "isAssetGroupFor": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Asset Group For",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "hasAssetComponent": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Asset Component",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "id": {
+          "format": "iri-reference",
+          "type": "string"
+        },
+        "label": {
+          "type": "string",
+          "title": "Name"
+        }
+      }
+    },
+    "ColorSpaceShape": {
+      "type": "object",
+      "title": "Color Space",
+      "required": [
+        "id",
+        "label"
+      ],
+      "properties": {
+        "hasColorSpaceConfiguration": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Color Space Configuration",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "id": {
+          "format": "iri-reference",
+          "type": "string"
+        },
+        "label": {
+          "type": "string",
+          "title": "Name"
+        },
+        "hasColorSpaceName": {
+          "type": "string",
+          "title": "Color Space Name"
+        }
+      }
+    },
+    "EditorialSequenceShape": {
+      "type": "object",
+      "title": "Editorial Sequence",
+      "required": [
+        "id",
+        "label"
+      ],
+      "properties": {
+        "hasSequenceElement": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Has Sequence Element",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "hasEditorialShot": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Has Editorial Shot",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "id": {
+          "format": "iri-reference",
+          "type": "string"
+        },
+        "label": {
+          "type": "string",
+          "title": "Name"
+        },
+        "hasReel": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Has Reel",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "hasSCD": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Has SCD",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        }
+      }
+    },
+    "ParticipantGroupShape": {
+      "type": "object",
+      "title": "Participant Group",
+      "required": [
+        "id",
+        "label"
+      ],
+      "properties": {
+        "id": {
+          "format": "iri-reference",
+          "type": "string"
+        },
+        "hasParticipantComponent": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Participant Component",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "label": {
+          "type": "string",
+          "title": "Group Name"
+        },
+        "isParticipantGroupFor": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Participant Group For",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        }
+      }
+    },
+    "CGRigShape": {
+      "type": "object",
+      "title": "CG Rig",
+      "required": [
+        "id",
+        "label"
+      ],
+      "properties": {
+        "hasCG_RigType": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Rig Type",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "id": {
+          "format": "iri-reference",
+          "type": "string"
+        },
+        "label": {
+          "type": "string",
+          "title": "Name"
+        },
+        "hasOrientation": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Orientation",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        }
+      }
+    },
+    "ProceduralAssetShape": {
+      "type": "object",
+      "title": "Procedural Asset",
+      "required": [
+        "id",
+        "label"
+      ],
+      "properties": {
+        "hasSoftware": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Software",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "id": {
+          "format": "iri-reference",
+          "type": "string"
+        },
+        "label": {
+          "type": "string",
+          "title": "Name"
+        }
+      }
+    },
+    "SimpleMaterialShape": {
+      "type": "object",
+      "title": "Simple Material",
+      "required": [
+        "id",
+        "label"
+      ],
+      "properties": {
+        "hasMaterialType": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Material Type",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "id": {
+          "format": "iri-reference",
+          "type": "string"
+        },
+        "hasPurpose": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Purpose",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "label": {
+          "type": "string",
+          "title": "Name"
+        }
+      }
+    },
+    "DigitalStructuredDocumentShape": {
+      "type": "object",
+      "title": "Digital Structured Document",
+      "required": [
+        "id",
+        "label"
+      ],
+      "properties": {
+        "hasFileDetails": {
+          "minItems": 1,
+          "type": "array",
+          "title": "File Details",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "hasSoftware": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Software",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "id": {
+          "format": "iri-reference",
+          "type": "string"
+        },
+        "label": {
+          "type": "string",
+          "title": "Title"
+        }
+      }
+    },
+    "SoftwareShape": {
+      "type": "object",
+      "title": "Software",
+      "required": [
+        "id",
+        "label"
+      ],
+      "properties": {
+        "hasOperatingSystem": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Operating System",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "hasPlugin": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Plugin",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "hasConfigurationFile": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Configuration File",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "hasAPIVersion": {
+          "type": "string",
+          "title": "API Version"
+        },
+        "id": {
+          "format": "iri-reference",
+          "type": "string"
+        },
+        "label": {
+          "type": "string",
+          "title": "Software Name"
+        },
+        "hasParameter": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Parameter",
+          "items": {"type": "string"}
+        },
+        "hasSoftwareVersion": {
+          "type": "string",
+          "title": "Software Version"
+        }
+      }
+    },
+    "DimensionsShape": {
+      "type": "object",
+      "title": "Dimensions",
+      "required": ["id"],
+      "properties": {
+        "hasWidth": {
+          "format": "iri-reference",
+          "type": "string",
+          "title": "Width"
+        },
+        "hasDepth": {
+          "format": "iri-reference",
+          "type": "string",
+          "title": "Depth"
+        },
+        "hasHeight": {
+          "format": "iri-reference",
+          "type": "string",
+          "title": "Height"
+        },
+        "id": {
+          "format": "iri-reference",
+          "type": "string"
+        }
+      }
+    },
+    "ScriptShape": {
+      "type": "object",
+      "title": "Script",
+      "required": [
+        "id",
+        "label"
+      ],
+      "properties": {
+        "hasAuthor": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Author",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "id": {
+          "format": "iri-reference",
+          "type": "string"
+        },
+        "label": {
+          "type": "string",
+          "title": "Script Title"
+        },
+        "hasContext": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Context",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        }
+      }
+    },
+    "ConceptArtShape": {
+      "type": "object",
+      "title": "Concept Art",
+      "required": [
+        "id",
+        "label"
+      ],
+      "properties": {
+        "isIdeaFor": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Idea For Concept",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "id": {
+          "format": "iri-reference",
+          "type": "string"
+        },
+        "label": {
+          "type": "string",
+          "title": "Title"
+        },
+        "isConceptArtFor": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Concept Art For",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        }
+      }
+    },
+    "container_language": {
+      "patternProperties": {"^[A-Za-z]{2,3}$": {
+        "$comment": "Overly simplified version of the regex. See https://github.com/w3c/wot-thing-description/blob/main/validation/td-json-schema-validation.json for a complete regex",
+        "type": "string"
+      }},
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "CGAssemblyShape": {
+      "type": "object",
+      "title": "CG Assembly",
+      "required": [
+        "id",
+        "label"
+      ],
+      "properties": {
+        "includesCGAssembly": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Includes CG Assembly",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "includesMap": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Includes Map",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "includesGeometryAssembly": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Includes Geometry Assembly",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "includesGeometry": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Includes Geometry",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "id": {
+          "format": "iri-reference",
+          "type": "string"
+        },
+        "hasPurpose": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Purpose",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "includesCG_Rig": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Includes CG Rig",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "includesSimpleMaterial": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Includes Simple Material",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "label": {
+          "type": "string",
+          "title": "Name"
+        },
+        "includesCompositeMaterial": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Includes Composite Material",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        }
+      }
+    },
+    "ProvenanceShape": {
+      "type": "object",
+      "title": "Provenance",
+      "required": ["id"],
+      "properties": {
+        "reason": {
+          "type": "string",
+          "title": "Reason"
+        },
+        "isCreatedBy": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Created By",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "id": {
+          "format": "iri-reference",
+          "type": "string"
+        },
+        "createdOn": {
+          "format": "date-time",
+          "type": "string",
+          "title": "Created On"
+        }
+      }
+    },
+    "AnimatedStoryboardShape": {
+      "type": "object",
+      "title": "Animated Storyboard",
+      "required": [
+        "id",
+        "label"
+      ],
+      "properties": {
+        "id": {
+          "format": "iri-reference",
+          "type": "string"
+        },
+        "label": {
+          "type": "string",
+          "title": "Title"
+        },
+        "hasContext": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Context",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        }
+      }
+    },
+    "SlateShape": {
+      "type": "object",
+      "title": "Slate",
+      "required": ["id"],
+      "properties": {
+        "hasCameraRoll": {
+          "type": "string",
+          "title": "Camera Roll"
+        },
+        "hasSlateUID": {
+          "format": "iri-reference",
+          "type": "string",
+          "title": "Slate UID"
+        },
+        "hasShootDate": {
+          "format": "date",
+          "type": "string",
+          "title": "Shoot Date"
+        },
+        "hasShootDay": {
+          "type": "number",
+          "title": "Shoot Day"
+        },
+        "hasCameraUnit": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Has Camera Unit",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "hasDirector": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Has Director",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "id": {
+          "format": "iri-reference",
+          "type": "string"
+        },
+        "hasCreativeWork": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Has Creative Work",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "hasSoundRoll": {
+          "type": "string",
+          "title": "Sound Roll"
+        },
+        "isSlateFor": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Is Slate For",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "hasRecordingFPS": {
+          "type": "number",
+          "title": "Recording FPS"
+        },
+        "hasCameraMetadata": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Has Camera Metadata",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        }
+      }
+    },
+    "ConceptShape": {
+      "type": "object",
+      "title": "Concept",
+      "required": [
+        "id",
+        "label"
+      ],
+      "properties": {
+        "hasIdea": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Idea Asset",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "id": {
+          "format": "iri-reference",
+          "type": "string"
+        },
+        "label": {
+          "type": "string",
+          "title": "Concept Name"
+        },
+        "hasSubject": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Subject",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "hasContext": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Context",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        }
+      }
+    },
+    "NarrativePropShape": {
+      "type": "object",
+      "title": "Narrative Prop",
+      "required": [
+        "id",
+        "label"
+      ],
+      "properties": {
+        "hasConceptArt": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Concept Art",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "id": {
+          "format": "iri-reference",
+          "type": "string"
+        },
+        "isUsedIn": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Used In Scene",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "label": {
+          "type": "string",
+          "title": "Prop Name"
+        },
+        "isSubjectOf": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Concept",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        }
+      }
+    },
+    "ShootDayContextShape": {
+      "type": "object",
+      "title": "Shoot Day Context",
+      "required": ["id"],
+      "properties": {
+        "hasProductionLocation": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Has Production Location",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "hasShootDate": {
+          "format": "date",
+          "type": "string",
+          "title": "Shoot Date"
+        },
+        "hasShootDay": {
+          "type": "number",
+          "title": "Shoot Day"
+        },
+        "id": {
+          "format": "iri-reference",
+          "type": "string"
+        },
+        "hasCreativeWork": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Has Creative Work",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "hasProductionUnit": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Has Production Unit",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        }
+      }
+    },
+    "DigitalDocumentShape": {
+      "type": "object",
+      "title": "Digital Document",
+      "required": [
+        "id",
+        "label"
+      ],
+      "properties": {
+        "hasFileDetails": {
+          "minItems": 1,
+          "type": "array",
+          "title": "File Details",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "hasProvenance": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Provenance",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "wasGeneratedBy": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Generated By",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "references": {
+          "minItems": 1,
+          "type": "array",
+          "title": "References",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "hasSupportingMaterial": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Supporting Material",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "subject": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Subject",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "hasAuthor": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Author",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "hasSoftware": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Software",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "id": {
+          "format": "iri-reference",
+          "type": "string"
+        },
+        "label": {
+          "type": "string",
+          "title": "Title"
+        },
+        "hasContext": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Context",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        }
+      }
+    },
+    "DigitalAssetShape": {
+      "type": "object",
+      "title": "Digital Asset",
+      "required": [
+        "id",
+        "label"
+      ],
+      "properties": {
+        "hasFileDetails": {
+          "minItems": 1,
+          "type": "array",
+          "title": "File Details",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "hasSoftware": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Software",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "id": {
+          "format": "iri-reference",
+          "type": "string"
+        },
+        "label": {
+          "type": "string",
+          "title": "Name"
+        }
+      }
+    },
+    "OrganizationShape": {
+      "type": "object",
+      "title": "Organization",
+      "required": [
+        "id",
+        "label"
+      ],
+      "properties": {
+        "hasGuildName": {
+          "type": "string",
+          "title": "Guild Name"
+        },
+        "hasOrganizationName": {
+          "type": "string",
+          "title": "Organization Name"
+        },
+        "hasSubOrganization": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Sub-Organization",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "id": {
+          "format": "iri-reference",
+          "type": "string"
+        },
+        "hasCompanyName": {
+          "type": "string",
+          "title": "Company Name"
+        },
+        "label": {
+          "type": "string",
+          "title": "Name"
+        },
+        "hasOrganizationMember": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Organization Member",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        }
+      }
+    },
+    "ParticipantAsFunctionShape": {
+      "type": "object",
+      "title": "Participant As Function",
+      "required": [
+        "id",
+        "label"
+      ],
+      "properties": {
+        "hasParticipantJobTitle": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Job Title Term",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "isParticipantFunctionalCharacteristicFor": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Functional Characteristic For",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "hasDepartment": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Department",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "id": {
+          "format": "iri-reference",
+          "type": "string"
+        },
+        "label": {
+          "type": "string",
+          "title": "Role Name"
+        }
+      }
+    },
+    "ProvActivityShape": {
+      "type": "object",
+      "title": "Provenance Activity",
+      "required": [
+        "id",
+        "startedAtTime"
+      ],
+      "properties": {
+        "endedAtTime": {
+          "format": "date-time",
+          "type": "string",
+          "title": "Ended At"
+        },
+        "generated": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Generated",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "startedAtTime": {
+          "format": "date-time",
+          "type": "string",
+          "title": "Started At"
+        },
+        "wasAssociatedWith": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Agent",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "id": {
+          "format": "iri-reference",
+          "type": "string"
+        },
+        "used": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Used",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        }
+      }
+    },
+    "StoryboardShape": {
+      "type": "object",
+      "title": "Storyboard",
+      "required": [
+        "id",
+        "label"
+      ],
+      "properties": {
+        "id": {
+          "format": "iri-reference",
+          "type": "string"
+        },
+        "label": {
+          "type": "string",
+          "title": "Title"
+        },
+        "isStoryboardFor": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Storyboard For",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        }
+      }
+    },
+    "ParticipantShape": {
+      "type": "object",
+      "title": "Participant",
+      "required": [
+        "id",
+        "label"
+      ],
+      "properties": {
+        "hasParticipantGroup": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Participant Group",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "isParticipantComponentFor": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Component For",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "hasParticipantStructuralCharacteristic": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Structural Characteristic",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "hasJobTitle": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Job Title",
+          "items": {"type": "string"}
+        },
+        "hasParticipantFunctionalCharacteristic": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Functional Characteristic",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "id": {
+          "format": "iri-reference",
+          "type": "string"
+        },
+        "label": {
+          "type": "string",
+          "title": "Name"
+        },
+        "hasContext": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Context",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        }
+      }
+    },
+    "ShaderShape": {
+      "type": "object",
+      "title": "Shader",
+      "required": [
+        "id",
+        "label"
+      ],
+      "properties": {
+        "hasMaterialType": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Material Type",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "id": {
+          "format": "iri-reference",
+          "type": "string"
+        },
+        "hasPurpose": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Purpose",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "label": {
+          "type": "string",
+          "title": "Shader Name"
+        }
+      }
+    },
+    "CreativeWorkShape": {
+      "type": "object",
+      "title": "Creative Work",
+      "required": [
+        "id",
+        "label"
+      ],
+      "properties": {
+        "hasNarrativeScene": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Narrative Scene",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "id": {
+          "format": "iri-reference",
+          "type": "string"
+        },
+        "hasCountryOfOrigin": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Country Of Origin",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "hasTitle": {
+          "type": "string",
+          "title": "Title"
+        },
+        "label": {
+          "type": "string",
+          "title": "Name"
+        },
+        "hasContext": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Context",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        }
+      }
+    },
+    "MaterialShape": {
+      "type": "object",
+      "title": "Material",
+      "required": [
+        "id",
+        "label"
+      ],
+      "properties": {
+        "hasMaterialType": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Material Type",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "id": {
+          "format": "iri-reference",
+          "type": "string"
+        },
+        "hasPurpose": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Purpose",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "label": {
+          "type": "string",
+          "title": "Name"
+        }
+      }
+    },
+    "DepartmentShape": {
+      "type": "object",
+      "title": "Department",
+      "required": [
+        "id",
+        "label"
+      ],
+      "properties": {
+        "isDepartmentOf": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Department Of",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "id": {
+          "format": "iri-reference",
+          "type": "string"
+        },
+        "label": {
+          "type": "string",
+          "title": "Department Name"
+        },
+        "hasOrganizationMember": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Member",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        }
+      }
+    },
+    "UDIMTileShape": {
+      "type": "object",
+      "title": "UDIM Tile",
+      "required": [
+        "id",
+        "label"
+      ],
+      "properties": {
+        "id": {
+          "format": "iri-reference",
+          "type": "string"
+        },
+        "hasUDIM_TileNumber": {
+          "type": "number",
+          "title": "UDIM Tile Number"
+        },
+        "label": {
+          "type": "string",
+          "title": "Name"
+        }
+      }
+    },
+    "@context": {"$comment": "The JSON-LD @context"},
+    "ProductionSceneShape": {
+      "type": "object",
+      "title": "Production Scene",
+      "required": [
+        "id",
+        "label"
+      ],
+      "properties": {
+        "hasSceneHeader": {
+          "type": "string",
+          "title": "Scene Header"
+        },
+        "hasSceneNumber": {
+          "type": "string",
+          "title": "Scene Number"
+        },
+        "hasShootDay": {
+          "type": "number",
+          "title": "Shoot Day"
+        },
+        "id": {
+          "format": "iri-reference",
+          "type": "string"
+        },
+        "label": {
+          "type": "string",
+          "title": "Name"
+        },
+        "representedBy": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Represented By",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "hasRelatedScene": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Has Related Scene",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        }
+      }
+    },
+    "PersonShape": {
+      "type": "object",
+      "title": "Person",
+      "required": [
+        "id",
+        "label"
+      ],
+      "properties": {
+        "hasFullName": {
+          "type": "string",
+          "title": "Full Name"
+        },
+        "id": {
+          "format": "iri-reference",
+          "type": "string"
+        },
+        "label": {
+          "type": "string",
+          "title": "Name"
+        },
+        "hasAKAName": {
+          "minItems": 1,
+          "type": "array",
+          "title": "AKA Name",
+          "items": {"type": "string"}
+        },
+        "hasCreditName": {
+          "type": "string",
+          "title": "Credit Name"
+        },
+        "hasFirstName": {
+          "type": "string",
+          "title": "First Name"
+        },
+        "isMemberOfOrganization": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Member Of Organization",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "hasLastName": {
+          "type": "string",
+          "title": "Last Name"
+        }
+      }
+    },
+    "CameraMetadataShape": {
+      "type": "object",
+      "title": "Camera Metadata",
+      "required": ["id"],
+      "properties": {
+        "hasPlaybackRate": {
+          "type": "string",
+          "title": "Playback Rate"
+        },
+        "id": {
+          "format": "iri-reference",
+          "type": "string"
+        },
+        "isCameraMetadataFor": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Is Camera Metadata For",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        }
+      }
+    },
+    "DepictionShape": {
+      "type": "object",
+      "title": "Depiction",
+      "required": ["id"],
+      "properties": {
+        "isDepictedBy": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Depicted By",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "id": {
+          "format": "iri-reference",
+          "type": "string"
+        },
+        "hasDepictionType": {
+          "type": "string",
+          "title": "Depiction Type"
+        },
+        "depicts": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Depicts",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        }
+      }
+    },
+    "TaskShape": {
+      "type": "object",
+      "title": "Task",
+      "required": [
+        "id",
+        "hasTaskStatus",
+        "hasTaskType",
+        "label"
+      ],
+      "properties": {
+        "outputData": {
+          "type": "string",
+          "title": "Output Data"
+        },
+        "completedAt": {
+          "format": "date-time",
+          "type": "string",
+          "title": "Completed At"
+        },
+        "excludedOwner": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Excluded Owner",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "potentialOwner": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Potential Owner",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "dependsOn": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Depends On",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "inContext": {
+          "minItems": 1,
+          "type": "array",
+          "title": "In Context",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "suspendUntil": {
+          "format": "date-time",
+          "type": "string",
+          "title": "Suspend Until"
+        },
+        "label": {
+          "type": "string",
+          "title": "Title"
+        },
+        "used": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Used",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "priority": {
+          "type": "number",
+          "title": "Priority"
+        },
+        "actualHours": {
+          "type": "number",
+          "title": "Actual Hours"
+        },
+        "assignedTo": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Assigned To",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "faultName": {
+          "type": "string",
+          "title": "Fault Name"
+        },
+        "dueAt": {
+          "format": "date-time",
+          "type": "string",
+          "title": "Due At"
+        },
+        "frameRange": {
+          "type": "string",
+          "title": "Frame Range"
+        },
+        "hasServiceTaskImplementation": {
+          "format": "iri-reference",
+          "type": "string",
+          "title": "Implementation"
+        },
+        "faultData": {
+          "type": "string",
+          "title": "Fault Data"
+        },
+        "hasTaskFunctionalClass": {
+          "format": "iri-reference",
+          "type": "string",
+          "title": "Functional Class"
+        },
+        "hasTaskStatus": {
+          "format": "iri-reference",
+          "type": "string",
+          "title": "Status"
+        },
+        "estimatedHours": {
+          "type": "number",
+          "title": "Estimated Hours"
+        },
+        "id": {
+          "format": "iri-reference",
+          "type": "string"
+        },
+        "hasTaskType": {
+          "format": "iri-reference",
+          "type": "string",
+          "title": "Task Type"
+        },
+        "isSkipable": {
+          "title": "Is Skipable",
+          "type": "boolean"
+        },
+        "startAt": {
+          "format": "date-time",
+          "type": "string",
+          "title": "Start At"
+        }
+      }
+    },
+    "CharacterShape": {
+      "type": "object",
+      "title": "Character",
+      "required": [
+        "id",
+        "label"
+      ],
+      "properties": {
+        "hasFullName": {
+          "type": "string",
+          "title": "Full Name"
+        },
+        "isPortrayedBy": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Portrayal",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "interactsWithCharacter": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Interacts With",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "hasCharacterName": {
+          "type": "string",
+          "title": "Canonical Name"
+        },
+        "hasConceptArt": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Concept Art",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "id": {
+          "format": "iri-reference",
+          "type": "string"
+        },
+        "label": {
+          "type": "string",
+          "title": "Character Name"
+        },
+        "hasFirstName": {
+          "type": "string",
+          "title": "First Name"
+        },
+        "hasLastName": {
+          "type": "string",
+          "title": "Last Name"
+        },
+        "isSubjectOf": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Concept",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "hasSpecies": {
+          "type": "string",
+          "title": "Species"
+        }
+      }
+    },
+    "CGModelShape": {
+      "type": "object",
+      "title": "CG Model",
+      "required": [
+        "id",
+        "label"
+      ],
+      "properties": {
+        "hasVersion": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Version",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
+        "id": {
+          "format": "iri-reference",
+          "type": "string"
+        },
+        "label": {
+          "type": "string",
+          "title": "CG Model Name"
+        }
+      }
+    }
+  },
+  "description": "Closed-world validation shapes for OMC/OMD/PROV-O core classes in lynmio-realm. SKOS vocabulary membership is enforced by PostgreSQL Full IRI foreign keys.",
+  "additionalProperties": false,
+  "type": "object",
+  "title": "Studio Lynmio Realm SHACL Shapes",
+  "required": [
+    "@context",
+    "data"
+  ],
+  "properties": {
+    "data": {
+      "minItems": 1,
+      "type": "array",
+      "items": {"$ref": "#/$defs/CreativeWorkShape"}
+    },
+    "@context": {"$ref": "#/$defs/@context"}
+  },
+  "$id": "https://lynmio.com/ontology/shapes"
+}

@@ -460,22 +460,31 @@ function validateAndPushRow(
     }
   }
 
-  // Priority validation
+  // Priority validation (OASIS WS-HumanTask 1.1 non-negative integer; accepts legacy labels too)
   let priority: TaskPriority | undefined;
   if (normalized.priority) {
-    const lowerPrio = normalized.priority.toLowerCase();
-    if (VALID_PRIORITIES.has(lowerPrio as TaskPriority)) {
-      priority = lowerPrio as TaskPriority;
+    const lowerPrio = normalized.priority.toLowerCase().trim();
+    const legacyMap: Record<string, TaskPriority> = {
+      urgent: 0,
+      high: 1,
+      medium: 2,
+      low: 3,
+      none: null,
+    };
+    if (lowerPrio in legacyMap) {
+      priority = legacyMap[lowerPrio];
+    } else if (/^\d+$/.test(lowerPrio)) {
+      priority = Number.parseInt(lowerPrio, 10);
     } else {
       errors.push({
         rowIndex,
         field: "priority",
-        message: `Invalid priority '${normalized.priority}'. Expected urgent, high, medium, low, or none.`,
+        message: `Invalid priority '${normalized.priority}'. Expected non-negative integer (0 = highest) or urgent/high/medium/low/none.`,
       });
       return;
     }
   } else if (entityKind === "task") {
-    priority = "medium";
+    priority = null;
   }
 
   // Hours validation

@@ -43,25 +43,17 @@ export const TASK_STATUS_ORDER_DESC = [
   "exited",
 ] as const;
 
-const PRIORITY_WEIGHTS: Record<string, number> = {
-  urgent: 5,
-  high: 4,
-  medium: 3,
-  low: 2,
-  none: 1,
-};
-
 /**
- * Domain comparator for task priority.
- * Order: urgent > high > medium > low > none.
+ * Domain comparator for WS-HumanTask 1.1 integer task priority.
+ * Order: 0 (P0) < 1 (P1) < 2 (P2) < 3 (P3) < ... < null (None).
  */
 export function comparePriority(
-  aPriority?: string | null,
-  bPriority?: string | null,
+  aPriority?: number | null,
+  bPriority?: number | null,
   dir: "asc" | "desc" = "asc",
 ): number {
-  const wA = aPriority ? (PRIORITY_WEIGHTS[aPriority] ?? 0) : 0;
-  const wB = bPriority ? (PRIORITY_WEIGHTS[bPriority] ?? 0) : 0;
+  const wA = aPriority ?? Number.POSITIVE_INFINITY;
+  const wB = bPriority ?? Number.POSITIVE_INFINITY;
   const diff = wA - wB;
   return dir === "desc" ? -diff : diff;
 }

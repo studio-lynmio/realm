@@ -574,3 +574,11 @@ lynmio:hasTaskStatus a owl:ObjectProperty;
   skos:prefLabel "has task status"@en;
   schema:domainIncludes omc:Task;
   schema:rangeIncludes skos:Concept .
+
+lynmio:priority a owl:DatatypeProperty;
+  rdfs:seeAlso <http://docs.oasis-open.org/bpel4people/ws-humantask/200803>;
+  rdfs:subPropertyOf lynmio:taskStructuralProperty;
+  skos:definition "OASIS WS-HumanTask 1.1 non-negative integer task priority (0 = highest priority; larger values indicate lower priority; omitted/null = unspecified)."@en;
+  skos:prefLabel "priority"@en;
+  schema:domainIncludes omc:Task;
+  schema:rangeIncludes xsd:integer .

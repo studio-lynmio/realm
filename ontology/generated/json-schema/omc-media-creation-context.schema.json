@@ -2222,6 +2222,15 @@
         "label"
       ],
       "properties": {
+        "hasNarrativeScene": {
+          "minItems": 1,
+          "type": "array",
+          "title": "Narrative Scene",
+          "items": {
+            "format": "iri-reference",
+            "type": "string"
+          }
+        },
         "id": {
           "format": "iri-reference",
           "type": "string"
@@ -2575,6 +2584,10 @@
             "format": "iri-reference",
             "type": "string"
           }
+        },
+        "priority": {
+          "type": "number",
+          "title": "Priority"
         },
         "actualHours": {
           "type": "number",

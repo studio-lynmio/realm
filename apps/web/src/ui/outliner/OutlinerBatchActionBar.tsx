@@ -13,7 +13,7 @@ import type { TaskActionDescriptor } from "./outlinerTypes";
 export interface OutlinerBatchActionBarProps {
   selectedIds: readonly string[];
   onClearSelection: () => void;
-  onBatchSetPriority?: (priority: string) => Promise<void> | void;
+  onBatchSetPriority?: (priority: number | null) => Promise<void> | void;
   onBatchSchedule?: (patch: SchedulePatch) => Promise<void> | void;
   onBatchSetContext?: (contextId: string | null) => Promise<void> | void;
   commonActions?: readonly TaskActionDescriptor[];
@@ -26,11 +26,11 @@ export interface OutlinerBatchActionBarProps {
 }
 
 const PRIORITY_OPTIONS = [
-  { key: "urgent", color: "#ef4444" },
-  { key: "high", color: "#f97316" },
-  { key: "medium", color: "#eab308" },
-  { key: "low", color: "#3b82f6" },
-  { key: "none", color: "#737373" },
+  { key: "0", value: 0, color: "#ef4444" },
+  { key: "1", value: 1, color: "#f97316" },
+  { key: "2", value: 2, color: "#eab308" },
+  { key: "3", value: 3, color: "#3b82f6" },
+  { key: "none", value: null, color: "#737373" },
 ] as const;
 
 export function OutlinerBatchActionBar({
@@ -74,7 +74,7 @@ export function OutlinerBatchActionBar({
           }}
         >
           <PriorityFlagIcon size={14} color={p.color} />
-          <span>{formatPriorityLabel(p.key)}</span>
+          <span>{formatPriorityLabel(p.value)}</span>
         </span>
       ),
     }));
@@ -200,7 +200,8 @@ export function OutlinerBatchActionBar({
         <Dropdown
           menu={{
             items: priorityMenuItems,
-            onClick: ({ key }) => onBatchSetPriority(key),
+            onClick: ({ key }) =>
+              onBatchSetPriority(key === "none" ? null : Number(key)),
           }}
           trigger={["click"]}
         >

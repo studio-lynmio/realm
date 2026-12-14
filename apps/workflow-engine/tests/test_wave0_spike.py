@@ -80,7 +80,7 @@ def test_extension_and_serializer_round_trip(avatar_autofit_spec):
 
     check_geo_spec = avatar_autofit_spec.task_specs["User_CheckGeometryIssues"]
     assert check_geo_spec.task_functional_class == "rigging"
-    assert check_geo_spec.assignee_id == "p-lead-rigging"
+    assert check_geo_spec.actual_owner_id == "p-lead-rigging"
     assert check_geo_spec.is_skipable is False
     assert check_geo_spec.form_schema_key == "md_geometry_check"
     assert "Verify non-manifold edges" in check_geo_spec.instructions
@@ -114,7 +114,7 @@ def test_extension_and_serializer_round_trip(avatar_autofit_spec):
 
     restored_user = restored_wf.spec.task_specs["User_CheckGeometryIssues"]
     assert restored_user.task_functional_class == "rigging"
-    assert restored_user.assignee_id == "p-lead-rigging"
+    assert restored_user.actual_owner_id == "p-lead-rigging"
     assert restored_user.form_schema_key == "md_geometry_check"
     assert "has_geometry_issues" in restored_user.form_schema["properties"]
 

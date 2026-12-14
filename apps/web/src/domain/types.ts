@@ -24,20 +24,22 @@ export type RoleTier =
   | "studio_admin";
 
 export type EntityKind =
+  | "creative_work"
   | "asset"
   | "task"
   | "context"
   | "participant"
-  | "distribution_channel"
-  | "document";
+  | "omc_entity";
+
+export type AnyEntityKind = EntityKind | "document" | "distribution_channel";
 
 export const ENTITY_KINDS: readonly EntityKind[] = [
+  "creative_work",
   "asset",
   "task",
   "context",
   "participant",
-  "distribution_channel",
-  "document",
+  "omc_entity",
 ] as const;
 
 export type AssetType =
@@ -124,15 +126,22 @@ export const DCC_SOFTWARES: readonly DccSoftware[] = [
   "other",
 ] as const;
 
-export type TaskPriority = "urgent" | "high" | "medium" | "low" | "none";
+export type TaskPriority = number | null;
 
 export const TASK_PRIORITIES: readonly TaskPriority[] = [
-  "urgent",
-  "high",
-  "medium",
-  "low",
-  "none",
+  0,
+  1,
+  2,
+  3,
+  null,
 ] as const;
+
+export function compareTaskPriority(a: TaskPriority, b: TaskPriority): number {
+  if (a === b) return 0;
+  if (a === null) return 1;
+  if (b === null) return -1;
+  return a - b;
+}
 
 export type ContextType =
   | "project"
@@ -210,7 +219,8 @@ export type RelationshipType =
   | "DOCUMENTS"
   | "REFERENCES"
   | "POTENTIAL_OWNER"
-  | "EXCLUDED_OWNER";
+  | "EXCLUDED_OWNER"
+  | "https://movielabs.com/omc/rdf/schema/v2.8#hasContext";
 
 export const RELATIONSHIP_TYPES: readonly RelationshipType[] = [
   "DEPENDS_ON",
@@ -312,7 +322,7 @@ export interface EntityExternalLink {
 
 export interface BaseEntity {
   id: string;
-  entityKind: EntityKind;
+  entityKind: AnyEntityKind;
   code: string;
   name: string;
   description: string;
@@ -568,7 +578,7 @@ export interface SavedView {
 
 export interface NeighborhoodRow {
   nodeId: string;
-  entityKind: EntityKind;
+  entityKind: AnyEntityKind;
   code: string;
   name: string;
   status: string;
@@ -583,7 +593,7 @@ export interface NeighborhoodGraph {
   rootId: string;
   nodes: Array<{
     id: string;
-    entityKind: EntityKind;
+    entityKind: AnyEntityKind;
     code: string;
     name: string;
     status: string;
@@ -676,7 +686,7 @@ export interface ViewConfigRecord {
 
 export interface TrashEntityItem {
   id: string;
-  entityKind: EntityKind;
+  entityKind: AnyEntityKind;
   code: string;
   name: string;
   status: string;

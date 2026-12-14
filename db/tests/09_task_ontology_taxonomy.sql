@@ -2,15 +2,15 @@ BEGIN;
 SELECT plan(24);
 
 -- Seed test participants
-INSERT INTO omc_core.entities (id, entity_kind, code, name, status, created_by)
+INSERT INTO omc_core.entities (id, entity_kind, code, name, created_by)
 VALUES
-  ('99999999-9999-4999-8999-999999999901', 'participant', 'PRT-TAX-ART1', 'Taxonomy Artist 1', 'active', 'admin-1'),
-  ('99999999-9999-4999-8999-999999999902', 'participant', 'PRT-TAX-DIR1', 'Taxonomy Director 1', 'active', 'admin-1');
+  ('99999999-9999-4999-8999-999999999901', 'participant', 'PRT-TAX-ART1', 'Taxonomy Artist 1', 'admin-1'),
+  ('99999999-9999-4999-8999-999999999902', 'participant', 'PRT-TAX-DIR1', 'Taxonomy Director 1', 'admin-1');
 
-INSERT INTO omc_core.participants (entity_id, entity_kind, participant_type, oidc_sub, role_tier)
+INSERT INTO omc_core.participants (entity_id, entity_kind, oidc_sub, role_tier)
 VALUES
-  ('99999999-9999-4999-8999-999999999901', 'participant', 'artist', 'tax-art1', 'studio_artist'),
-  ('99999999-9999-4999-8999-999999999902', 'participant', 'director', 'tax-dir1', 'studio_director');
+  ('99999999-9999-4999-8999-999999999901', 'participant', 'tax-art1', 'studio_artist'),
+  ('99999999-9999-4999-8999-999999999902', 'participant', 'tax-dir1', 'studio_director');
 
 -- ============================================================================
 -- 1. Schema & Column Assertions
@@ -21,7 +21,7 @@ SELECT has_column('omc_core', 'tasks', 'has_task_type', 'omc_core.tasks has colu
 SELECT has_column('omc_core', 'tasks', 'has_service_task_implementation', 'omc_core.tasks has column has_service_task_implementation');
 SELECT hasnt_column('omc_core', 'tasks', 'task_functional_class', 'omc_core.tasks no longer has column task_functional_class');
 SELECT hasnt_column('omc_core', 'tasks', 'task_structural_class', 'omc_core.tasks no longer has column task_structural_class');
-SELECT has_column('omc_core', 'skos_concepts', 'pref_label', 'omc_core.skos_concepts has column pref_label');
+SELECT has_column('omc_meta', 'skos_concepts', 'pref_label', 'omc_meta.skos_concepts has column pref_label');
 
 SELECT is(
   (SELECT count(*)::int
@@ -218,48 +218,45 @@ SELECT lives_ok(
 -- 4. SKOS Concepts Taxonomy Assertions
 -- ============================================================================
 
--- Test 19: 9 task_structural concepts exist with pref_label and bpmn:/lynmio: IRIs
+-- Test 19: 9 task_structural concepts exist with pref_label and https://lynmio.com/ontology/ IRIs
 SELECT is(
   (SELECT count(*)::int
-   FROM omc_core.skos_concepts
-   WHERE scheme = 'task_structural'
+   FROM omc_meta.skos_concepts
+   WHERE scheme_iri = 'https://lynmio.com/ontology/TaskTypeScheme'
      AND pref_label IS NOT NULL
      AND pref_label <> ''
-     AND (omc_iri LIKE 'bpmn:%' OR omc_iri LIKE 'lynmio:%')),
+     AND concept_iri LIKE 'https://lynmio.com/ontology/%'),
   9,
-  '9 task_structural SKOS concepts populated with pref_label and bpmn:/lynmio: IRIs'
+  '9 TaskTypeScheme SKOS concepts populated with pref_label and lynmio IRIs'
 );
 
--- Test 20: 10 service_connector concepts exist with pref_label and lynmio: IRIs
+-- Test 20: 10 service_connector concepts exist with pref_label and lynmio IRIs
 SELECT is(
   (SELECT count(*)::int
-   FROM omc_core.skos_concepts
-   WHERE scheme = 'service_connector'
+   FROM omc_meta.skos_concepts
+   WHERE scheme_iri = 'https://lynmio.com/ontology/ServiceTaskImplementationScheme'
      AND pref_label IS NOT NULL
      AND pref_label <> ''
-     AND omc_iri LIKE 'lynmio:%'),
+     AND concept_iri LIKE 'https://lynmio.com/ontology/%'),
   10,
-  '10 service_connector SKOS concepts populated with pref_label and lynmio: IRIs'
+  '10 ServiceTaskImplementationScheme SKOS concepts populated with pref_label and lynmio IRIs'
 );
 
--- Test 21: task_function concepts have pref_label
+-- Test 21: TaskFunctionalClassScheme concepts have pref_label
 SELECT is(
   (SELECT count(*)::int
-   FROM omc_core.skos_concepts
-   WHERE scheme = 'task_function'
+   FROM omc_meta.skos_concepts
+   WHERE scheme_iri = 'https://lynmio.com/ontology/TaskFunctionalClassScheme'
      AND (pref_label IS NULL OR pref_label = '')),
   0,
-  'all task_function SKOS concepts have non-empty pref_label'
+  'all TaskFunctionalClassScheme SKOS concepts have non-empty pref_label'
 );
 
--- Test 22: asset_function concepts have pref_label
+-- Test 22: Total 45 SKOS concepts in omc_meta.skos_concepts
 SELECT is(
-  (SELECT count(*)::int
-   FROM omc_core.skos_concepts
-   WHERE scheme = 'asset_function'
-     AND (pref_label IS NULL OR pref_label = '')),
-  0,
-  'all asset_function SKOS concepts have non-empty pref_label'
+  (SELECT count(*)::int FROM omc_meta.skos_concepts),
+  45,
+  'omc_meta.skos_concepts has 45 Task SKOS concepts'
 );
 
 SELECT * FROM finish();

@@ -92,9 +92,9 @@ export function buildStatusMenuItems(
   }));
 }
 
-export function buildPriorityMenuItems(currentPriority: string) {
+export function buildPriorityMenuItems(currentPriority: number | null) {
   return PRIORITY_OPTIONS.map((p) => ({
-    key: p,
+    key: p === null ? "none" : String(p),
     disabled: p === currentPriority,
     label: (
       <span
@@ -113,7 +113,7 @@ export function buildPriorityMenuItems(currentPriority: string) {
             gap: 8,
           }}
         >
-          {p === "none" ? (
+          {p === null ? (
             <FIELD_ICONS.priority size={13} color="var(--text-5)" />
           ) : (
             <Flag
@@ -142,7 +142,10 @@ export function buildTaskContextMenu<TTask extends OutlinerTaskItem>(params: {
   onFocusTask: (task: TTask) => void;
   onOpenInDrawer?: ((task: TTask) => void) | undefined;
   onTransitionStatus: (task: TTask, toStatus: string) => Promise<void> | void;
-  onChangePriority: (task: TTask, priority: string) => Promise<void> | void;
+  onChangePriority: (
+    task: TTask,
+    priority: number | null,
+  ) => Promise<void> | void;
   onMoveTask?:
     | ((
         taskId: string,
@@ -313,7 +316,7 @@ export function buildTaskContextMenu<TTask extends OutlinerTaskItem>(params: {
     icon: <FIELD_ICONS.priority size={15} />,
     label: "Priority",
     children: PRIORITY_OPTIONS.map((p) => ({
-      key: `priority:${p}`,
+      key: `priority:${p === null ? "none" : String(p)}`,
       disabled: p === task.priority,
       label: (
         <span
@@ -332,7 +335,7 @@ export function buildTaskContextMenu<TTask extends OutlinerTaskItem>(params: {
               gap: 8,
             }}
           >
-            {p === "none" ? (
+            {p === null ? (
               <FIELD_ICONS.priority size={13} color="var(--text-5)" />
             ) : (
               <Flag

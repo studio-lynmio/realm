@@ -78,7 +78,9 @@ export interface EntityDetailViewProps {
     task: Task,
     toStatus: string,
   ) => Promise<void> | void;
-  onChangeTaskPriority?: (task: Task, priority: string) => Promise<void> | void;
+  onChangeTaskPriority?:
+    | ((task: Task, priority: TaskPriority) => Promise<void> | void)
+    | undefined;
   onMoveTask?: (
     taskId: string,
     newParentTaskId: string | null,
@@ -741,7 +743,7 @@ export function useEntityDetailLayout({
     return buildPriorityMenuItems({
       entity,
       onPriorityChange: (priority) => {
-        void handlePriorityChange(priority as TaskPriority);
+        void handlePriorityChange(priority);
       },
     });
   }, [entity, handlePriorityChange]);

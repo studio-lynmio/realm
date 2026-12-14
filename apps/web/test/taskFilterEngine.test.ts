@@ -28,7 +28,7 @@ function makeTask(overrides: Partial<Task> = {}): Task {
     hasTaskFunctionalClass: "https://lynmio.com/ontology/animation",
     hasTaskType: "https://lynmio.com/ontology/abstract_task",
     hasServiceTaskImplementation: null,
-    priority: "medium",
+    priority: 2,
     assigneeId: null,
     contextId: null,
     startAt: null,
@@ -833,28 +833,28 @@ describe("taskFilterEngine", () => {
     it("supports complex nested logic with combinators and negation", () => {
       const t1 = makeTask({
         id: "t1",
-        priority: "urgent",
+        priority: 0,
         assigneeId: "usr-me",
       });
-      const t2 = makeTask({ id: "t2", priority: "high", assigneeId: "usr-me" });
-      const t3 = makeTask({ id: "t3", priority: "low", assigneeId: "usr-me" });
+      const t2 = makeTask({ id: "t2", priority: 1, assigneeId: "usr-me" });
+      const t3 = makeTask({ id: "t3", priority: 3, assigneeId: "usr-me" });
       const t4 = makeTask({
         id: "t4",
-        priority: "urgent",
+        priority: 0,
         assigneeId: "usr-other",
       });
       const tasks = [t1, t2, t3, t4];
       const ctx = createEvalContext(tasks);
 
-      // (priority = urgent OR priority = high) AND actualOwner = $me
+      // (priority = 0 OR priority = 1) AND actualOwner = $me
       const query: RuleGroupType = {
         combinator: "and",
         rules: [
           {
             combinator: "or",
             rules: [
-              { field: "priority", operator: "=", value: "urgent" },
-              { field: "priority", operator: "=", value: "high" },
+              { field: "priority", operator: "=", value: "0" },
+              { field: "priority", operator: "=", value: "1" },
             ],
           },
           { field: "actualOwner", operator: "=", value: "$me" },
@@ -874,33 +874,33 @@ describe("taskFilterEngine", () => {
     });
 
     it("evaluates a rule group directly against a task using evaluateTaskFilterGroup", () => {
-      const task = makeTask({ id: "t1", status: "ready", priority: "urgent" });
+      const task = makeTask({ id: "t1", status: "ready", priority: 0 });
       const ctx = createEvalContext([task]);
       const group: RuleGroupType = {
         combinator: "and",
         rules: [
           { field: "status", operator: "=", value: "ready" },
-          { field: "priority", operator: "=", value: "urgent" },
+          { field: "priority", operator: "=", value: "0" },
         ],
       };
       expect(evaluateTaskFilterGroup(task, group, ctx)).toBe(true);
 
       const nonMatchingGroup: RuleGroupType = {
         combinator: "and",
-        rules: [{ field: "priority", operator: "=", value: "low" }],
+        rules: [{ field: "priority", operator: "=", value: "3" }],
       };
       expect(evaluateTaskFilterGroup(task, nonMatchingGroup, ctx)).toBe(false);
     });
 
     it("ignores disabled rules inside groups", () => {
-      const t1 = makeTask({ id: "t1", priority: "urgent" });
-      const t2 = makeTask({ id: "t2", priority: "low" });
+      const t1 = makeTask({ id: "t1", priority: 0 });
+      const t2 = makeTask({ id: "t2", priority: 3 });
       const ctx = createEvalContext([t1, t2]);
 
       const query: RuleGroupType = {
         combinator: "and",
         rules: [
-          { field: "priority", operator: "=", value: "urgent", disabled: true },
+          { field: "priority", operator: "=", value: "0", disabled: true },
         ],
       };
       const matched = filterTasksByQuery([t1, t2], query, ctx);

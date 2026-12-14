@@ -162,7 +162,7 @@ export const KIND_COLOR_MAP: Record<string, string> = {
   task: "purple",
   context: "geekblue",
   participant: "cyan",
-  distribution_channel: "gold",
+  creative_work: "gold",
   document: "orange",
 };
 
@@ -171,36 +171,39 @@ export const KIND_LABELS: Record<string, string> = {
   task: "Task",
   context: "Context",
   participant: "Participant",
-  distribution_channel: "Channel",
+  creative_work: "Creative Work",
   document: "Document",
 };
 
 export const PRIORITY_LABELS: Record<string, string> = {
-  urgent: "Urgent",
-  high: "High",
-  medium: "Medium",
-  low: "Low",
+  "0": "P0 (Urgent)",
+  "1": "P1 (High)",
+  "2": "P2 (Medium)",
+  "3": "P3 (Low)",
   none: "No Priority",
 };
 
-export function formatPriorityLabel(priority: string): string {
-  const normalized = priority.toLowerCase();
-  return PRIORITY_LABELS[normalized] ?? priority;
+export function formatPriorityLabel(priority: number | string | null): string {
+  if (priority === null || priority === undefined || priority === "none") {
+    return PRIORITY_LABELS.none ?? "No Priority";
+  }
+  const key = String(priority);
+  return PRIORITY_LABELS[key] ?? `P${key}`;
 }
 
 export const PRIORITY_COLOR_MAP: Record<string, string> = {
   none: "default",
-  low: "default",
-  medium: "blue",
-  high: "orange",
-  urgent: "red",
+  "3": "default",
+  "2": "blue",
+  "1": "orange",
+  "0": "red",
 };
 
 export const PRIORITY_FLAG_COLORS: Record<string, string> = {
-  urgent: "#ef4444",
-  high: "#f59e0b",
-  medium: "#38bdf8",
-  low: "#71717a",
+  "0": "#ef4444",
+  "1": "#f59e0b",
+  "2": "#38bdf8",
+  "3": "#71717a",
   none: "#52525b",
 };
 

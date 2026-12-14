@@ -2,35 +2,35 @@ BEGIN;
 SELECT plan(34);
 
 -- Seed test entities as superuser (realm)
-INSERT INTO omc_core.entities (id, entity_kind, code, name, status, created_by)
+INSERT INTO omc_core.entities (id, entity_kind, code, name, created_by)
 VALUES
-  ('11111111-1111-4111-8111-111111111101', 'asset', 'AST-OWNED', 'Owned Asset', 'draft', 'artist-1'),
-  ('11111111-1111-4111-8111-111111111102', 'asset', 'AST-OTHER', 'Other Asset', 'draft', 'artist-2'),
-  ('11111111-1111-4111-8111-111111111103', 'asset', 'AST-DELETED', 'Deleted Asset', 'archived', 'admin-1'),
-  ('11111111-1111-4111-8111-111111111104', 'participant', 'PRT-ART1', 'Artist 1', 'active', 'admin-1'),
-  ('11111111-1111-4111-8111-111111111105', 'participant', 'PRT-DIR1', 'Director 1', 'active', 'admin-1');
+  ('11111111-1111-4111-8111-111111111101', 'asset', 'AST-OWNED', 'Owned Asset', 'artist-1'),
+  ('11111111-1111-4111-8111-111111111102', 'asset', 'AST-OTHER', 'Other Asset', 'artist-2'),
+  ('11111111-1111-4111-8111-111111111103', 'asset', 'AST-DELETED', 'Deleted Asset', 'admin-1'),
+  ('11111111-1111-4111-8111-111111111104', 'participant', 'PRT-ART1', 'Artist 1', 'admin-1'),
+  ('11111111-1111-4111-8111-111111111105', 'participant', 'PRT-DIR1', 'Director 1', 'admin-1');
 
 UPDATE omc_core.entities
 SET deleted_at = now()
 WHERE id = '11111111-1111-4111-8111-111111111103';
 
-INSERT INTO omc_core.assets (entity_id, entity_kind, asset_type)
+INSERT INTO omc_core.assets (entity_id, entity_kind)
 VALUES
-  ('11111111-1111-4111-8111-111111111101', 'asset', 'character'),
-  ('11111111-1111-4111-8111-111111111102', 'asset', 'prop'),
-  ('11111111-1111-4111-8111-111111111103', 'asset', 'prop');
+  ('11111111-1111-4111-8111-111111111101', 'asset'),
+  ('11111111-1111-4111-8111-111111111102', 'asset'),
+  ('11111111-1111-4111-8111-111111111103', 'asset');
 
-INSERT INTO omc_core.participants (entity_id, entity_kind, participant_type, oidc_sub, role_tier)
+INSERT INTO omc_core.participants (entity_id, entity_kind, oidc_sub, role_tier)
 VALUES
-  ('11111111-1111-4111-8111-111111111104', 'participant', 'artist', 'artist-1', 'studio_artist'),
-  ('11111111-1111-4111-8111-111111111105', 'participant', 'director', 'director-1', 'studio_director');
+  ('11111111-1111-4111-8111-111111111104', 'participant', 'artist-1', 'studio_artist'),
+  ('11111111-1111-4111-8111-111111111105', 'participant', 'director-1', 'studio_director');
 
 -- 1-3: studio_anon cannot write or read private participant columns
 SET LOCAL ROLE studio_anon;
 SELECT set_config('jwt.claims.sub', '', true);
 
 SELECT throws_ok(
-  $$SELECT api.create_asset('AST-ANON', 'Anon Asset', 'character')$$,
+  $$SELECT api.create_asset('AST-ANON', 'Anon Asset')$$,
   '42501',
   NULL,
   'studio_anon cannot execute api.create_asset'
@@ -55,7 +55,7 @@ SET LOCAL ROLE studio_artist;
 SELECT set_config('jwt.claims.sub', 'artist-1', true);
 
 SELECT lives_ok(
-  $$SELECT api.create_asset('AST-ART1', 'Artist 1 Asset', 'character', 'desc', 'blender', NULL, NULL, NULL, NULL, '{}'::jsonb, '{"poly_budget": 1000}'::jsonb)$$,
+  $$SELECT api.create_asset('AST-ART1', 'Artist 1 Asset', 'desc', NULL, NULL, 'omc:Asset', '{}'::jsonb, '{"poly_budget": 1000}'::jsonb)$$,
   'studio_artist can create asset'
 );
 
@@ -72,7 +72,7 @@ SELECT throws_ok(
 );
 
 SELECT throws_ok(
-  $$SELECT api.create_context('CTX-ART', 'Artist Context', 'project')$$,
+  $$SELECT api.create_context('CTX-ART', 'Artist Context')$$,
   '42501',
   NULL,
   'studio_artist cannot create context'
@@ -90,7 +90,7 @@ SET LOCAL ROLE studio_director;
 SELECT set_config('jwt.claims.sub', 'director-1', true);
 
 SELECT lives_ok(
-  $$SELECT api.create_context('CTX-DIR1', 'Director Project', 'project')$$,
+  $$SELECT api.create_context('CTX-DIR1', 'Director Project')$$,
   'studio_director can create context'
 );
 
@@ -111,7 +111,7 @@ SELECT is(
 );
 
 SELECT throws_ok(
-  $$INSERT INTO omc_core.entities (entity_kind, code, name, status, created_by) VALUES ('asset', 'AST-RAW', 'Raw', 'draft', 'admin-1')$$,
+  $$INSERT INTO omc_core.entities (entity_kind, code, name, created_by) VALUES ('asset', 'AST-RAW', 'Raw', 'admin-1')$$,
   '42501',
   NULL,
   'direct table INSERT on omc_core.entities is blocked even for studio_admin'
@@ -123,7 +123,7 @@ SET LOCAL ROLE studio_artist;
 SELECT set_config('jwt.claims.sub', 'artist-1', true);
 
 SELECT throws_ok(
-  $$SELECT api.link_entities('11111111-1111-4111-8111-111111111102', '11111111-1111-4111-8111-111111111104', 'ASSIGNED_TO')$$,
+  $$SELECT api.link_entities('11111111-1111-4111-8111-111111111102', '11111111-1111-4111-8111-111111111104', 'https://lynmio.com/ontology/assignedTo')$$,
   '42501',
   NULL,
   'studio_artist cannot create ASSIGNED_TO relationship to escalate privileges'
@@ -134,7 +134,7 @@ SET LOCAL ROLE studio_director;
 SELECT set_config('jwt.claims.sub', 'director-1', true);
 
 SELECT lives_ok(
-  $$SELECT api.link_entities('11111111-1111-4111-8111-111111111102', '11111111-1111-4111-8111-111111111104', 'ASSIGNED_TO')$$,
+  $$SELECT api.link_entities('11111111-1111-4111-8111-111111111102', '11111111-1111-4111-8111-111111111104', 'https://lynmio.com/ontology/assignedTo')$$,
   'studio_director can assign asset to artist via ASSIGNED_TO'
 );
 
@@ -156,7 +156,7 @@ SELECT lives_ok(
   $$SELECT api.create_task(
     'TSK-OMNI-1',
     'OmniFocus Task',
-    'high',
+    1,
     NULL,
     NULL,
     NULL,
@@ -200,7 +200,7 @@ SELECT throws_ok(
   $$SELECT api.create_task(
     p_code => 'TSK-OMNI-BAD-DATE',
     p_name => 'Bad Defer Date',
-    p_priority => 'medium',
+    p_priority => 2,
     p_due_at => '2026-12-10T09:00:00Z'::timestamptz,
     p_defer_until => '2026-12-15T09:00:00Z'::timestamptz,
     p_has_task_functional_class => 'https://lynmio.com/ontology/perform_scene'
@@ -214,7 +214,7 @@ SELECT throws_ok(
   $$SELECT api.create_task(
     p_code => 'TSK-OMNI-BAD-KIND',
     p_name => 'Bad Task Kind',
-    p_priority => 'medium',
+    p_priority => 2,
     p_has_task_type => 'https://lynmio.com/ontology/invalid_structural_class',
     p_has_task_functional_class => 'https://lynmio.com/ontology/perform_scene'
   )$$,
@@ -250,17 +250,17 @@ SELECT is(
 
 SELECT is(
   (SELECT (api.create_task('TSK-PRIO-DEFAULT', 'Default Priority Task')).priority),
-  'none',
-  'create_task defaults priority to none when omitted'
+  NULL::int,
+  'create_task defaults priority to NULL when omitted'
 );
 
 SELECT is(
   (SELECT (api.update_task(
     p_id => (SELECT id FROM api.v1_tasks WHERE code = 'TSK-OMNI-1'),
-    p_priority => 'none'
+    p_priority => 0
   )).priority),
-  'none',
-  'update_task can set priority back to none'
+  0,
+  'update_task sets WS-HumanTask integer priority 0 (highest)'
 );
 
 SELECT is(
@@ -274,22 +274,22 @@ SELECT is(
 
 SELECT is(
   (SELECT (api.move_context(
-    (api.create_context('CTX-MV-CHILD', 'Move Child', 'episode')).id,
-    (api.create_context('CTX-MV-PARENT', 'Move Parent', 'project')).id,
+    (api.create_context('CTX-MV-CHILD', 'Move Child')).id,
+    (api.create_context('CTX-MV-PARENT', 'Move Parent')).id,
     500
   )).sort_order),
   500::double precision,
-  'move_context updates parent_context_id and sort_order'
+  'move_context updates parent context relationship and sort_order'
 );
 
 SELECT is(
   (SELECT count(*)::int
    FROM omc_core.relationships
-   WHERE source_id = (SELECT id FROM api.v1_contexts WHERE code = 'CTX-MV-CHILD')
-     AND target_id = (SELECT id FROM api.v1_contexts WHERE code = 'CTX-MV-PARENT')
-     AND relationship_type = 'PART_OF'),
+   WHERE source_id = (SELECT id FROM api.v1_contexts WHERE code = 'CTX-MV-PARENT')
+     AND target_id = (SELECT id FROM api.v1_contexts WHERE code = 'CTX-MV-CHILD')
+     AND predicate_iri = 'https://movielabs.com/omc/rdf/schema/v2.8#hasContextComponent'),
   1,
-  'move_context syncs PART_OF relationship'
+  'move_context syncs hasContextComponent relationship'
 );
 
 SELECT throws_ok(
@@ -303,42 +303,39 @@ SELECT throws_ok(
   'move_context rejects moving parent under its descendant'
 );
 
-SELECT is(
-  (SELECT (api.update_task(
+SELECT lives_ok(
+  $$SELECT api.update_task(
     p_id => (SELECT id FROM api.v1_tasks WHERE code = 'TSK-OMNI-1'),
     p_context_id => (SELECT id FROM api.v1_contexts WHERE code = 'CTX-MV-PARENT')
-  )).context_id),
-  (SELECT id FROM api.v1_contexts WHERE code = 'CTX-MV-PARENT'),
-  'update_task assigns context_id'
+  )$$,
+  'update_task assigns context via hasContext relationship'
 );
 
 SELECT is(
-  (SELECT (api.update_task(
-    p_id => (SELECT id FROM api.v1_tasks WHERE code = 'TSK-OMNI-1'),
-    p_clear_context_id => true
-  )).context_id),
-  NULL::uuid,
-  'update_task clears context_id when p_clear_context_id is true'
+  (SELECT count(*)::int
+   FROM omc_core.relationships
+   WHERE source_id = (SELECT id FROM api.v1_tasks WHERE code = 'TSK-OMNI-1')
+     AND target_id = (SELECT id FROM api.v1_contexts WHERE code = 'CTX-MV-PARENT')
+     AND predicate_iri = 'https://movielabs.com/omc/rdf/schema/v2.8#hasContext'),
+  1,
+  'update_task created hasContext edge'
 );
 
 SELECT is(
-  (SELECT (api.set_entity_notes(
-    (SELECT id FROM api.v1_tasks WHERE code = 'TSK-OMNI-1'),
-    E'# Heading\n- [x] Done'
-  )).notes),
-  E'# Heading\n- [x] Done',
-  'set_entity_notes persists markdown notes text'
+  (SELECT (api.create_creative_work('CW-RLS-1', 'Creative Work 1')).code),
+  'CW-RLS-1',
+  'create_creative_work creates CreativeWork entity'
 );
 
 SELECT is(
-  (SELECT (payload->'changes'->'priority'->>'to')
+  (SELECT (payload->'changes'->'priority'->>'to')::int
    FROM omc_core.prov_activities
    WHERE entity_id = (SELECT id FROM api.v1_tasks WHERE code = 'TSK-OMNI-1')
      AND activity_type = 'update'
      AND payload->'changes' ? 'priority'
    ORDER BY started_at DESC
    LIMIT 1),
-  'none',
+  0,
   'update_task records field-level priority diff in prov_activities.payload.changes'
 );
 

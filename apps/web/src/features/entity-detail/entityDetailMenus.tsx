@@ -7,7 +7,11 @@ import {
   STATUS_CATEGORY_LABELS,
   STATUS_CATEGORY_ORDER,
 } from "../../domain/stateMachine";
-import { type RealmEntity, TASK_PRIORITIES } from "../../domain/types";
+import {
+  type RealmEntity,
+  TASK_PRIORITIES,
+  type TaskPriority,
+} from "../../domain/types";
 import {
   FIELD_ICONS,
   IconArchive,
@@ -86,13 +90,13 @@ export function buildStatusMenuItems(params: {
 
 export function buildPriorityMenuItems(params: {
   entity: RealmEntity;
-  onPriorityChange: (priority: string) => void;
+  onPriorityChange: (priority: TaskPriority) => void;
 }): NonNullable<MenuProps["items"]> {
   const { entity, onPriorityChange } = params;
   return TASK_PRIORITIES.map((p) => {
     const isCurrent = entity.entityKind === "task" && p === entity.priority;
     return {
-      key: p,
+      key: p === null ? "none" : String(p),
       disabled: isCurrent,
       label: (
         <span
@@ -107,7 +111,7 @@ export function buildPriorityMenuItems(params: {
           <span
             style={{ display: "inline-flex", alignItems: "center", gap: 8 }}
           >
-            {p === "none" ? (
+            {p === null ? (
               <FIELD_ICONS.priority size={13} color="var(--text-5)" />
             ) : (
               <Flag

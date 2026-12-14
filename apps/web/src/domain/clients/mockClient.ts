@@ -1,9 +1,9 @@
 import omcAssetSchema from "../../../../../ontology/generated/json-schema/omc-asset.schema.json";
+import omcCreativeWorkSchema from "../../../../../ontology/generated/json-schema/omc-creative-work.schema.json";
 import omcDigitalDocumentSchema from "../../../../../ontology/generated/json-schema/omc-digital-document.schema.json";
 import omcMediaCreationContextSchema from "../../../../../ontology/generated/json-schema/omc-media-creation-context.schema.json";
 import omcParticipantSchema from "../../../../../ontology/generated/json-schema/omc-participant.schema.json";
 import omcTaskSchema from "../../../../../ontology/generated/json-schema/omc-task.schema.json";
-import omdDistributionChannelSchema from "../../../../../ontology/generated/json-schema/omd-distribution-channel.schema.json";
 import provActivitySchema from "../../../../../ontology/generated/json-schema/prov-activity.schema.json";
 import skosConceptsJson from "../../../../../ontology/generated/skos-concepts.json";
 import { isDescendantDoc } from "../docTree";
@@ -28,6 +28,7 @@ import {
   toTaskTypeIri,
 } from "../taskTaxonomy";
 import {
+  type AnyEntityKind,
   type Asset,
   type Context,
   type DistributionChannel,
@@ -194,7 +195,7 @@ export class MockRealmClient implements RealmDataClient {
   }
 
   async listEntities(
-    kind: EntityKind,
+    kind: AnyEntityKind,
     auth: AuthSessionContext,
   ): Promise<RealmEntity[]> {
     const result: RealmEntity[] = [];
@@ -312,7 +313,7 @@ export class MockRealmClient implements RealmDataClient {
       hasServiceTaskImplementation,
       extraProperties: input.extraProperties ?? {},
       customData: input.customData ?? {},
-      priority: input.priority ?? "none",
+      priority: input.priority ?? null,
       assigneeId: input.assigneeId ?? null,
       contextId: input.contextId ?? null,
       startAt: input.startAt ?? null,
@@ -350,7 +351,8 @@ export class MockRealmClient implements RealmDataClient {
       this.relationships.push(rel);
       this.recordProv("relationship_link", created.id, auth, {
         relationship_id: rel.id,
-        relationship_type: "PART_OF",
+        predicate_iri:
+          "https://movielabs.com/omc/rdf/schema/v2.8#isTaskComponentOf",
         target_id: input.parentTaskId,
       });
     }
@@ -880,9 +882,9 @@ export class MockRealmClient implements RealmDataClient {
         createdAt,
       },
       {
-        entityType: "omd:DistributionChannel",
+        entityType: "omc:CreativeWork",
         jsonldContextIri: contextIri,
-        schemaJson: omdDistributionChannelSchema as Record<string, unknown>,
+        schemaJson: omcCreativeWorkSchema as Record<string, unknown>,
         isActive: true,
         createdAt,
       },

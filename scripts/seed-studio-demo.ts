@@ -31,10 +31,10 @@ async function ensureEntity(
   client: Client,
   params: {
     entityKind: "context" | "asset" | "task";
+    entityType: string;
     code: string;
     name: string;
     description: string;
-    status: string;
     customAttrs?: Record<string, unknown>;
     createdBy: string;
   },
@@ -42,7 +42,7 @@ async function ensureEntity(
   const inserted = await client.query<{ id: string }>(
     `
       INSERT INTO omc_core.entities (
-        entity_kind, code, name, description, status, custom_data, created_by
+        entity_kind, entity_type, code, name, description, custom_data, created_by
       )
       VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7)
       ON CONFLICT (code) DO NOTHING
@@ -50,10 +50,10 @@ async function ensureEntity(
     `,
     [
       params.entityKind,
+      params.entityType,
       params.code,
       params.name,
       params.description,
-      params.status,
       JSON.stringify(params.customAttrs ?? {}),
       params.createdBy,
     ],
@@ -100,26 +100,44 @@ async function ensureEntity(
   return { id: entityId, inserted: wasInserted };
 }
 
+const PREDICATE_IRIS = {
+  PART_OF: "https://movielabs.com/omc/rdf/schema/v2.8#isTaskComponentOf",
+  HAS_CONTEXT_COMPONENT:
+    "https://movielabs.com/omc/rdf/schema/v2.8#hasContextComponent",
+  IN_CONTEXT: "https://movielabs.com/omc/rdf/schema/v2.8#hasContext",
+} as const;
+
 async function ensureRelationship(
   client: Client,
   sourceId: string,
   targetId: string,
-  relationshipType: "PART_OF" | "IN_CONTEXT",
+  relationshipType: keyof typeof PREDICATE_IRIS,
   createdBy: string,
 ): Promise<boolean> {
+  const predicateIri = PREDICATE_IRIS[relationshipType];
   const res = await client.query<{ id: string }>(
     `
       INSERT INTO omc_core.relationships (
-        source_id, target_id, relationship_type, metadata, created_by
+        source_id, target_id, predicate_iri, metadata, created_by
       )
       VALUES ($1, $2, $3, '{}'::jsonb, $4)
-      ON CONFLICT (source_id, target_id, relationship_type) DO NOTHING
+      ON CONFLICT (source_id, target_id, predicate_iri) DO NOTHING
       RETURNING id
     `,
-    [sourceId, targetId, relationshipType, createdBy],
+    [sourceId, targetId, predicateIri, createdBy],
   );
   return (res.rowCount ?? 0) > 0;
 }
+
+const CONTEXT_TYPE_IRIS: Record<
+  "project" | "episode" | "sequence" | "shot",
+  string
+> = {
+  project: "https://movielabs.com/omc/rdf/schema/v2.8#ProductionContext",
+  episode: "https://movielabs.com/omc/rdf/schema/v2.8#EpisodeContext",
+  sequence: "https://movielabs.com/omc/rdf/schema/v2.8#SequenceContext",
+  shot: "https://movielabs.com/omc/rdf/schema/v2.8#ShotContext",
+};
 
 async function ensureContext(
   client: Client,
@@ -136,30 +154,30 @@ async function ensureContext(
 ): Promise<{ id: string; inserted: boolean }> {
   const res = await ensureEntity(client, {
     entityKind: "context",
+    entityType: CONTEXT_TYPE_IRIS[params.contextType],
     code: params.code,
     name: params.name,
     description: params.description,
-    status: params.status,
     createdBy: params.createdBy,
   });
 
   await client.query(
     `
       INSERT INTO omc_core.contexts (
-        entity_id, entity_kind, context_type, parent_context_id, sort_order
+        entity_id, entity_kind, sort_order
       )
-      VALUES ($1, 'context', $2, $3, $4)
+      VALUES ($1, 'context', $2)
       ON CONFLICT (entity_id) DO NOTHING
     `,
-    [res.id, params.contextType, params.parentContextId, params.sortOrder],
+    [res.id, params.sortOrder],
   );
 
   if (params.parentContextId) {
     await ensureRelationship(
       client,
-      res.id,
       params.parentContextId,
-      "PART_OF",
+      res.id,
+      "HAS_CONTEXT_COMPONENT",
       params.createdBy,
     );
   }
@@ -182,22 +200,30 @@ async function ensureAsset(
 ): Promise<{ id: string; inserted: boolean }> {
   const res = await ensureEntity(client, {
     entityKind: "asset",
+    entityType: "https://movielabs.com/omc/rdf/schema/v2.8#DigitalAsset",
     code: params.code,
     name: params.name,
     description: params.description,
-    status: params.status,
     createdBy: params.createdBy,
   });
 
   await client.query(
     `
       INSERT INTO omc_core.assets (
-        entity_id, entity_kind, asset_type, dcc_software, context_id
+        entity_id, entity_kind
       )
-      VALUES ($1, 'asset', $2, $3, $4)
+      VALUES ($1, 'asset')
       ON CONFLICT (entity_id) DO NOTHING
     `,
-    [res.id, params.assetType, params.dccSoftware, params.contextId],
+    [res.id],
+  );
+
+  await ensureRelationship(
+    client,
+    res.id,
+    params.contextId,
+    "IN_CONTEXT",
+    params.createdBy,
   );
 
   return res;
@@ -211,7 +237,7 @@ async function ensureTask(
     description: string;
     taskType: string;
     status: string;
-    priority: "none" | "low" | "medium" | "high" | "urgent";
+    priority: number | null;
     contextId: string;
     estimatedHours: number;
     sortOrder: number;
@@ -220,30 +246,37 @@ async function ensureTask(
 ): Promise<{ id: string; inserted: boolean }> {
   const res = await ensureEntity(client, {
     entityKind: "task",
+    entityType: "https://movielabs.com/omc/rdf/schema/v2.8#Task",
     code: params.code,
     name: params.name,
     description: params.description,
-    status: params.status,
     createdBy: params.createdBy,
   });
 
   await client.query(
     `
       INSERT INTO omc_core.tasks (
-        entity_id, entity_kind, has_task_functional_class, has_task_type, has_task_status, priority, context_id, estimated_hours, sort_order
+        entity_id, entity_kind, has_task_functional_class, has_task_type, has_task_status, priority, estimated_hours, sort_order
       )
-      VALUES ($1, 'task', omc_core.task_functional_class_to_iri($2), 'https://lynmio.com/ontology/abstract_task', omc_core.task_status_to_iri($7), $3, $4, $5, $6)
+      VALUES ($1, 'task', omc_core.task_functional_class_to_iri($2), 'https://lynmio.com/ontology/abstract_task', omc_core.task_status_to_iri($6), $3, $4, $5)
       ON CONFLICT (entity_id) DO NOTHING
     `,
     [
       res.id,
       params.taskType,
       params.priority,
-      params.contextId,
       params.estimatedHours,
       params.sortOrder,
       params.status,
     ],
+  );
+
+  await ensureRelationship(
+    client,
+    res.id,
+    params.contextId,
+    "IN_CONTEXT",
+    params.createdBy,
   );
 
   return res;
@@ -317,7 +350,7 @@ async function main(): Promise<void> {
         description: "统一全站移动端断点、导航抽屉与触控热区",
         taskType: "layout",
         status: "in_progress",
-        priority: "high" as const,
+        priority: 1,
         contextId: prjWww.id,
         estimatedHours: 8,
         sortOrder: 1000,
@@ -328,7 +361,7 @@ async function main(): Promise<void> {
         description: "统一页面转场、卡片悬停微交互与降帧兼容",
         taskType: "animation",
         status: "todo",
-        priority: "medium" as const,
+        priority: 2,
         contextId: prjWww.id,
         estimatedHours: 12,
         sortOrder: 2000,
@@ -339,7 +372,7 @@ async function main(): Promise<void> {
         description: "实现角色展示页三栏布局与交互式模型预览容器",
         taskType: "layout",
         status: "todo",
-        priority: "medium" as const,
+        priority: 2,
         contextId: ctxWwwAvatar.id,
         estimatedHours: 8,
         sortOrder: 3000,
@@ -350,7 +383,7 @@ async function main(): Promise<void> {
         description: "完成 Journal 目录检索与正文暗色排版样式",
         taskType: "layout",
         status: "done",
-        priority: "medium" as const,
+        priority: 2,
         contextId: ctxWwwJournal.id,
         estimatedHours: 8,
         sortOrder: 4000,
@@ -361,7 +394,7 @@ async function main(): Promise<void> {
         description: "优化 World 预览图懒加载与 R2 CDN 缓存策略",
         taskType: "lookdev",
         status: "todo",
-        priority: "medium" as const,
+        priority: 2,
         contextId: ctxWwwWorld.id,
         estimatedHours: 8,
         sortOrder: 5000,
@@ -475,7 +508,7 @@ async function main(): Promise<void> {
         description: "确定 Booth 受众定位、六头身比例基准与服装拆件卖点",
         taskType: "review",
         status: "in_progress",
-        priority: "high" as const,
+        priority: 1,
         contextId: ctxShota.id,
         estimatedHours: 8,
         sortOrder: 1000,
@@ -486,7 +519,7 @@ async function main(): Promise<void> {
         description: "在 VRChat 本地测试 120cm 身高视点与手脚比例协调性",
         taskType: "modeling",
         status: "done",
-        priority: "high" as const,
+        priority: 1,
         contextId: ctxShota.id,
         estimatedHours: 16,
         sortOrder: 2000,
@@ -497,7 +530,7 @@ async function main(): Promise<void> {
         description: "优化关节布线、面部 BlendShape 拓扑与对称 UV 排布",
         taskType: "modeling",
         status: "todo",
-        priority: "medium" as const,
+        priority: 2,
         contextId: ctxShota.id,
         estimatedHours: 12,
         sortOrder: 3000,
@@ -508,7 +541,7 @@ async function main(): Promise<void> {
         description: "完成礼服下摆与披风 PhysBone 权重传递与穿模测试",
         taskType: "rigging",
         status: "todo",
-        priority: "medium" as const,
+        priority: 2,
         contextId: ctxShota.id,
         estimatedHours: 16,
         sortOrder: 4000,

@@ -21,7 +21,7 @@ import {
 } from "antd";
 import { useMemo, useState } from "react";
 import type { AuthSessionContext, RealmDataClient } from "../../domain/client";
-import type { EntityKind, TrashEntityItem } from "../../domain/types";
+import type { AnyEntityKind, TrashEntityItem } from "../../domain/types";
 import { IconPage, KIND_ICONS } from "../../ui/icons";
 import { useUndoOptional } from "../undo/UndoContext";
 
@@ -52,7 +52,7 @@ function formatRelativeTime(isoString: string): string {
   return `${diffMonth}mo ago`;
 }
 
-function renderKindIcon(kind: EntityKind) {
+function renderKindIcon(kind: AnyEntityKind) {
   switch (kind) {
     case "task":
       return <KIND_ICONS.task size={15} />;

@@ -36,7 +36,7 @@ export interface OutlinerTaskItem {
   name: string;
   description?: string | null;
   status: string;
-  priority: string;
+  priority: number | null;
   contextId?: string | null;
   sortOrder?: number;
   archivedAt?: string | null;
@@ -157,7 +157,10 @@ export interface TaskOutlinerTableProps<
     draft?: InlineTaskDraft,
   ) => Promise<void> | void;
   onTransitionStatus: (task: TTask, toStatus: string) => Promise<void> | void;
-  onChangePriority: (task: TTask, priority: string) => Promise<void> | void;
+  onChangePriority: (
+    task: TTask,
+    priority: number | null,
+  ) => Promise<void> | void;
   onUpdateSchedule?: (
     task: TTask,
     patch: SchedulePatch,
@@ -298,7 +301,7 @@ export function computeOutlinerColumnWidths<
         }
       }
 
-      if (task.priority.toLowerCase() !== "none") {
+      if (task.priority !== null) {
         const priorityLabel = formatPriorityLabel(task.priority);
         maxPriorityLabelPx = Math.max(
           maxPriorityLabelPx,
@@ -416,12 +419,12 @@ export interface TaskPlacement<TTask extends OutlinerTaskItem> {
   lastChildOrder: number | null;
 }
 
-export const PRIORITY_OPTIONS = [
-  "urgent",
-  "high",
-  "medium",
-  "low",
-  "none",
+export const PRIORITY_OPTIONS: readonly (number | null)[] = [
+  0,
+  1,
+  2,
+  3,
+  null,
 ] as const;
 
 export function computeDropSortOrder(

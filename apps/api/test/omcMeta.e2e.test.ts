@@ -100,7 +100,7 @@ describe.runIf(Boolean(testDatabaseUrl))(
 
       expect(res.errors).toBeUndefined();
       const concepts = res.data?.v1SkosConceptsList ?? [];
-      expect(concepts.length).toBe(94);
+      expect(concepts.length).toBe(45);
       for (const c of concepts) {
         expect(c.conceptIri).toMatch(/^https:\/\/lynmio\.com\/ontology\//);
         expect(c.schemeIri).toMatch(/^https:\/\/lynmio\.com\/ontology\//);
@@ -137,11 +137,11 @@ describe.runIf(Boolean(testDatabaseUrl))(
       const entityTypes = schemas.map((s) => s.entityType).sort();
       expect(entityTypes).toEqual([
         "omc:Asset",
+        "omc:CreativeWork",
         "omc:DigitalDocument",
         "omc:MediaCreationContext",
         "omc:Participant",
         "omc:Task",
-        "omd:DistributionChannel",
         "prov:Activity",
       ]);
 

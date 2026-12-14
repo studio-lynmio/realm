@@ -127,6 +127,10 @@ const shapes = [
     uri: "https://lynmio.com/ontology/DigitalDocumentShape",
   },
   {
+    file: "omc-creative-work.schema.json",
+    uri: "https://lynmio.com/ontology/CreativeWorkShape",
+  },
+  {
     file: "prov-activity.schema.json",
     uri: "https://lynmio.com/ontology/ProvActivityShape",
   },
@@ -238,7 +242,7 @@ export type EntityTypeIri =
   | "https://movielabs.com/omc/rdf/schema/v2.8#Participant"
   | "https://movielabs.com/omc/rdf/schema/v2.8#MediaCreationContext"
   | "https://movielabs.com/omc/rdf/schema/v2.8#DigitalDocument"
-  | "https://movielabs.com/omd/rdf/schema/v2.8#DistributionChannel"
+  | "https://movielabs.com/omc/rdf/schema/v2.8#CreativeWork"
   | "http://www.w3.org/ns/prov#Activity";
 
 export type TaskFunctionalClassNotation =
@@ -252,15 +256,6 @@ ${formatUnion(byScheme("ServiceTaskImplementationScheme"))};
 
 export type TaskStatusNotation =
 ${formatUnion(byScheme("TaskStatusScheme"))};
-
-export type ContextTypeNotation =
-${formatUnion(byScheme("ContextTypeScheme"))};
-
-export type AssetFunctionalClassNotation =
-${formatUnion(byScheme("AssetFunctionalClassScheme"))};
-
-export type AssetStructuralClassNotation =
-${formatUnion(byScheme("AssetStructuralClassScheme"))};
 `;
 
 writeFileSync(tsTypesPath, tsOutput);

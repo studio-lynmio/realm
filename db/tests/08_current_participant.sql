@@ -2,18 +2,18 @@ BEGIN;
 SELECT plan(6);
 
 -- Seed test participants
-INSERT INTO omc_core.entities (id, entity_kind, code, name, status, created_by)
+INSERT INTO omc_core.entities (id, entity_kind, code, name, created_by)
 VALUES
-  ('22222222-2222-4222-8222-222222222201', 'participant', 'PRT-CURR-ART', 'Current Artist', 'active', 'admin-1'),
-  ('22222222-2222-4222-8222-222222222202', 'participant', 'PRT-CURR-DIR', 'Current Director', 'active', 'admin-1'),
-  ('22222222-2222-4222-8222-222222222203', 'participant', 'PRT-CURR-INACT', 'Inactive Artist', 'active', 'admin-1')
+  ('22222222-2222-4222-8222-222222222201', 'participant', 'PRT-CURR-ART', 'Current Artist', 'admin-1'),
+  ('22222222-2222-4222-8222-222222222202', 'participant', 'PRT-CURR-DIR', 'Current Director', 'admin-1'),
+  ('22222222-2222-4222-8222-222222222203', 'participant', 'PRT-CURR-INACT', 'Inactive Artist', 'admin-1')
 ON CONFLICT (id) DO NOTHING;
 
-INSERT INTO omc_core.participants (entity_id, entity_kind, participant_type, oidc_sub, role_tier, is_active)
+INSERT INTO omc_core.participants (entity_id, entity_kind, oidc_sub, role_tier, is_active)
 VALUES
-  ('22222222-2222-4222-8222-222222222201', 'participant', 'artist', 'test-current-art-sub', 'studio_artist', true),
-  ('22222222-2222-4222-8222-222222222202', 'participant', 'director', 'test-current-dir-sub', 'studio_director', true),
-  ('22222222-2222-4222-8222-222222222203', 'participant', 'artist', 'test-current-inact-sub', 'studio_artist', false)
+  ('22222222-2222-4222-8222-222222222201', 'participant', 'test-current-art-sub', 'studio_artist', true),
+  ('22222222-2222-4222-8222-222222222202', 'participant', 'test-current-dir-sub', 'studio_director', true),
+  ('22222222-2222-4222-8222-222222222203', 'participant', 'test-current-inact-sub', 'studio_artist', false)
 ON CONFLICT (entity_id) DO NOTHING;
 
 -- 1. studio_anon calling api.current_participant() returns NULL

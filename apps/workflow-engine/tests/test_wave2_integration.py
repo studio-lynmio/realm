@@ -763,8 +763,8 @@ def test_path_10_cancel_instance(avatar_autofit_def_id):
 
         # Verify task entity was transitioned to 'exited' and binding to 'cancelled'
         with conn.cursor() as cur:
-            cur.execute("SELECT status FROM omc_core.entities WHERE id = %s", (realm_task_id,))
-            assert cur.fetchone()["status"] == "exited"
+            cur.execute("SELECT has_task_status FROM omc_core.tasks WHERE entity_id = %s", (realm_task_id,))
+            assert cur.fetchone()["has_task_status"] == "https://lynmio.com/ontology/task_status_exited"
 
             cur.execute("SELECT binding_status FROM omc_core.workflow_task_bindings WHERE realm_task_id = %s", (realm_task_id,))
             assert cur.fetchone()["binding_status"] == "cancelled"
@@ -1025,8 +1025,8 @@ class TestPhase4BSSOTGuardAndSystemExit:
             # Create an active bound UserTask
             cur.execute(
                 """
-                INSERT INTO omc_core.entities (entity_kind, code, name, status, created_by)
-                VALUES ('task', 'TSK-WF-ACT-1', 'WF Active Task', 'ready', 'workflow-engine')
+                INSERT INTO omc_core.entities (entity_kind, code, name, created_by)
+                VALUES ('task', 'TSK-WF-ACT-1', 'WF Active Task', 'workflow-engine')
                 RETURNING id
                 """
             )
@@ -1058,8 +1058,8 @@ class TestPhase4BSSOTGuardAndSystemExit:
             # Create a PART_OF child subtask under the active task
             cur.execute(
                 """
-                INSERT INTO omc_core.entities (entity_kind, code, name, status, created_by)
-                VALUES ('task', 'TSK-WF-SUB-1', 'WF Child Subtask', 'ready', 'workflow-engine')
+                INSERT INTO omc_core.entities (entity_kind, code, name, created_by)
+                VALUES ('task', 'TSK-WF-SUB-1', 'WF Child Subtask', 'workflow-engine')
                 RETURNING id
                 """
             )
@@ -1080,8 +1080,8 @@ class TestPhase4BSSOTGuardAndSystemExit:
             )
             cur.execute(
                 """
-                INSERT INTO omc_core.relationships (source_id, target_id, relationship_type, created_by)
-                VALUES (%s, %s, 'PART_OF', 'workflow-engine')
+                INSERT INTO omc_core.relationships (source_id, target_id, predicate_iri, created_by)
+                VALUES (%s, %s, 'https://movielabs.com/omc/rdf/schema/v2.8#isAssetComponentOf', 'workflow-engine')
                 """,
                 (sub_id, active_task_id),
             )
@@ -1089,8 +1089,8 @@ class TestPhase4BSSOTGuardAndSystemExit:
             # Create another bound task already in terminal 'error' state
             cur.execute(
                 """
-                INSERT INTO omc_core.entities (entity_kind, code, name, status, created_by)
-                VALUES ('task', 'TSK-WF-ERR-1', 'WF Terminal Error Task', 'ready', 'workflow-engine')
+                INSERT INTO omc_core.entities (entity_kind, code, name, created_by)
+                VALUES ('task', 'TSK-WF-ERR-1', 'WF Terminal Error Task', 'workflow-engine')
                 RETURNING id
                 """
             )
@@ -1131,28 +1131,26 @@ class TestPhase4BSSOTGuardAndSystemExit:
         with db_conn.cursor() as cur:
             cur.execute(
                 """
-                SELECT e.status, t.has_task_status
-                FROM omc_core.entities e
-                JOIN omc_core.tasks t ON t.entity_id = e.id
-                WHERE e.id = %s
+                SELECT t.has_task_status
+                FROM omc_core.tasks t
+                WHERE t.entity_id = %s
                 """,
                 (active_task_id,),
             )
             active_after = cur.fetchone()
-            assert active_after["status"] == "exited"
             assert active_after["has_task_status"] == "https://lynmio.com/ontology/task_status_exited"
 
             cur.execute(
-                "SELECT status FROM omc_core.entities WHERE id = %s",
+                "SELECT has_task_status FROM omc_core.tasks WHERE entity_id = %s",
                 (sub_id,),
             )
-            assert cur.fetchone()["status"] == "exited"
+            assert cur.fetchone()["has_task_status"] == "https://lynmio.com/ontology/task_status_exited"
 
             cur.execute(
-                "SELECT status FROM omc_core.entities WHERE id = %s",
+                "SELECT has_task_status FROM omc_core.tasks WHERE entity_id = %s",
                 (err_task_id,),
             )
-            assert cur.fetchone()["status"] == "error"
+            assert cur.fetchone()["has_task_status"] == "https://lynmio.com/ontology/task_status_error"
 
             cur.execute(
                 """

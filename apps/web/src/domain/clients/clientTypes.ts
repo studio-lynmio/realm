@@ -1,4 +1,5 @@
 import type {
+  AnyEntityKind,
   Asset,
   AssetType,
   ChannelType,
@@ -128,7 +129,7 @@ export interface UpdateDocumentContentInput {
 
 export interface UpdateEntityInput {
   id: string;
-  entityKind: EntityKind;
+  entityKind: AnyEntityKind;
   name?: string;
   description?: string;
   // Asset fields
@@ -181,7 +182,7 @@ export interface RealmDataClient {
   getCurrentParticipant?(auth: AuthSessionContext): Promise<Participant | null>;
   listLensDefinitions?(auth: AuthSessionContext): Promise<LensDefinition[]>;
   listEntities(
-    kind: EntityKind,
+    kind: AnyEntityKind,
     auth: AuthSessionContext,
   ): Promise<RealmEntity[]>;
   listAllEntities(auth: AuthSessionContext): Promise<RealmEntity[]>;

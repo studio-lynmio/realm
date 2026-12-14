@@ -31,8 +31,8 @@ const SCHEMA_FILES: ReadonlyArray<{ entityType: string; file: string }> = [
     file: "omc-digital-document.schema.json",
   },
   {
-    entityType: "omd:DistributionChannel",
-    file: "omd-distribution-channel.schema.json",
+    entityType: "omc:CreativeWork",
+    file: "omc-creative-work.schema.json",
   },
   { entityType: "prov:Activity", file: "prov-activity.schema.json" },
 ];
@@ -83,6 +83,11 @@ export async function seedOntology(databaseUrl: string): Promise<{
       );
     }
 
+    await client.query(
+      `DELETE FROM omc_meta.skos_concepts WHERE NOT (concept_iri = ANY($1::text[]))`,
+      [skosConcepts.map((c) => c.concept_iri)],
+    );
+
     for (const s of schemas) {
       await client.query(
         `
@@ -96,6 +101,11 @@ export async function seedOntology(databaseUrl: string): Promise<{
         [s.entityType, DEFAULT_CONTEXT_IRI, JSON.stringify(s.schemaJson)],
       );
     }
+
+    await client.query(
+      `DELETE FROM omc_meta.validation_schemas WHERE jsonld_context_iri = $1 AND NOT (entity_type = ANY($2::text[]))`,
+      [DEFAULT_CONTEXT_IRI, schemas.map((s) => s.entityType)],
+    );
 
     await client.query("COMMIT");
     return { skosCount: skosConcepts.length, schemaCount: schemas.length };

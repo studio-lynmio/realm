@@ -1,26 +1,30 @@
 BEGIN;
-SELECT plan(23);
+SELECT plan(20);
 
 -- Seed test entities as superuser (realm)
-INSERT INTO omc_core.entities (id, entity_kind, code, name, status, created_by, notes)
+INSERT INTO omc_core.entities (id, entity_kind, code, name, description, created_by)
 VALUES
-  ('33333333-3333-4333-8333-333333333301', 'context', 'CTX-DOC1', 'Doc Test Context', 'active', 'director-1', ''),
-  ('33333333-3333-4333-8333-333333333302', 'task', 'TSK-DOC1', 'Doc Test Task', 'ready', 'artist-1', 'Initial task notes to promote'),
-  ('33333333-3333-4333-8333-333333333303', 'participant', 'PRT-DOC1', 'Artist 1', 'active', 'admin-1', ''),
-  ('33333333-3333-4333-8333-333333333304', 'participant', 'PRT-DOC2', 'Artist 2', 'active', 'admin-1', '');
+  ('33333333-3333-4333-8333-333333333301', 'context', 'CTX-DOC1', 'Doc Test Context', '', 'director-1'),
+  ('33333333-3333-4333-8333-333333333302', 'task', 'TSK-DOC1', 'Doc Test Task', 'Initial task notes to promote', 'artist-1'),
+  ('33333333-3333-4333-8333-333333333303', 'participant', 'PRT-DOC1', 'Artist 1', '', 'admin-1'),
+  ('33333333-3333-4333-8333-333333333304', 'participant', 'PRT-DOC2', 'Artist 2', '', 'admin-1');
 
-INSERT INTO omc_core.contexts (entity_id, entity_kind, context_type)
+INSERT INTO omc_core.contexts (entity_id, entity_kind)
 VALUES
-  ('33333333-3333-4333-8333-333333333301', 'context', 'project');
+  ('33333333-3333-4333-8333-333333333301', 'context');
 
-INSERT INTO omc_core.tasks (entity_id, entity_kind, has_task_functional_class, context_id)
+INSERT INTO omc_core.tasks (entity_id, entity_kind, has_task_functional_class)
 VALUES
-  ('33333333-3333-4333-8333-333333333302', 'task', 'https://lynmio.com/ontology/create_set', '33333333-3333-4333-8333-333333333301');
+  ('33333333-3333-4333-8333-333333333302', 'task', 'https://lynmio.com/ontology/create_set');
 
-INSERT INTO omc_core.participants (entity_id, entity_kind, participant_type, oidc_sub, role_tier)
+INSERT INTO omc_core.relationships (source_id, target_id, predicate_iri, created_by)
 VALUES
-  ('33333333-3333-4333-8333-333333333303', 'participant', 'artist', 'artist-1', 'studio_artist'),
-  ('33333333-3333-4333-8333-333333333304', 'participant', 'artist', 'artist-2', 'studio_artist');
+  ('33333333-3333-4333-8333-333333333302', '33333333-3333-4333-8333-333333333301', 'https://movielabs.com/omc/rdf/schema/v2.8#hasContext', 'artist-1');
+
+INSERT INTO omc_core.participants (entity_id, entity_kind, oidc_sub, role_tier)
+VALUES
+  ('33333333-3333-4333-8333-333333333303', 'participant', 'artist-1', 'studio_artist'),
+  ('33333333-3333-4333-8333-333333333304', 'participant', 'artist-2', 'studio_artist');
 
 -- 1-2: studio_anon permissions
 SET LOCAL ROLE studio_anon;
@@ -46,30 +50,33 @@ SET LOCAL ROLE studio_artist;
 SELECT set_config('jwt.claims.sub', 'artist-1', true);
 
 SELECT lives_ok(
-  $$SELECT api.create_document('Artist 1 Root Page', 'DOC-ROOT1', 'page', NULL, '33333333-3333-4333-8333-333333333301', '📄', '[{"type":"paragraph"}]'::jsonb, '# Root Page')$$,
+  $$SELECT api.create_document('Artist 1 Root Page', 'DOC-ROOT1', NULL, '33333333-3333-4333-8333-333333333301', '[{"type":"paragraph"}]'::jsonb, '# Root Page')$$,
   'studio_artist can create root document'
 );
 
 SELECT lives_ok(
-  $$SELECT api.create_document('Artist 1 Child Page', 'DOC-CHILD1', 'page', (SELECT id FROM api.v1_documents WHERE code = 'DOC-ROOT1'), '33333333-3333-4333-8333-333333333301', '📑', '[]'::jsonb, '')$$,
+  $$SELECT api.create_document('Artist 1 Child Page', 'DOC-CHILD1', (SELECT id FROM api.v1_documents WHERE code = 'DOC-ROOT1'), '33333333-3333-4333-8333-333333333301', '[]'::jsonb, '')$$,
   'studio_artist can create child document'
 );
 
 SELECT is(
-  (SELECT parent_doc_id FROM api.v1_documents WHERE code = 'DOC-CHILD1'),
+  (SELECT r.target_id FROM omc_core.relationships r
+   WHERE r.source_id = (SELECT id FROM api.v1_documents WHERE code = 'DOC-CHILD1')
+     AND r.predicate_iri = 'https://movielabs.com/omc/rdf/schema/v2.8#isAssetComponentOf'
+   LIMIT 1),
   (SELECT id FROM api.v1_documents WHERE code = 'DOC-ROOT1'),
-  'child document references parent_doc_id'
+  'child document references parent via isAssetComponentOf relationship'
 );
 
 -- Update content
 SELECT lives_ok(
-  $$SELECT api.update_document_content((SELECT id FROM api.v1_documents WHERE code = 'DOC-ROOT1'), 'Root Page Updated', '[{"type":"heading"}]'::jsonb, '# Updated Heading', '🎯', now())$$,
+  $$SELECT api.update_document_content((SELECT id FROM api.v1_documents WHERE code = 'DOC-ROOT1'), 'Root Page Updated', '[{"type":"heading"}]'::jsonb, '# Updated Heading', now())$$,
   'studio_artist can update own document content'
 );
 
 -- Optimistic lock failure with past expected_updated_at
 SELECT throws_ok(
-  $$SELECT api.update_document_content((SELECT id FROM api.v1_documents WHERE code = 'DOC-ROOT1'), 'Conflict Edit', '[]'::jsonb, '', NULL, now() - interval '1 hour')$$,
+  $$SELECT api.update_document_content((SELECT id FROM api.v1_documents WHERE code = 'DOC-ROOT1'), 'Conflict Edit', '[]'::jsonb, '', now() - interval '1 hour')$$,
   '40001',
   NULL,
   'optimistic lock conflict raises 40001'
@@ -98,7 +105,7 @@ SELECT set_config('jwt.claims.sub', 'artist-1', true);
 
 -- 11-14: Hierarchy & Cycle detection in api.move_document
 SELECT lives_ok(
-  $$SELECT api.create_document('Artist 1 Subchild Page', 'DOC-SUB1', 'page', (SELECT id FROM api.v1_documents WHERE code = 'DOC-CHILD1'), '33333333-3333-4333-8333-333333333301')$$,
+  $$SELECT api.create_document('Artist 1 Subchild Page', 'DOC-SUB1', (SELECT id FROM api.v1_documents WHERE code = 'DOC-CHILD1'), '33333333-3333-4333-8333-333333333301')$$,
   'studio_artist can create subchild document'
 );
 
@@ -125,9 +132,11 @@ SELECT lives_ok(
 );
 
 SELECT is(
-  (SELECT parent_doc_id FROM api.v1_documents WHERE code = 'DOC-SUB1'),
-  NULL,
-  'moved document parent_doc_id is now NULL'
+  (SELECT count(*)::int FROM omc_core.relationships
+   WHERE source_id = (SELECT id FROM api.v1_documents WHERE code = 'DOC-SUB1')
+     AND predicate_iri = 'https://movielabs.com/omc/rdf/schema/v2.8#isAssetComponentOf'),
+  0,
+  'moved document parent relationship is now cleared'
 );
 
 -- 15-17: Mention synchronization
@@ -137,9 +146,9 @@ SELECT lives_ok(
 );
 
 SELECT is(
-  (SELECT count(*)::int FROM omc_core.relationships WHERE source_id = (SELECT id FROM api.v1_documents WHERE code = 'DOC-ROOT1') AND relationship_type = 'REFERENCES'),
+  (SELECT count(*)::int FROM omc_core.relationships WHERE source_id = (SELECT id FROM api.v1_documents WHERE code = 'DOC-ROOT1') AND predicate_iri = 'http://purl.org/dc/terms/references'),
   1,
-  'document has 1 REFERENCES relationship'
+  'document has 1 dcterms:references relationship'
 );
 
 -- Sync with empty array removes REFERENCES
@@ -149,44 +158,25 @@ SELECT lives_ok(
 );
 
 SELECT is(
-  (SELECT count(*)::int FROM omc_core.relationships WHERE source_id = (SELECT id FROM api.v1_documents WHERE code = 'DOC-ROOT1') AND relationship_type = 'REFERENCES'),
+  (SELECT count(*)::int FROM omc_core.relationships WHERE source_id = (SELECT id FROM api.v1_documents WHERE code = 'DOC-ROOT1') AND predicate_iri = 'http://purl.org/dc/terms/references'),
   0,
   'document mentions removed on empty sync'
 );
 
--- 18-20: Promote entity notes to document
+-- 18-19: Promote entity description to document
 SELECT lives_ok(
   $$SELECT api.promote_entity_notes_to_document('33333333-3333-4333-8333-333333333302')$$,
-  'can promote task notes to document'
+  'can promote task description to document'
 );
 
 SELECT is(
   (SELECT count(*)::int FROM omc_core.relationships r
    JOIN api.v1_documents d ON d.id = r.source_id
    WHERE r.target_id = '33333333-3333-4333-8333-333333333302'
-     AND r.relationship_type = 'DOCUMENTS'
-     AND r.metadata->>'promoted_from' = 'entity_notes'),
+     AND r.predicate_iri = 'http://purl.org/dc/terms/subject'
+     AND r.metadata->>'promoted_from' = 'entity_description'),
   1,
-  'promoted document has DOCUMENTS relationship with metadata'
-);
-
-SELECT is(
-  (SELECT notes FROM omc_core.entities WHERE id = '33333333-3333-4333-8333-333333333302'),
-  '',
-  'entity notes cleared after promotion'
-);
-
--- 21-22: Status transitions
-SELECT lives_ok(
-  $$SELECT api.transition_entity_status((SELECT id FROM api.v1_documents WHERE code = 'DOC-ROOT1'), 'archived')$$,
-  'artist can transition own document status to archived'
-);
-
-SELECT throws_ok(
-  $$SELECT api.transition_entity_status((SELECT id FROM api.v1_documents WHERE code = 'DOC-ROOT1'), 'invalid_status')$$,
-  '22023',
-  NULL,
-  'invalid document status transition raises 22023'
+  'promoted document has dcterms:subject relationship with metadata'
 );
 
 ROLLBACK;

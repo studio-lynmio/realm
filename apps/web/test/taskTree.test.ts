@@ -16,7 +16,7 @@ function makeTask(
   code: string,
   status: Task["status"] = "ready",
   sortOrder = 1000,
-  priority: Task["priority"] = "medium",
+  priority: Task["priority"] = 2,
 ): Task {
   return {
     id,
@@ -71,10 +71,10 @@ function makePartOf(
 }
 
 describe("taskTree pure helpers", () => {
-  const root = makeTask("t1", "TSK-ROOT", "in_progress", 1000, "urgent");
-  const child1 = makeTask("t2", "TSK-C1", "completed", 2000, "low");
-  const child2 = makeTask("t3", "TSK-C2", "in_progress", 500, "high");
-  const grandChild = makeTask("t4", "TSK-GC1", "completed", 1000, "medium");
+  const root = makeTask("t1", "TSK-ROOT", "in_progress", 1000, 0);
+  const child1 = makeTask("t2", "TSK-C1", "completed", 2000, 3);
+  const child2 = makeTask("t3", "TSK-C2", "in_progress", 500, 1);
+  const grandChild = makeTask("t4", "TSK-GC1", "completed", 1000, 2);
   const tasks = [root, child1, child2, grandChild];
 
   const rels: Relationship[] = [
@@ -128,7 +128,7 @@ describe("taskTree pure helpers", () => {
   });
 
   it("groups task tree nodes by status, priority, or none and guards against cycles", () => {
-    const extraRoot = makeTask("t5", "TSK-TODO", "ready", 2000, "low");
+    const extraRoot = makeTask("t5", "TSK-TODO", "ready", 2000, 3);
     const forest = buildTaskTree([...tasks, extraRoot], rels);
 
     const byStatus = groupTaskTreeNodes(forest, "status");
@@ -149,7 +149,7 @@ describe("taskTree pure helpers", () => {
     expect(byStage.map((g) => g.key)).toEqual(["active"]);
 
     const byPriority = groupTaskTreeNodes(forest, "priority");
-    expect(byPriority.map((g) => g.key)).toEqual(["urgent", "low"]);
+    expect(byPriority.map((g) => g.key)).toEqual(["0", "3"]);
 
     const flat = groupTaskTreeNodes(forest, "none");
     expect(flat).toHaveLength(1);
@@ -361,9 +361,9 @@ describe("taskTree pure helpers", () => {
     });
 
     it("sorts task tree by priority desc and asc (Engage mode)", () => {
-      const taskUrgent = makeTask("p1", "TSK-P1", "ready", 1000, "urgent");
-      const taskLow = makeTask("p2", "TSK-P2", "ready", 100, "low");
-      const taskHigh = makeTask("p3", "TSK-P3", "ready", 500, "high");
+      const taskUrgent = makeTask("p1", "TSK-P1", "ready", 1000, 0);
+      const taskLow = makeTask("p2", "TSK-P2", "ready", 100, 3);
+      const taskHigh = makeTask("p3", "TSK-P3", "ready", 500, 1);
 
       const treeDesc = buildTaskTree(
         [taskLow, taskUrgent, taskHigh],
@@ -385,9 +385,9 @@ describe("taskTree pure helpers", () => {
     });
 
     it("sorts task tree chronologically by completedAt (Reflect mode)", () => {
-      const taskOld = makeTask("c1", "TSK-C1", "completed", 1000, "medium");
+      const taskOld = makeTask("c1", "TSK-C1", "completed", 1000, 2);
       taskOld.completedAt = "2026-12-01T10:00:00Z";
-      const taskNew = makeTask("c2", "TSK-C2", "completed", 2000, "medium");
+      const taskNew = makeTask("c2", "TSK-C2", "completed", 2000, 2);
       taskNew.completedAt = "2026-12-08T10:00:00Z";
 
       const treeNewest = buildTaskTree(

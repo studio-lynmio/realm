@@ -38,7 +38,7 @@ class LynmioTaskSpecMixin:
             "service_connector_type": "serviceConnectorType",
             "action_key": "actionKey",
             "max_attempts": "maxAttempts",
-            "assignee_id": "assigneeId",
+            "actual_owner_id": "assigneeId",
             "is_skipable": "isSkipable",
             "form_schema_key": "formSchemaKey",
             "instructions": "instructions",

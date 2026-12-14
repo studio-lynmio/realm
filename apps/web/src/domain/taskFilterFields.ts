@@ -162,11 +162,11 @@ export const TASK_FILTER_FIELDS: readonly Field[] = [
       OPERATORS.NOT_IN,
     ],
     values: TASK_PRIORITIES.map((p) => ({
-      name: p,
-      value: p,
-      label: p === "none" ? "None" : p.charAt(0).toUpperCase() + p.slice(1),
+      name: p === null ? "none" : String(p),
+      value: p === null ? "none" : String(p),
+      label: p === null ? "None" : `P${p}`,
     })),
-    defaultValue: "medium",
+    defaultValue: "2",
   },
   {
     name: "hasTaskType",

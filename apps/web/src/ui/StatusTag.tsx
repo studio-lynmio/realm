@@ -115,7 +115,7 @@ export function KindBadge({ kind }: KindBadgeProps) {
 }
 
 export interface PriorityTagProps {
-  priority: string;
+  priority: number | null;
   showEmptyLabel?: boolean;
 }
 
@@ -123,8 +123,7 @@ export function PriorityTag({
   priority,
   showEmptyLabel = false,
 }: PriorityTagProps) {
-  const normalized = priority.toLowerCase();
-  if (normalized === "none") {
+  if (priority === null || priority === undefined) {
     return (
       <span
         style={{
@@ -136,15 +135,16 @@ export function PriorityTag({
           color: "var(--text-3)",
           whiteSpace: "nowrap",
         }}
-        title={formatPriorityLabel(priority)}
+        title={formatPriorityLabel(null)}
       >
         <FIELD_ICONS.priority size={15} color="var(--text-5)" />
-        {showEmptyLabel && <span>{formatPriorityLabel(priority)}</span>}
+        {showEmptyLabel && <span>{formatPriorityLabel(null)}</span>}
       </span>
     );
   }
-  const flagColor = PRIORITY_FLAG_COLORS[normalized] ?? "#71717a";
-  const textColor = normalized === "low" ? "var(--text-3)" : "var(--text-2)";
+  const key = String(priority);
+  const flagColor = PRIORITY_FLAG_COLORS[key] ?? "#71717a";
+  const textColor = priority >= 3 ? "var(--text-3)" : "var(--text-2)";
   return (
     <span
       style={{

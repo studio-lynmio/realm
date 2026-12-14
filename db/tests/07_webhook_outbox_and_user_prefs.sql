@@ -2,17 +2,17 @@ BEGIN;
 SELECT plan(14);
 
 -- Seed test participants
-INSERT INTO omc_core.entities (id, entity_kind, code, name, status, created_by)
+INSERT INTO omc_core.entities (id, entity_kind, code, name, created_by)
 VALUES
-  ('77777777-7777-4777-8777-777777777701', 'participant', 'PRT-WB-ART1', 'WB Artist 1', 'active', 'admin-1'),
-  ('77777777-7777-4777-8777-777777777702', 'participant', 'PRT-WB-ART2', 'WB Artist 2', 'active', 'admin-1'),
-  ('77777777-7777-4777-8777-777777777703', 'participant', 'PRT-WB-DIR1', 'WB Director 1', 'active', 'admin-1');
+  ('77777777-7777-4777-8777-777777777701', 'participant', 'PRT-WB-ART1', 'WB Artist 1', 'admin-1'),
+  ('77777777-7777-4777-8777-777777777702', 'participant', 'PRT-WB-ART2', 'WB Artist 2', 'admin-1'),
+  ('77777777-7777-4777-8777-777777777703', 'participant', 'PRT-WB-DIR1', 'WB Director 1', 'admin-1');
 
-INSERT INTO omc_core.participants (entity_id, entity_kind, participant_type, oidc_sub, role_tier)
+INSERT INTO omc_core.participants (entity_id, entity_kind, oidc_sub, role_tier)
 VALUES
-  ('77777777-7777-4777-8777-777777777701', 'participant', 'artist', 'wb-art1', 'studio_artist'),
-  ('77777777-7777-4777-8777-777777777702', 'participant', 'artist', 'wb-art2', 'studio_artist'),
-  ('77777777-7777-4777-8777-777777777703', 'participant', 'director', 'wb-dir1', 'studio_director');
+  ('77777777-7777-4777-8777-777777777701', 'participant', 'wb-art1', 'studio_artist'),
+  ('77777777-7777-4777-8777-777777777702', 'participant', 'wb-art2', 'studio_artist'),
+  ('77777777-7777-4777-8777-777777777703', 'participant', 'wb-dir1', 'studio_director');
 
 -- ============================================================================
 -- Section 1: Transactional Webhook Outbox on WS-HumanTask transitions

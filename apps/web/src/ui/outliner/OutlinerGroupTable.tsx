@@ -192,7 +192,10 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
     draft?: InlineTaskDraft,
   ) => Promise<void> | void;
   onTransitionStatus: (task: TTask, toStatus: string) => Promise<void> | void;
-  onChangePriority: (task: TTask, priority: string) => Promise<void> | void;
+  onChangePriority: (
+    task: TTask,
+    priority: number | null,
+  ) => Promise<void> | void;
   onUpdateSchedule?:
     | ((task: TTask, patch: SchedulePatch) => Promise<void> | void)
     | undefined;
@@ -650,8 +653,9 @@ export function OutlinerGroupTable<TTask extends OutlinerTaskItem>({
                 menu={{
                   items: buildPriorityMenuItems(task.priority),
                   onClick: ({ key }) => {
-                    if (key !== task.priority) {
-                      void onChangePriority(task, key);
+                    const next = key === "none" ? null : Number(key);
+                    if (next !== task.priority) {
+                      void onChangePriority(task, next);
                     }
                   },
                 }}

@@ -42,17 +42,14 @@ input CreateAssetInput {
   payload verbatim. May be used to track mutations by the client.
   """
   clientMutationId: String
-  pAssetType: String
   pCode: String
   pContextId: UUID
   pCustomData: JSON
-  pDccSoftware: String
   pDescription: String
+  pEntityType: String
   pExtraProperties: JSON
-  pHasAssetFunctionalClass: String
-  pHasAssetStructuralClass: String
   pName: String
-  pUsdPath: String
+  pR2ObjectKey: String
 }
 
 """The output of our `createAsset` mutation."""
@@ -84,13 +81,9 @@ input CreateContextInput {
   """
   clientMutationId: String
   pCode: String
-  pContextType: String
   pCustomData: JSON
+  pDescription: String
   pExtraProperties: JSON
-  pFps: BigFloat
-  pFrameEnd: Int
-  pFrameStart: Int
-  pHasContextType: String
   pName: String
   pParentContextId: UUID
 }
@@ -116,6 +109,42 @@ type CreateContextPayload {
   ): V1ContextEdge
 }
 
+"""All input for the `createCreativeWork` mutation."""
+input CreateCreativeWorkInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  pCode: String
+  pContextId: UUID
+  pCustomData: JSON
+  pDescription: String
+  pExtraProperties: JSON
+  pName: String
+}
+
+"""The output of our `createCreativeWork` mutation."""
+type CreateCreativeWorkPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+  result: V1CreativeWork
+
+  """An edge for our `V1CreativeWork`. May be used by Relay 1."""
+  v1CreativeWorkEdge(
+    """The method to use when ordering `V1CreativeWork`."""
+    orderBy: [V1CreativeWorkOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): V1CreativeWorkEdge
+}
+
 """All input for the `createDocument` mutation."""
 input CreateDocumentInput {
   """
@@ -127,8 +156,8 @@ input CreateDocumentInput {
   pContentJson: JSON
   pContentMd: String
   pContextId: UUID
-  pDocType: String
-  pIcon: String
+  pCustomData: JSON
+  pExtraProperties: JSON
   pName: String
   pParentDocId: UUID
 }
@@ -161,7 +190,7 @@ input CreateTaskInput {
   payload verbatim. May be used to track mutations by the client.
   """
   clientMutationId: String
-  pAssigneeId: UUID
+  pActualOwnerId: UUID
   pCode: String
   pContextId: UUID
   pCustomData: JSON
@@ -178,7 +207,7 @@ input CreateTaskInput {
   pName: String
   pParentTaskId: UUID
   pPlannedAt: Datetime
-  pPriority: String
+  pPriority: Int
   pStartAt: Datetime
 }
 
@@ -863,9 +892,8 @@ type GetEntityNeighborhoodRecord {
   hop: Int
   name: String
   nodeId: UUID
-  relationshipType: String
+  predicateIri: String
   sourceId: UUID
-  status: String
   targetId: UUID
 }
 
@@ -882,7 +910,7 @@ input LinkEntitiesInput {
   """
   clientMutationId: String
   pMetadata: JSON
-  pRelationshipType: String
+  pPredicateIri: String
   pSourceId: UUID
   pTargetId: UUID
 }
@@ -945,7 +973,6 @@ type ListTrashEntitiesRecord {
   entityKind: String
   id: UUID
   name: String
-  status: String
 }
 
 """All input for the `moveContext` mutation."""
@@ -1069,6 +1096,12 @@ type Mutation {
     """
     input: CreateContextInput!
   ): CreateContextPayload
+  createCreativeWork(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: CreateCreativeWorkInput!
+  ): CreateCreativeWorkPayload
   createDocument(
     """
     The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
@@ -1321,12 +1354,6 @@ type Mutation {
     """
     input: SetEntityExternalLinksInput!
   ): SetEntityExternalLinksPayload
-  setEntityNotes(
-    """
-    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
-    """
-    input: SetEntityNotesInput!
-  ): SetEntityNotesPayload
   softDeleteEntities(
     """
     The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
@@ -1453,12 +1480,6 @@ type Mutation {
     """
     input: TaskSuspendInput!
   ): TaskSuspendPayload
-  transitionEntityStatus(
-    """
-    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
-    """
-    input: TransitionEntityStatusInput!
-  ): TransitionEntityStatusPayload
   unlinkEntities(
     """
     The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
@@ -1477,6 +1498,12 @@ type Mutation {
     """
     input: UpdateContextInput!
   ): UpdateContextPayload
+  updateCreativeWork(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: UpdateCreativeWorkInput!
+  ): UpdateCreativeWorkPayload
   updateDocumentContent(
     """
     The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
@@ -1742,7 +1769,7 @@ type Query implements Node {
     """
     offset: Int
     pMaxHops: Int
-    pRelationshipTypes: [String]
+    pPredicateIris: [String]
     pRootId: UUID
   ): GetEntityNeighborhoodConnection
   getEntityNeighborhoodList(
@@ -1752,7 +1779,7 @@ type Query implements Node {
     """Skip the first `n` values."""
     offset: Int
     pMaxHops: Int
-    pRelationshipTypes: [String]
+    pPredicateIris: [String]
     pRootId: UUID
   ): [GetEntityNeighborhoodRecord]
   getMyPreferences: JSON
@@ -1938,19 +1965,19 @@ type Query implements Node {
     orderBy: [V1ContextOrderBy!]
   ): [V1Context!]
 
-  """Get a single `V1DistributionChannel`."""
-  v1DistributionChannel(rowId: UUID!): V1DistributionChannel
+  """Get a single `V1CreativeWork`."""
+  v1CreativeWork(rowId: UUID!): V1CreativeWork
 
-  """Reads a single `V1DistributionChannel` using its globally unique `ID`."""
-  v1DistributionChannelById(
+  """Reads a single `V1CreativeWork` using its globally unique `ID`."""
+  v1CreativeWorkById(
     """
-    The globally unique `ID` to be used in selecting a single `V1DistributionChannel`.
+    The globally unique `ID` to be used in selecting a single `V1CreativeWork`.
     """
     id: ID!
-  ): V1DistributionChannel
+  ): V1CreativeWork
 
-  """Reads and enables pagination through a set of `V1DistributionChannel`."""
-  v1DistributionChannels(
+  """Reads and enables pagination through a set of `V1CreativeWork`."""
+  v1CreativeWorks(
     """Read all values in the set after (below) this cursor."""
     after: Cursor
 
@@ -1960,7 +1987,7 @@ type Query implements Node {
     """
     A condition to be used in determining which values should be returned by the collection.
     """
-    condition: V1DistributionChannelCondition
+    condition: V1CreativeWorkCondition
 
     """Only read the first `n` values of the set."""
     first: Int
@@ -1974,16 +2001,16 @@ type Query implements Node {
     """
     offset: Int
 
-    """The method to use when ordering `V1DistributionChannel`."""
-    orderBy: [V1DistributionChannelOrderBy!] = [PRIMARY_KEY_ASC]
-  ): V1DistributionChannelConnection
+    """The method to use when ordering `V1CreativeWork`."""
+    orderBy: [V1CreativeWorkOrderBy!] = [PRIMARY_KEY_ASC]
+  ): V1CreativeWorkConnection
 
-  """Reads a set of `V1DistributionChannel`."""
-  v1DistributionChannelsList(
+  """Reads a set of `V1CreativeWork`."""
+  v1CreativeWorksList(
     """
     A condition to be used in determining which values should be returned by the collection.
     """
-    condition: V1DistributionChannelCondition
+    condition: V1CreativeWorkCondition
 
     """Only read the first `n` values of the set."""
     first: Int
@@ -1991,9 +2018,9 @@ type Query implements Node {
     """Skip the first `n` values."""
     offset: Int
 
-    """The method to use when ordering `V1DistributionChannel`."""
-    orderBy: [V1DistributionChannelOrderBy!]
-  ): [V1DistributionChannel!]
+    """The method to use when ordering `V1CreativeWork`."""
+    orderBy: [V1CreativeWorkOrderBy!]
+  ): [V1CreativeWork!]
 
   """Get a single `V1Document`."""
   v1Document(rowId: UUID!): V1Document
@@ -2919,38 +2946,6 @@ type SetEntityExternalLinksPayload {
   ): V1EntityEdge
 }
 
-"""All input for the `setEntityNotes` mutation."""
-input SetEntityNotesInput {
-  """
-  An arbitrary string value with no semantic meaning. Will be included in the
-  payload verbatim. May be used to track mutations by the client.
-  """
-  clientMutationId: String
-  pEntityId: UUID
-  pNotes: String
-}
-
-"""The output of our `setEntityNotes` mutation."""
-type SetEntityNotesPayload {
-  """
-  The exact same `clientMutationId` that was provided in the mutation input,
-  unchanged and unused. May be used by a client to track mutations.
-  """
-  clientMutationId: String
-
-  """
-  Our root query field type. Allows us to run any query from our mutation payload.
-  """
-  query: Query
-  result: V1Entity
-
-  """An edge for our `V1Entity`. May be used by Relay 1."""
-  v1EntityEdge(
-    """The method to use when ordering `V1Entity`."""
-    orderBy: [V1EntityOrderBy!]! = [PRIMARY_KEY_ASC]
-  ): V1EntityEdge
-}
-
 """All input for the `softDeleteEntities` mutation."""
 input SoftDeleteEntitiesInput {
   """
@@ -3602,39 +3597,6 @@ type TaskSuspendPayload {
   ): V1TaskEdge
 }
 
-"""All input for the `transitionEntityStatus` mutation."""
-input TransitionEntityStatusInput {
-  """
-  An arbitrary string value with no semantic meaning. Will be included in the
-  payload verbatim. May be used to track mutations by the client.
-  """
-  clientMutationId: String
-  pEntityId: UUID
-  pReason: String
-  pToStatus: String
-}
-
-"""The output of our `transitionEntityStatus` mutation."""
-type TransitionEntityStatusPayload {
-  """
-  The exact same `clientMutationId` that was provided in the mutation input,
-  unchanged and unused. May be used by a client to track mutations.
-  """
-  clientMutationId: String
-
-  """
-  Our root query field type. Allows us to run any query from our mutation payload.
-  """
-  query: Query
-  result: V1Entity
-
-  """An edge for our `V1Entity`. May be used by Relay 1."""
-  v1EntityEdge(
-    """The method to use when ordering `V1Entity`."""
-    orderBy: [V1EntityOrderBy!]! = [PRIMARY_KEY_ASC]
-  ): V1EntityEdge
-}
-
 """
 A universally unique identifier as defined by [RFC 4122](https://tools.ietf.org/html/rfc4122).
 """
@@ -3675,14 +3637,11 @@ input UpdateAssetInput {
   pClearContextId: Boolean
   pContextId: UUID
   pCustomData: JSON
-  pDccSoftware: String
   pDescription: String
   pExtraProperties: JSON
-  pHasAssetFunctionalClass: String
-  pHasAssetStructuralClass: String
   pId: UUID
   pName: String
-  pUsdPath: String
+  pR2ObjectKey: String
 }
 
 """The output of our `updateAsset` mutation."""
@@ -3713,13 +3672,10 @@ input UpdateContextInput {
   payload verbatim. May be used to track mutations by the client.
   """
   clientMutationId: String
+  pClearParentContextId: Boolean
   pCustomData: JSON
   pDescription: String
   pExtraProperties: JSON
-  pFps: BigFloat
-  pFrameEnd: Int
-  pFrameStart: Int
-  pHasContextType: String
   pId: UUID
   pName: String
   pParentContextId: UUID
@@ -3746,6 +3702,41 @@ type UpdateContextPayload {
   ): V1ContextEdge
 }
 
+"""All input for the `updateCreativeWork` mutation."""
+input UpdateCreativeWorkInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  pCustomData: JSON
+  pDescription: String
+  pExtraProperties: JSON
+  pId: UUID
+  pName: String
+}
+
+"""The output of our `updateCreativeWork` mutation."""
+type UpdateCreativeWorkPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+  result: V1CreativeWork
+
+  """An edge for our `V1CreativeWork`. May be used by Relay 1."""
+  v1CreativeWorkEdge(
+    """The method to use when ordering `V1CreativeWork`."""
+    orderBy: [V1CreativeWorkOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): V1CreativeWorkEdge
+}
+
 """All input for the `updateDocumentContent` mutation."""
 input UpdateDocumentContentInput {
   """
@@ -3757,7 +3748,6 @@ input UpdateDocumentContentInput {
   pContentMd: String
   pEntityId: UUID
   pExpectedUpdatedAt: Datetime
-  pIcon: String
   pName: String
 }
 
@@ -3790,13 +3780,14 @@ input UpdateTaskInput {
   """
   clientMutationId: String
   pActualHours: BigFloat
-  pAssigneeId: UUID
+  pActualOwnerId: UUID
   pClearContextId: Boolean
   pClearDeferUntil: Boolean
   pClearDueAt: Boolean
   pClearEstimatedHours: Boolean
   pClearHasServiceTaskImplementation: Boolean
   pClearPlannedAt: Boolean
+  pClearPriority: Boolean
   pContextId: UUID
   pCustomData: JSON
   pDeferUntil: Datetime
@@ -3813,7 +3804,7 @@ input UpdateTaskInput {
   pIsSkipable: Boolean
   pName: String
   pPlannedAt: Datetime
-  pPriority: String
+  pPriority: Int
   pStartAt: Datetime
 }
 
@@ -4269,18 +4260,10 @@ type UpsertViewConfigPayload {
 type V1Asset implements Node {
   archivedAt: Datetime
   asJsonld: JSON
-  assetType: String
-  byteSize: BigInt
-  checksumSha256: String
   code: String
-
-  """Reads a single `V1Context` that is related to this `V1Asset`."""
-  context: V1Context
-  contextId: UUID
   createdAt: Datetime
   createdBy: String
   customData: JSON
-  dccSoftware: String
   deletedAt: Datetime
   description: String
   entityIri: String
@@ -4288,8 +4271,6 @@ type V1Asset implements Node {
   entityType: String
   externalLinks: JSON
   extraProperties: JSON
-  hasAssetFunctionalClass: String
-  hasAssetStructuralClass: String
 
   """
   A globally unique identifier. Can be used in various places throughout the system to identify this single value.
@@ -4297,15 +4278,10 @@ type V1Asset implements Node {
   id: ID!
   jsonldContextIri: String
   lensKeys: [String]
-  mimeType: String
   name: String
-  notes: String
   r2ObjectKey: String
   rowId: UUID!
-  status: String
   updatedAt: Datetime
-  usdPath: String
-  versionLabel: String
 }
 
 """
@@ -4315,29 +4291,14 @@ input V1AssetCondition {
   """Checks for equality with the object’s `archivedAt` field."""
   archivedAt: Datetime
 
-  """Checks for equality with the object’s `assetType` field."""
-  assetType: String
-
-  """Checks for equality with the object’s `byteSize` field."""
-  byteSize: BigInt
-
-  """Checks for equality with the object’s `checksumSha256` field."""
-  checksumSha256: String
-
   """Checks for equality with the object’s `code` field."""
   code: String
-
-  """Checks for equality with the object’s `contextId` field."""
-  contextId: UUID
 
   """Checks for equality with the object’s `createdAt` field."""
   createdAt: Datetime
 
   """Checks for equality with the object’s `createdBy` field."""
   createdBy: String
-
-  """Checks for equality with the object’s `dccSoftware` field."""
-  dccSoftware: String
 
   """Checks for equality with the object’s `deletedAt` field."""
   deletedAt: Datetime
@@ -4354,23 +4315,11 @@ input V1AssetCondition {
   """Checks for equality with the object’s `entityType` field."""
   entityType: String
 
-  """Checks for equality with the object’s `hasAssetFunctionalClass` field."""
-  hasAssetFunctionalClass: String
-
-  """Checks for equality with the object’s `hasAssetStructuralClass` field."""
-  hasAssetStructuralClass: String
-
   """Checks for equality with the object’s `jsonldContextIri` field."""
   jsonldContextIri: String
 
-  """Checks for equality with the object’s `mimeType` field."""
-  mimeType: String
-
   """Checks for equality with the object’s `name` field."""
   name: String
-
-  """Checks for equality with the object’s `notes` field."""
-  notes: String
 
   """Checks for equality with the object’s `r2ObjectKey` field."""
   r2ObjectKey: String
@@ -4378,17 +4327,8 @@ input V1AssetCondition {
   """Checks for equality with the object’s `rowId` field."""
   rowId: UUID
 
-  """Checks for equality with the object’s `status` field."""
-  status: String
-
   """Checks for equality with the object’s `updatedAt` field."""
   updatedAt: Datetime
-
-  """Checks for equality with the object’s `usdPath` field."""
-  usdPath: String
-
-  """Checks for equality with the object’s `versionLabel` field."""
-  versionLabel: String
 }
 
 """A connection to a list of `V1Asset` values."""
@@ -4421,22 +4361,12 @@ type V1AssetEdge {
 enum V1AssetOrderBy {
   ARCHIVED_AT_ASC
   ARCHIVED_AT_DESC
-  ASSET_TYPE_ASC
-  ASSET_TYPE_DESC
-  BYTE_SIZE_ASC
-  BYTE_SIZE_DESC
-  CHECKSUM_SHA256_ASC
-  CHECKSUM_SHA256_DESC
   CODE_ASC
   CODE_DESC
-  CONTEXT_ID_ASC
-  CONTEXT_ID_DESC
   CREATED_AT_ASC
   CREATED_AT_DESC
   CREATED_BY_ASC
   CREATED_BY_DESC
-  DCC_SOFTWARE_ASC
-  DCC_SOFTWARE_DESC
   DELETED_AT_ASC
   DELETED_AT_DESC
   DESCRIPTION_ASC
@@ -4447,40 +4377,25 @@ enum V1AssetOrderBy {
   ENTITY_KIND_DESC
   ENTITY_TYPE_ASC
   ENTITY_TYPE_DESC
-  HAS_ASSET_FUNCTIONAL_CLASS_ASC
-  HAS_ASSET_FUNCTIONAL_CLASS_DESC
-  HAS_ASSET_STRUCTURAL_CLASS_ASC
-  HAS_ASSET_STRUCTURAL_CLASS_DESC
   JSONLD_CONTEXT_IRI_ASC
   JSONLD_CONTEXT_IRI_DESC
-  MIME_TYPE_ASC
-  MIME_TYPE_DESC
   NAME_ASC
   NAME_DESC
   NATURAL
-  NOTES_ASC
-  NOTES_DESC
   PRIMARY_KEY_ASC
   PRIMARY_KEY_DESC
   R2_OBJECT_KEY_ASC
   R2_OBJECT_KEY_DESC
   ROW_ID_ASC
   ROW_ID_DESC
-  STATUS_ASC
-  STATUS_DESC
   UPDATED_AT_ASC
   UPDATED_AT_DESC
-  USD_PATH_ASC
-  USD_PATH_DESC
-  VERSION_LABEL_ASC
-  VERSION_LABEL_DESC
 }
 
 type V1Context implements Node {
   archivedAt: Datetime
   asJsonld: JSON
   code: String
-  contextType: String
   createdAt: Datetime
   createdBy: String
   customData: JSON
@@ -4491,10 +4406,6 @@ type V1Context implements Node {
   entityType: String
   externalLinks: JSON
   extraProperties: JSON
-  fps: BigFloat
-  frameEnd: Int
-  frameStart: Int
-  hasContextType: String
 
   """
   A globally unique identifier. Can be used in various places throughout the system to identify this single value.
@@ -4503,199 +4414,9 @@ type V1Context implements Node {
   jsonldContextIri: String
   lensKeys: [String]
   name: String
-  notes: String
-
-  """Reads a single `V1Context` that is related to this `V1Context`."""
-  parentContext: V1Context
-  parentContextId: UUID
   rowId: UUID!
   sortOrder: Float
-  status: String
   updatedAt: Datetime
-
-  """Reads and enables pagination through a set of `V1Asset`."""
-  v1AssetsByContextId(
-    """Read all values in the set after (below) this cursor."""
-    after: Cursor
-
-    """Read all values in the set before (above) this cursor."""
-    before: Cursor
-
-    """
-    A condition to be used in determining which values should be returned by the collection.
-    """
-    condition: V1AssetCondition
-
-    """Only read the first `n` values of the set."""
-    first: Int
-
-    """Only read the last `n` values of the set."""
-    last: Int
-
-    """
-    Skip the first `n` values from our `after` cursor, an alternative to cursor
-    based pagination. May not be used with `last`.
-    """
-    offset: Int
-
-    """The method to use when ordering `V1Asset`."""
-    orderBy: [V1AssetOrderBy!] = [PRIMARY_KEY_ASC]
-  ): V1AssetConnection!
-
-  """Reads and enables pagination through a set of `V1Asset`."""
-  v1AssetsByContextIdList(
-    """
-    A condition to be used in determining which values should be returned by the collection.
-    """
-    condition: V1AssetCondition
-
-    """Only read the first `n` values of the set."""
-    first: Int
-
-    """Skip the first `n` values."""
-    offset: Int
-
-    """The method to use when ordering `V1Asset`."""
-    orderBy: [V1AssetOrderBy!]
-  ): [V1Asset!]!
-
-  """Reads and enables pagination through a set of `V1Context`."""
-  v1ContextsByParentContextId(
-    """Read all values in the set after (below) this cursor."""
-    after: Cursor
-
-    """Read all values in the set before (above) this cursor."""
-    before: Cursor
-
-    """
-    A condition to be used in determining which values should be returned by the collection.
-    """
-    condition: V1ContextCondition
-
-    """Only read the first `n` values of the set."""
-    first: Int
-
-    """Only read the last `n` values of the set."""
-    last: Int
-
-    """
-    Skip the first `n` values from our `after` cursor, an alternative to cursor
-    based pagination. May not be used with `last`.
-    """
-    offset: Int
-
-    """The method to use when ordering `V1Context`."""
-    orderBy: [V1ContextOrderBy!] = [PRIMARY_KEY_ASC]
-  ): V1ContextConnection!
-
-  """Reads and enables pagination through a set of `V1Context`."""
-  v1ContextsByParentContextIdList(
-    """
-    A condition to be used in determining which values should be returned by the collection.
-    """
-    condition: V1ContextCondition
-
-    """Only read the first `n` values of the set."""
-    first: Int
-
-    """Skip the first `n` values."""
-    offset: Int
-
-    """The method to use when ordering `V1Context`."""
-    orderBy: [V1ContextOrderBy!]
-  ): [V1Context!]!
-
-  """Reads and enables pagination through a set of `V1Document`."""
-  v1DocumentsByContextId(
-    """Read all values in the set after (below) this cursor."""
-    after: Cursor
-
-    """Read all values in the set before (above) this cursor."""
-    before: Cursor
-
-    """
-    A condition to be used in determining which values should be returned by the collection.
-    """
-    condition: V1DocumentCondition
-
-    """Only read the first `n` values of the set."""
-    first: Int
-
-    """Only read the last `n` values of the set."""
-    last: Int
-
-    """
-    Skip the first `n` values from our `after` cursor, an alternative to cursor
-    based pagination. May not be used with `last`.
-    """
-    offset: Int
-
-    """The method to use when ordering `V1Document`."""
-    orderBy: [V1DocumentOrderBy!] = [PRIMARY_KEY_ASC]
-  ): V1DocumentConnection!
-
-  """Reads and enables pagination through a set of `V1Document`."""
-  v1DocumentsByContextIdList(
-    """
-    A condition to be used in determining which values should be returned by the collection.
-    """
-    condition: V1DocumentCondition
-
-    """Only read the first `n` values of the set."""
-    first: Int
-
-    """Skip the first `n` values."""
-    offset: Int
-
-    """The method to use when ordering `V1Document`."""
-    orderBy: [V1DocumentOrderBy!]
-  ): [V1Document!]!
-
-  """Reads and enables pagination through a set of `V1Task`."""
-  v1TasksByContextId(
-    """Read all values in the set after (below) this cursor."""
-    after: Cursor
-
-    """Read all values in the set before (above) this cursor."""
-    before: Cursor
-
-    """
-    A condition to be used in determining which values should be returned by the collection.
-    """
-    condition: V1TaskCondition
-
-    """Only read the first `n` values of the set."""
-    first: Int
-
-    """Only read the last `n` values of the set."""
-    last: Int
-
-    """
-    Skip the first `n` values from our `after` cursor, an alternative to cursor
-    based pagination. May not be used with `last`.
-    """
-    offset: Int
-
-    """The method to use when ordering `V1Task`."""
-    orderBy: [V1TaskOrderBy!] = [PRIMARY_KEY_ASC]
-  ): V1TaskConnection!
-
-  """Reads and enables pagination through a set of `V1Task`."""
-  v1TasksByContextIdList(
-    """
-    A condition to be used in determining which values should be returned by the collection.
-    """
-    condition: V1TaskCondition
-
-    """Only read the first `n` values of the set."""
-    first: Int
-
-    """Skip the first `n` values."""
-    offset: Int
-
-    """The method to use when ordering `V1Task`."""
-    orderBy: [V1TaskOrderBy!]
-  ): [V1Task!]!
 }
 
 """
@@ -4708,9 +4429,6 @@ input V1ContextCondition {
 
   """Checks for equality with the object’s `code` field."""
   code: String
-
-  """Checks for equality with the object’s `contextType` field."""
-  contextType: String
 
   """Checks for equality with the object’s `createdAt` field."""
   createdAt: Datetime
@@ -4733,38 +4451,17 @@ input V1ContextCondition {
   """Checks for equality with the object’s `entityType` field."""
   entityType: String
 
-  """Checks for equality with the object’s `fps` field."""
-  fps: BigFloat
-
-  """Checks for equality with the object’s `frameEnd` field."""
-  frameEnd: Int
-
-  """Checks for equality with the object’s `frameStart` field."""
-  frameStart: Int
-
-  """Checks for equality with the object’s `hasContextType` field."""
-  hasContextType: String
-
   """Checks for equality with the object’s `jsonldContextIri` field."""
   jsonldContextIri: String
 
   """Checks for equality with the object’s `name` field."""
   name: String
 
-  """Checks for equality with the object’s `notes` field."""
-  notes: String
-
-  """Checks for equality with the object’s `parentContextId` field."""
-  parentContextId: UUID
-
   """Checks for equality with the object’s `rowId` field."""
   rowId: UUID
 
   """Checks for equality with the object’s `sortOrder` field."""
   sortOrder: Float
-
-  """Checks for equality with the object’s `status` field."""
-  status: String
 
   """Checks for equality with the object’s `updatedAt` field."""
   updatedAt: Datetime
@@ -4802,8 +4499,6 @@ enum V1ContextOrderBy {
   ARCHIVED_AT_DESC
   CODE_ASC
   CODE_DESC
-  CONTEXT_TYPE_ASC
-  CONTEXT_TYPE_DESC
   CREATED_AT_ASC
   CREATED_AT_DESC
   CREATED_BY_ASC
@@ -4818,40 +4513,24 @@ enum V1ContextOrderBy {
   ENTITY_KIND_DESC
   ENTITY_TYPE_ASC
   ENTITY_TYPE_DESC
-  FPS_ASC
-  FPS_DESC
-  FRAME_END_ASC
-  FRAME_END_DESC
-  FRAME_START_ASC
-  FRAME_START_DESC
-  HAS_CONTEXT_TYPE_ASC
-  HAS_CONTEXT_TYPE_DESC
   JSONLD_CONTEXT_IRI_ASC
   JSONLD_CONTEXT_IRI_DESC
   NAME_ASC
   NAME_DESC
   NATURAL
-  NOTES_ASC
-  NOTES_DESC
-  PARENT_CONTEXT_ID_ASC
-  PARENT_CONTEXT_ID_DESC
   PRIMARY_KEY_ASC
   PRIMARY_KEY_DESC
   ROW_ID_ASC
   ROW_ID_DESC
   SORT_ORDER_ASC
   SORT_ORDER_DESC
-  STATUS_ASC
-  STATUS_DESC
   UPDATED_AT_ASC
   UPDATED_AT_DESC
 }
 
-type V1DistributionChannel implements Node {
+type V1CreativeWork implements Node {
   archivedAt: Datetime
   asJsonld: JSON
-  channelType: String
-  channelUrl: String
   code: String
   createdAt: Datetime
   createdBy: String
@@ -4861,6 +4540,7 @@ type V1DistributionChannel implements Node {
   entityIri: String
   entityKind: String
   entityType: String
+  externalLinks: JSON
   extraProperties: JSON
 
   """
@@ -4870,32 +4550,17 @@ type V1DistributionChannel implements Node {
   jsonldContextIri: String
   lensKeys: [String]
   name: String
-
-  """
-  Reads a single `V1Participant` that is related to this `V1DistributionChannel`.
-  """
-  owner: V1Participant
-  ownerId: UUID
-  platform: String
   rowId: UUID!
-  status: String
-  targetRegion: String
   updatedAt: Datetime
 }
 
 """
-A condition to be used against `V1DistributionChannel` object types. All fields
-are tested for equality and combined with a logical ‘and.’
+A condition to be used against `V1CreativeWork` object types. All fields are
+tested for equality and combined with a logical ‘and.’
 """
-input V1DistributionChannelCondition {
+input V1CreativeWorkCondition {
   """Checks for equality with the object’s `archivedAt` field."""
   archivedAt: Datetime
-
-  """Checks for equality with the object’s `channelType` field."""
-  channelType: String
-
-  """Checks for equality with the object’s `channelUrl` field."""
-  channelUrl: String
 
   """Checks for equality with the object’s `code` field."""
   code: String
@@ -4927,61 +4592,43 @@ input V1DistributionChannelCondition {
   """Checks for equality with the object’s `name` field."""
   name: String
 
-  """Checks for equality with the object’s `ownerId` field."""
-  ownerId: UUID
-
-  """Checks for equality with the object’s `platform` field."""
-  platform: String
-
   """Checks for equality with the object’s `rowId` field."""
   rowId: UUID
-
-  """Checks for equality with the object’s `status` field."""
-  status: String
-
-  """Checks for equality with the object’s `targetRegion` field."""
-  targetRegion: String
 
   """Checks for equality with the object’s `updatedAt` field."""
   updatedAt: Datetime
 }
 
-"""A connection to a list of `V1DistributionChannel` values."""
-type V1DistributionChannelConnection {
+"""A connection to a list of `V1CreativeWork` values."""
+type V1CreativeWorkConnection {
   """
-  A list of edges which contains the `V1DistributionChannel` and cursor to aid in pagination.
+  A list of edges which contains the `V1CreativeWork` and cursor to aid in pagination.
   """
-  edges: [V1DistributionChannelEdge]!
+  edges: [V1CreativeWorkEdge]!
 
-  """A list of `V1DistributionChannel` objects."""
-  nodes: [V1DistributionChannel]!
+  """A list of `V1CreativeWork` objects."""
+  nodes: [V1CreativeWork]!
 
   """Information to aid in pagination."""
   pageInfo: PageInfo!
 
-  """
-  The count of *all* `V1DistributionChannel` you could get from the connection.
-  """
+  """The count of *all* `V1CreativeWork` you could get from the connection."""
   totalCount: Int!
 }
 
-"""A `V1DistributionChannel` edge in the connection."""
-type V1DistributionChannelEdge {
+"""A `V1CreativeWork` edge in the connection."""
+type V1CreativeWorkEdge {
   """A cursor for use in pagination."""
   cursor: Cursor
 
-  """The `V1DistributionChannel` at the end of the edge."""
-  node: V1DistributionChannel
+  """The `V1CreativeWork` at the end of the edge."""
+  node: V1CreativeWork
 }
 
-"""Methods to use when ordering `V1DistributionChannel`."""
-enum V1DistributionChannelOrderBy {
+"""Methods to use when ordering `V1CreativeWork`."""
+enum V1CreativeWorkOrderBy {
   ARCHIVED_AT_ASC
   ARCHIVED_AT_DESC
-  CHANNEL_TYPE_ASC
-  CHANNEL_TYPE_DESC
-  CHANNEL_URL_ASC
-  CHANNEL_URL_DESC
   CODE_ASC
   CODE_DESC
   CREATED_AT_ASC
@@ -5003,18 +4650,10 @@ enum V1DistributionChannelOrderBy {
   NAME_ASC
   NAME_DESC
   NATURAL
-  OWNER_ID_ASC
-  OWNER_ID_DESC
-  PLATFORM_ASC
-  PLATFORM_DESC
   PRIMARY_KEY_ASC
   PRIMARY_KEY_DESC
   ROW_ID_ASC
   ROW_ID_DESC
-  STATUS_ASC
-  STATUS_DESC
-  TARGET_REGION_ASC
-  TARGET_REGION_DESC
   UPDATED_AT_ASC
   UPDATED_AT_DESC
 }
@@ -5025,22 +4664,16 @@ type V1Document implements Node {
   code: String
   contentJson: JSON
   contentMd: String
-
-  """Reads a single `V1Context` that is related to this `V1Document`."""
-  context: V1Context
-  contextId: UUID
   createdAt: Datetime
   createdBy: String
   customData: JSON
   deletedAt: Datetime
   description: String
-  docType: String
   entityIri: String
   entityKind: String
   entityType: String
   externalLinks: JSON
   extraProperties: JSON
-  icon: String
 
   """
   A globally unique identifier. Can be used in various places throughout the system to identify this single value.
@@ -5049,61 +4682,9 @@ type V1Document implements Node {
   jsonldContextIri: String
   lensKeys: [String]
   name: String
-  notes: String
-
-  """Reads a single `V1Document` that is related to this `V1Document`."""
-  parentDoc: V1Document
-  parentDocId: UUID
+  r2ObjectKey: String
   rowId: UUID!
-  sortOrder: Float
-  status: String
   updatedAt: Datetime
-
-  """Reads and enables pagination through a set of `V1Document`."""
-  v1DocumentsByParentDocId(
-    """Read all values in the set after (below) this cursor."""
-    after: Cursor
-
-    """Read all values in the set before (above) this cursor."""
-    before: Cursor
-
-    """
-    A condition to be used in determining which values should be returned by the collection.
-    """
-    condition: V1DocumentCondition
-
-    """Only read the first `n` values of the set."""
-    first: Int
-
-    """Only read the last `n` values of the set."""
-    last: Int
-
-    """
-    Skip the first `n` values from our `after` cursor, an alternative to cursor
-    based pagination. May not be used with `last`.
-    """
-    offset: Int
-
-    """The method to use when ordering `V1Document`."""
-    orderBy: [V1DocumentOrderBy!] = [PRIMARY_KEY_ASC]
-  ): V1DocumentConnection!
-
-  """Reads and enables pagination through a set of `V1Document`."""
-  v1DocumentsByParentDocIdList(
-    """
-    A condition to be used in determining which values should be returned by the collection.
-    """
-    condition: V1DocumentCondition
-
-    """Only read the first `n` values of the set."""
-    first: Int
-
-    """Skip the first `n` values."""
-    offset: Int
-
-    """The method to use when ordering `V1Document`."""
-    orderBy: [V1DocumentOrderBy!]
-  ): [V1Document!]!
 }
 
 """
@@ -5120,9 +4701,6 @@ input V1DocumentCondition {
   """Checks for equality with the object’s `contentMd` field."""
   contentMd: String
 
-  """Checks for equality with the object’s `contextId` field."""
-  contextId: UUID
-
   """Checks for equality with the object’s `createdAt` field."""
   createdAt: Datetime
 
@@ -5135,9 +4713,6 @@ input V1DocumentCondition {
   """Checks for equality with the object’s `description` field."""
   description: String
 
-  """Checks for equality with the object’s `docType` field."""
-  docType: String
-
   """Checks for equality with the object’s `entityIri` field."""
   entityIri: String
 
@@ -5147,29 +4722,17 @@ input V1DocumentCondition {
   """Checks for equality with the object’s `entityType` field."""
   entityType: String
 
-  """Checks for equality with the object’s `icon` field."""
-  icon: String
-
   """Checks for equality with the object’s `jsonldContextIri` field."""
   jsonldContextIri: String
 
   """Checks for equality with the object’s `name` field."""
   name: String
 
-  """Checks for equality with the object’s `notes` field."""
-  notes: String
-
-  """Checks for equality with the object’s `parentDocId` field."""
-  parentDocId: UUID
+  """Checks for equality with the object’s `r2ObjectKey` field."""
+  r2ObjectKey: String
 
   """Checks for equality with the object’s `rowId` field."""
   rowId: UUID
-
-  """Checks for equality with the object’s `sortOrder` field."""
-  sortOrder: Float
-
-  """Checks for equality with the object’s `status` field."""
-  status: String
 
   """Checks for equality with the object’s `updatedAt` field."""
   updatedAt: Datetime
@@ -5209,8 +4772,6 @@ enum V1DocumentOrderBy {
   CODE_DESC
   CONTENT_MD_ASC
   CONTENT_MD_DESC
-  CONTEXT_ID_ASC
-  CONTEXT_ID_DESC
   CREATED_AT_ASC
   CREATED_AT_DESC
   CREATED_BY_ASC
@@ -5219,33 +4780,23 @@ enum V1DocumentOrderBy {
   DELETED_AT_DESC
   DESCRIPTION_ASC
   DESCRIPTION_DESC
-  DOC_TYPE_ASC
-  DOC_TYPE_DESC
   ENTITY_IRI_ASC
   ENTITY_IRI_DESC
   ENTITY_KIND_ASC
   ENTITY_KIND_DESC
   ENTITY_TYPE_ASC
   ENTITY_TYPE_DESC
-  ICON_ASC
-  ICON_DESC
   JSONLD_CONTEXT_IRI_ASC
   JSONLD_CONTEXT_IRI_DESC
   NAME_ASC
   NAME_DESC
   NATURAL
-  NOTES_ASC
-  NOTES_DESC
-  PARENT_DOC_ID_ASC
-  PARENT_DOC_ID_DESC
   PRIMARY_KEY_ASC
   PRIMARY_KEY_DESC
+  R2_OBJECT_KEY_ASC
+  R2_OBJECT_KEY_DESC
   ROW_ID_ASC
   ROW_ID_DESC
-  SORT_ORDER_ASC
-  SORT_ORDER_DESC
-  STATUS_ASC
-  STATUS_DESC
   UPDATED_AT_ASC
   UPDATED_AT_DESC
 }
@@ -5270,9 +4821,7 @@ type V1Entity implements Node {
   id: ID!
   jsonldContextIri: String
   name: String
-  notes: String
   rowId: UUID!
-  status: String
   updatedAt: Datetime
 
   """Reads and enables pagination through a set of `V1ProvActivity`."""
@@ -5452,14 +5001,8 @@ input V1EntityCondition {
   """Checks for equality with the object’s `name` field."""
   name: String
 
-  """Checks for equality with the object’s `notes` field."""
-  notes: String
-
   """Checks for equality with the object’s `rowId` field."""
   rowId: UUID
-
-  """Checks for equality with the object’s `status` field."""
-  status: String
 
   """Checks for equality with the object’s `updatedAt` field."""
   updatedAt: Datetime
@@ -5507,9 +5050,7 @@ input V1EntityInput {
   extraProperties: JSON
   jsonldContextIri: String
   name: String
-  notes: String
   rowId: UUID!
-  status: String
   updatedAt: Datetime
 }
 
@@ -5538,14 +5079,10 @@ enum V1EntityOrderBy {
   NAME_ASC
   NAME_DESC
   NATURAL
-  NOTES_ASC
-  NOTES_DESC
   PRIMARY_KEY_ASC
   PRIMARY_KEY_DESC
   ROW_ID_ASC
   ROW_ID_DESC
-  STATUS_ASC
-  STATUS_DESC
   UPDATED_AT_ASC
   UPDATED_AT_DESC
 }
@@ -5568,9 +5105,7 @@ input V1EntityPatch {
   extraProperties: JSON
   jsonldContextIri: String
   name: String
-  notes: String
   rowId: UUID
-  status: String
   updatedAt: Datetime
 }
 
@@ -5692,13 +5227,11 @@ type V1Participant implements Node {
   createdBy: String
   customData: JSON
   deletedAt: Datetime
-  department: String
   description: String
   entityIri: String
   entityKind: String
   entityType: String
   extraProperties: JSON
-  hasParticipantType: String
 
   """
   A globally unique identifier. Can be used in various places throughout the system to identify this single value.
@@ -5707,57 +5240,9 @@ type V1Participant implements Node {
   isActive: Boolean
   jsonldContextIri: String
   name: String
-  participantType: String
   roleTier: String
   rowId: UUID!
-  status: String
   updatedAt: Datetime
-
-  """Reads and enables pagination through a set of `V1DistributionChannel`."""
-  v1DistributionChannelsByOwnerId(
-    """Read all values in the set after (below) this cursor."""
-    after: Cursor
-
-    """Read all values in the set before (above) this cursor."""
-    before: Cursor
-
-    """
-    A condition to be used in determining which values should be returned by the collection.
-    """
-    condition: V1DistributionChannelCondition
-
-    """Only read the first `n` values of the set."""
-    first: Int
-
-    """Only read the last `n` values of the set."""
-    last: Int
-
-    """
-    Skip the first `n` values from our `after` cursor, an alternative to cursor
-    based pagination. May not be used with `last`.
-    """
-    offset: Int
-
-    """The method to use when ordering `V1DistributionChannel`."""
-    orderBy: [V1DistributionChannelOrderBy!] = [PRIMARY_KEY_ASC]
-  ): V1DistributionChannelConnection!
-
-  """Reads and enables pagination through a set of `V1DistributionChannel`."""
-  v1DistributionChannelsByOwnerIdList(
-    """
-    A condition to be used in determining which values should be returned by the collection.
-    """
-    condition: V1DistributionChannelCondition
-
-    """Only read the first `n` values of the set."""
-    first: Int
-
-    """Skip the first `n` values."""
-    offset: Int
-
-    """The method to use when ordering `V1DistributionChannel`."""
-    orderBy: [V1DistributionChannelOrderBy!]
-  ): [V1DistributionChannel!]!
 
   """Reads and enables pagination through a set of `V1ProvActivity`."""
   v1ProvActivitiesByActorId(
@@ -5806,7 +5291,7 @@ type V1Participant implements Node {
   ): [V1ProvActivity!]!
 
   """Reads and enables pagination through a set of `V1Task`."""
-  v1TasksByAssigneeId(
+  v1TasksByActualOwnerId(
     """Read all values in the set after (below) this cursor."""
     after: Cursor
 
@@ -5835,7 +5320,7 @@ type V1Participant implements Node {
   ): V1TaskConnection!
 
   """Reads and enables pagination through a set of `V1Task`."""
-  v1TasksByAssigneeIdList(
+  v1TasksByActualOwnerIdList(
     """
     A condition to be used in determining which values should be returned by the collection.
     """
@@ -5872,9 +5357,6 @@ input V1ParticipantCondition {
   """Checks for equality with the object’s `deletedAt` field."""
   deletedAt: Datetime
 
-  """Checks for equality with the object’s `department` field."""
-  department: String
-
   """Checks for equality with the object’s `description` field."""
   description: String
 
@@ -5887,9 +5369,6 @@ input V1ParticipantCondition {
   """Checks for equality with the object’s `entityType` field."""
   entityType: String
 
-  """Checks for equality with the object’s `hasParticipantType` field."""
-  hasParticipantType: String
-
   """Checks for equality with the object’s `isActive` field."""
   isActive: Boolean
 
@@ -5899,17 +5378,11 @@ input V1ParticipantCondition {
   """Checks for equality with the object’s `name` field."""
   name: String
 
-  """Checks for equality with the object’s `participantType` field."""
-  participantType: String
-
   """Checks for equality with the object’s `roleTier` field."""
   roleTier: String
 
   """Checks for equality with the object’s `rowId` field."""
   rowId: UUID
-
-  """Checks for equality with the object’s `status` field."""
-  status: String
 
   """Checks for equality with the object’s `updatedAt` field."""
   updatedAt: Datetime
@@ -5953,8 +5426,6 @@ enum V1ParticipantOrderBy {
   CREATED_BY_DESC
   DELETED_AT_ASC
   DELETED_AT_DESC
-  DEPARTMENT_ASC
-  DEPARTMENT_DESC
   DESCRIPTION_ASC
   DESCRIPTION_DESC
   ENTITY_IRI_ASC
@@ -5963,8 +5434,6 @@ enum V1ParticipantOrderBy {
   ENTITY_KIND_DESC
   ENTITY_TYPE_ASC
   ENTITY_TYPE_DESC
-  HAS_PARTICIPANT_TYPE_ASC
-  HAS_PARTICIPANT_TYPE_DESC
   IS_ACTIVE_ASC
   IS_ACTIVE_DESC
   JSONLD_CONTEXT_IRI_ASC
@@ -5972,16 +5441,12 @@ enum V1ParticipantOrderBy {
   NAME_ASC
   NAME_DESC
   NATURAL
-  PARTICIPANT_TYPE_ASC
-  PARTICIPANT_TYPE_DESC
   PRIMARY_KEY_ASC
   PRIMARY_KEY_DESC
   ROLE_TIER_ASC
   ROLE_TIER_DESC
   ROW_ID_ASC
   ROW_ID_DESC
-  STATUS_ASC
-  STATUS_DESC
   UPDATED_AT_ASC
   UPDATED_AT_DESC
 }
@@ -6125,7 +5590,7 @@ type V1Relationship implements Node {
   """
   id: ID!
   metadata: JSON
-  relationshipType: String
+  predicateIri: String
   rowId: UUID!
 
   """Reads a single `V1Entity` that is related to this `V1Relationship`."""
@@ -6148,8 +5613,8 @@ input V1RelationshipCondition {
   """Checks for equality with the object’s `createdBy` field."""
   createdBy: String
 
-  """Checks for equality with the object’s `relationshipType` field."""
-  relationshipType: String
+  """Checks for equality with the object’s `predicateIri` field."""
+  predicateIri: String
 
   """Checks for equality with the object’s `rowId` field."""
   rowId: UUID
@@ -6192,7 +5657,7 @@ input V1RelationshipInput {
   createdAt: Datetime
   createdBy: String
   metadata: JSON
-  relationshipType: String
+  predicateIri: String
   rowId: UUID!
   sourceId: UUID
   targetId: UUID
@@ -6205,10 +5670,10 @@ enum V1RelationshipOrderBy {
   CREATED_BY_ASC
   CREATED_BY_DESC
   NATURAL
+  PREDICATE_IRI_ASC
+  PREDICATE_IRI_DESC
   PRIMARY_KEY_ASC
   PRIMARY_KEY_DESC
-  RELATIONSHIP_TYPE_ASC
-  RELATIONSHIP_TYPE_DESC
   ROW_ID_ASC
   ROW_ID_DESC
   SOURCE_ID_ASC
@@ -6224,7 +5689,7 @@ input V1RelationshipPatch {
   createdAt: Datetime
   createdBy: String
   metadata: JSON
-  relationshipType: String
+  predicateIri: String
   rowId: UUID
   sourceId: UUID
   targetId: UUID
@@ -6431,18 +5896,14 @@ enum V1SkosConceptOrderBy {
 
 type V1Task implements Node {
   actualHours: BigFloat
-  archivedAt: Datetime
-  asJsonld: JSON
 
   """Reads a single `V1Participant` that is related to this `V1Task`."""
-  assignee: V1Participant
-  assigneeId: UUID
+  actualOwner: V1Participant
+  actualOwnerId: UUID
+  archivedAt: Datetime
+  asJsonld: JSON
   code: String
   completedAt: Datetime
-
-  """Reads a single `V1Context` that is related to this `V1Task`."""
-  context: V1Context
-  contextId: UUID
   createdAt: Datetime
   createdBy: String
   customData: JSON
@@ -6472,14 +5933,12 @@ type V1Task implements Node {
   jsonldContextIri: String
   lensKeys: [String]
   name: String
-  notes: String
   outputData: JSON
   plannedAt: Datetime
-  priority: String
+  priority: Int
   rowId: UUID!
   sortOrder: Float
   startAt: Datetime
-  status: String
   suspendUntil: Datetime
   updatedAt: Datetime
 }
@@ -6491,20 +5950,17 @@ input V1TaskCondition {
   """Checks for equality with the object’s `actualHours` field."""
   actualHours: BigFloat
 
+  """Checks for equality with the object’s `actualOwnerId` field."""
+  actualOwnerId: UUID
+
   """Checks for equality with the object’s `archivedAt` field."""
   archivedAt: Datetime
-
-  """Checks for equality with the object’s `assigneeId` field."""
-  assigneeId: UUID
 
   """Checks for equality with the object’s `code` field."""
   code: String
 
   """Checks for equality with the object’s `completedAt` field."""
   completedAt: Datetime
-
-  """Checks for equality with the object’s `contextId` field."""
-  contextId: UUID
 
   """Checks for equality with the object’s `createdAt` field."""
   createdAt: Datetime
@@ -6565,14 +6021,11 @@ input V1TaskCondition {
   """Checks for equality with the object’s `name` field."""
   name: String
 
-  """Checks for equality with the object’s `notes` field."""
-  notes: String
-
   """Checks for equality with the object’s `plannedAt` field."""
   plannedAt: Datetime
 
   """Checks for equality with the object’s `priority` field."""
-  priority: String
+  priority: Int
 
   """Checks for equality with the object’s `rowId` field."""
   rowId: UUID
@@ -6582,9 +6035,6 @@ input V1TaskCondition {
 
   """Checks for equality with the object’s `startAt` field."""
   startAt: Datetime
-
-  """Checks for equality with the object’s `status` field."""
-  status: String
 
   """Checks for equality with the object’s `suspendUntil` field."""
   suspendUntil: Datetime
@@ -6623,16 +6073,14 @@ type V1TaskEdge {
 enum V1TaskOrderBy {
   ACTUAL_HOURS_ASC
   ACTUAL_HOURS_DESC
+  ACTUAL_OWNER_ID_ASC
+  ACTUAL_OWNER_ID_DESC
   ARCHIVED_AT_ASC
   ARCHIVED_AT_DESC
-  ASSIGNEE_ID_ASC
-  ASSIGNEE_ID_DESC
   CODE_ASC
   CODE_DESC
   COMPLETED_AT_ASC
   COMPLETED_AT_DESC
-  CONTEXT_ID_ASC
-  CONTEXT_ID_DESC
   CREATED_AT_ASC
   CREATED_AT_DESC
   CREATED_BY_ASC
@@ -6672,8 +6120,6 @@ enum V1TaskOrderBy {
   NAME_ASC
   NAME_DESC
   NATURAL
-  NOTES_ASC
-  NOTES_DESC
   PLANNED_AT_ASC
   PLANNED_AT_DESC
   PRIMARY_KEY_ASC
@@ -6686,8 +6132,6 @@ enum V1TaskOrderBy {
   SORT_ORDER_DESC
   START_AT_ASC
   START_AT_DESC
-  STATUS_ASC
-  STATUS_DESC
   SUSPEND_UNTIL_ASC
   SUSPEND_UNTIL_DESC
   UPDATED_AT_ASC

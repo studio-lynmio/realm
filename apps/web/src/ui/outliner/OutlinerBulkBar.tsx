@@ -17,7 +17,7 @@ export interface OutlinerBulkBarProps<TTask extends OutlinerTaskItem> {
   onBatchAction?: ((action: string, taskIds: string[]) => void) | undefined;
   onTaskAction?: ((task: TTask, actionKey: string) => void) | undefined;
   onChangePriority?:
-    | ((task: TTask, priority: string) => Promise<void> | void)
+    | ((task: TTask, priority: number | null) => Promise<void> | void)
     | undefined;
   onUpdateSchedule?:
     | ((task: TTask, patch: SchedulePatch) => Promise<void> | void)
@@ -82,9 +82,9 @@ export function OutlinerBulkBar<TTask extends OutlinerTaskItem>({
     }
   };
 
-  const handleBatchSetPriority = async (priority: string) => {
+  const handleBatchSetPriority = async (priority: number | null) => {
     if (onBatchAction) {
-      onBatchAction(`priority:${priority}`, [...selectedIds]);
+      onBatchAction(`priority:${priority ?? "none"}`, [...selectedIds]);
     } else if (onChangePriority) {
       for (const id of selectedIds) {
         const task = placementMap.get(id)?.task;

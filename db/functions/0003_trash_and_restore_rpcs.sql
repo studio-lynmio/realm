@@ -58,7 +58,7 @@ BEGIN
     v_allowed := false;
     IF v_kind = 'participant' THEN
       v_allowed := pg_has_role(v_role, 'studio_admin', 'MEMBER');
-    ELSIF v_kind IN ('context', 'distribution_channel') THEN
+    ELSIF v_kind IN ('context', 'omc_entity') THEN
       v_allowed := pg_has_role(v_role, 'studio_director', 'MEMBER');
     ELSE
       IF pg_has_role(v_role, 'studio_director', 'MEMBER') THEN
@@ -67,14 +67,14 @@ BEGIN
         v_created_by = v_sub
         OR EXISTS (
           SELECT 1 FROM omc_core.tasks t
-          WHERE t.entity_id = v_root_id AND v_actor_id IS NOT NULL AND t.assignee_id = v_actor_id
+          WHERE t.entity_id = v_root_id AND v_actor_id IS NOT NULL AND t.actual_owner_id = v_actor_id
         )
         OR EXISTS (
           SELECT 1
           FROM omc_core.relationships r
           JOIN omc_core.participants p ON p.entity_id = r.target_id
           WHERE r.source_id = v_root_id
-            AND r.relationship_type = 'ASSIGNED_TO'
+            AND r.predicate_iri = 'https://lynmio.com/ontology/assignedTo'
             AND p.oidc_sub = v_sub
         )
       ) THEN
@@ -96,15 +96,11 @@ BEGIN
     FROM (
       SELECT r.source_id AS child_id, r.target_id AS parent_id
       FROM omc_core.relationships r
-      WHERE r.relationship_type = 'PART_OF'
+      WHERE r.predicate_iri = 'https://movielabs.com/omc/rdf/schema/v2.8#isAssetComponentOf'
       UNION ALL
-      SELECT doc.entity_id AS child_id, doc.parent_doc_id AS parent_id
-      FROM omc_core.documents doc
-      WHERE doc.parent_doc_id IS NOT NULL
-      UNION ALL
-      SELECT ctx.entity_id AS child_id, ctx.parent_context_id AS parent_id
-      FROM omc_core.contexts ctx
-      WHERE ctx.parent_context_id IS NOT NULL
+      SELECT r.target_id AS child_id, r.source_id AS parent_id
+      FROM omc_core.relationships r
+      WHERE r.predicate_iri = 'https://movielabs.com/omc/rdf/schema/v2.8#hasContextComponent'
     ) edges
     JOIN descendants d ON edges.parent_id = d.id
   ),
@@ -133,15 +129,11 @@ BEGIN
       FROM (
         SELECT r.source_id AS child_id, r.target_id AS parent_id
         FROM omc_core.relationships r
-        WHERE r.relationship_type = 'PART_OF'
+        WHERE r.predicate_iri = 'https://movielabs.com/omc/rdf/schema/v2.8#isAssetComponentOf'
         UNION ALL
-        SELECT doc.entity_id AS child_id, doc.parent_doc_id AS parent_id
-        FROM omc_core.documents doc
-        WHERE doc.parent_doc_id IS NOT NULL
-        UNION ALL
-        SELECT ctx.entity_id AS child_id, ctx.parent_context_id AS parent_id
-        FROM omc_core.contexts ctx
-        WHERE ctx.parent_context_id IS NOT NULL
+        SELECT r.target_id AS child_id, r.source_id AS parent_id
+        FROM omc_core.relationships r
+        WHERE r.predicate_iri = 'https://movielabs.com/omc/rdf/schema/v2.8#hasContextComponent'
       ) edges
       JOIN root_descendants d ON edges.parent_id = d.id
     )
@@ -228,7 +220,7 @@ BEGIN
 
   IF v_kind = 'participant' THEN
     v_allowed := pg_has_role(v_role, 'studio_admin', 'MEMBER');
-  ELSIF v_kind IN ('context', 'distribution_channel') THEN
+  ELSIF v_kind IN ('context', 'omc_entity') THEN
     v_allowed := pg_has_role(v_role, 'studio_director', 'MEMBER');
   ELSE
     IF pg_has_role(v_role, 'studio_director', 'MEMBER') THEN
@@ -237,14 +229,14 @@ BEGIN
       v_created_by = v_sub
       OR EXISTS (
         SELECT 1 FROM omc_core.tasks t
-        WHERE t.entity_id = p_entity_id AND v_actor_id IS NOT NULL AND t.assignee_id = v_actor_id
+        WHERE t.entity_id = p_entity_id AND v_actor_id IS NOT NULL AND t.actual_owner_id = v_actor_id
       )
       OR EXISTS (
         SELECT 1
         FROM omc_core.relationships r
         JOIN omc_core.participants p ON p.entity_id = r.target_id
         WHERE r.source_id = p_entity_id
-          AND r.relationship_type = 'ASSIGNED_TO'
+          AND r.predicate_iri = 'https://lynmio.com/ontology/assignedTo'
           AND p.oidc_sub = v_sub
       )
       OR EXISTS (
@@ -278,14 +270,17 @@ BEGIN
 
   -- Orphan parent check
   v_parent_id := NULL;
-  IF v_kind = 'document' THEN
-    SELECT parent_doc_id INTO v_parent_id FROM omc_core.documents WHERE entity_id = p_entity_id;
-  ELSIF v_kind = 'context' THEN
-    SELECT parent_context_id INTO v_parent_id FROM omc_core.contexts WHERE entity_id = p_entity_id;
+  IF v_kind = 'context' THEN
+    SELECT source_id INTO v_parent_id
+    FROM omc_core.relationships
+    WHERE target_id = p_entity_id
+      AND predicate_iri = 'https://movielabs.com/omc/rdf/schema/v2.8#hasContextComponent'
+    LIMIT 1;
   ELSE
     SELECT target_id INTO v_parent_id
     FROM omc_core.relationships
-    WHERE source_id = p_entity_id AND relationship_type = 'PART_OF'
+    WHERE source_id = p_entity_id
+      AND predicate_iri = 'https://movielabs.com/omc/rdf/schema/v2.8#isAssetComponentOf'
     LIMIT 1;
   END IF;
 
@@ -298,13 +293,16 @@ BEGIN
 
     IF v_parent_is_deleted THEN
       IF NOT p_restore_ancestors THEN
-        IF v_kind = 'document' THEN
-          UPDATE omc_core.documents SET parent_doc_id = NULL WHERE entity_id = p_entity_id;
-        ELSIF v_kind = 'context' THEN
-          UPDATE omc_core.contexts SET parent_context_id = NULL WHERE entity_id = p_entity_id;
+        IF v_kind = 'context' THEN
+          DELETE FROM omc_core.relationships
+          WHERE target_id = p_entity_id
+            AND predicate_iri = 'https://movielabs.com/omc/rdf/schema/v2.8#hasContextComponent'
+            AND source_id = v_parent_id;
         ELSE
           DELETE FROM omc_core.relationships
-          WHERE source_id = p_entity_id AND relationship_type = 'PART_OF' AND target_id = v_parent_id;
+          WHERE source_id = p_entity_id
+            AND predicate_iri = 'https://movielabs.com/omc/rdf/schema/v2.8#isAssetComponentOf'
+            AND target_id = v_parent_id;
         END IF;
         v_detached := true;
       ELSE
@@ -315,15 +313,11 @@ BEGIN
           FROM (
             SELECT r.target_id AS parent_id, r.source_id AS child_id
             FROM omc_core.relationships r
-            WHERE r.relationship_type = 'PART_OF'
+            WHERE r.predicate_iri = 'https://movielabs.com/omc/rdf/schema/v2.8#isAssetComponentOf'
             UNION ALL
-            SELECT doc.parent_doc_id AS parent_id, doc.entity_id AS child_id
-            FROM omc_core.documents doc
-            WHERE doc.parent_doc_id IS NOT NULL
-            UNION ALL
-            SELECT ctx.parent_context_id AS parent_id, ctx.entity_id AS child_id
-            FROM omc_core.contexts ctx
-            WHERE ctx.parent_context_id IS NOT NULL
+            SELECT r.source_id AS parent_id, r.target_id AS child_id
+            FROM omc_core.relationships r
+            WHERE r.predicate_iri = 'https://movielabs.com/omc/rdf/schema/v2.8#hasContextComponent'
           ) edges
           JOIN ancestors a ON edges.child_id = a.id
         )
@@ -409,11 +403,15 @@ BEGIN
     END IF;
 
     IF EXISTS (
-      SELECT 1 FROM omc_core.documents d WHERE d.entity_id = v_id AND d.parent_doc_id = ANY(p_entity_ids)
+      SELECT 1 FROM omc_core.relationships r
+      WHERE r.source_id = v_id
+        AND r.predicate_iri = 'https://movielabs.com/omc/rdf/schema/v2.8#isAssetComponentOf'
+        AND r.target_id = ANY(p_entity_ids)
       UNION ALL
-      SELECT 1 FROM omc_core.contexts c WHERE c.entity_id = v_id AND c.parent_context_id = ANY(p_entity_ids)
-      UNION ALL
-      SELECT 1 FROM omc_core.relationships r WHERE r.source_id = v_id AND r.relationship_type = 'PART_OF' AND r.target_id = ANY(p_entity_ids)
+      SELECT 1 FROM omc_core.relationships r
+      WHERE r.target_id = v_id
+        AND r.predicate_iri = 'https://movielabs.com/omc/rdf/schema/v2.8#hasContextComponent'
+        AND r.source_id = ANY(p_entity_ids)
     ) THEN
       CONTINUE;
     END IF;
@@ -464,6 +462,7 @@ $$;
 -- ---------------------------------------------------------------------------
 -- 4. api.list_trash_entities
 -- ---------------------------------------------------------------------------
+DROP FUNCTION IF EXISTS api.list_trash_entities(text, int, int);
 CREATE OR REPLACE FUNCTION api.list_trash_entities(
   p_entity_kind text DEFAULT NULL,
   p_limit int DEFAULT 100,
@@ -474,7 +473,6 @@ RETURNS TABLE (
   entity_kind text,
   code text,
   name text,
-  status text,
   deleted_at timestamptz,
   deleted_by text,
   created_by text,
@@ -527,7 +525,6 @@ BEGIN
     e.entity_kind,
     e.code,
     e.name,
-    e.status,
     e.deleted_at,
     lsd.deleted_by,
     e.created_by,
@@ -551,14 +548,14 @@ BEGIN
       OR (lsd.deleted_by IS NOT NULL AND lsd.deleted_by = v_actor_sub)
       OR EXISTS (
         SELECT 1 FROM omc_core.tasks t
-        WHERE t.entity_id = e.id AND v_actor_id IS NOT NULL AND t.assignee_id = v_actor_id
+        WHERE t.entity_id = e.id AND v_actor_id IS NOT NULL AND t.actual_owner_id = v_actor_id
       )
       OR EXISTS (
         SELECT 1
         FROM omc_core.relationships r
         JOIN omc_core.participants p ON p.entity_id = r.target_id
         WHERE r.source_id = e.id
-          AND r.relationship_type = 'ASSIGNED_TO'
+          AND r.predicate_iri = 'https://lynmio.com/ontology/assignedTo'
           AND p.oidc_sub = v_sub
       )
     )
@@ -619,15 +616,11 @@ BEGIN
     FROM (
       SELECT r.source_id AS child_id, r.target_id AS parent_id
       FROM omc_core.relationships r
-      WHERE r.relationship_type = 'PART_OF'
+      WHERE r.predicate_iri = 'https://movielabs.com/omc/rdf/schema/v2.8#isAssetComponentOf'
       UNION ALL
-      SELECT doc.entity_id AS child_id, doc.parent_doc_id AS parent_id
-      FROM omc_core.documents doc
-      WHERE doc.parent_doc_id IS NOT NULL
-      UNION ALL
-      SELECT ctx.entity_id AS child_id, ctx.parent_context_id AS parent_id
-      FROM omc_core.contexts ctx
-      WHERE ctx.parent_context_id IS NOT NULL
+      SELECT r.target_id AS child_id, r.source_id AS parent_id
+      FROM omc_core.relationships r
+      WHERE r.predicate_iri = 'https://movielabs.com/omc/rdf/schema/v2.8#hasContextComponent'
     ) edges
     JOIN descendants d ON edges.parent_id = d.id
   ),

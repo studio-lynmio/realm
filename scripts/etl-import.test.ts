@@ -101,7 +101,7 @@ class InMemoryEtlDbExecutor implements DbExecutor {
 
     if (trimmed.startsWith("INSERT INTO omc_core.entities")) {
       const id = params[0] as string;
-      const code = params[2] as string;
+      const code = params[3] as string;
       for (const [existingId, existingRow] of this.entities.entries()) {
         if (existingRow.code === code && existingId !== id) {
           throw new Error(
@@ -112,10 +112,10 @@ class InMemoryEtlDbExecutor implements DbExecutor {
       this.entities.set(id, {
         id,
         entity_kind: params[1],
+        entity_type: params[2],
         code,
-        name: params[3],
-        description: params[4],
-        status: params[5],
+        name: params[4],
+        description: params[5],
         custom_data: JSON.parse(params[6] as string),
         created_by: params[7],
       });
@@ -126,11 +126,6 @@ class InMemoryEtlDbExecutor implements DbExecutor {
       const id = params[0] as string;
       this.contexts.set(id, {
         entity_id: id,
-        context_type: params[1],
-        parent_context_id: params[2],
-        frame_start: params[3],
-        frame_end: params[4],
-        fps: params[5],
       });
       return { rows: [], rowCount: 1 };
     }
@@ -139,12 +134,10 @@ class InMemoryEtlDbExecutor implements DbExecutor {
       const id = params[0] as string;
       this.participants.set(id, {
         entity_id: id,
-        participant_type: params[1],
-        oidc_sub: params[2],
-        role_tier: params[3],
-        email: params[4],
-        department: params[5],
-        is_active: params[6],
+        oidc_sub: params[1],
+        role_tier: params[2],
+        email: params[3],
+        is_active: params[4],
       });
       return { rows: [], rowCount: 1 };
     }
@@ -153,15 +146,7 @@ class InMemoryEtlDbExecutor implements DbExecutor {
       const id = params[0] as string;
       this.assets.set(id, {
         entity_id: id,
-        asset_type: params[1],
-        version_label: params[2],
-        dcc_software: params[3],
-        usd_path: params[4],
-        r2_object_key: params[5],
-        mime_type: params[6],
-        byte_size: params[7],
-        checksum_sha256: params[8],
-        context_id: params[9],
+        r2_object_key: params[1],
       });
       return { rows: [], rowCount: 1 };
     }
@@ -175,40 +160,28 @@ class InMemoryEtlDbExecutor implements DbExecutor {
         has_service_task_implementation: params[3],
         task_type: params[1],
         priority: params[4],
-        assignee_id: params[5],
-        context_id: params[6],
-        start_at: params[7],
-        due_at: params[8],
-        estimated_hours: params[9],
-        actual_hours: params[10],
-        frame_range: params[11],
-      });
-      return { rows: [], rowCount: 1 };
-    }
-
-    if (trimmed.startsWith("INSERT INTO omc_core.distribution_channels")) {
-      const id = params[0] as string;
-      this.distributionChannels.set(id, {
-        entity_id: id,
-        channel_type: params[1],
-        platform: params[2],
-        channel_url: params[3],
-        target_region: params[4],
-        owner_id: params[5],
+        actual_owner_id: params[5],
+        start_at: params[6],
+        due_at: params[7],
+        estimated_hours: params[8],
+        actual_hours: params[9],
+        frame_range: params[10],
       });
       return { rows: [], rowCount: 1 };
     }
 
     if (trimmed.startsWith("INSERT INTO omc_core.relationships")) {
-      const compositeKey = `${String(params[1])}:${String(params[2])}:${String(params[3])}`;
-      this.relationships.set(compositeKey, {
-        id: params[0],
-        source_id: params[1],
-        target_id: params[2],
-        relationship_type: params[3],
-        metadata: JSON.parse(params[4] as string),
-        created_by: params[5],
-      });
+      if (params.length === 6) {
+        const compositeKey = `${String(params[1])}:${String(params[2])}:${String(params[3])}`;
+        this.relationships.set(compositeKey, {
+          id: params[0],
+          source_id: params[1],
+          target_id: params[2],
+          predicate_iri: params[3],
+          metadata: JSON.parse(params[4] as string),
+          created_by: params[5],
+        });
+      }
       return { rows: [], rowCount: 1 };
     }
 
@@ -499,7 +472,6 @@ describe("ETL Importer (Track E)", () => {
     expect(db.participants.size).toBe(3);
     expect(db.assets.size).toBe(7);
     expect(db.tasks.size).toBe(2);
-    expect(db.distributionChannels.size).toBe(1);
     expect(db.relationships.size).toBe(5);
 
     // 2 legacy_import PROV-O activities recorded with entity_id = null
@@ -542,7 +514,6 @@ describe("ETL Importer (Track E)", () => {
     );
 
     expect(db.entities.size).toBe(6);
-    expect(db.distributionChannels.size).toBe(6);
     expect(db.provActivities).toHaveLength(2);
   });
 

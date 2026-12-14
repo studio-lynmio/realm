@@ -4,25 +4,25 @@ SELECT plan(35);
 -- ===========================================================================
 -- Setup test participants and initial entities (as superuser realm)
 -- ===========================================================================
-INSERT INTO omc_core.entities (id, entity_kind, code, name, status, created_by, notes)
+INSERT INTO omc_core.entities (id, entity_kind, code, name, created_by)
 VALUES
-  ('44444444-4444-4444-8444-444444444401', 'participant', 'PRT-ADM1', 'Admin One', 'active', 'system', ''),
-  ('44444444-4444-4444-8444-444444444402', 'participant', 'PRT-DIR1', 'Director One', 'active', 'system', ''),
-  ('44444444-4444-4444-8444-444444444403', 'participant', 'PRT-ART1', 'Artist One', 'active', 'system', ''),
-  ('44444444-4444-4444-8444-444444444404', 'participant', 'PRT-ART2', 'Artist Two', 'active', 'system', '');
+  ('44444444-4444-4444-8444-444444444401', 'participant', 'PRT-ADM1', 'Admin One', 'system'),
+  ('44444444-4444-4444-8444-444444444402', 'participant', 'PRT-DIR1', 'Director One', 'system'),
+  ('44444444-4444-4444-8444-444444444403', 'participant', 'PRT-ART1', 'Artist One', 'system'),
+  ('44444444-4444-4444-8444-444444444404', 'participant', 'PRT-ART2', 'Artist Two', 'system');
 
-INSERT INTO omc_core.participants (entity_id, entity_kind, participant_type, oidc_sub, role_tier)
+INSERT INTO omc_core.participants (entity_id, entity_kind, oidc_sub, role_tier)
 VALUES
-  ('44444444-4444-4444-8444-444444444401', 'participant', 'admin', 'admin-1', 'studio_admin'),
-  ('44444444-4444-4444-8444-444444444402', 'participant', 'director', 'director-1', 'studio_director'),
-  ('44444444-4444-4444-8444-444444444403', 'participant', 'artist', 'artist-1', 'studio_artist'),
-  ('44444444-4444-4444-8444-444444444404', 'participant', 'artist', 'artist-2', 'studio_artist');
+  ('44444444-4444-4444-8444-444444444401', 'participant', 'admin-1', 'studio_admin'),
+  ('44444444-4444-4444-8444-444444444402', 'participant', 'director-1', 'studio_director'),
+  ('44444444-4444-4444-8444-444444444403', 'participant', 'artist-1', 'studio_artist'),
+  ('44444444-4444-4444-8444-444444444404', 'participant', 'artist-2', 'studio_artist');
 
 -- Seed a context for tasks/docs
-INSERT INTO omc_core.entities (id, entity_kind, code, name, status, created_by)
-VALUES ('44444444-4444-4444-8444-444444444410', 'context', 'CTX-TEST1', 'Trash Test Project', 'active', 'director-1');
-INSERT INTO omc_core.contexts (entity_id, entity_kind, context_type)
-VALUES ('44444444-4444-4444-8444-444444444410', 'context', 'project');
+INSERT INTO omc_core.entities (id, entity_kind, code, name, created_by)
+VALUES ('44444444-4444-4444-8444-444444444410', 'context', 'CTX-TEST1', 'Trash Test Project', 'director-1');
+INSERT INTO omc_core.contexts (entity_id, entity_kind)
+VALUES ('44444444-4444-4444-8444-444444444410', 'context');
 
 CREATE TEMP TABLE test_ids (
   code text PRIMARY KEY,
@@ -63,16 +63,16 @@ SET LOCAL ROLE studio_artist;
 SELECT set_config('jwt.claims.sub', 'artist-1', true);
 
 INSERT INTO test_ids (code, id)
-SELECT 'DOC-P', (api.create_document('Doc Parent', 'DOC-P', 'page', NULL, '44444444-4444-4444-8444-444444444410')).id;
+SELECT 'DOC-P', (api.create_document('Doc Parent', 'DOC-P', NULL, '44444444-4444-4444-8444-444444444410')).id;
 
 INSERT INTO test_ids (code, id)
-SELECT 'DOC-C1', (api.create_document('Doc Child 1', 'DOC-C1', 'page', (SELECT id FROM test_ids WHERE code = 'DOC-P'), '44444444-4444-4444-8444-444444444410')).id;
+SELECT 'DOC-C1', (api.create_document('Doc Child 1', 'DOC-C1', (SELECT id FROM test_ids WHERE code = 'DOC-P'), '44444444-4444-4444-8444-444444444410')).id;
 
 INSERT INTO test_ids (code, id)
-SELECT 'DOC-C2', (api.create_document('Doc Child 2', 'DOC-C2', 'page', (SELECT id FROM test_ids WHERE code = 'DOC-P'), '44444444-4444-4444-8444-444444444410')).id;
+SELECT 'DOC-C2', (api.create_document('Doc Child 2', 'DOC-C2', (SELECT id FROM test_ids WHERE code = 'DOC-P'), '44444444-4444-4444-8444-444444444410')).id;
 
 INSERT INTO test_ids (code, id)
-SELECT 'DOC-GC', (api.create_document('Doc Grandchild', 'DOC-GC', 'page', (SELECT id FROM test_ids WHERE code = 'DOC-C1'), '44444444-4444-4444-8444-444444444410')).id;
+SELECT 'DOC-GC', (api.create_document('Doc Grandchild', 'DOC-GC', (SELECT id FROM test_ids WHERE code = 'DOC-C1'), '44444444-4444-4444-8444-444444444410')).id;
 
 -- 1. Separately soft delete DOC-C2 first
 SELECT lives_ok(
@@ -121,10 +121,10 @@ SET LOCAL ROLE studio_director;
 SELECT set_config('jwt.claims.sub', 'director-1', true);
 
 INSERT INTO test_ids (code, id)
-SELECT 'CTX-P', (api.create_context('CTX-P', 'Parent Context', 'project', NULL, 1, 100, 24)).id;
+SELECT 'CTX-P', (api.create_context('CTX-P', 'Parent Context')).id;
 
 INSERT INTO test_ids (code, id)
-SELECT 'CTX-C', (api.create_context('CTX-C', 'Child Context', 'sequence', (SELECT id FROM test_ids WHERE code = 'CTX-P'), 1, 100, 24)).id;
+SELECT 'CTX-C', (api.create_context('CTX-C', 'Child Context', '', (SELECT id FROM test_ids WHERE code = 'CTX-P'))).id;
 
 -- 7. Soft delete parent context
 SELECT lives_ok(
@@ -171,7 +171,7 @@ SELECT is(
 
 -- 12. DOC-C1 parent_doc_id must be severed (now NULL)
 SELECT is(
-  (SELECT parent_doc_id FROM omc_core.documents WHERE entity_id = (SELECT id FROM test_ids WHERE code = 'DOC-C1')),
+  (SELECT target_id FROM omc_core.relationships WHERE source_id = (SELECT id FROM test_ids WHERE code = 'DOC-C1') AND predicate_iri = 'https://movielabs.com/omc/rdf/schema/v2.8#isAssetComponentOf' LIMIT 1),
   NULL,
   'DOC-C1 parent_doc_id is severed to NULL'
 );
@@ -185,10 +185,10 @@ SELECT is(
 
 -- Now test restore_ancestors = true:
 INSERT INTO test_ids (code, id)
-SELECT 'DOC-P2', (api.create_document('Doc Parent 2', 'DOC-P2', 'page', NULL, '44444444-4444-4444-8444-444444444410')).id;
+SELECT 'DOC-P2', (api.create_document('Doc Parent 2', 'DOC-P2', NULL, '44444444-4444-4444-8444-444444444410')).id;
 
 INSERT INTO test_ids (code, id)
-SELECT 'DOC-C3', (api.create_document('Doc Child 3', 'DOC-C3', 'page', (SELECT id FROM test_ids WHERE code = 'DOC-P2'), '44444444-4444-4444-8444-444444444410')).id;
+SELECT 'DOC-C3', (api.create_document('Doc Child 3', 'DOC-C3', (SELECT id FROM test_ids WHERE code = 'DOC-P2'), '44444444-4444-4444-8444-444444444410')).id;
 
 SELECT api.soft_delete_entity((SELECT id FROM test_ids WHERE code = 'DOC-P2'));
 
@@ -209,10 +209,10 @@ SELECT is(
 -- Test 4: Batch soft delete and batch restore
 -- ===========================================================================
 INSERT INTO test_ids (code, id)
-SELECT 'TSK-B1', (api.create_task('TSK-B1', 'Batch Task 1', 'none', NULL, '44444444-4444-4444-8444-444444444410', NULL, NULL, NULL, NULL, NULL, NULL, NULL, false, 'https://lynmio.com/ontology/abstract_task', NULL, 'https://lynmio.com/ontology/create_set')).id;
+SELECT 'TSK-B1', (api.create_task('TSK-B1', 'Batch Task 1', NULL, NULL, '44444444-4444-4444-8444-444444444410', NULL, NULL, NULL, NULL, NULL, NULL, NULL, false, 'https://lynmio.com/ontology/abstract_task', NULL, 'https://lynmio.com/ontology/create_set')).id;
 
 INSERT INTO test_ids (code, id)
-SELECT 'TSK-B2', (api.create_task('TSK-B2', 'Batch Task 2', 'none', NULL, '44444444-4444-4444-8444-444444444410', NULL, NULL, NULL, NULL, NULL, NULL, NULL, false, 'https://lynmio.com/ontology/abstract_task', NULL, 'https://lynmio.com/ontology/create_set')).id;
+SELECT 'TSK-B2', (api.create_task('TSK-B2', 'Batch Task 2', NULL, NULL, '44444444-4444-4444-8444-444444444410', NULL, NULL, NULL, NULL, NULL, NULL, NULL, false, 'https://lynmio.com/ontology/abstract_task', NULL, 'https://lynmio.com/ontology/create_set')).id;
 
 -- 16. Batch soft delete
 SELECT lives_ok(
@@ -267,10 +267,10 @@ SELECT is(
 
 -- Idempotent batch restore with parent and child passed together (and duplicate IDs)
 INSERT INTO test_ids (code, id)
-SELECT 'DOC-IP', (api.create_document('Idemp Parent', 'DOC-IP', 'page', NULL, '44444444-4444-4444-8444-444444444410')).id;
+SELECT 'DOC-IP', (api.create_document('Idemp Parent', 'DOC-IP', NULL, '44444444-4444-4444-8444-444444444410')).id;
 
 INSERT INTO test_ids (code, id)
-SELECT 'DOC-IC', (api.create_document('Idemp Child', 'DOC-IC', 'page', (SELECT id FROM test_ids WHERE code = 'DOC-IP'), '44444444-4444-4444-8444-444444444410')).id;
+SELECT 'DOC-IC', (api.create_document('Idemp Child', 'DOC-IC', (SELECT id FROM test_ids WHERE code = 'DOC-IP'), '44444444-4444-4444-8444-444444444410')).id;
 
 SELECT api.soft_delete_entities(ARRAY[
   (SELECT id FROM test_ids WHERE code = 'DOC-IP'),
@@ -294,10 +294,10 @@ SELECT is(
 
 -- Reverse order restore: [child, parent] preserves parent_doc_id link
 INSERT INTO test_ids (code, id)
-SELECT 'DOC-REV-P', (api.create_document('Rev Parent', 'DOC-REV-P', 'page', NULL, '44444444-4444-4444-8444-444444444410')).id;
+SELECT 'DOC-REV-P', (api.create_document('Rev Parent', 'DOC-REV-P', NULL, '44444444-4444-4444-8444-444444444410')).id;
 
 INSERT INTO test_ids (code, id)
-SELECT 'DOC-REV-C', (api.create_document('Rev Child', 'DOC-REV-C', 'page', (SELECT id FROM test_ids WHERE code = 'DOC-REV-P'), '44444444-4444-4444-8444-444444444410')).id;
+SELECT 'DOC-REV-C', (api.create_document('Rev Child', 'DOC-REV-C', (SELECT id FROM test_ids WHERE code = 'DOC-REV-P'), '44444444-4444-4444-8444-444444444410')).id;
 
 SELECT api.soft_delete_entities(ARRAY[
   (SELECT id FROM test_ids WHERE code = 'DOC-REV-P'),
@@ -314,7 +314,7 @@ SELECT is(
 );
 
 SELECT is(
-  (SELECT parent_doc_id FROM omc_core.documents WHERE entity_id = (SELECT id FROM test_ids WHERE code = 'DOC-REV-C')),
+  (SELECT target_id FROM omc_core.relationships WHERE source_id = (SELECT id FROM test_ids WHERE code = 'DOC-REV-C') AND predicate_iri = 'https://movielabs.com/omc/rdf/schema/v2.8#isAssetComponentOf' LIMIT 1),
   (SELECT id FROM test_ids WHERE code = 'DOC-REV-P'),
   'DOC-REV-C parent_doc_id is still DOC-REV-P'
 );
@@ -331,7 +331,7 @@ SET LOCAL ROLE studio_artist;
 SELECT set_config('jwt.claims.sub', 'artist-2', true);
 
 INSERT INTO test_ids (code, id)
-SELECT 'TSK-A2', (api.create_task('TSK-A2', 'Artist 2 Task', 'none', NULL, '44444444-4444-4444-8444-444444444410', NULL, NULL, NULL, NULL, NULL, NULL, NULL, false, 'https://lynmio.com/ontology/abstract_task', NULL, 'https://lynmio.com/ontology/create_set')).id;
+SELECT 'TSK-A2', (api.create_task('TSK-A2', 'Artist 2 Task', NULL, NULL, '44444444-4444-4444-8444-444444444410', NULL, NULL, NULL, NULL, NULL, NULL, NULL, false, 'https://lynmio.com/ontology/abstract_task', NULL, 'https://lynmio.com/ontology/create_set')).id;
 
 SELECT api.soft_delete_entity((SELECT id FROM test_ids WHERE code = 'TSK-A2'));
 
@@ -376,13 +376,13 @@ SELECT is(
 
 -- Accurate cascade_child_count after partial restore
 INSERT INTO test_ids (code, id)
-SELECT 'DOC-ACC-P', (api.create_document('Acc Parent', 'DOC-ACC-P', 'page', NULL, '44444444-4444-4444-8444-444444444410')).id;
+SELECT 'DOC-ACC-P', (api.create_document('Acc Parent', 'DOC-ACC-P', NULL, '44444444-4444-4444-8444-444444444410')).id;
 
 INSERT INTO test_ids (code, id)
-SELECT 'DOC-ACC-C1', (api.create_document('Acc Child 1', 'DOC-ACC-C1', 'page', (SELECT id FROM test_ids WHERE code = 'DOC-ACC-P'), '44444444-4444-4444-8444-444444444410')).id;
+SELECT 'DOC-ACC-C1', (api.create_document('Acc Child 1', 'DOC-ACC-C1', (SELECT id FROM test_ids WHERE code = 'DOC-ACC-P'), '44444444-4444-4444-8444-444444444410')).id;
 
 INSERT INTO test_ids (code, id)
-SELECT 'DOC-ACC-C2', (api.create_document('Acc Child 2', 'DOC-ACC-C2', 'page', (SELECT id FROM test_ids WHERE code = 'DOC-ACC-P'), '44444444-4444-4444-8444-444444444410')).id;
+SELECT 'DOC-ACC-C2', (api.create_document('Acc Child 2', 'DOC-ACC-C2', (SELECT id FROM test_ids WHERE code = 'DOC-ACC-P'), '44444444-4444-4444-8444-444444444410')).id;
 
 SELECT api.soft_delete_entity((SELECT id FROM test_ids WHERE code = 'DOC-ACC-P'));
 

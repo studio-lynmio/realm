@@ -388,15 +388,17 @@ export function evaluateTaskFilterRule(
     }
 
     case "priority": {
+      const taskPrioStr =
+        task.priority === null ? "none" : String(task.priority);
       switch (operator) {
         case "=":
-          return task.priority === value;
+          return taskPrioStr === String(value);
         case "!=":
-          return task.priority !== value;
+          return taskPrioStr !== String(value);
         case "in":
-          return compareValuesIn(task.priority, value, false);
+          return compareValuesIn(taskPrioStr, value, false);
         case "notIn":
-          return compareValuesIn(task.priority, value, true);
+          return compareValuesIn(taskPrioStr, value, true);
         default:
           return true;
       }

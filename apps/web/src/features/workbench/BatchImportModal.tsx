@@ -84,7 +84,7 @@ export function BatchImportModal({
               hasTaskFunctionalClass: toTaskFunctionalClassIri(
                 row.hasTaskFunctionalClass || "modeling",
               ),
-              priority: row.priority || "medium",
+              priority: row.priority ?? null,
               contextId: targetContextId || null,
               estimatedHours: row.estimatedHours ?? null,
               dueAt: row.dueAt ?? null,

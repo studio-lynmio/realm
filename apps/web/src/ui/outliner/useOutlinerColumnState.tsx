@@ -441,7 +441,11 @@ export function OutlinerGroupAddRow({
       {isAdding ? (
         <InlineTaskComposer
           defaultStatus={groupByMode === "status" ? groupKey : "created"}
-          defaultPriority={groupByMode === "priority" ? groupKey : "none"}
+          defaultPriority={
+            groupByMode === "priority" && groupKey !== "none"
+              ? Number(groupKey)
+              : null
+          }
           defaultContextId={
             groupByMode === "context" && groupKey !== "__no_context__"
               ? groupKey

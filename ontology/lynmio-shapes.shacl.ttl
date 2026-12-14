@@ -67,6 +67,14 @@ lynmio:TaskShape a sh:NodeShape ;
   ] ;
 
   sh:property [
+    sh:path lynmio:priority ;
+    sh:name "Priority"@en ;
+    sh:datatype xsd:integer ;
+    sh:minInclusive 0 ;
+    sh:maxCount 1
+  ] ;
+
+  sh:property [
     sh:path lynmio:suspendUntil ;
     sh:name "Suspend Until"@en ;
     sh:datatype xsd:dateTime ;
@@ -1590,6 +1598,12 @@ lynmio:CreativeWorkShape a sh:NodeShape ;
   sh:property [
     sh:path omc:hasContext ;
     sh:name "Context"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path omc:hasNarrativeScene ;
+    sh:name "Narrative Scene"@en ;
     sh:nodeKind sh:IRI
   ] .
 

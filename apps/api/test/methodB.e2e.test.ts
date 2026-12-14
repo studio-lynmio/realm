@@ -79,8 +79,8 @@ describe.runIf(Boolean(testDatabaseUrl))(
 
       const participantInsert = await pool.query<{ id: string }>(
         `
-        INSERT INTO omc_core.entities (entity_kind, code, name, status, created_by)
-        VALUES ('participant', $1, 'Method B E2E Admin', 'active', $2)
+        INSERT INTO omc_core.entities (entity_kind, code, name, created_by)
+        VALUES ('participant', $1, 'Method B E2E Admin', $2)
         RETURNING id
         `,
         [`PRT-E2E-${Date.now()}`, e2eSub],
@@ -88,8 +88,8 @@ describe.runIf(Boolean(testDatabaseUrl))(
       e2eParticipantId = participantInsert.rows[0]?.id ?? null;
       await pool.query(
         `
-        INSERT INTO omc_core.participants (entity_id, entity_kind, participant_type, role_tier, oidc_sub, is_active)
-        VALUES ($1, 'participant', 'artist', 'studio_admin', $2, true)
+        INSERT INTO omc_core.participants (entity_id, entity_kind, role_tier, oidc_sub, is_active)
+        VALUES ($1, 'participant', 'studio_admin', $2, true)
         `,
         [e2eParticipantId, e2eSub],
       );
@@ -133,7 +133,6 @@ describe.runIf(Boolean(testDatabaseUrl))(
         createTask: {
           result: {
             rowId: string;
-            status: string;
             hasTaskType: string;
             hasTaskStatus: string;
             asJsonld: Record<string, unknown>;
@@ -145,7 +144,6 @@ describe.runIf(Boolean(testDatabaseUrl))(
           createTask(input: $input) {
             result {
               rowId
-              status
               hasTaskType
               hasTaskStatus
               asJsonld
@@ -170,7 +168,6 @@ describe.runIf(Boolean(testDatabaseUrl))(
       if (!created) return;
       createdTaskIds.push(created.rowId);
 
-      expect(created.status).toBe("ready");
       expect(created.hasTaskType).toBe("https://lynmio.com/ontology/user_task");
       expect(created.hasTaskStatus).toBe(
         "https://lynmio.com/ontology/task_status_ready",
@@ -180,7 +177,6 @@ describe.runIf(Boolean(testDatabaseUrl))(
         taskStart: {
           result: {
             rowId: string;
-            status: string;
             hasTaskStatus: string;
           };
         };
@@ -190,7 +186,6 @@ describe.runIf(Boolean(testDatabaseUrl))(
           taskStart(input: $input) {
             result {
               rowId
-              status
               hasTaskStatus
             }
           }
@@ -202,7 +197,6 @@ describe.runIf(Boolean(testDatabaseUrl))(
       );
 
       expect(startRes.errors).toBeUndefined();
-      expect(startRes.data?.taskStart.result.status).toBe("in_progress");
       expect(startRes.data?.taskStart.result.hasTaskStatus).toBe(
         "https://lynmio.com/ontology/task_status_in_progress",
       );
@@ -211,7 +205,6 @@ describe.runIf(Boolean(testDatabaseUrl))(
         v1Tasks: {
           nodes: Array<{
             rowId: string;
-            status: string;
             hasTaskType: string;
             hasTaskStatus: string;
             hasTaskFunctionalClass: string | null;
@@ -224,7 +217,6 @@ describe.runIf(Boolean(testDatabaseUrl))(
           v1Tasks(condition: { rowId: $id }) {
             nodes {
               rowId
-              status
               hasTaskType
               hasTaskStatus
               hasTaskFunctionalClass
@@ -372,7 +364,6 @@ describe.runIf(Boolean(testDatabaseUrl))(
         taskExit: {
           result: {
             rowId: string;
-            status: string;
             hasTaskStatus: string;
           };
         };
@@ -382,7 +373,6 @@ describe.runIf(Boolean(testDatabaseUrl))(
           taskExit(input: $input) {
             result {
               rowId
-              status
               hasTaskStatus
             }
           }
@@ -397,7 +387,6 @@ describe.runIf(Boolean(testDatabaseUrl))(
       );
 
       expect(exitRes.errors).toBeUndefined();
-      expect(exitRes.data?.taskExit.result.status).toBe("exited");
       expect(exitRes.data?.taskExit.result.hasTaskStatus).toBe(
         "https://lynmio.com/ontology/task_status_exited",
       );
@@ -427,7 +416,6 @@ describe.runIf(Boolean(testDatabaseUrl))(
         taskError: {
           result: {
             rowId: string;
-            status: string;
             hasTaskStatus: string;
             faultName: string | null;
           };
@@ -438,7 +426,6 @@ describe.runIf(Boolean(testDatabaseUrl))(
           taskError(input: $input) {
             result {
               rowId
-              status
               hasTaskStatus
               faultName
             }
@@ -455,7 +442,6 @@ describe.runIf(Boolean(testDatabaseUrl))(
       );
 
       expect(errorRes.errors).toBeUndefined();
-      expect(errorRes.data?.taskError.result.status).toBe("error");
       expect(errorRes.data?.taskError.result.hasTaskStatus).toBe(
         "https://lynmio.com/ontology/task_status_error",
       );

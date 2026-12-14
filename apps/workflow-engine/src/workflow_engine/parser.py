@@ -130,7 +130,7 @@ def apply_lynmio_extensions_to_spec(spec: Any, extensions: dict[str, Any]) -> No
     key_map = {
         "actionKey": "action_key",
         "maxAttempts": "max_attempts",
-        "assigneeId": "assignee_id",
+        "assigneeId": "actual_owner_id",
         "isSkipable": "is_skipable",
         "formSchemaKey": "form_schema_key",
         "instructions": "instructions",

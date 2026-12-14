@@ -340,7 +340,7 @@ describe("domain/viewPresets", () => {
       hasTaskFunctionalClass: "https://lynmio.com/ontology/animation",
       hasTaskType: "https://lynmio.com/ontology/abstract_task",
       hasServiceTaskImplementation: null,
-      priority: "medium",
+      priority: 2,
       assigneeId: null,
       contextId: null,
       startAt: null,

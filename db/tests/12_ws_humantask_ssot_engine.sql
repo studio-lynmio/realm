@@ -2,19 +2,19 @@ BEGIN;
 SELECT plan(32);
 
 -- Seed participants (director, artist1, artist2, artist3)
-INSERT INTO omc_core.entities (id, entity_kind, code, name, status, created_by)
+INSERT INTO omc_core.entities (id, entity_kind, code, name, created_by)
 VALUES
-  ('bbbbbbbb-0000-4000-8000-000000000001', 'participant', 'PRT-SSOT-DIR', 'SSOT Director', 'active', 'ssot-dir'),
-  ('bbbbbbbb-0000-4000-8000-000000000002', 'participant', 'PRT-SSOT-ART1', 'SSOT Artist 1', 'active', 'ssot-dir'),
-  ('bbbbbbbb-0000-4000-8000-000000000003', 'participant', 'PRT-SSOT-ART2', 'SSOT Artist 2', 'active', 'ssot-dir'),
-  ('bbbbbbbb-0000-4000-8000-000000000004', 'participant', 'PRT-SSOT-ART3', 'SSOT Artist 3', 'active', 'ssot-dir');
+  ('bbbbbbbb-0000-4000-8000-000000000001', 'participant', 'PRT-SSOT-DIR', 'SSOT Director', 'ssot-dir'),
+  ('bbbbbbbb-0000-4000-8000-000000000002', 'participant', 'PRT-SSOT-ART1', 'SSOT Artist 1', 'ssot-dir'),
+  ('bbbbbbbb-0000-4000-8000-000000000003', 'participant', 'PRT-SSOT-ART2', 'SSOT Artist 2', 'ssot-dir'),
+  ('bbbbbbbb-0000-4000-8000-000000000004', 'participant', 'PRT-SSOT-ART3', 'SSOT Artist 3', 'ssot-dir');
 
-INSERT INTO omc_core.participants (entity_id, entity_kind, participant_type, role_tier, oidc_sub, is_active)
+INSERT INTO omc_core.participants (entity_id, entity_kind, role_tier, oidc_sub, is_active)
 VALUES
-  ('bbbbbbbb-0000-4000-8000-000000000001', 'participant', 'director', 'studio_director', 'ssot-dir', true),
-  ('bbbbbbbb-0000-4000-8000-000000000002', 'participant', 'artist', 'studio_artist', 'ssot-art1', true),
-  ('bbbbbbbb-0000-4000-8000-000000000003', 'participant', 'artist', 'studio_artist', 'ssot-art2', true),
-  ('bbbbbbbb-0000-4000-8000-000000000004', 'participant', 'artist', 'studio_artist', 'ssot-art3', true);
+  ('bbbbbbbb-0000-4000-8000-000000000001', 'participant', 'studio_director', 'ssot-dir', true),
+  ('bbbbbbbb-0000-4000-8000-000000000002', 'participant', 'studio_artist', 'ssot-art1', true),
+  ('bbbbbbbb-0000-4000-8000-000000000003', 'participant', 'studio_artist', 'ssot-art2', true),
+  ('bbbbbbbb-0000-4000-8000-000000000004', 'participant', 'studio_artist', 'ssot-art3', true);
 
 -- Create root task via API RPC as director
 SET LOCAL ROLE studio_admin;
@@ -24,7 +24,7 @@ SELECT ok(
   (SELECT id FROM api.create_task(
     p_code => 'TSK-SSOT-1',
     p_name => 'SSOT Root Task',
-    p_priority => 'medium',
+    p_priority => 2,
     p_defer_until => now() + interval '1 day',
     p_is_skipable => true,
     p_has_task_type => 'https://lynmio.com/ontology/user_task',
@@ -33,21 +33,21 @@ SELECT ok(
   'created deferred root task in created status'
 );
 
--- 1-2: Storage-layer bypass guard trigger blocks raw UPDATE on entities.status and tasks.has_task_status
+-- 1: Storage-layer bypass guard trigger blocks raw UPDATE on tasks.has_task_status
 RESET ROLE;
-SELECT throws_ok(
-  $$UPDATE omc_core.entities SET status = 'ready' WHERE code = 'TSK-SSOT-1'$$,
-  '23514',
-  NULL,
-  'direct SQL UPDATE on omc_core.entities.status for task is rejected with 23514'
-);
-
 SELECT throws_ok(
   $$UPDATE omc_core.tasks SET has_task_status = 'https://lynmio.com/ontology/task_status_ready'
     WHERE entity_id = (SELECT id FROM omc_core.entities WHERE code = 'TSK-SSOT-1')$$,
   '23514',
   NULL,
   'direct SQL UPDATE on omc_core.tasks.has_task_status is rejected with 23514'
+);
+SELECT throws_ok(
+  $$UPDATE omc_core.tasks SET has_task_status = 'https://lynmio.com/ontology/task_status_in_progress'
+    WHERE entity_id = (SELECT id FROM omc_core.entities WHERE code = 'TSK-SSOT-1')$$,
+  '23514',
+  NULL,
+  'direct SQL UPDATE on omc_core.tasks.has_task_status to in_progress is rejected with 23514'
 );
 SET LOCAL ROLE studio_admin;
 
@@ -61,7 +61,7 @@ SELECT is(
 
 -- 4-5: Multi-user nominate (2 potentialOwnerIds -> ready + 2 POTENTIAL_OWNER edges)
 SELECT ok(
-  (SELECT status FROM api.task_execute_operation(
+  (SELECT replace(has_task_status, 'https://lynmio.com/ontology/task_status_', '') FROM api.task_execute_operation(
     (SELECT id FROM api.v1_tasks WHERE code = 'TSK-SSOT-1'),
     'nominate',
     jsonb_build_object('potentialOwnerIds', jsonb_build_array(
@@ -75,7 +75,7 @@ SELECT ok(
 SELECT is(
   (SELECT count(*)::int FROM omc_core.relationships
    WHERE source_id = (SELECT id FROM api.v1_tasks WHERE code = 'TSK-SSOT-1')
-     AND relationship_type = 'POTENTIAL_OWNER'),
+     AND predicate_iri = 'https://lynmio.com/ontology/potentialOwner'),
   2,
   'multi-user nominate creates 2 POTENTIAL_OWNER edges'
 );
@@ -83,7 +83,7 @@ SELECT is(
 -- 6: delegate preserves explicit pool & adds delegatee
 SELECT set_config('jwt.claims.sub', 'ssot-art1', true);
 SELECT ok(
-  (SELECT status FROM api.task_execute_operation(
+  (SELECT replace(has_task_status, 'https://lynmio.com/ontology/task_status_', '') FROM api.task_execute_operation(
     (SELECT id FROM api.v1_tasks WHERE code = 'TSK-SSOT-1'),
     'claim',
     '{}'::jsonb
@@ -92,7 +92,7 @@ SELECT ok(
 );
 
 SELECT is(
-  (SELECT assignee_id FROM api.task_execute_operation(
+  (SELECT actual_owner_id FROM api.task_execute_operation(
     (SELECT id FROM api.v1_tasks WHERE code = 'TSK-SSOT-1'),
     'delegate',
     jsonb_build_object('actualOwnerId', 'bbbbbbbb-0000-4000-8000-000000000004')
@@ -105,7 +105,7 @@ SELECT is(
 SELECT is(
   (SELECT count(*)::int FROM omc_core.relationships
    WHERE source_id = (SELECT id FROM api.v1_tasks WHERE code = 'TSK-SSOT-1')
-     AND relationship_type = 'POTENTIAL_OWNER'
+     AND predicate_iri = 'https://lynmio.com/ontology/potentialOwner'
      AND target_id = 'bbbbbbbb-0000-4000-8000-000000000004'),
   1,
   'delegate adds delegatee to existing POTENTIAL_OWNER pool'
@@ -114,7 +114,7 @@ SELECT is(
 -- 7-8: forward removes ONLY caller (artist 3) POTENTIAL_OWNER edge, preserving artist 1 & artist 2
 SELECT set_config('jwt.claims.sub', 'ssot-art3', true);
 SELECT ok(
-  (SELECT status FROM api.task_execute_operation(
+  (SELECT replace(has_task_status, 'https://lynmio.com/ontology/task_status_', '') FROM api.task_execute_operation(
     (SELECT id FROM api.v1_tasks WHERE code = 'TSK-SSOT-1'),
     'forward',
     jsonb_build_object('potentialOwnerIds', jsonb_build_array('bbbbbbbb-0000-4000-8000-000000000002'))
@@ -126,13 +126,13 @@ SELECT ok(
   NOT EXISTS (
     SELECT 1 FROM omc_core.relationships
     WHERE source_id = (SELECT id FROM api.v1_tasks WHERE code = 'TSK-SSOT-1')
-      AND relationship_type = 'POTENTIAL_OWNER'
+      AND predicate_iri = 'https://lynmio.com/ontology/potentialOwner'
       AND target_id = 'bbbbbbbb-0000-4000-8000-000000000004'
   )
   AND EXISTS (
     SELECT 1 FROM omc_core.relationships
     WHERE source_id = (SELECT id FROM api.v1_tasks WHERE code = 'TSK-SSOT-1')
-      AND relationship_type = 'POTENTIAL_OWNER'
+      AND predicate_iri = 'https://lynmio.com/ontology/potentialOwner'
       AND target_id = 'bbbbbbbb-0000-4000-8000-000000000003'
   ),
   'forward removes only caller POTENTIAL_OWNER edge and preserves other pool members'
@@ -144,7 +144,7 @@ SELECT ok(
   (SELECT id FROM api.create_task(
     p_code => 'TSK-SSOT-CH1',
     p_name => 'Child 1',
-    p_priority => 'medium',
+    p_priority => 2,
     p_parent_task_id => (SELECT id FROM api.v1_tasks WHERE code = 'TSK-SSOT-1'),
     p_has_task_functional_class => 'https://lynmio.com/ontology/conform_finish'
   )) IS NOT NULL,
@@ -154,7 +154,7 @@ SELECT ok(
   (SELECT id FROM api.create_task(
     p_code => 'TSK-SSOT-GC1',
     p_name => 'Grandchild 1',
-    p_priority => 'medium',
+    p_priority => 2,
     p_parent_task_id => (SELECT id FROM api.v1_tasks WHERE code = 'TSK-SSOT-CH1'),
     p_has_task_functional_class => 'https://lynmio.com/ontology/conform_finish'
   )) IS NOT NULL,
@@ -162,25 +162,25 @@ SELECT ok(
 );
 
 SELECT is(
-  (SELECT status FROM api.task_suspend((SELECT id FROM api.v1_tasks WHERE code = 'TSK-SSOT-1'), NULL)),
+  (SELECT replace(has_task_status, 'https://lynmio.com/ontology/task_status_', '') FROM api.task_suspend((SELECT id FROM api.v1_tasks WHERE code = 'TSK-SSOT-1'), NULL)),
   'suspended_ready',
   'suspend transitions root task to suspended_ready'
 );
 
 SELECT is(
-  (SELECT status FROM api.v1_tasks WHERE code = 'TSK-SSOT-GC1'),
+  (SELECT replace(has_task_status, 'https://lynmio.com/ontology/task_status_', '') FROM api.v1_tasks WHERE code = 'TSK-SSOT-GC1'),
   'suspended_ready',
   'suspend cascades recursively to grandchild subtask'
 );
 
 SELECT is(
-  (SELECT status FROM api.task_resume((SELECT id FROM api.v1_tasks WHERE code = 'TSK-SSOT-1'))),
+  (SELECT replace(has_task_status, 'https://lynmio.com/ontology/task_status_', '') FROM api.task_resume((SELECT id FROM api.v1_tasks WHERE code = 'TSK-SSOT-1'))),
   'ready',
   'resume transitions root task back to ready'
 );
 
 SELECT ok(
-  (SELECT status FROM api.v1_tasks WHERE code = 'TSK-SSOT-GC1') = 'ready'
+  (SELECT replace(has_task_status, 'https://lynmio.com/ontology/task_status_', '') FROM api.v1_tasks WHERE code = 'TSK-SSOT-GC1') = 'ready'
   AND (SELECT (payload->>'cascaded_subtask_count')::int
        FROM omc_core.prov_activities
        WHERE entity_id = (SELECT id FROM api.v1_tasks WHERE code = 'TSK-SSOT-1')
@@ -192,7 +192,7 @@ SELECT ok(
 -- 11-12: Review task operations & workflow_events_outbox emission
 SELECT set_config('jwt.claims.sub', 'ssot-art1', true);
 SELECT ok(
-  (SELECT status FROM api.task_start((SELECT id FROM api.v1_tasks WHERE code = 'TSK-SSOT-1'))) = 'in_progress',
+  (SELECT replace(has_task_status, 'https://lynmio.com/ontology/task_status_', '') FROM api.task_start((SELECT id FROM api.v1_tasks WHERE code = 'TSK-SSOT-1'))) = 'in_progress',
   'artist 1 starts root task'
 );
 
@@ -207,7 +207,7 @@ WITH rev AS (
 SELECT ok(
   (SELECT count(*)::int FROM api.task_available_operations((SELECT id FROM rev))
    WHERE operation_code IN ('approve_review', 'reject_review')) = 0
-  AND (SELECT status FROM rev) = 'reserved',
+  AND (SELECT replace(has_task_status, 'https://lynmio.com/ontology/task_status_', '') FROM rev) = 'reserved',
   'review task created reserved to artist 2'
 );
 
@@ -229,7 +229,7 @@ SET LOCAL ROLE studio_admin;
 
 SELECT set_config('jwt.claims.sub', 'ssot-art2', true);
 SELECT is(
-  (SELECT status FROM api.task_start((SELECT id FROM api.v1_tasks WHERE code LIKE 'TSK-SSOT-1-REV-%' LIMIT 1))),
+  (SELECT replace(has_task_status, 'https://lynmio.com/ontology/task_status_', '') FROM api.task_start((SELECT id FROM api.v1_tasks WHERE code LIKE 'TSK-SSOT-1-REV-%' LIMIT 1))),
   'in_progress',
   'artist 2 starts review task'
 );
@@ -243,7 +243,7 @@ SELECT ok(
 );
 
 SELECT is(
-  (SELECT status FROM api.task_execute_operation(
+  (SELECT replace(has_task_status, 'https://lynmio.com/ontology/task_status_', '') FROM api.task_execute_operation(
     (SELECT id FROM api.v1_tasks WHERE code LIKE 'TSK-SSOT-1-REV-%' LIMIT 1),
     'approve_review',
     '{"comment":"LGTM"}'::jsonb
@@ -271,7 +271,7 @@ SELECT ok(
     'should skip completed',
     NULL
   )) = false
-  AND (SELECT status FROM omc_core.entities WHERE code = 'TSK-SSOT-1') = 'completed',
+  AND (SELECT replace(t.has_task_status, 'https://lynmio.com/ontology/task_status_', '') FROM omc_core.tasks t JOIN omc_core.entities e ON e.id = t.entity_id WHERE e.code = 'TSK-SSOT-1') = 'completed',
   'ht_system_exit_task returns false and preserves terminal completed state'
 );
 
@@ -295,8 +295,7 @@ SELECT is(
 );
 
 SELECT ok(
-  (SELECT e.status FROM omc_core.entities e WHERE e.code = 'TSK-SSOT-SYS') = 'exited'
-  AND (SELECT t.has_task_status FROM omc_core.tasks t JOIN omc_core.entities e ON e.id = t.entity_id WHERE e.code = 'TSK-SSOT-SYS') = 'https://lynmio.com/ontology/task_status_exited',
+  (SELECT t.has_task_status FROM omc_core.tasks t JOIN omc_core.entities e ON e.id = t.entity_id WHERE e.code = 'TSK-SSOT-SYS') = 'https://lynmio.com/ontology/task_status_exited',
   'ht_system_exit_task exits active task and syncs has_task_status'
 );
 
@@ -306,7 +305,7 @@ SELECT set_config('jwt.claims.sub', 'ssot-dir', true);
 SELECT api.create_task(
   p_code => 'TSK-SSOT-GRD',
   p_name => 'Guard Reset Task',
-  p_priority => 'medium',
+  p_priority => 2,
   p_defer_until => now() + interval '1 day',
   p_is_skipable => true,
   p_has_task_type => 'https://lynmio.com/ontology/user_task',
@@ -316,7 +315,7 @@ SELECT api.task_execute_operation((SELECT id FROM omc_core.entities WHERE code =
 
 RESET ROLE;
 SELECT throws_ok(
-  $$UPDATE omc_core.entities SET status = 'completed' WHERE code = 'TSK-SSOT-GRD'$$,
+  $$UPDATE omc_core.tasks SET has_task_status = 'https://lynmio.com/ontology/task_status_completed' WHERE entity_id = (SELECT id FROM omc_core.entities WHERE code = 'TSK-SSOT-GRD')$$,
   '23514',
   NULL,
   'raw UPDATE after task_execute_operation in same transaction is still blocked with 23514'
@@ -326,7 +325,7 @@ SELECT throws_ok(
 SET LOCAL ROLE studio_admin;
 SELECT set_config('jwt.claims.sub', 'ssot-dir', true);
 SELECT is(
-  (SELECT status FROM api.task_execute_operation(
+  (SELECT replace(has_task_status, 'https://lynmio.com/ontology/task_status_', '') FROM api.task_execute_operation(
     (SELECT id FROM omc_core.entities WHERE code = 'TSK-SSOT-GRD'),
     'delegate',
     '{"actualOwnerId":"bbbbbbbb-0000-4000-8000-000000000002"}'::jsonb
@@ -338,7 +337,7 @@ SELECT is(
 SELECT set_config('jwt.claims.sub', 'ssot-art1', true);
 SELECT api.task_execute_operation((SELECT id FROM omc_core.entities WHERE code = 'TSK-SSOT-GRD'), 'start', '{}'::jsonb);
 SELECT is(
-  (SELECT status FROM api.task_execute_operation(
+  (SELECT replace(has_task_status, 'https://lynmio.com/ontology/task_status_', '') FROM api.task_execute_operation(
     (SELECT id FROM omc_core.entities WHERE code = 'TSK-SSOT-GRD'),
     'forward',
     '{"potentialOwnerIds":["bbbbbbbb-0000-4000-8000-000000000003"]}'::jsonb
@@ -352,7 +351,7 @@ SELECT set_config('jwt.claims.sub', 'ssot-dir', true);
 SELECT api.create_task(
   p_code => 'TSK-SSOT-SKP-P',
   p_name => 'Skip Parent Created',
-  p_priority => 'medium',
+  p_priority => 2,
   p_defer_until => now() + interval '1 day',
   p_is_skipable => true,
   p_has_task_type => 'https://lynmio.com/ontology/user_task',
@@ -361,7 +360,7 @@ SELECT api.create_task(
 SELECT api.create_task(
   p_code => 'TSK-SSOT-SKP-C',
   p_name => 'Skip Child Ready',
-  p_priority => 'medium',
+  p_priority => 2,
   p_parent_task_id => (SELECT id FROM omc_core.entities WHERE code = 'TSK-SSOT-SKP-P'),
   p_is_skipable => true,
   p_has_task_type => 'https://lynmio.com/ontology/user_task',
@@ -369,7 +368,7 @@ SELECT api.create_task(
 );
 
 SELECT is(
-  (SELECT status FROM api.task_execute_operation(
+  (SELECT replace(has_task_status, 'https://lynmio.com/ontology/task_status_', '') FROM api.task_execute_operation(
     (SELECT id FROM omc_core.entities WHERE code = 'TSK-SSOT-SKP-P'),
     'skip',
     '{"reason":"not needed"}'::jsonb
@@ -379,8 +378,7 @@ SELECT is(
 );
 
 SELECT ok(
-  (SELECT e.status FROM omc_core.entities e WHERE e.code = 'TSK-SSOT-SKP-C') = 'obsolete'
-  AND (SELECT t.has_task_status FROM omc_core.tasks t JOIN omc_core.entities e ON e.id = t.entity_id WHERE e.code = 'TSK-SSOT-SKP-C') = 'https://lynmio.com/ontology/task_status_obsolete',
+  (SELECT t.has_task_status FROM omc_core.tasks t JOIN omc_core.entities e ON e.id = t.entity_id WHERE e.code = 'TSK-SSOT-SKP-C') = 'https://lynmio.com/ontology/task_status_obsolete',
   'skip cascades non-terminal subtasks to obsolete with synced has_task_status'
 );
 

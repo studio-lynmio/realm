@@ -1,9 +1,9 @@
 import snapshotRules from "./taskTransitionRulesSnapshot.json";
 import type {
+  AnyEntityKind,
   AssetStatus,
   ContextStatus,
   DistributionStatus,
-  EntityKind,
   ParticipantStatus,
   RealmEntity,
   Relationship,
@@ -85,7 +85,7 @@ export function getTaskLifecyclePhase(status: TaskStatus): TaskLifecyclePhase {
 }
 
 const STATUS_CATEGORY_MAP: Record<
-  EntityKind,
+  AnyEntityKind,
   Record<string, StatusCategory>
 > = {
   task: {
@@ -117,16 +117,26 @@ const STATUS_CATEGORY_MAP: Record<
     completed: "done",
     archived: "closed",
   },
+  participant: {
+    active: "active",
+    inactive: "not_started",
+    archived: "closed",
+  },
+  creative_work: {
+    draft: "not_started",
+    active: "active",
+    archived: "closed",
+  },
+  omc_entity: {
+    draft: "not_started",
+    active: "active",
+    archived: "closed",
+  },
   distribution_channel: {
     planned: "not_started",
     submitted: "active",
     live: "done",
     deprecated: "closed",
-    archived: "closed",
-  },
-  participant: {
-    active: "active",
-    inactive: "not_started",
     archived: "closed",
   },
   document: {
@@ -137,46 +147,49 @@ const STATUS_CATEGORY_MAP: Record<
 };
 
 export function getStatusCategory(
-  kind: EntityKind,
+  kind: AnyEntityKind,
   status: string,
 ): StatusCategory {
   return STATUS_CATEGORY_MAP[kind][status] ?? "active";
 }
 
-export const STATUS_OPTIONS_BY_KIND: Record<EntityKind, readonly string[]> = {
-  asset: [
-    "draft",
-    "in_progress",
-    "in_review",
-    "approved",
-    "published",
-    "archived",
-  ],
-  task: [
-    "created",
-    "ready",
-    "reserved",
-    "in_progress",
-    "suspended_ready",
-    "suspended_reserved",
-    "suspended_in_progress",
-    "completed",
-    "failed",
-    "error",
-    "exited",
-    "obsolete",
-  ],
-  context: ["planned", "active", "locked", "completed", "archived"],
-  participant: ["active", "inactive", "archived"],
-  distribution_channel: [
-    "planned",
-    "submitted",
-    "live",
-    "deprecated",
-    "archived",
-  ],
-  document: ["draft", "active", "archived"],
-};
+export const STATUS_OPTIONS_BY_KIND: Record<AnyEntityKind, readonly string[]> =
+  {
+    asset: [
+      "draft",
+      "in_progress",
+      "in_review",
+      "approved",
+      "published",
+      "archived",
+    ],
+    task: [
+      "created",
+      "ready",
+      "reserved",
+      "in_progress",
+      "suspended_ready",
+      "suspended_reserved",
+      "suspended_in_progress",
+      "completed",
+      "failed",
+      "error",
+      "exited",
+      "obsolete",
+    ],
+    context: ["planned", "active", "locked", "completed", "archived"],
+    participant: ["active", "inactive", "archived"],
+    creative_work: ["draft", "active", "archived"],
+    omc_entity: ["draft", "active", "archived"],
+    distribution_channel: [
+      "planned",
+      "submitted",
+      "live",
+      "deprecated",
+      "archived",
+    ],
+    document: ["draft", "active", "archived"],
+  };
 
 const ROLE_RANK: Record<RoleTier, number> = {
   studio_anon: 0,

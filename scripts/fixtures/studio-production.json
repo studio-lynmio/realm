@@ -244,7 +244,7 @@
       "description": "Primary keyframe polish after mocap cleanup",
       "status": "in_progress",
       "task_type": "animation",
-      "priority": "high",
+      "priority": 1,
       "assignee_source_id": "part-art-sora",
       "context_source_id": "ctx-sh-010-020",
       "start_at": "2026-12-01T09:00:00+08:00",
@@ -265,7 +265,7 @@
       "description": "Configure volumetric airlock rim lights and cryptomatte AOVs",
       "status": "todo",
       "task_type": "lighting",
-      "priority": "urgent",
+      "priority": 0,
       "assignee_source_id": "part-td-micho",
       "context_source_id": "ctx-sh-010-020",
       "start_at": "2026-12-11",
@@ -279,7 +279,7 @@
       }
     }
   ],
-  "distribution_channels": [
+  "omc_entities": [
     {
       "source_id": "dc-internal-review",
       "code": "CHAN-SOLARIS-DAILIES",

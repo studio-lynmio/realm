@@ -7,6 +7,7 @@ import {
 } from "./stateMachine";
 import {
   type Context,
+  compareTaskPriority,
   type Relationship,
   type SortDirection,
   TASK_PRIORITIES,
@@ -45,14 +46,6 @@ interface TaskGraph {
 
 const PRIORITY_ORDER: readonly TaskPriority[] = TASK_PRIORITIES;
 
-const PRIORITY_WEIGHT: Record<TaskPriority, number> = {
-  urgent: 5,
-  high: 4,
-  medium: 3,
-  low: 2,
-  none: 1,
-};
-
 function compareTasks(a: Task, b: Task): number {
   const orderDiff = a.sortOrder - b.sortOrder;
   if (orderDiff !== 0) {
@@ -72,9 +65,8 @@ export function createTaskComparator(
 ): (a: Task, b: Task) => number {
   return (a: Task, b: Task): number => {
     if (sortBy === "priority") {
-      const weightA = PRIORITY_WEIGHT[a.priority] ?? 0;
-      const weightB = PRIORITY_WEIGHT[b.priority] ?? 0;
-      const diff = sortDir === "asc" ? weightA - weightB : weightB - weightA;
+      const cmp = compareTaskPriority(a.priority, b.priority);
+      const diff = sortDir === "asc" ? -cmp : cmp;
       if (diff !== 0) {
         return diff;
       }
@@ -429,15 +421,20 @@ export function groupTaskTreeNodes(
 
   const buckets = new Map<string, TaskTreeNode[]>();
   for (const node of nodes) {
-    const list = buckets.get(node.task.priority) ?? [];
+    const key =
+      node.task.priority === null ? "none" : String(node.task.priority);
+    const list = buckets.get(key) ?? [];
     list.push(node);
-    buckets.set(node.task.priority, list);
+    buckets.set(key, list);
   }
-  return PRIORITY_ORDER.map((priority) => ({
-    key: priority,
-    label: priority === "none" ? "No Priority" : priority.toUpperCase(),
-    nodes: buckets.get(priority) ?? [],
-  })).filter((group) => group.nodes.length > 0);
+  return PRIORITY_ORDER.map((priority) => {
+    const key = priority === null ? "none" : String(priority);
+    return {
+      key,
+      label: priority === null ? "No Priority" : `P${priority}`,
+      nodes: buckets.get(key) ?? [],
+    };
+  }).filter((group) => group.nodes.length > 0);
 }
 
 export function isDescendantTask(

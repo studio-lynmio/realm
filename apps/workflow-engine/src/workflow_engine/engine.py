@@ -530,8 +530,8 @@ def _project_workflow_state(
             continue
 
         # Resolve assignee if specified
-        assignee_str = getattr(t.task_spec, "assignee_id", None)
-        target_assignee_id: str | None = None
+        assignee_str = getattr(t.task_spec, "actual_owner_id", None)
+        target_actual_owner_id: str | None = None
         if assignee_str:
             cur.execute(
                 """
@@ -545,7 +545,7 @@ def _project_workflow_state(
             )
             p_row = cur.fetchone()
             if p_row:
-                target_assignee_id = str(p_row["entity_id"])
+                target_actual_owner_id = str(p_row["entity_id"])
 
         entity_id = uuid.uuid4()
         bpmn_elem_id = getattr(t.task_spec, "bpmn_id", "UserTask")
@@ -554,7 +554,7 @@ def _project_workflow_state(
         code = f"TSK-WF-{short_inst}-{bpmn_elem_id}-{short_task}"
         name = getattr(t.task_spec, "bpmn_name", None) or getattr(t.task_spec, "name", None) or bpmn_elem_id
         description = getattr(t.task_spec, "instructions", "") or ""
-        status = "reserved" if target_assignee_id else "ready"
+        status = "reserved" if target_actual_owner_id else "ready"
 
         raw_func = (
             getattr(t.task_spec, "has_task_functional_class", None)
@@ -586,11 +586,11 @@ def _project_workflow_state(
         cur.execute(
             """
             INSERT INTO omc_core.entities (
-              id, entity_kind, code, name, description, status, custom_data, created_by
+              id, entity_kind, code, name, description, custom_data, created_by
             )
-            VALUES (%s, 'task', %s, %s, %s, %s, '{}'::jsonb, 'workflow-engine')
+            VALUES (%s, 'task', %s, %s, %s, '{}'::jsonb, 'workflow-engine')
             """,
-            (str(entity_id), code, name, description, status),
+            (str(entity_id), code, name, description),
         )
 
         # Insert task (Method B Full-IRI columns)
@@ -598,23 +598,34 @@ def _project_workflow_state(
             """
             INSERT INTO omc_core.tasks (
               entity_id,
-              priority, assignee_id, context_id, is_skipable,
+              priority, actual_owner_id, is_skipable,
               has_task_type, has_task_status, has_task_functional_class
             )
             VALUES (
-              %s, 'medium', %s, %s, %s,
+              %s, NULL, %s, %s,
               'https://lynmio.com/ontology/user_task', %s, %s
             )
             """,
             (
                 str(entity_id),
-                target_assignee_id,
-                str(context_id) if context_id else None,
+                target_actual_owner_id,
                 is_skipable,
                 has_task_status_iri,
                 has_task_func_iri,
             ),
         )
+
+        if context_id:
+            cur.execute(
+                """
+                INSERT INTO omc_core.relationships (
+                  source_id, target_id, predicate_iri, metadata, created_by
+                )
+                VALUES (%s, %s, 'https://movielabs.com/omc/rdf/schema/v2.8#hasContext', '{}'::jsonb, 'workflow-engine')
+                ON CONFLICT (source_id, target_id, predicate_iri) DO NOTHING
+                """,
+                (str(entity_id), str(context_id)),
+            )
 
         # Insert binding
         cur.execute(
