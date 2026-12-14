@@ -778,7 +778,7 @@ def _project_workflow_state(
             """
             INSERT INTO workflow.workflow_async_jobs (
               instance_id, spiff_task_id, bpmn_element_id,
-              service_connector_type, action_key, input_payload,
+              has_service_task_implementation, action_key, input_payload,
               max_attempts, status
             )
             VALUES (%s, %s, %s, %s, %s, %s::jsonb, %s, 'pending')

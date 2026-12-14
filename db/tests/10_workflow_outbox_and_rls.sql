@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(28);
+SELECT plan(37);
 
 -- Seed test participants
 INSERT INTO omc_core.entities (id, entity_kind, code, name, created_by)
@@ -37,11 +37,11 @@ SELECT has_column('api', 'v1_workflow_instances', 'error_detail', 'api.v1_workfl
 -- 2. Constraints & Data Integrity
 -- ============================================================================
 
--- Test 14: workflow_async_jobs rejects invalid service_connector_type
+-- Test 14: workflow_async_jobs rejects invalid has_service_task_implementation
 SELECT throws_ok(
   $$
   INSERT INTO workflow.workflow_async_jobs (
-    instance_id, spiff_task_id, bpmn_element_id, service_connector_type, action_key
+    instance_id, spiff_task_id, bpmn_element_id, has_service_task_implementation, action_key
   )
   VALUES (
     gen_random_uuid(), gen_random_uuid(), 'Activity_1', 'invalid_connector', 'action.test'
@@ -49,7 +49,7 @@ SELECT throws_ok(
   $$,
   '23514',
   NULL,
-  'workflow_async_jobs rejects invalid service_connector_type'
+  'workflow_async_jobs rejects invalid has_service_task_implementation'
 );
 
 -- ============================================================================
@@ -384,6 +384,94 @@ SELECT is(
   ),
   'cancelled',
   'api.task_exit flips binding_status to cancelled with zero outbox events'
+);
+
+-- ============================================================================
+-- 6. Windmill Connector Runtime (0031)
+-- ============================================================================
+
+-- Test 29: api.v1_workflow_async_jobs view exists and omits sensitive columns
+SELECT has_view('api', 'v1_workflow_async_jobs', 'api.v1_workflow_async_jobs view exists');
+SELECT hasnt_column('api', 'v1_workflow_async_jobs', 'input_payload', 'api.v1_workflow_async_jobs strictly omits input_payload');
+SELECT hasnt_column('api', 'v1_workflow_async_jobs', 'callback_token_hash', 'api.v1_workflow_async_jobs strictly omits callback_token_hash');
+
+-- Test 32: workflow_async_jobs accepts dispatched status, new Windmill columns, and defaults available_at
+SELECT lives_ok(
+  $$
+  INSERT INTO workflow.workflow_async_jobs (
+    instance_id, spiff_task_id, bpmn_element_id,
+    has_service_task_implementation, action_key, input_payload,
+    dispatch_mode, status, external_provider, external_run_id,
+    external_logs_url, callback_token_hash, dispatched_at, next_poll_at
+  )
+  VALUES (
+    '11111111-1111-4111-8111-111111111101',
+    gen_random_uuid(),
+    'Service_AutoInspectMesh',
+    'external_worker',
+    'dcc.inspect_avatar_mesh',
+    '{"secret_param": "xyz"}'::jsonb,
+    'async',
+    'dispatched',
+    'windmill',
+    'wm-run-001',
+    'http://localhost:8000/run/wm-run-001',
+    'sha256:deadbeef',
+    now(),
+    now() + interval '15 seconds'
+  )
+  $$,
+  'workflow.workflow_async_jobs accepts dispatched status and Windmill runtime columns'
+);
+
+SELECT isnt(
+  (
+    SELECT available_at
+    FROM workflow.workflow_async_jobs
+    WHERE external_run_id = 'wm-run-001'
+  ),
+  NULL,
+  'workflow.workflow_async_jobs populates available_at by default'
+);
+
+-- Test 34-36: studio_artist & studio_anon can query safe projection, but cannot read sensitive columns
+SET LOCAL ROLE studio_artist;
+SELECT set_config('jwt.claims.sub', 'wf-art1', true);
+
+SELECT is(
+  (
+    SELECT count(*)::int
+    FROM api.v1_workflow_async_jobs
+    WHERE external_run_id = 'wm-run-001'
+  ),
+  1,
+  'studio_artist can query api.v1_workflow_async_jobs'
+);
+
+SELECT throws_ok(
+  $$SELECT callback_token_hash FROM workflow.workflow_async_jobs$$,
+  '42501',
+  NULL,
+  'studio_artist is denied SELECT on workflow.workflow_async_jobs.callback_token_hash'
+);
+
+SELECT throws_ok(
+  $$SELECT input_payload FROM workflow.workflow_async_jobs$$,
+  '42501',
+  NULL,
+  'studio_artist is denied SELECT on workflow.workflow_async_jobs.input_payload'
+);
+
+RESET ROLE;
+SET LOCAL ROLE studio_anon;
+SELECT is(
+  (
+    SELECT count(*)::int
+    FROM api.v1_workflow_async_jobs
+    WHERE external_run_id = 'wm-run-001'
+  ),
+  1,
+  'studio_anon can query api.v1_workflow_async_jobs'
 );
 
 SELECT * FROM finish();

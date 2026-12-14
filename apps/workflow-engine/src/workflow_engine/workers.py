@@ -123,12 +123,13 @@ def process_async_jobs_once(
             """
             WITH pending_jobs AS (
               SELECT id, instance_id, spiff_task_id, bpmn_element_id,
-                     service_connector_type, action_key, input_payload,
+                     has_service_task_implementation, action_key, input_payload,
                      attempts, max_attempts
               FROM workflow.workflow_async_jobs
               WHERE status = 'pending'
+                AND available_at <= now()
                 AND (leased_until IS NULL OR leased_until < now())
-              ORDER BY created_at ASC
+              ORDER BY available_at ASC, created_at ASC
               LIMIT %s
               FOR UPDATE SKIP LOCKED
             )
@@ -139,7 +140,7 @@ def process_async_jobs_once(
             FROM pending_jobs
             WHERE j.id = pending_jobs.id
             RETURNING j.id, j.instance_id, j.spiff_task_id, j.bpmn_element_id,
-                      j.service_connector_type, j.action_key, j.input_payload,
+                      j.has_service_task_implementation, j.action_key, j.input_payload,
                       j.attempts, j.max_attempts
             """,
             (limit,),
@@ -155,7 +156,7 @@ def process_async_jobs_once(
         job_id = job["id"]
         inst_id = str(job["instance_id"])
         spiff_id = str(job["spiff_task_id"])
-        conn_type = job["service_connector_type"]
+        conn_type = job["has_service_task_implementation"]
         action_key = job["action_key"]
         payload = job["input_payload"]
         if not isinstance(payload, dict):

@@ -111,9 +111,10 @@ Specs `012`, `013-ws-humantask-transition-ssot`, `014`, and `015` were authored 
 
 **Objective**: Expose `omc_meta` readonly views, unlock schema-driven `extra_properties` editing in the UI, and retire superseded legacy DB columns/wrappers once zero callers remain.
 
-1. **Phase 4C-1: `omc_meta` Readonly Views & Frontend Metadata Contract (`db/migrations/0027_omc_meta_readonly_views.sql`) — Completed**:
-   - Expose `api.v1_skos_concepts` and `api.v1_validation_schemas` (`WITH (security_invoker = true)`, `@behavior -insert -update -delete`, `SELECT`-only grants).
-   - Wire `listSkosConcepts` / `listValidationSchemas` on `RealmDataClient`, `useOntologyMetadata` React Query hook, and `extractDynamicExtraProperties` Draft 2020-12 schema extractor.
+1. **Phase 4C — Completed (`39d4c37`)**:
+   - **Phase 4C-1 (`db/migrations/0027_omc_meta_readonly_views.sql`)**: Exposed `api.v1_skos_concepts` / `api.v1_validation_schemas`, wired `useOntologyMetadata` and `extractDynamicExtraProperties`.
+   - **Phase 4C-2 (`db/migrations/0028_drop_legacy_task_and_custom_attrs.sql`)**: Dropped retired legacy columns and compatibility wrappers.
+   - **Pure OMC v2.8 Convergence & 4-Schema Isolation (`0029`, `0030`) + Dynamic `extra_properties` UI (`39d4c37`)**: Completed `CreativeWork` / `DistributionChannel` frontend type convergence, subclass `$defs` + `string[]` schema extraction, and `EntityExtraPropertiesSection` integration in `EntityDetailView`.
 2. **Phase 4C-2: Database & Client Contract Cleanup (`db/migrations/0028_drop_legacy_task_and_custom_attrs.sql`) — Completed**:
    - Merged non-empty `omc_core.entities.custom_attrs` into `custom_data`, dropped legacy `custom_attrs` triggers/functions/`custom_attr_schemas`, updated `omc_core.assert_stage_gate` to validate `extra_properties || custom_data`, and dropped retired legacy columns (`task_functional_class`, `task_structural_class`, `service_connector_type`, `custom_attrs`) and legacy compatibility wrappers (`api.task_protocol_exit`, `api.task_protocol_error`).
    - Updated `db/functions/`, `apps/api`, `apps/workflow-engine`, `apps/web`, `scripts/`, and tests to eliminate all references to the 5 retired contracts.
@@ -134,9 +135,9 @@ Specs `012`, `013-ws-humantask-transition-ssot`, `014`, and `015` were authored 
 Only after **Phases 4A + 4B** are merged and green should feature expansion resume:
 
 1. **Phase 5 — Windmill Connector Runtime & Distributed DCC Workers (`014`)**:
-   - Renumber migration to `0029_windmill_connector_runtime.sql`.
-   - Use `has_service_task_implementation` (instead of retired `service_connector_type`) in `workflow_async_jobs` and `api.v1_workflow_async_jobs`.
-   - Deliver Wave 0–3 from `014` (`WindmillClient`, push callback + pull reconciliation worker, `connectors/windmill/` GitOps scripts, `BpmnPropertiesPanel` connector catalog & `WorkflowInstanceViewer` live logs).
+   - Migration: `0031_windmill_connector_runtime.sql`.
+   - Use `has_service_task_implementation` (instead of retired `service_connector_type`) in `workflow.workflow_async_jobs` and `api.v1_workflow_async_jobs`.
+   - Deliver Wave 0–3 from `014` (`WindmillClient`, Camunda 3-state pull reconciliation worker + optional callback, `connectors/windmill/` GitOps scripts, `BpmnPropertiesPanel` connector catalog & `WorkflowInstanceViewer` live logs).
 2. **Phase 6+ — Studio Pipeline & Knowledge Graph Extensions**:
    - Production DCC/AYON/Rez bridges and R2 media QC workflows.
    - Offline RDF/JSON-LD Knowledge Graph analytics pipeline strictly following `ADR 002`: **SHACL entry validation (`inference="none"`) → OWL/RDFS reasoning → optional SHACL post-check**.

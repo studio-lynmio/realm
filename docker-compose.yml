@@ -39,5 +39,54 @@ services:
       postgres:
         condition: service_healthy
 
+  windmill-db:
+    image: postgres:16-alpine
+    container_name: realm-windmill-db-local
+    profiles: ["windmill"]
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${WINDMILL_POSTGRES_USER:-windmill}
+      POSTGRES_PASSWORD: ${WINDMILL_POSTGRES_PASSWORD:-windmill_local_dev_only}
+      POSTGRES_DB: ${WINDMILL_POSTGRES_DB:-windmill}
+    volumes:
+      - windmill_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U ${WINDMILL_POSTGRES_USER:-windmill} -d ${WINDMILL_POSTGRES_DB:-windmill}",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  windmill-server:
+    image: ghcr.io/windmill-labs/windmill:main
+    container_name: realm-windmill-server-local
+    profiles: ["windmill"]
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      DATABASE_URL: postgres://${WINDMILL_POSTGRES_USER:-windmill}:${WINDMILL_POSTGRES_PASSWORD:-windmill_local_dev_only}@windmill-db:5432/${WINDMILL_POSTGRES_DB:-windmill}?sslmode=disable
+      MODE: server
+    depends_on:
+      windmill-db:
+        condition: service_healthy
+
+  windmill-worker:
+    image: ghcr.io/windmill-labs/windmill:main
+    container_name: realm-windmill-worker-local
+    profiles: ["windmill"]
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgres://${WINDMILL_POSTGRES_USER:-windmill}:${WINDMILL_POSTGRES_PASSWORD:-windmill_local_dev_only}@windmill-db:5432/${WINDMILL_POSTGRES_DB:-windmill}?sslmode=disable
+      MODE: worker
+      WORKER_GROUP: default
+    depends_on:
+      windmill-db:
+        condition: service_healthy
+
 volumes:
   realm_pg_data:
+  windmill_pg_data:
