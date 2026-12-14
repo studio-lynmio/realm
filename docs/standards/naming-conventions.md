@@ -136,3 +136,45 @@
 - **Schema 归属**：必须归属 `workflow` Schema（严禁放入 `omc_core`）。
 - **核心列**：`from_status_iri`、`to_status_iri`、`operation_code`、`actor_kind`（`CHECK (actor_kind IN ('human', 'system'))`）。
 - **废除与禁区**：明文废除旧的 `group`、`actionScope`、`scope`、`is_human_ui_visible`；严禁在该表中出现 `ui_placement`（纯 UI 弹窗位置与菜单分组留前端配置或下沉 `app` Schema）。
+
+---
+
+## 7. 重型本体边界与运行底座命名红线（路线 A 锁定）
+
+### 7.1 路线 A 切分铁律
+
+- **领域与业务语义全量入本体**：凡表达业务、领域、制片、协作与溯源语义的字段，一律进入 VocBench 严格按 MovieLabs OMC 原生类层级与中间节点细分（如 `omc:FileDetails`、`omc:VersionInfo` / `omc:RevisionInfo` / `omc:VariantInfo`、`omc:ParticipantAsFunction`、`omc:Shot`、`omc:CameraMetadata`、`omc:Slate`、`omc:DigitalDocument`），禁止以扁平游离列绕过本体。
+
+### 7.2 冻结项（`PENDING_OMC_SUBDIVISION`）
+
+- 存量尚未完成 OMC 细分的领域列统一标记为 `PENDING_OMC_SUBDIVISION` 并冻结，禁止扩枚举或新增游离业务列，待对应域在 VocBench 精修后逐域迁移替换：
+  - `omc_core.assets` 技术列（除 `r2_object_key` 外）
+  - `omc_core.contexts` 帧规格列（`frame_start`、`frame_end`、`fps`）
+  - `omc_core.participants.department`
+  - `omc_core.tasks.priority`
+  - `omc_core.digital_documents` / `documents` 领域列（如 `doc_type`）
+  - 非 Task `omc_core.entities.status`
+  - `omc_core.distribution_channels` 表
+  - `omc_core.tasks.assignee_id`（待收口对齐 WS-HumanTask `actual_owner_id`）
+
+### 7.3 唯一合法的本体外“运行底座（Runtime Substrate）”4 组列
+
+1. **物理路由与行级审计**：`id`、`entity_iri`、`entity_type`、`jsonld_context_iri`、`extra_properties`、`custom_data`、`created_by`、`created_at`、`updated_at`、`deleted_at`、`archived_at`
+2. **鉴权与 RLS**：`oidc_sub`、`role_tier`、`is_active`、`email`
+3. **底层存储与协同/编辑器载荷**：`r2_object_key`、`yjs_state`、`content_json`、`content_md`
+4. **纯前端界面与快捷方式**：`sort_order`、`icon`、`planned_at`、`external_links`（及纯界面隐藏语义下的 `defer_until`）
+
+### 7.4 非本体列 3 条硬规则
+
+1. **物理隔离**：所有新增纯前端视图、个人排程、深链快捷方式一律落入 `app` Schema，严禁再往 `omc_core.*` 加 UI 列（存量 `sort_order`、`icon`、`planned_at`、`external_links` 登记为待迁出历史债）。
+2. **字面隔离黑名单**：非本体列严禁使用 `has_*`、`is_*_of`、`omc_*`、`omd_*`、`prov_*`、`dcat_*`、`lynmio_*` 前缀；严禁新增裸 `status`、`type`、`role`、`state`、`category`。
+3. **4 种底座命名模板（PG 全小写 `snake_case`）**：
+   - 外部技术/存储绑定：`<vendor/tech>_<noun>`（如 `oidc_sub`、`r2_object_key`、`yjs_state`）
+   - 非语义序列化载荷：`<name>_<format>`（如 `content_json`、`content_md`）
+   - DB 行生命周期与权限：`<verb_past>_at` / `<verb_past>_by`、`is_<adj>` / `<scope>_tier`（如 `deleted_at`、`archived_at`、`is_active`、`role_tier`）
+   - 前端界面列（仅限 `app` Schema）：`sort_order`、`ui_<prop>`
+
+### 7.5 新字段二选一准入卡口
+
+- **路径 1 — 领域事实或业务状态**：必须先在 VocBench 建模，再通过机械落库（或入 `extra_properties`）同步至 PostgreSQL 与 GraphQL。
+- **路径 2 — 运行底座技术列**：严格套用 7.4 第 3 条的 4 种模板，UI 类必须进 `app` Schema，并在迁移脚本注释中显式标注 `-- non-ontology: runtime substrate`。

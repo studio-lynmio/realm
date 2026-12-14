@@ -1,5 +1,5 @@
 -- Minimal closed-loop PL/pgSQL RPCs exposed in api schema for PostGraphile v5.
--- All mutating RPCs enforce role/RLS-equivalent authorization, validate custom_attrs,
+-- All mutating RPCs enforce role/RLS-equivalent authorization, validate extra_properties/custom_data,
 -- and record W3C PROV-O provenance in omc_core.prov_activities.
 
 -- ---------------------------------------------------------------------------
