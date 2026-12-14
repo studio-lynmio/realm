@@ -425,6 +425,7 @@ export const BpmnModelerView: React.FC<BpmnModelerViewProps> = ({
               selectedElement={selectedElement}
               modeler={modelerInstance}
               participants={participants}
+              auth={auth}
               readOnly={readOnly}
             />
           </div>

@@ -113,3 +113,53 @@ export interface WorkflowEngineOperationResult {
   status?: string | undefined;
   [key: string]: unknown;
 }
+
+export interface WorkflowConnectorDescriptor {
+  actionKey: string;
+  scriptPath: string;
+  summary: string;
+  description: string;
+  workerTag: string;
+  dispatchMode: "sync" | "async";
+  inputSchema: {
+    type?: string;
+    properties?: Record<string, Record<string, unknown>>;
+    required?: string[];
+    [key: string]: unknown;
+  };
+}
+
+export interface WorkflowConnectorCatalog {
+  provider: "windmill" | "local";
+  degraded: boolean;
+  connectors: WorkflowConnectorDescriptor[];
+}
+
+export type WorkflowAsyncJobStatus =
+  | "pending"
+  | "running"
+  | "dispatched"
+  | "completed"
+  | "failed"
+  | "cancelled";
+
+export interface WorkflowAsyncJob {
+  id: string;
+  instanceId: string;
+  spiffTaskId: string;
+  bpmnElementId: string;
+  hasServiceTaskImplementation: string;
+  actionKey: string;
+  dispatchMode: string;
+  status: WorkflowAsyncJobStatus;
+  attempts: number;
+  maxAttempts: number;
+  availableAt?: string | null | undefined;
+  externalProvider?: string | null | undefined;
+  externalRunId?: string | null | undefined;
+  externalLogsUrl?: string | null | undefined;
+  lastError?: string | null | undefined;
+  createdAt: string;
+  dispatchedAt?: string | null | undefined;
+  completedAt?: string | null | undefined;
+}

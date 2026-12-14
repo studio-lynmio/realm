@@ -1,3 +1,4 @@
+import { timingSafeEqual } from "node:crypto";
 import { type Context, Hono } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import type { AppConfig } from "../config.js";
@@ -5,6 +6,28 @@ import type { AppHonoEnv } from "../postgraphile.config.js";
 
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function matchWorkflowServiceToken(
+  authorizationHeader: string | undefined,
+  expectedToken: string | undefined,
+): boolean {
+  if (!expectedToken || !authorizationHeader) {
+    return false;
+  }
+  if (!authorizationHeader.startsWith("Bearer ")) {
+    return false;
+  }
+  const provided = authorizationHeader.slice("Bearer ".length).trim();
+  if (!provided) {
+    return false;
+  }
+  const a = Buffer.from(provided, "utf8");
+  const b = Buffer.from(expectedToken, "utf8");
+  if (a.length !== b.length) {
+    return false;
+  }
+  return timingSafeEqual(a, b);
+}
 
 function isValidUuid(val: unknown): val is string {
   return typeof val === "string" && UUID_REGEX.test(val);
@@ -101,6 +124,22 @@ export function createWorkflowRoutes(
     );
   });
 
+  // 1b. GET /ext/workflows/connectors
+  routes.get("/ext/workflows/connectors", async (c) => {
+    const auth = c.get("auth");
+    if (!auth?.authenticated) {
+      return c.json({ error: "unauthorized" }, 401);
+    }
+
+    const refresh = c.req.query("refresh") === "1" ? "?refresh=1" : "";
+    return forwardToWorkflowEngine(
+      fetchImpl,
+      `${baseUrl}/internal/connectors${refresh}`,
+      { method: "GET" },
+      c,
+    );
+  });
+
   // 2. POST /ext/workflows/definitions/:id/validate
   routes.post("/ext/workflows/definitions/:id/validate", async (c) => {
     const auth = c.get("auth");
@@ -139,12 +178,18 @@ export function createWorkflowRoutes(
 
   // 3. POST /ext/workflows/instances
   routes.post("/ext/workflows/instances", async (c) => {
+    const isServiceCaller = matchWorkflowServiceToken(
+      c.req.header("authorization"),
+      deps.config.workflowServiceToken,
+    );
     const auth = c.get("auth");
-    if (!auth?.authenticated) {
-      return c.json({ error: "unauthorized" }, 401);
-    }
-    if (auth.role !== "studio_admin" && auth.role !== "studio_director") {
-      return c.json({ error: "forbidden" }, 403);
+    if (!isServiceCaller) {
+      if (!auth?.authenticated) {
+        return c.json({ error: "unauthorized" }, 401);
+      }
+      if (auth.role !== "studio_admin" && auth.role !== "studio_director") {
+        return c.json({ error: "forbidden" }, 403);
+      }
     }
 
     const body = await parseJsonBody(c);
@@ -181,11 +226,13 @@ export function createWorkflowRoutes(
       return c.json({ error: "invalid_initial_data" }, 400);
     }
 
-    // SECURITY INVARIANT: ALWAYS set started_by: auth.sub ?? auth.role on the server side
+    // SECURITY INVARIANT: ALWAYS set started_by on the server side
     // NEVER trust any client-supplied started_by / startedBy field.
     const forwardPayload: Record<string, unknown> = {
       definition_id: definitionId,
-      started_by: auth.sub ?? auth.role,
+      started_by: isServiceCaller
+        ? "service:windmill"
+        : (auth.sub ?? auth.role),
     };
 
     if (contextId !== undefined && contextId !== null) {
@@ -234,12 +281,18 @@ export function createWorkflowRoutes(
 
   // 5. POST /ext/workflows/instances/:id/signal
   routes.post("/ext/workflows/instances/:id/signal", async (c) => {
+    const isServiceCaller = matchWorkflowServiceToken(
+      c.req.header("authorization"),
+      deps.config.workflowServiceToken,
+    );
     const auth = c.get("auth");
-    if (!auth?.authenticated) {
-      return c.json({ error: "unauthorized" }, 401);
-    }
-    if (auth.role !== "studio_admin" && auth.role !== "studio_director") {
-      return c.json({ error: "forbidden" }, 403);
+    if (!isServiceCaller) {
+      if (!auth?.authenticated) {
+        return c.json({ error: "unauthorized" }, 401);
+      }
+      if (auth.role !== "studio_admin" && auth.role !== "studio_director") {
+        return c.json({ error: "forbidden" }, 403);
+      }
     }
 
     const id = c.req.param("id");

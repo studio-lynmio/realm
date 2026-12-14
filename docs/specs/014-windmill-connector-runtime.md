@@ -28,7 +28,17 @@
 1. **Modeling & Tracking (`apps/web`)**: `bpmn-js` + React 19 `BpmnPropertiesPanel` discovers available studio connectors (`GET /ext/workflows/connectors`) and renders JSON-Schema-assisted inputs into `<lynmio:PayloadTemplate>`. `WorkflowInstanceViewer` displays live `ServiceTask` job state and deep-links to Windmill run logs.
 2. **Production State & Ontology (`ontology/` → `db/` → `apps/api`)**: PostgreSQL (`omc_core`, `workflow`, `app`, `api`) owns OMC entities, `WS-HumanTask 1.1` review loops, `workflow.workflow_instances`, `workflow.workflow_events_outbox`, and `workflow.workflow_async_jobs`.
 3. **Headless BPMN Orchestrator (`apps/workflow-engine`)**: `SpiffWorkflow` advances deterministic BPMN graphs, enqueues `ServiceTask` jobs into `workflow.workflow_async_jobs`, dispatches them to Windmill, reconciles job outcomes (via Pull polling in Wave 1–2, with optional callback ingestion), and records Camunda 3-state results (`completed` / `failed` / `bpmn_error`).
-4. **Connector Runtime & DCC Worker Fleet (`Windmill`)**: Executes versioned Python (`uv`), TypeScript (`Bun`), and Bash connector scripts, manages encrypted pipeline credentials (R2, AYON, Forgejo, render farm, LLM API keys), and routes compute-heavy jobs by `WORKER_TAGS` to LAN/studio DCC workstations running Windmill **Agent Workers**.
+4. **Connector Runtime (`Windmill CE`)**: Executes versioned Python (`uv`), TypeScript (`Bun`), and Bash Layer-2 connector scripts inside Linux/Docker `MODE=worker` containers against an isolated `windmill-db`, and manages encrypted pipeline credentials (P4, R2, AYON, LLM API keys) as typed Windmill Resources.
+
+### 3-Layer Execution Scope & Windmill CE Boundaries
+
+Windmill Community Edition (CE) supports Linux/Docker `MODE=worker` connected to its own isolated `windmill-db`, whereas `MODE=agent` (DB-less HTTP-only workers) and native Windows `windmill-ee.exe` are paid Enterprise Edition (EE) features. Phase 5 therefore locks the following 3-layer scope:
+
+| Layer | Description | Phase 5 Status | Architectural Notes |
+| :---- | :---------- | :------------- | :------------------ |
+| **Layer 1** | Lightweight trigger automation | **Deferred** | Retain `workflow.webhook_outbox` standard envelope unchanged. |
+| **Layer 2** | Cloud / container standard connectors | **Core Phase 5 Scope** | Runs in k3s or local Docker Windmill CE (`MODE=worker`, Linux/Docker) against isolated `windmill-db`. |
+| **Layer 3** | Unattended host batch / render-farm workers | **Deferred** | Deferred for unattended multi-node render-farm / host P4 batch compute (extension slot reserved via `external_provider` / pure HTTP Camunda External Task Worker, never Windmill EE). Daily multi-machine remote DCC execution (Launcher, Pyblish QC, publish/load) is handled by **AYON**, while Realm remains the sole core SSOT with one-way Windmill CE API/event integration only (no bidirectional master-data sync). |
 
 ### P0 Invariants
 
@@ -38,9 +48,9 @@
 2. **Push + Pull Reconciliation (Wave 1–2 Pull-First, Optional Callback)**:
    - **Pull (Wave 1–2 Primary Closure)**: `reconcile_dispatched_jobs_once()` periodically queries Windmill's job API by `external_run_id` and transitions `workflow.workflow_async_jobs` + `workflow.workflow_events_outbox` + `pg_notify('workflow_events', instance_id)` using Camunda 3-state semantics (`completed` / `failed` technical retry / `bpmn_error` business boundary event).
    - **Push (Optional Enhancement / Deferred Wrapper)**: Generic Windmill Wrapper Flow is **deferred** (avoids static `script_path` constraints). `callback_token_hash` and `POST /internal/jobs/{job_id}/callback` remain reserved for optional low-latency push callbacks.
-3. **Strict Database & Network Isolation for DCC Workstations**:
-   - Windmill MUST run against its own dedicated PostgreSQL database (e.g. `windmill`), completely isolated from `realm_dev` / `omc_core`.
-   - Artist workstations and GPU/DCC render nodes MUST connect as Windmill **Agent Workers** (`MODE=agent`, `AGENT_TOKEN`) over HTTPS — **zero PostgreSQL credentials or direct DB network access on DCC machines**.
+3. **Strict Database Isolation for Windmill CE**:
+   - Windmill CE MUST run against its own dedicated PostgreSQL database (`windmill-db`), completely isolated from `realm_dev` / `omc_core` / `workflow`.
+   - Layer-2 connector scripts run inside Linux/Docker Windmill CE workers (`MODE=worker`) and receive credentials via encrypted Windmill Resources — **zero access to Realm's `omc_core` / `workflow` database**.
 4. **Idempotent Callbacks & Variable Hygiene (`state_json` Bloat Prevention)**:
    - Duplicate callbacks for an already-terminal (`completed` / `failed` / `cancelled`) job MUST return `200 OK` (no-op) without emitting duplicate outbox events.
    - Callback/result `output_data` MUST obey a hard payload size cap (default `64 KiB`). Official 3D production assets live in **Perforce (`p4d`)** (Realm stores `p4://...` paths and Changelist numbers); R2 is used **only** for optional web previews (MP4, screenshots, QC reports), returning only compact JSON summaries + URIs to `workflow_events_outbox` / `state_json`.
@@ -204,31 +214,26 @@ Added to `apps/workflow-engine/src/workflow_engine/app.py`:
 
 ---
 
-## 4. Studio DCC / GPU Agent Worker Topology & GitOps Workflow
+## 4. Windmill CE Worker Topology & GitOps Workflow
 
-### 4.1 Worker Tag Taxonomy
+### 4.1 Layer-2 Container Worker Topology (Windmill CE)
 
-Studio machines subscribe to specific job queues via Windmill tags (no Enterprise license required for tag-based routing):
+Windmill CE runs Linux/Docker `MODE=worker` containers in k3s or local Docker Compose (`--profile windmill`) against its isolated `windmill-db`:
 
-| Worker Tag    | Host Environment                       | Typical Installed Tools                   | Example Connectors                                                             |
-| :------------ | :------------------------------------- | :---------------------------------------- | :----------------------------------------------------------------------------- |
-| `default`     | k3s cluster (`windmill-worker`)        | Python (`uv`), Bun, `httpx`, `boto3`      | `ayon.fetch_entity_meta`, `qc.vision_check_turntable`, `notify.pipeline_alert` |
-| `dcc-blender` | Studio Linux/Windows GPU node          | Headless Blender + `trimesh` + `usd-core` | `dcc.inspect_avatar_mesh`, `dcc.extract_usd_turntable`                         |
-| `dcc-houdini` | Studio Houdini Engine / hython node    | Houdini (`hython`) + Rez                  | `dcc.sim_cloth_cache`, `dcc.validate_usd_stage`                                |
-| `dcc-md`      | Windows Marvelous Designer workstation | Marvelous Designer CLI / Python bridge    | `dcc.md_avatar_autofit_check`                                                  |
-| `rez-linux`   | Studio build/pipeline node             | Rez + AYON CLI + FFmpeg + OIIO            | `rez.lock_shot_env`, `media.transcode_review_mp4`                              |
+| Worker Tag | Host Environment | Typical Installed Tools | Example Layer-2 Connectors |
+| :--------- | :--------------- | :---------------------- | :------------------------- |
+| `default`  | k3s / Docker (`windmill-worker`) | Python (`uv`), Bun, `httpx`, `boto3` | `dcc.inspect_avatar_mesh`, `notify.pipeline_alert`, `qc.vision_check_turntable` |
 
-### 4.2 Agent Worker Deployment on Studio Workstations
+> **Layer-3 Deferral Note**: Native Windows/macOS host DCC execution (Blender/Houdini/MD GUI/GPU & local Perforce `p4d` workspaces) is deferred. Because Windmill `MODE=agent` and `windmill-ee.exe` require Windmill EE, future Layer-3 host workers will use a pure HTTP Camunda External Task Worker pattern (`external_provider`), never Windmill EE.
 
-- Workstations run Windmill in **Agent Worker** mode (`MODE=agent`, `AGENT_TOKEN=<scoped_jwt>`, `BASE_INTERNAL_URL=https://windmill.internal/...`).
-- Agent tokens cryptographically pin allowed `WORKER_TAGS` and do not grant DB access.
-- Windmill Resources store encrypted studio credentials (`r2_credentials`, `ayon_api_token`, `realm_service_token`, `llm_api_key`); connector scripts declare typed resource parameters (`wmill.get_resource("f/resources/ayon_prod")`) instead of embedding secrets in BPMN XML.
+### 4.2 Windmill Resources & Secrets
+
+- Windmill Resources store encrypted studio credentials (`r2_credentials`, `p4_credentials`, `realm_service_token`, `llm_api_key`); connector scripts declare typed resource parameters (`wmill.get_resource("f/resources/...")`) instead of embedding secrets in BPMN XML.
 
 ### 4.3 Git-as-SSOT for Connector Scripts (`connectors/windmill/`)
 
-- All production connector scripts live in `connectors/windmill/f/connectors/` (Python `.py` + `.script.yaml` metadata containing `tag`, `summary`, `lock`).
+- All Layer-2 connector scripts live in `connectors/windmill/f/connectors/` (Python `.py` + `.script.yaml` metadata containing `summary`, `description`, `tag`).
 - Changes go through standard PR review and Forgejo CI (`wmill sync push`), preventing unversioned UI-only drift.
-- Shared thin helper `connectors/windmill/f/lib/realm_callback.py` wraps script execution so every async connector automatically posts back to `_realm_ctx["callback_url"]` on both normal return and unhandled exception.
 
 ---
 

@@ -8,6 +8,8 @@ import type {
   ListWorkflowInstancesFilter,
   StartWorkflowInstanceInput,
   UpdateWorkflowDefinitionInput,
+  WorkflowAsyncJob,
+  WorkflowConnectorCatalog,
   WorkflowDefinition,
   WorkflowEngineOperationResult,
   WorkflowExecutionSummary,
@@ -601,4 +603,118 @@ export class WorkflowClient {
       this.baseUrl,
     );
   }
+
+  fetchWorkflowConnectors(
+    auth: AuthSessionContext,
+    options?: { refresh?: boolean },
+  ) {
+    return fetchWorkflowConnectors(auth, {
+      ...options,
+      baseUrl: this.baseUrl,
+    });
+  }
+
+  listWorkflowAsyncJobs(instanceId: string, auth: AuthSessionContext) {
+    return listWorkflowAsyncJobs(instanceId, auth, this.baseUrl);
+  }
+}
+
+export async function fetchWorkflowConnectors(
+  auth: AuthSessionContext,
+  options?: { refresh?: boolean; baseUrl?: string },
+): Promise<WorkflowConnectorCatalog> {
+  const cleanBase = (options?.baseUrl ?? "").replace(/\/$/, "");
+  const query = options?.refresh ? "?refresh=1" : "";
+  const headers = buildAuthHeaders(auth);
+  const res = await fetch(`${cleanBase}/ext/workflows/connectors${query}`, {
+    method: "GET",
+    headers,
+  });
+  if (!res.ok) {
+    throw new Error(
+      `Failed to fetch workflow connectors (HTTP ${res.status}): ${await res.text()}`,
+    );
+  }
+  return (await res.json()) as WorkflowConnectorCatalog;
+}
+
+interface RawWorkflowAsyncJob {
+  rowId: string;
+  instanceId: string;
+  spiffTaskId: string;
+  bpmnElementId: string;
+  hasServiceTaskImplementation: string;
+  actionKey: string;
+  dispatchMode: string;
+  status: string;
+  attempts: number;
+  maxAttempts: number;
+  availableAt?: string | null;
+  externalProvider?: string | null;
+  externalRunId?: string | null;
+  externalLogsUrl?: string | null;
+  lastError?: string | null;
+  createdAt: string;
+  dispatchedAt?: string | null;
+  completedAt?: string | null;
+}
+
+export async function listWorkflowAsyncJobs(
+  instanceId: string,
+  auth: AuthSessionContext,
+  baseUrl = "",
+): Promise<WorkflowAsyncJob[]> {
+  const data = await executeGraphql<{
+    v1WorkflowAsyncJobsList: RawWorkflowAsyncJob[];
+  }>(
+    `query ListWorkflowAsyncJobs($instanceId: UUID!) {
+      v1WorkflowAsyncJobsList(
+        condition: { instanceId: $instanceId }
+        orderBy: [CREATED_AT_ASC]
+      ) {
+        rowId
+        instanceId
+        spiffTaskId
+        bpmnElementId
+        hasServiceTaskImplementation
+        actionKey
+        dispatchMode
+        status
+        attempts
+        maxAttempts
+        availableAt
+        externalProvider
+        externalRunId
+        externalLogsUrl
+        lastError
+        createdAt
+        dispatchedAt
+        completedAt
+      }
+    }`,
+    { instanceId },
+    auth,
+    baseUrl,
+  );
+
+  return (data.v1WorkflowAsyncJobsList ?? []).map((raw) => ({
+    id: raw.rowId,
+    instanceId: raw.instanceId,
+    spiffTaskId: raw.spiffTaskId,
+    bpmnElementId: raw.bpmnElementId,
+    hasServiceTaskImplementation: raw.hasServiceTaskImplementation,
+    actionKey: raw.actionKey,
+    dispatchMode: raw.dispatchMode,
+    status: raw.status as WorkflowAsyncJob["status"],
+    attempts: raw.attempts,
+    maxAttempts: raw.maxAttempts,
+    availableAt: raw.availableAt ?? null,
+    externalProvider: raw.externalProvider ?? null,
+    externalRunId: raw.externalRunId ?? null,
+    externalLogsUrl: raw.externalLogsUrl ?? null,
+    lastError: raw.lastError ?? null,
+    createdAt: raw.createdAt,
+    dispatchedAt: raw.dispatchedAt ?? null,
+    completedAt: raw.completedAt ?? null,
+  }));
 }

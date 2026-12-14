@@ -1,0 +1,4 @@
+summary: Pipeline Alert Notification (Layer-2)
+description: Standard Layer-2 notification and optional webhook dispatcher for SLA and escalation alerts.
+tag: default
+language: python3

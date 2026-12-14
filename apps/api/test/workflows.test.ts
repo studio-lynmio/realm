@@ -71,7 +71,10 @@ describe("Workflow Proxy Routes (/ext/workflows/*)", () => {
     return token.sign(privateKey);
   }
 
-  async function setupApp(mockFetch: typeof fetch) {
+  async function setupApp(
+    mockFetch: typeof fetch,
+    extraEnv: Record<string, string> = {},
+  ) {
     const pool: QueryablePool = {
       query: vi.fn().mockResolvedValue({ rows: [] }),
     };
@@ -81,6 +84,7 @@ describe("Workflow Proxy Routes (/ext/workflows/*)", () => {
       OIDC_ISSUER: issuer,
       OIDC_AUDIENCE: audience,
       WORKFLOW_ENGINE_URL: "http://127.0.0.1:8001/",
+      ...extraEnv,
     });
 
     const app = await createApp({
@@ -523,6 +527,99 @@ describe("Workflow Proxy Routes (/ext/workflows/*)", () => {
       expect(await res.json()).toEqual({
         error: "workflow_engine_unavailable",
       });
+    });
+
+    it("proxies GET /ext/workflows/connectors for authenticated users and forwards ?refresh=1", async () => {
+      const mockFetch = vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            provider: "windmill",
+            degraded: false,
+            connectors: [{ actionKey: "dcc.inspect_avatar_mesh" }],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+      );
+
+      const { app } = await setupApp(mockFetch as unknown as typeof fetch);
+
+      // Unauthenticated -> 401
+      const unauthRes = await app.request("/ext/workflows/connectors");
+      expect(unauthRes.status).toBe(401);
+
+      // Authenticated artist -> 200 and ?refresh=1 forwarded
+      const artistToken = await issueToken({ groups: ["studio_artist"] });
+      const res = await app.request("/ext/workflows/connectors?refresh=1", {
+        headers: { Authorization: `Bearer ${artistToken}` },
+      });
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({
+        provider: "windmill",
+        degraded: false,
+        connectors: [{ actionKey: "dcc.inspect_avatar_mesh" }],
+      });
+      expect(mockFetch).toHaveBeenCalledWith(
+        "http://127.0.0.1:8001/internal/connectors?refresh=1",
+        expect.objectContaining({ method: "GET" }),
+      );
+    });
+
+    it("allows WORKFLOW_SERVICE_TOKEN on instances & signal, forces started_by=service:windmill, and rejects wrong token", async () => {
+      const mockFetch = vi.fn().mockImplementation(
+        async () =>
+          new Response(JSON.stringify({ id: VALID_UUID_2, status: "running" }), {
+            status: 201,
+            headers: { "Content-Type": "application/json" },
+          }),
+      );
+
+      const { app } = await setupApp(mockFetch as unknown as typeof fetch, {
+        WORKFLOW_SERVICE_TOKEN: "wm-secret-token-123",
+      });
+
+      // Wrong token -> 401
+      const badRes = await app.request("/ext/workflows/instances", {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer wrong-token",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ definition_id: VALID_UUID_1 }),
+      });
+      expect(badRes.status).toBe(401);
+
+      // Valid service token -> 201 and started_by forced to service:windmill
+      const okRes = await app.request("/ext/workflows/instances", {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer wm-secret-token-123",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          definition_id: VALID_UUID_1,
+          started_by: "spoofed-attacker",
+        }),
+      });
+      expect(okRes.status).toBe(201);
+      const forwardedInit = mockFetch.mock.calls[0]?.[1] as RequestInit;
+      expect(JSON.parse(String(forwardedInit.body))).toEqual({
+        definition_id: VALID_UUID_1,
+        started_by: "service:windmill",
+      });
+
+      // Valid service token on signal -> 201/200 forwarded
+      const sigRes = await app.request(
+        `/ext/workflows/instances/${VALID_UUID_2}/signal`,
+        {
+          method: "POST",
+          headers: {
+            Authorization: "Bearer wm-secret-token-123",
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ signal_name: "p4_submitted" }),
+        },
+      );
+      expect(sigRes.status).toBe(201);
     });
   });
 });

@@ -1,23 +1,32 @@
 import {
   Alert,
+  Button,
   Card,
   Empty,
   Form,
   Input,
   InputNumber,
+  Segmented,
   Select,
+  Space,
   Switch,
   Tag,
   Typography,
 } from "antd";
 import type React from "react";
 import { useEffect, useMemo, useState } from "react";
+import type {
+  WorkflowConnectorCatalog,
+  WorkflowConnectorDescriptor,
+} from "../../domain/bpmn/types";
+import type { AuthSessionContext } from "../../domain/clients/clientTypes";
 import {
   getServiceConnectorPrefLabel,
   getTaskFunctionalClassPrefLabel,
   SERVICE_CONNECTOR_GROUPS,
   TASK_FUNCTIONAL_CLASSES,
 } from "../../domain/taskTaxonomy";
+import { useWorkflowConnectors } from "./useWorkflowQueries";
 
 const { Text } = Typography;
 
@@ -37,6 +46,8 @@ export interface BpmnPropertiesPanelProps {
         code?: string | null | undefined;
       }>
     | undefined;
+  auth?: AuthSessionContext | undefined;
+  connectorCatalog?: WorkflowConnectorCatalog | undefined;
   readOnly?: boolean | undefined;
   className?: string | undefined;
   style?: React.CSSProperties | undefined;
@@ -103,6 +114,8 @@ export const BpmnPropertiesPanel: React.FC<BpmnPropertiesPanelProps> = ({
   selectedElement,
   modeler,
   participants,
+  auth,
+  connectorCatalog,
   readOnly = false,
   className,
   style,
@@ -140,6 +153,39 @@ export const BpmnPropertiesPanel: React.FC<BpmnPropertiesPanelProps> = ({
   const [payloadTemplateError, setPayloadTemplateError] = useState<
     string | null
   >(null);
+  const [payloadMode, setPayloadMode] = useState<"form" | "json">("form");
+  const [forceCustomActionKey, setForceCustomActionKey] = useState(false);
+
+  const { data: fetchedCatalog } = useWorkflowConnectors(
+    auth,
+    isServiceTask && !connectorCatalog,
+  );
+  const effectiveCatalog = connectorCatalog ?? fetchedCatalog;
+  const catalogConnectors: readonly WorkflowConnectorDescriptor[] =
+    effectiveCatalog?.connectors ?? [];
+  const selectedConnector = useMemo(
+    () => catalogConnectors.find((c) => c.actionKey === actionKey),
+    [catalogConnectors, actionKey],
+  );
+  const schemaProperties = useMemo(() => {
+    const props = selectedConnector?.inputSchema?.properties;
+    if (!props || typeof props !== "object") return {};
+    return props;
+  }, [selectedConnector]);
+  const hasSchemaForm = Object.keys(schemaProperties).length > 0;
+  const schemaRequiredSet = useMemo(
+    () => new Set(selectedConnector?.inputSchema?.required ?? []),
+    [selectedConnector],
+  );
+  const isUnlistedActionKey =
+    actionKey.trim().length > 0 &&
+    catalogConnectors.length > 0 &&
+    !selectedConnector;
+  const showCustomActionInput =
+    forceCustomActionKey ||
+    effectiveCatalog?.degraded === true ||
+    catalogConnectors.length === 0 ||
+    isUnlistedActionKey;
 
   // Sync state whenever selected element changes
   useEffect(() => {
@@ -458,14 +504,86 @@ export const BpmnPropertiesPanel: React.FC<BpmnPropertiesPanelProps> = ({
               />
             </Form.Item>
 
-            <Form.Item label="Action Key (lynmio:actionKey)">
-              <Input
-                value={actionKey}
-                placeholder="e.g. dcc.inspect_avatar_mesh"
-                onChange={(e) =>
-                  handleUpdateProperty("actionKey", e.target.value)
-                }
-              />
+            <Form.Item
+              label={
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    width: "100%",
+                    gap: 8,
+                  }}
+                >
+                  <span>Action Key (lynmio:actionKey)</span>
+                  {catalogConnectors.length > 0 && (
+                    <Button
+                      type="link"
+                      size="small"
+                      style={{ padding: 0, height: "auto", fontSize: 11 }}
+                      onClick={() => setForceCustomActionKey((prev) => !prev)}
+                    >
+                      {showCustomActionInput ? "Use Catalog" : "Custom"}
+                    </Button>
+                  )}
+                </div>
+              }
+            >
+              {catalogConnectors.length > 0 && !forceCustomActionKey ? (
+                <Space orientation="vertical" style={{ width: "100%" }} size={6}>
+                  <Select
+                    showSearch
+                    allowClear
+                    value={selectedConnector ? actionKey : undefined}
+                    placeholder="Select a studio connector..."
+                    optionFilterProp="searchText"
+                    options={catalogConnectors.map((c) => ({
+                      value: c.actionKey,
+                      searchText: `${c.actionKey} ${c.summary} ${c.workerTag}`,
+                      label: (
+                        <div
+                          style={{
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "space-between",
+                            gap: 6,
+                          }}
+                        >
+                          <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>
+                            {c.summary || c.actionKey}
+                          </span>
+                          <span style={{ display: "inline-flex", gap: 4, flexShrink: 0 }}>
+                            <Tag style={{ margin: 0, fontSize: 10 }}>{c.workerTag}</Tag>
+                            <Tag color="geekblue" style={{ margin: 0, fontSize: 10 }}>
+                              {c.dispatchMode}
+                            </Tag>
+                          </span>
+                        </div>
+                      ),
+                    }))}
+                    onChange={(val) =>
+                      handleUpdateProperty("actionKey", val ?? "")
+                    }
+                  />
+                  {showCustomActionInput && (
+                    <Input
+                      value={actionKey}
+                      placeholder="Custom action key (e.g. dcc.inspect_avatar_mesh)"
+                      onChange={(e) =>
+                        handleUpdateProperty("actionKey", e.target.value)
+                      }
+                    />
+                  )}
+                </Space>
+              ) : (
+                <Input
+                  value={actionKey}
+                  placeholder="e.g. dcc.inspect_avatar_mesh"
+                  onChange={(e) =>
+                    handleUpdateProperty("actionKey", e.target.value)
+                  }
+                />
+              )}
             </Form.Item>
 
             <Form.Item label="Max Attempts (lynmio:maxAttempts)">
@@ -481,17 +599,156 @@ export const BpmnPropertiesPanel: React.FC<BpmnPropertiesPanelProps> = ({
             </Form.Item>
 
             <Form.Item
-              label="Payload Template (<lynmio:PayloadTemplate>)"
+              label={
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    width: "100%",
+                    gap: 8,
+                  }}
+                >
+                  <span>Payload Template (&lt;lynmio:PayloadTemplate&gt;)</span>
+                  {hasSchemaForm && (
+                    <Segmented
+                      size="small"
+                      value={payloadMode}
+                      options={[
+                        { label: "Form", value: "form" },
+                        { label: "Raw JSON", value: "json" },
+                      ]}
+                      onChange={(val) =>
+                        setPayloadMode(val as "form" | "json")
+                      }
+                    />
+                  )}
+                </div>
+              }
               validateStatus={payloadTemplateError ? "error" : ""}
               help={payloadTemplateError}
             >
-              <Input.TextArea
-                rows={6}
-                value={payloadTemplateText}
-                placeholder='{\n  "mesh_path": "{{ asset.usdPath }}",\n  "tolerance_mm": 5.0\n}'
-                style={{ fontFamily: "monospace", fontSize: 12 }}
-                onChange={(e) => handlePayloadTemplateChange(e.target.value)}
-              />
+              {hasSchemaForm && payloadMode === "form" && !payloadTemplateError ? (
+                <div
+                  style={{
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: 8,
+                    padding: 8,
+                    borderRadius: 6,
+                    border: "1px solid rgba(255,255,255,0.1)",
+                    background: "rgba(255,255,255,0.02)",
+                  }}
+                >
+                  {Object.entries(schemaProperties).map(([propKey, propDef]) => {
+                    let parsedObj: Record<string, unknown> = {};
+                    try {
+                      parsedObj = payloadTemplateText.trim()
+                        ? (JSON.parse(payloadTemplateText) as Record<string, unknown>)
+                        : {};
+                    } catch {
+                      parsedObj = {};
+                    }
+                    const currentVal = parsedObj[propKey];
+                    const title =
+                      typeof propDef.title === "string" ? propDef.title : propKey;
+                    const propType =
+                      typeof propDef.type === "string" ? propDef.type : "string";
+                    const enumVals = Array.isArray(propDef.enum)
+                      ? propDef.enum
+                      : null;
+                    const isRequired = schemaRequiredSet.has(propKey);
+
+                    const updateField = (nextVal: unknown) => {
+                      const nextObj: Record<string, unknown> = { ...parsedObj };
+                      if (nextVal === undefined || nextVal === "") {
+                        delete nextObj[propKey];
+                      } else {
+                        nextObj[propKey] = nextVal;
+                      }
+                      handlePayloadTemplateChange(
+                        Object.keys(nextObj).length > 0
+                          ? JSON.stringify(nextObj, null, 2)
+                          : "",
+                      );
+                    };
+
+                    return (
+                      <div key={propKey} style={{ display: "flex", flexDirection: "column", gap: 3 }}>
+                        <Text style={{ fontSize: 11, color: "var(--text-3)" }}>
+                          {title}
+                          {isRequired ? (
+                            <span style={{ color: "#ff4d4f", marginLeft: 3 }}>*</span>
+                          ) : null}
+                        </Text>
+                        {propType === "boolean" ? (
+                          <div>
+                            <Switch
+                              size="small"
+                              aria-label={title}
+                              checked={Boolean(currentVal)}
+                              onChange={(checked) => updateField(checked)}
+                            />
+                          </div>
+                        ) : enumVals && enumVals.length > 0 ? (
+                          <Select
+                            size="small"
+                            allowClear
+                            aria-label={title}
+                            value={currentVal as string | number | undefined}
+                            options={enumVals.map((v) => ({
+                              label: String(v),
+                              value: v as string | number,
+                            }))}
+                            onChange={(val) => updateField(val)}
+                          />
+                        ) : (
+                          <Input
+                            size="small"
+                            aria-label={title}
+                            value={
+                              currentVal !== undefined && currentVal !== null
+                                ? String(currentVal)
+                                : ""
+                            }
+                            placeholder={
+                              typeof propDef.description === "string"
+                                ? propDef.description
+                                : propType === "number" || propType === "integer"
+                                  ? "Number or {{ expression }}"
+                                  : "Value or {{ expression }}"
+                            }
+                            onChange={(e) => {
+                              const raw = e.target.value;
+                              const trimmed = raw.trim();
+                              if (
+                                (propType === "number" || propType === "integer") &&
+                                trimmed !== "" &&
+                                trimmed !== "-" &&
+                                !/\.$/.test(trimmed) &&
+                                !raw.includes("{{") &&
+                                !Number.isNaN(Number(trimmed))
+                              ) {
+                                updateField(Number(trimmed));
+                              } else {
+                                updateField(raw);
+                              }
+                            }}
+                          />
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <Input.TextArea
+                  rows={6}
+                  value={payloadTemplateText}
+                  placeholder='{\n  "mesh_path": "{{ asset.usdPath }}",\n  "tolerance_mm": 5.0\n}'
+                  style={{ fontFamily: "monospace", fontSize: 12 }}
+                  onChange={(e) => handlePayloadTemplateChange(e.target.value)}
+                />
+              )}
             </Form.Item>
           </Form>
         </Card>

@@ -19,6 +19,7 @@ import type React from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import lynmioModdle from "../../domain/bpmn/lynmioModdle.json";
 import type {
+  WorkflowAsyncJob,
   WorkflowDefinition,
   WorkflowInstance,
 } from "../../domain/bpmn/types";
@@ -27,6 +28,7 @@ import {
   signalWorkflowInstance,
 } from "../../domain/bpmn/workflowClient";
 import type { AuthSessionContext } from "../../domain/clients/clientTypes";
+import { useWorkflowAsyncJobs } from "./useWorkflowQueries";
 
 import "bpmn-js/dist/assets/diagram-js.css";
 import "bpmn-js/dist/assets/bpmn-js.css";
@@ -40,6 +42,7 @@ export interface WorkflowInstanceViewerProps {
   definition?: WorkflowDefinition | undefined;
   bpmnXml?: string | undefined;
   auth?: AuthSessionContext | undefined;
+  asyncJobs?: WorkflowAsyncJob[] | undefined;
   onCancel?: (() => Promise<void> | void) | undefined;
   onSignal?:
     | ((
@@ -55,6 +58,8 @@ export interface WorkflowInstanceViewerProps {
 const STATUS_TAG_COLOR_MAP: Record<string, string> = {
   running: "processing",
   waiting: "warning",
+  dispatched: "cyan",
+  pending: "default",
   completed: "success",
   failed: "error",
   cancelled: "default",
@@ -65,6 +70,7 @@ export const WorkflowInstanceViewer: React.FC<WorkflowInstanceViewerProps> = ({
   definition,
   bpmnXml,
   auth,
+  asyncJobs,
   onCancel,
   onSignal,
   onRefresh,
@@ -79,6 +85,13 @@ export const WorkflowInstanceViewer: React.FC<WorkflowInstanceViewerProps> = ({
   const [signalling, setSignalling] = useState(false);
   const [signalModalOpen, setSignalModalOpen] = useState(false);
   const [signalForm] = Form.useForm();
+
+  const { data: fetchedJobs = [] } = useWorkflowAsyncJobs(
+    instance.id,
+    auth,
+    !asyncJobs,
+  );
+  const effectiveAsyncJobs = asyncJobs ?? fetchedJobs;
 
   const xmlToLoad = bpmnXml ?? definition?.bpmnXml ?? "";
 
@@ -408,6 +421,75 @@ export const WorkflowInstanceViewer: React.FC<WorkflowInstanceViewerProps> = ({
             type="error"
             showIcon
           />
+        </div>
+      )}
+
+      {/* Service Task Async Jobs Observability */}
+      {effectiveAsyncJobs.length > 0 && (
+        <div
+          style={{
+            padding: "8px 16px",
+            borderBottom: "1px solid rgba(255, 255, 255, 0.08)",
+            background: "#161616",
+            display: "flex",
+            flexDirection: "column",
+            gap: 6,
+          }}
+        >
+          <Text strong style={{ fontSize: 12 }}>
+            Service Task Jobs ({effectiveAsyncJobs.length})
+          </Text>
+          <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+            {effectiveAsyncJobs.map((job) => (
+              <div
+                key={job.id}
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  flexWrap: "wrap",
+                  gap: 8,
+                  padding: "4px 8px",
+                  borderRadius: 4,
+                  background: "rgba(255, 255, 255, 0.03)",
+                  fontSize: 12,
+                }}
+              >
+                <Space size="small" wrap>
+                  <Text code style={{ fontSize: 11 }}>
+                    {job.bpmnElementId}
+                  </Text>
+                  <Text type="secondary" style={{ fontSize: 11 }}>
+                    {job.actionKey}
+                  </Text>
+                  <Tag
+                    color={STATUS_TAG_COLOR_MAP[job.status] ?? "default"}
+                    style={{ margin: 0 }}
+                  >
+                    {job.status}
+                  </Tag>
+                  <Text type="secondary" style={{ fontSize: 11 }}>
+                    {job.attempts}/{job.maxAttempts}
+                  </Text>
+                  {job.lastError && (
+                    <Text type="danger" style={{ fontSize: 11 }}>
+                      {job.lastError}
+                    </Text>
+                  )}
+                </Space>
+                {job.externalLogsUrl && (
+                  <a
+                    href={job.externalLogsUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    style={{ fontSize: 11 }}
+                  >
+                    Open Windmill Logs
+                  </a>
+                )}
+              </div>
+            ))}
+          </div>
         </div>
       )}
 

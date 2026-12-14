@@ -27,7 +27,10 @@ import {
   createWebhookRoutes,
   dispatchPendingWebhooks,
 } from "./routes/webhooks.js";
-import { createWorkflowRoutes } from "./routes/workflows.js";
+import {
+  createWorkflowRoutes,
+  matchWorkflowServiceToken,
+} from "./routes/workflows.js";
 
 export interface CreateAppDeps {
   config?: AppConfig | undefined;
@@ -87,6 +90,24 @@ export async function createApp(deps: CreateAppDeps = {}): Promise<CreatedApp> {
   // skipping liveness/readiness probes so invalid tokens return HTTP 401 immediately.
   app.use("*", async (c, next) => {
     if (PUBLIC_HEALTH_PATHS.has(c.req.path)) {
+      return next();
+    }
+
+    if (
+      c.req.method === "POST" &&
+      (c.req.path === "/ext/workflows/instances" ||
+        /^\/ext\/workflows\/instances\/[^/]+\/signal$/.test(c.req.path)) &&
+      matchWorkflowServiceToken(
+        c.req.header("authorization"),
+        config.workflowServiceToken,
+      )
+    ) {
+      c.set("auth", {
+        authenticated: true,
+        role: "studio_director",
+        sub: "service:windmill",
+        groups: ["studio_director"],
+      });
       return next();
     }
 

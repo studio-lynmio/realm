@@ -1,0 +1,4 @@
+summary: Inspect Avatar Mesh (Layer-2 QC)
+description: Lightweight pure-Python avatar asset metadata and mesh QC connector for Windmill CE Docker workers.
+tag: default
+language: python3
