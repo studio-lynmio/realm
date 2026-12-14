@@ -124,6 +124,10 @@ Specs `012`, `013-ws-humantask-transition-ssot`, `014`, and `015` were authored 
    3. Non-Task `entities.status` enumerations (`asset`, `context`, `document`, `participant`, `distribution_channel`) — evaluate whether to model in VocBench or retain as app-layer status.
    4. Early scaffold columns & tables to audit/trim after ontology refinement: `distribution_channels` (keep vs. remove), `assets` technical columns (`version_label`, `dcc_software`, `usd_path`, `r2_object_key`, `mime_type`, `byte_size`, `checksum_sha256`), `contexts` frame columns (`frame_start`, `frame_end`, `fps`), `documents` columns (`doc_type`, etc.), and `tasks.assignee_id` → `actual_owner_id`.
    5. Phase 4C UI dynamic `extra_properties` form rendering (Draft 2020-12 JSON Schemas + SHACL `sh:name` + `omc_meta.skos_concepts` dropdowns) — resume after VocBench refinement.
+   - **Pure OMC v2.8 Ontology Refinement Wave — Completed** across all non-Task domains (`Context`, `Asset` + full 3D CG Assembly/Material/Rig/ColorSpace/Orientation, `Participant`, `Document`, `Creative Development / Concept`):
+     - `ontology/lynmio-profile.ttl` (VocBench 3 SSOT, English-only): retired all legacy non-Task glue (`hasContextType`, `ContextTypeScheme`, `hasAssetFunctionalClass`, `hasAssetStructuralClass`, `AssetFunctionalClassScheme`, `AssetStructuralClassScheme`, `hasParticipantType`, `documents`, `references`, `deliveredTo`, `partOf`, `instanceOf`, `derivedFrom`); converged SKOS to 45 Task/BPMN/WS-HumanTask concepts.
+     - `ontology/lynmio-shapes.shacl.ttl`: expanded to **61 `sh:NodeShape`s** using **201 verified native `omc:*` IRIs** (0 unknown IRIs vs. official OMC v2.8 `omc.ttl`, `omc:hasDepartment` & `omc:hasAuthor` constrained to `sh:IRI`, `DistributionChannelShape` retired until OMD modeling).
+     - Next wave: unified DB convergence migration (`omc_core.skos_concepts` retirement, legacy non-Task column/FK cleanup, `tasks.assignee_id` → `actual_owner_id`, re-seeding `omc_meta`) followed by Phase 4C dynamic UI forms.
 
 ## 5. Phase 5+ — Feature Development Roadmap (Post-Foundation)
 

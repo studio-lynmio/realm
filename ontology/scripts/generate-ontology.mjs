@@ -127,10 +127,6 @@ const shapes = [
     uri: "https://lynmio.com/ontology/DigitalDocumentShape",
   },
   {
-    file: "omd-distribution-channel.schema.json",
-    uri: "https://lynmio.com/ontology/DistributionChannelShape",
-  },
-  {
     file: "prov-activity.schema.json",
     uri: "https://lynmio.com/ontology/ProvActivityShape",
   },

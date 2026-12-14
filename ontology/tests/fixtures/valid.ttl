@@ -1,23 +1,102 @@
 @prefix lynmio: <https://lynmio.com/ontology/> .
+@prefix dct: <http://purl.org/dc/terms/> .
 @prefix omc: <https://movielabs.com/omc/rdf/schema/v2.8#> .
 @prefix omd: <https://movielabs.com/omd/rdf/schema/v2.8#> .
 @prefix prov: <http://www.w3.org/ns/prov#> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
 
-<https://lynmio.com/entities/context/ep01> a omc:MediaCreationContext ;
+<https://lynmio.com/entities/context/ep01> a omc:ProductionContext ;
   rdfs:label "Episode 01" ;
-  lynmio:hasContextType lynmio:narrative_context .
+  omc:hasDescription "Primary production context for Episode 01" ;
+  omc:hasContextComponent <https://lynmio.com/entities/shot/sh-001> ;
+  omc:isContextFor <https://lynmio.com/entities/asset/hero-rig> .
+
+<https://lynmio.com/entities/shot/sh-001> a omc:Shot ;
+  rdfs:label "Shot 001" ;
+  omc:hasDescription "Hero character wide shot" ;
+  omc:hasStart "01:00:00:00" ;
+  omc:hasEnd "01:00:04:12" .
+
+<https://lynmio.com/entities/slate/slate-001> a omc:Slate ;
+  omc:hasShootDate "2026-12-13"^^xsd:date ;
+  omc:hasShootDay 1 ;
+  omc:hasRecordingFPS "24"^^xsd:int ;
+  omc:hasCameraRoll "A001" ;
+  omc:hasSoundRoll "S001" ;
+  omc:hasCameraMetadata <https://lynmio.com/entities/camera-meta/cm-001> ;
+  omc:isSlateFor <https://lynmio.com/entities/shot/sh-001> .
+
+<https://lynmio.com/entities/camera-meta/cm-001> a omc:CameraMetadata ;
+  omc:hasPlaybackRate "24" ;
+  omc:isCameraMetadataFor <https://lynmio.com/entities/slate/slate-001> .
 
 <https://lynmio.com/entities/participant/artist-01> a omc:Participant ;
   rdfs:label "Lynka Artist" ;
-  lynmio:hasParticipantType lynmio:human_artist .
+  omc:hasParticipantStructuralCharacteristic <https://lynmio.com/entities/person/lynka-artist> ;
+  omc:hasParticipantFunctionalCharacteristic <https://lynmio.com/entities/role/art-director-01> ;
+  omc:hasJobTitle "Art Director" ;
+  omc:hasContext <https://lynmio.com/entities/context/ep01> .
+
+<https://lynmio.com/entities/person/lynka-artist> a omc:Person ;
+  rdfs:label "Lynka Artist" ;
+  omc:hasFullName "Lynka Artist" ;
+  omc:hasFirstName "Lynka" ;
+  omc:hasLastName "Artist" ;
+  omc:isMemberOfOrganization <https://lynmio.com/entities/org/studio-lynmio> .
+
+<https://lynmio.com/entities/org/studio-lynmio> a omc:Organization ;
+  rdfs:label "Studio Lynmio" ;
+  omc:hasOrganizationName "Studio Lynmio" ;
+  omc:hasOrganizationMember <https://lynmio.com/entities/person/lynka-artist> .
+
+<https://lynmio.com/entities/dept/art-dept> a omc:Department ;
+  rdfs:label "Art Department" ;
+  omc:isDepartmentOf <https://lynmio.com/entities/org/studio-lynmio> .
+
+<https://lynmio.com/entities/service/render-farm> a omc:Service ;
+  rdfs:label "Studio Render Service" ;
+  omc:hasContext <https://lynmio.com/entities/context/ep01> .
+
+<https://lynmio.com/entities/role/art-director-01> a omc:ParticipantAsFunction ;
+  rdfs:label "Lead Art Director" ;
+  omc:isParticipantFunctionalCharacteristicFor <https://lynmio.com/entities/participant/artist-01> ;
+  omc:hasParticipantJobTitle omc:ArtDirector ;
+  omc:hasDepartment <https://lynmio.com/entities/dept/art-dept> .
 
 <https://lynmio.com/entities/asset/hero-rig> a omc:Asset ;
   rdfs:label "Hero Character Rig" ;
-  lynmio:hasAssetFunctionalClass lynmio:fc_cg_rig ;
-  lynmio:hasAssetStructuralClass lynmio:sc_geometry ;
-  lynmio:inContext <https://lynmio.com/entities/context/ep01> .
+  omc:hasAssetFunctionalCharacteristic <https://lynmio.com/entities/rig/hero-biped> ;
+  omc:hasAssetStructuralCharacteristic <https://lynmio.com/entities/digital-asset/hero-rig-usd> ;
+  omc:hasContext <https://lynmio.com/entities/context/ep01> ;
+  omc:hasVersionNumber "v001" .
+
+<https://lynmio.com/entities/digital-asset/hero-rig-usd> a omc:DigitalAsset ;
+  rdfs:label "Hero Character Rig USD" ;
+  omc:hasFileDetails <https://lynmio.com/entities/file-details/hero-rig-usd> ;
+  omc:hasSoftware <https://lynmio.com/entities/software/maya-2025> .
+
+<https://lynmio.com/entities/file-details/hero-rig-usd> a omc:FileDetails ;
+  omc:hasFilePath "/assets/hero/hero_rig_v001.usd" ;
+  omc:hasFileExtension "usd" ;
+  omc:hasMediaType "model/vnd.usd" .
+
+<https://lynmio.com/entities/geometry/hero-mesh> a omc:Geometry ;
+  rdfs:label "Hero Body Mesh" ;
+  omc:hasGeometryType omc:Mesh .
+
+<https://lynmio.com/entities/rig/hero-biped> a omc:CG_Rig ;
+  rdfs:label "Hero Biped Rig" ;
+  omc:hasCG_RigType omc:Biped .
+
+<https://lynmio.com/entities/software/maya-2025> a omc:Software ;
+  rdfs:label "Autodesk Maya" ;
+  omc:hasSoftwareVersion "2025.3" .
+
+<https://lynmio.com/entities/cg-assembly/hero-assembly> a omc:CGAssembly ;
+  rdfs:label "Hero Character Assembly" ;
+  omc:includesGeometry <https://lynmio.com/entities/geometry/hero-mesh> ;
+  omc:includesCG_Rig <https://lynmio.com/entities/rig/hero-biped> .
 
 <https://lynmio.com/entities/task/rig-001> a omc:Task ;
   rdfs:label "Rig Hero Character" ;
@@ -31,11 +110,96 @@
 
 <https://lynmio.com/entities/doc/rig-spec> a omc:DigitalDocument ;
   rdfs:label "Hero Rig Specification" ;
-  lynmio:documents <https://lynmio.com/entities/asset/hero-rig> .
+  omc:hasAuthor <https://lynmio.com/entities/person/lynka-artist> ;
+  omc:hasContext <https://lynmio.com/entities/context/ep01> ;
+  dct:subject <https://lynmio.com/entities/asset/hero-rig> ;
+  dct:references <https://lynmio.com/entities/doc/ep01-script> .
 
-<https://lynmio.com/entities/channel/youtube-main> a omd:DistributionChannel ;
-  rdfs:label "YouTube Official" .
+<https://lynmio.com/entities/doc/ep01-edl> a omc:DigitalStructuredDocument ;
+  rdfs:label "Episode 01 Cut List" ;
+  omc:hasFileDetails <https://lynmio.com/entities/file-details/hero-rig-usd> ;
+  omc:hasSoftware <https://lynmio.com/entities/software/maya-2025> .
+
+<https://lynmio.com/entities/doc/ep01-script> a omc:Script ;
+  rdfs:label "Episode 01 Script" ;
+  omc:hasAuthor <https://lynmio.com/entities/person/lynka-artist> ;
+  omc:hasContext <https://lynmio.com/entities/context/ep01> .
+
+<https://lynmio.com/entities/doc/hero-moodboard> a omc:CreativeReferenceMaterial ;
+  rdfs:label "Hero Character Moodboard" ;
+  omc:isCreativeReferenceMaterialFor <https://lynmio.com/entities/asset/hero-rig> .
+
+<https://lynmio.com/entities/doc/rigging-guide> a omc:TechnicalReferenceMaterial ;
+  rdfs:label "Biped Rigging Technical Guide" ;
+  omc:isTechnicalReferenceMaterialFor <https://lynmio.com/entities/rig/hero-biped> .
 
 <https://lynmio.com/entities/activity/act-001> a prov:Activity ;
   prov:startedAtTime "2026-12-13T08:00:00Z"^^xsd:dateTime ;
   prov:wasAssociatedWith <https://lynmio.com/entities/participant/artist-01> .
+
+<https://lynmio.com/entities/work/lynmio-ep01> a omc:CreativeWork ;
+  rdfs:label "Lynmio Episode 01" ;
+  omc:hasTitle "Lynmio Episode 01" ;
+  omc:hasContext <https://lynmio.com/entities/context/ep01> .
+
+<https://lynmio.com/entities/character/hero-01> a omc:Character ;
+  rdfs:label "Hero Character" ;
+  omc:hasCharacterName "Aria" ;
+  omc:hasSpecies "Human" ;
+  omc:isSubjectOf <https://lynmio.com/entities/concept/hero-concept> ;
+  omc:isPortrayedBy <https://lynmio.com/entities/portrayal/hero-portrayal> ;
+  omc:hasConceptArt <https://lynmio.com/entities/concept-art/hero-sheet> .
+
+<https://lynmio.com/entities/concept/hero-concept> a omc:Concept ;
+  rdfs:label "Hero Character Concept" ;
+  omc:hasSubject <https://lynmio.com/entities/character/hero-01> ;
+  omc:hasIdea <https://lynmio.com/entities/concept-art/hero-sheet> ;
+  omc:hasContext <https://lynmio.com/entities/context/ep01> .
+
+<https://lynmio.com/entities/concept-art/hero-sheet> a omc:ConceptArt ;
+  rdfs:label "Hero Turnaround Sheet" ;
+  omc:isConceptArtFor <https://lynmio.com/entities/character/hero-01> ;
+  omc:isIdeaFor <https://lynmio.com/entities/concept/hero-concept> .
+
+<https://lynmio.com/entities/portrayer/hero-cg-asset> a omc:PortrayerThatIsAnAsset ;
+  rdfs:label "Hero CG Portrayer" .
+
+<https://lynmio.com/entities/portrayal/hero-portrayal> a omc:Portrayal ;
+  omc:portrays <https://lynmio.com/entities/character/hero-01> ;
+  omc:hasPortrayer <https://lynmio.com/entities/portrayer/hero-cg-asset> .
+
+<https://lynmio.com/entities/geom-assembly/hero-geo-asm> a omc:GeometryAssembly ;
+  rdfs:label "Hero Geometry Assembly" ;
+  omc:includesGeometry <https://lynmio.com/entities/geometry/hero-mesh> ;
+  omc:hasPurpose omc:Rendering .
+
+<https://lynmio.com/entities/material/hero-skin-mat> a omc:SimpleMaterial ;
+  rdfs:label "Hero Skin Material" ;
+  omc:hasPurpose omc:Rendering .
+
+<https://lynmio.com/entities/map/hero-albedo> a omc:Map ;
+  rdfs:label "Hero Albedo Map" .
+
+<https://lynmio.com/entities/material/hero-comp-mat> a omc:CompositeMaterial ;
+  rdfs:label "Hero Composite Material" ;
+  omc:includesMaterial <https://lynmio.com/entities/material/hero-skin-mat> ;
+  omc:includesMap <https://lynmio.com/entities/map/hero-albedo> .
+
+<https://lynmio.com/entities/shader/hero-sss> a omc:Shader ;
+  rdfs:label "Hero SSS Shader" ;
+  omc:hasPurpose omc:Rendering .
+
+<https://lynmio.com/entities/procedural/hero-groom> a omc:ProceduralAsset ;
+  rdfs:label "Hero Hair Groom" ;
+  omc:hasSoftware <https://lynmio.com/entities/software/maya-2025> .
+
+<https://lynmio.com/entities/color-config/aces-1-3> a omc:ColorSpaceConfiguration ;
+  rdfs:label "ACES 1.3 Studio Config" .
+
+<https://lynmio.com/entities/color-space/acescg> a omc:ColorSpace ;
+  rdfs:label "ACEScg" ;
+  omc:hasColorSpaceName "ACEScg" ;
+  omc:hasColorSpaceConfiguration <https://lynmio.com/entities/color-config/aces-1-3> .
+
+<https://lynmio.com/entities/orientation/y-up-rh> a omc:Orientation ;
+  omc:hasHandedness "right-handed" .

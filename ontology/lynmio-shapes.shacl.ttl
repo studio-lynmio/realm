@@ -189,40 +189,44 @@ lynmio:AssetShape a sh:NodeShape ;
   ] ;
 
   sh:property [
-    sh:path lynmio:hasAssetFunctionalClass ;
-    sh:name "Functional Class"@en ;
-    sh:nodeKind sh:IRI ;
-    sh:maxCount 1
-  ] ;
-
-  sh:property [
-    sh:path lynmio:hasAssetStructuralClass ;
-    sh:name "Structural Class"@en ;
-    sh:nodeKind sh:IRI ;
-    sh:maxCount 1
-  ] ;
-
-  sh:property [
-    sh:path lynmio:partOf ;
-    sh:name "Part Of"@en ;
+    sh:path omc:hasAssetFunctionalCharacteristic ;
+    sh:name "Functional Characteristic"@en ;
     sh:nodeKind sh:IRI
   ] ;
 
   sh:property [
-    sh:path lynmio:instanceOf ;
-    sh:name "Instance Of"@en ;
+    sh:path omc:hasAssetStructuralCharacteristic ;
+    sh:name "Structural Characteristic"@en ;
     sh:nodeKind sh:IRI
   ] ;
 
   sh:property [
-    sh:path lynmio:derivedFrom ;
-    sh:name "Derived From"@en ;
+    sh:path omc:hasAssetGroup ;
+    sh:name "Asset Group"@en ;
     sh:nodeKind sh:IRI
   ] ;
 
   sh:property [
-    sh:path lynmio:inContext ;
-    sh:name "In Context"@en ;
+    sh:path omc:isAssetComponentOf ;
+    sh:name "Component Of"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path omc:hasContext ;
+    sh:name "Context"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path omc:hasProvenance ;
+    sh:name "Provenance"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path omc:isCreatedByTask ;
+    sh:name "Created By Task"@en ;
     sh:nodeKind sh:IRI
   ] ;
 
@@ -233,9 +237,533 @@ lynmio:AssetShape a sh:NodeShape ;
   ] ;
 
   sh:property [
-    sh:path lynmio:deliveredTo ;
-    sh:name "Delivered To"@en ;
+    sh:path omc:hasRepresentation ;
+    sh:name "Representation"@en ;
     sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path omc:hasVersion ;
+    sh:name "Version"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path omc:isVersionOf ;
+    sh:name "Version Of"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path omc:isRevisionOf ;
+    sh:name "Revision Of"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path omc:isVariantOf ;
+    sh:name "Variant Of"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path omc:isDerivationOf ;
+    sh:name "Derivation Of"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path omc:hasAlternative ;
+    sh:name "Alternative"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path omc:hasVersionNumber ;
+    sh:name "Version Number"@en ;
+    sh:datatype xsd:string ;
+    sh:maxCount 1
+  ] .
+
+lynmio:AssetGroupShape a sh:NodeShape ;
+  sh:targetClass omc:AssetGroup ;
+  rdfs:label "Asset Group"@en ;
+  sh:closed false ;
+
+  sh:property [
+    sh:path rdfs:label ;
+    sh:name "Name"@en ;
+    sh:datatype xsd:string ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:minLength 1
+  ] ;
+
+  sh:property [
+    sh:path omc:hasAssetComponent ;
+    sh:name "Asset Component"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path omc:isAssetGroupFor ;
+    sh:name "Asset Group For"@en ;
+    sh:nodeKind sh:IRI
+  ] .
+
+lynmio:DigitalAssetShape a sh:NodeShape ;
+  sh:targetClass omc:DigitalAsset ;
+  rdfs:label "Digital Asset"@en ;
+  sh:closed false ;
+
+  sh:property [
+    sh:path rdfs:label ;
+    sh:name "Name"@en ;
+    sh:datatype xsd:string ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:minLength 1
+  ] ;
+
+  sh:property [
+    sh:path omc:hasFileDetails ;
+    sh:name "File Details"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path omc:hasSoftware ;
+    sh:name "Software"@en ;
+    sh:nodeKind sh:IRI
+  ] .
+
+lynmio:FileDetailsShape a sh:NodeShape ;
+  sh:targetClass omc:FileDetails ;
+  rdfs:label "File Details"@en ;
+  sh:closed false ;
+
+  sh:property [
+    sh:path omc:hasFilePath ;
+    sh:name "File Path"@en ;
+    sh:datatype xsd:string ;
+    sh:maxCount 1
+  ] ;
+
+  sh:property [
+    sh:path omc:hasFileExtension ;
+    sh:name "File Extension"@en ;
+    sh:datatype xsd:string ;
+    sh:maxCount 1
+  ] ;
+
+  sh:property [
+    sh:path omc:hasMediaType ;
+    sh:name "Media Type"@en ;
+    sh:datatype xsd:string ;
+    sh:maxCount 1
+  ] .
+
+lynmio:GeometryShape a sh:NodeShape ;
+  sh:targetClass omc:Geometry ;
+  rdfs:label "Geometry"@en ;
+  sh:closed false ;
+
+  sh:property [
+    sh:path rdfs:label ;
+    sh:name "Name"@en ;
+    sh:datatype xsd:string ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:minLength 1
+  ] ;
+
+  sh:property [
+    sh:path omc:hasGeometryType ;
+    sh:name "Geometry Type"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path omc:hasPurpose ;
+    sh:name "Purpose"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path omc:hasOrientation ;
+    sh:name "Orientation"@en ;
+    sh:nodeKind sh:IRI
+  ] .
+
+lynmio:CGVolumeShape a sh:NodeShape ;
+  sh:targetClass omc:CGVolume ;
+  rdfs:label "CG Volume"@en ;
+  sh:closed false ;
+
+  sh:property [
+    sh:path rdfs:label ;
+    sh:name "Name"@en ;
+    sh:datatype xsd:string ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:minLength 1
+  ] ;
+
+  sh:property [
+    sh:path omc:hasVolumeFileType ;
+    sh:name "Volume File Type"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path omc:hasCGVolumePurpose ;
+    sh:name "Volume Purpose"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path omc:hasPurpose ;
+    sh:name "Purpose"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path omc:hasOrientation ;
+    sh:name "Orientation"@en ;
+    sh:nodeKind sh:IRI
+  ] .
+
+lynmio:DigitalImageShape a sh:NodeShape ;
+  sh:targetClass omc:DigitalImage ;
+  rdfs:label "Digital Image"@en ;
+  sh:closed false ;
+
+  sh:property [
+    sh:path rdfs:label ;
+    sh:name "Name"@en ;
+    sh:datatype xsd:string ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:minLength 1
+  ] ;
+
+  sh:property [
+    sh:path omc:hasColorSpace ;
+    sh:name "Color Space"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path omc:hasDimensions ;
+    sh:name "Dimensions"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path omc:hasFileFormat ;
+    sh:name "File Format"@en ;
+    sh:datatype xsd:string ;
+    sh:maxCount 1
+  ] .
+
+lynmio:CGRigShape a sh:NodeShape ;
+  sh:targetClass omc:CG_Rig ;
+  rdfs:label "CG Rig"@en ;
+  sh:closed false ;
+
+  sh:property [
+    sh:path rdfs:label ;
+    sh:name "Name"@en ;
+    sh:datatype xsd:string ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:minLength 1
+  ] ;
+
+  sh:property [
+    sh:path omc:hasCG_RigType ;
+    sh:name "Rig Type"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path omc:hasOrientation ;
+    sh:name "Orientation"@en ;
+    sh:nodeKind sh:IRI
+  ] .
+
+lynmio:MaterialShape a sh:NodeShape ;
+  sh:targetClass omc:Material ;
+  rdfs:label "Material"@en ;
+  sh:closed false ;
+
+  sh:property [
+    sh:path rdfs:label ;
+    sh:name "Name"@en ;
+    sh:datatype xsd:string ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:minLength 1
+  ] ;
+
+  sh:property [
+    sh:path omc:hasMaterialType ;
+    sh:name "Material Type"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path omc:hasPurpose ;
+    sh:name "Purpose"@en ;
+    sh:nodeKind sh:IRI
+  ] .
+
+lynmio:MapShape a sh:NodeShape ;
+  sh:targetClass omc:Map ;
+  rdfs:label "Map"@en ;
+  sh:closed false ;
+
+  sh:property [
+    sh:path rdfs:label ;
+    sh:name "Name"@en ;
+    sh:datatype xsd:string ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:minLength 1
+  ] ;
+
+  sh:property [
+    sh:path omc:hasMapType ;
+    sh:name "Map Type"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path omc:hasMapFormat ;
+    sh:name "Map Format"@en ;
+    sh:nodeKind sh:IRI
+  ] .
+
+lynmio:UDIMTileShape a sh:NodeShape ;
+  sh:targetClass omc:UDIM_Tile ;
+  rdfs:label "UDIM Tile"@en ;
+  sh:closed false ;
+
+  sh:property [
+    sh:path rdfs:label ;
+    sh:name "Name"@en ;
+    sh:datatype xsd:string ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:minLength 1
+  ] ;
+
+  sh:property [
+    sh:path omc:hasUDIM_TileNumber ;
+    sh:name "UDIM Tile Number"@en ;
+    sh:datatype xsd:integer ;
+    sh:maxCount 1
+  ] .
+
+lynmio:CompositionShape a sh:NodeShape ;
+  sh:targetClass omc:Composition ;
+  rdfs:label "Composition"@en ;
+  sh:closed false ;
+
+  sh:property [
+    sh:path rdfs:label ;
+    sh:name "Name"@en ;
+    sh:datatype xsd:string ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:minLength 1
+  ] ;
+
+  sh:property [
+    sh:path omc:includesAsset ;
+    sh:name "Includes Asset"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path omc:hasSoftware ;
+    sh:name "Software"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path omc:hasVersion ;
+    sh:name "Version"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path omc:isVersionOf ;
+    sh:name "Version Of"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path omc:isRevisionOf ;
+    sh:name "Revision Of"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path omc:isVariantOf ;
+    sh:name "Variant Of"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path omc:isDerivationOf ;
+    sh:name "Derivation Of"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path omc:hasAlternative ;
+    sh:name "Alternative"@en ;
+    sh:nodeKind sh:IRI
+  ] .
+
+lynmio:CGAssemblyShape a sh:NodeShape ;
+  sh:targetClass omc:CGAssembly ;
+  rdfs:label "CG Assembly"@en ;
+  sh:closed false ;
+
+  sh:property [
+    sh:path rdfs:label ;
+    sh:name "Name"@en ;
+    sh:datatype xsd:string ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:minLength 1
+  ] ;
+
+  sh:property [
+    sh:path omc:includesCGAssembly ;
+    sh:name "Includes CG Assembly"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path omc:includesGeometry ;
+    sh:name "Includes Geometry"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path omc:includesGeometryAssembly ;
+    sh:name "Includes Geometry Assembly"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path omc:includesCG_Rig ;
+    sh:name "Includes CG Rig"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path omc:includesSimpleMaterial ;
+    sh:name "Includes Simple Material"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path omc:includesCompositeMaterial ;
+    sh:name "Includes Composite Material"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path omc:includesMap ;
+    sh:name "Includes Map"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path omc:hasPurpose ;
+    sh:name "Purpose"@en ;
+    sh:nodeKind sh:IRI
+  ] .
+
+lynmio:SoftwareShape a sh:NodeShape ;
+  sh:targetClass omc:Software ;
+  rdfs:label "Software"@en ;
+  sh:closed false ;
+
+  sh:property [
+    sh:path rdfs:label ;
+    sh:name "Software Name"@en ;
+    sh:datatype xsd:string ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:minLength 1
+  ] ;
+
+  sh:property [
+    sh:path omc:hasSoftwareVersion ;
+    sh:name "Software Version"@en ;
+    sh:datatype xsd:string ;
+    sh:maxCount 1
+  ] ;
+
+  sh:property [
+    sh:path omc:hasAPIVersion ;
+    sh:name "API Version"@en ;
+    sh:datatype xsd:string ;
+    sh:maxCount 1
+  ] ;
+
+  sh:property [
+    sh:path omc:hasPlugin ;
+    sh:name "Plugin"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path omc:hasOperatingSystem ;
+    sh:name "Operating System"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path omc:hasConfigurationFile ;
+    sh:name "Configuration File"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path omc:hasParameter ;
+    sh:name "Parameter"@en ;
+    sh:datatype xsd:string
+  ] .
+
+lynmio:ProvenanceShape a sh:NodeShape ;
+  sh:targetClass omc:Provenance ;
+  rdfs:label "Provenance"@en ;
+  sh:closed false ;
+
+  sh:property [
+    sh:path omc:createdOn ;
+    sh:name "Created On"@en ;
+    sh:datatype xsd:dateTime ;
+    sh:maxCount 1
+  ] ;
+
+  sh:property [
+    sh:path omc:isCreatedBy ;
+    sh:name "Created By"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path omc:reason ;
+    sh:name "Reason"@en ;
+    sh:datatype xsd:string ;
+    sh:maxCount 1
   ] .
 
 lynmio:ParticipantShape a sh:NodeShape ;
@@ -253,10 +781,244 @@ lynmio:ParticipantShape a sh:NodeShape ;
   ] ;
 
   sh:property [
-    sh:path lynmio:hasParticipantType ;
-    sh:name "Participant Type"@en ;
-    sh:nodeKind sh:IRI ;
+    sh:path omc:hasParticipantStructuralCharacteristic ;
+    sh:name "Structural Characteristic"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path omc:hasParticipantFunctionalCharacteristic ;
+    sh:name "Functional Characteristic"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path omc:hasParticipantGroup ;
+    sh:name "Participant Group"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path omc:isParticipantComponentFor ;
+    sh:name "Component For"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path omc:hasJobTitle ;
+    sh:name "Job Title"@en ;
+    sh:datatype xsd:string
+  ] ;
+
+  sh:property [
+    sh:path omc:hasContext ;
+    sh:name "Context"@en ;
+    sh:nodeKind sh:IRI
+  ] .
+
+lynmio:PersonShape a sh:NodeShape ;
+  sh:targetClass omc:Person ;
+  rdfs:label "Person"@en ;
+  sh:closed false ;
+
+  sh:property [
+    sh:path rdfs:label ;
+    sh:name "Name"@en ;
+    sh:datatype xsd:string ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:minLength 1
+  ] ;
+
+  sh:property [
+    sh:path omc:hasFullName ;
+    sh:name "Full Name"@en ;
+    sh:datatype xsd:string ;
     sh:maxCount 1
+  ] ;
+
+  sh:property [
+    sh:path omc:hasFirstName ;
+    sh:name "First Name"@en ;
+    sh:datatype xsd:string ;
+    sh:maxCount 1
+  ] ;
+
+  sh:property [
+    sh:path omc:hasLastName ;
+    sh:name "Last Name"@en ;
+    sh:datatype xsd:string ;
+    sh:maxCount 1
+  ] ;
+
+  sh:property [
+    sh:path omc:hasCreditName ;
+    sh:name "Credit Name"@en ;
+    sh:datatype xsd:string ;
+    sh:maxCount 1
+  ] ;
+
+  sh:property [
+    sh:path omc:hasAKAName ;
+    sh:name "AKA Name"@en ;
+    sh:datatype xsd:string
+  ] ;
+
+  sh:property [
+    sh:path omc:isMemberOfOrganization ;
+    sh:name "Member Of Organization"@en ;
+    sh:nodeKind sh:IRI
+  ] .
+
+lynmio:OrganizationShape a sh:NodeShape ;
+  sh:targetClass omc:Organization ;
+  rdfs:label "Organization"@en ;
+  sh:closed false ;
+
+  sh:property [
+    sh:path rdfs:label ;
+    sh:name "Name"@en ;
+    sh:datatype xsd:string ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:minLength 1
+  ] ;
+
+  sh:property [
+    sh:path omc:hasOrganizationName ;
+    sh:name "Organization Name"@en ;
+    sh:datatype xsd:string ;
+    sh:maxCount 1
+  ] ;
+
+  sh:property [
+    sh:path omc:hasCompanyName ;
+    sh:name "Company Name"@en ;
+    sh:datatype xsd:string ;
+    sh:maxCount 1
+  ] ;
+
+  sh:property [
+    sh:path omc:hasGuildName ;
+    sh:name "Guild Name"@en ;
+    sh:datatype xsd:string ;
+    sh:maxCount 1
+  ] ;
+
+  sh:property [
+    sh:path omc:hasSubOrganization ;
+    sh:name "Sub-Organization"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path omc:hasOrganizationMember ;
+    sh:name "Organization Member"@en ;
+    sh:nodeKind sh:IRI
+  ] .
+
+lynmio:DepartmentShape a sh:NodeShape ;
+  sh:targetClass omc:Department ;
+  rdfs:label "Department"@en ;
+  sh:closed false ;
+
+  sh:property [
+    sh:path rdfs:label ;
+    sh:name "Department Name"@en ;
+    sh:datatype xsd:string ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:minLength 1
+  ] ;
+
+  sh:property [
+    sh:path omc:isDepartmentOf ;
+    sh:name "Department Of"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path omc:hasOrganizationMember ;
+    sh:name "Member"@en ;
+    sh:nodeKind sh:IRI
+  ] .
+
+lynmio:ServiceShape a sh:NodeShape ;
+  sh:targetClass omc:Service ;
+  rdfs:label "Service"@en ;
+  sh:closed false ;
+
+  sh:property [
+    sh:path rdfs:label ;
+    sh:name "Service Name"@en ;
+    sh:datatype xsd:string ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:minLength 1
+  ] ;
+
+  sh:property [
+    sh:path omc:hasContext ;
+    sh:name "Context"@en ;
+    sh:nodeKind sh:IRI
+  ] .
+
+lynmio:ParticipantAsFunctionShape a sh:NodeShape ;
+  sh:targetClass omc:ParticipantAsFunction ;
+  rdfs:label "Participant As Function"@en ;
+  sh:closed false ;
+
+  sh:property [
+    sh:path rdfs:label ;
+    sh:name "Role Name"@en ;
+    sh:datatype xsd:string ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:minLength 1
+  ] ;
+
+  sh:property [
+    sh:path omc:isParticipantFunctionalCharacteristicFor ;
+    sh:name "Functional Characteristic For"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path omc:hasParticipantJobTitle ;
+    sh:name "Job Title Term"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path omc:hasDepartment ;
+    sh:name "Department"@en ;
+    sh:nodeKind sh:IRI
+  ] .
+
+lynmio:ParticipantGroupShape a sh:NodeShape ;
+  sh:targetClass omc:ParticipantGroup ;
+  rdfs:label "Participant Group"@en ;
+  sh:closed false ;
+
+  sh:property [
+    sh:path rdfs:label ;
+    sh:name "Group Name"@en ;
+    sh:datatype xsd:string ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:minLength 1
+  ] ;
+
+  sh:property [
+    sh:path omc:hasParticipantComponent ;
+    sh:name "Participant Component"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path omc:isParticipantGroupFor ;
+    sh:name "Participant Group For"@en ;
+    sh:nodeKind sh:IRI
   ] .
 
 lynmio:MediaCreationContextShape a sh:NodeShape ;
@@ -274,18 +1036,330 @@ lynmio:MediaCreationContextShape a sh:NodeShape ;
   ] ;
 
   sh:property [
-    sh:path lynmio:hasContextType ;
-    sh:name "Context Type"@en ;
-    sh:nodeKind sh:IRI ;
-    sh:minCount 1 ;
+    sh:path omc:hasDescription ;
+    sh:name "Description"@en ;
+    sh:datatype xsd:string ;
     sh:maxCount 1
   ] ;
 
   sh:property [
-    sh:path lynmio:partOf ;
-    sh:name "Part Of"@en ;
+    sh:path omc:hasContextComponent ;
+    sh:name "Has Context Component"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path omc:isContextFor ;
+    sh:name "Is Context For"@en ;
+    sh:nodeKind sh:IRI
+  ] .
+
+lynmio:EditorialSequenceContextShape a sh:NodeShape ;
+  sh:targetClass omc:EditorialSequenceContext ;
+  rdfs:label "Editorial Sequence Context"@en ;
+  sh:closed false ;
+
+  sh:property [
+    sh:path omc:hasEditorialSequence ;
+    sh:name "Has Editorial Sequence"@en ;
+    sh:nodeKind sh:IRI
+  ] .
+
+lynmio:ShootDayContextShape a sh:NodeShape ;
+  sh:targetClass omc:ShootDayContext ;
+  rdfs:label "Shoot Day Context"@en ;
+  sh:closed false ;
+
+  sh:property [
+    sh:path omc:hasCreativeWork ;
+    sh:name "Has Creative Work"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path omc:hasShootDate ;
+    sh:name "Shoot Date"@en ;
+    sh:datatype xsd:date ;
+    sh:maxCount 1
+  ] ;
+
+  sh:property [
+    sh:path omc:hasShootDay ;
+    sh:name "Shoot Day"@en ;
+    sh:datatype xsd:integer ;
+    sh:maxCount 1
+  ] ;
+
+  sh:property [
+    sh:path omc:hasProductionLocation ;
+    sh:name "Has Production Location"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path omc:hasProductionUnit ;
+    sh:name "Has Production Unit"@en ;
+    sh:nodeKind sh:IRI
+  ] .
+
+lynmio:NarrativeSceneShape a sh:NodeShape ;
+  sh:targetClass omc:NarrativeScene ;
+  rdfs:label "Narrative Scene"@en ;
+  sh:closed false ;
+
+  sh:property [
+    sh:path rdfs:label ;
+    sh:name "Name"@en ;
+    sh:datatype xsd:string ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:minLength 1
+  ] ;
+
+  sh:property [
+    sh:path omc:hasSlugline ;
+    sh:name "Slugline"@en ;
+    sh:datatype xsd:string ;
+    sh:maxCount 1
+  ] ;
+
+  sh:property [
+    sh:path omc:isFromScript ;
+    sh:name "Is From Script"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path omc:isFromWork ;
+    sh:name "Is From Work"@en ;
+    sh:nodeKind sh:IRI
+  ] .
+
+lynmio:ProductionSceneShape a sh:NodeShape ;
+  sh:targetClass omc:ProductionScene ;
+  rdfs:label "Production Scene"@en ;
+  sh:closed false ;
+
+  sh:property [
+    sh:path rdfs:label ;
+    sh:name "Name"@en ;
+    sh:datatype xsd:string ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:minLength 1
+  ] ;
+
+  sh:property [
+    sh:path omc:hasSceneNumber ;
+    sh:name "Scene Number"@en ;
+    sh:datatype xsd:string ;
+    sh:maxCount 1
+  ] ;
+
+  sh:property [
+    sh:path omc:hasSceneHeader ;
+    sh:name "Scene Header"@en ;
+    sh:datatype xsd:string ;
+    sh:maxCount 1
+  ] ;
+
+  sh:property [
+    sh:path omc:hasShootDay ;
+    sh:name "Shoot Day"@en ;
+    sh:datatype xsd:integer ;
+    sh:maxCount 1
+  ] ;
+
+  sh:property [
+    sh:path omc:hasRelatedScene ;
+    sh:name "Has Related Scene"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path omc:representedBy ;
+    sh:name "Represented By"@en ;
+    sh:nodeKind sh:IRI
+  ] .
+
+lynmio:EditorialSequenceShape a sh:NodeShape ;
+  sh:targetClass omc:EditorialSequence ;
+  rdfs:label "Editorial Sequence"@en ;
+  sh:closed false ;
+
+  sh:property [
+    sh:path rdfs:label ;
+    sh:name "Name"@en ;
+    sh:datatype xsd:string ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:minLength 1
+  ] ;
+
+  sh:property [
+    sh:path omc:hasSequenceElement ;
+    sh:name "Has Sequence Element"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path omc:hasEditorialShot ;
+    sh:name "Has Editorial Shot"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path omc:hasSCD ;
+    sh:name "Has SCD"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path omc:hasReel ;
+    sh:name "Has Reel"@en ;
+    sh:nodeKind sh:IRI
+  ] .
+
+lynmio:ShotShape a sh:NodeShape ;
+  sh:targetClass omc:Shot ;
+  rdfs:label "Shot"@en ;
+  sh:closed false ;
+
+  sh:property [
+    sh:path rdfs:label ;
+    sh:name "Name"@en ;
+    sh:datatype xsd:string ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:minLength 1
+  ] ;
+
+  sh:property [
+    sh:path omc:hasDescription ;
+    sh:name "Description"@en ;
+    sh:datatype xsd:string ;
+    sh:maxCount 1
+  ] ;
+
+  sh:property [
+    sh:path omc:hasStart ;
+    sh:name "Start"@en ;
+    sh:datatype xsd:string ;
+    sh:maxCount 1
+  ] ;
+
+  sh:property [
+    sh:path omc:hasEnd ;
+    sh:name "End"@en ;
+    sh:datatype xsd:string ;
+    sh:maxCount 1
+  ] ;
+
+  sh:property [
+    sh:path omc:hasSource ;
+    sh:name "Has Source"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path omc:isSourceForShot ;
+    sh:name "Is Source For Shot"@en ;
+    sh:nodeKind sh:IRI
+  ] .
+
+lynmio:SlateShape a sh:NodeShape ;
+  sh:targetClass omc:Slate ;
+  rdfs:label "Slate"@en ;
+  sh:closed false ;
+
+  sh:property [
+    sh:path omc:hasCreativeWork ;
+    sh:name "Has Creative Work"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path omc:hasSlateUID ;
+    sh:name "Slate UID"@en ;
     sh:nodeKind sh:IRI ;
     sh:maxCount 1
+  ] ;
+
+  sh:property [
+    sh:path omc:hasShootDate ;
+    sh:name "Shoot Date"@en ;
+    sh:datatype xsd:date ;
+    sh:maxCount 1
+  ] ;
+
+  sh:property [
+    sh:path omc:hasShootDay ;
+    sh:name "Shoot Day"@en ;
+    sh:datatype xsd:integer ;
+    sh:maxCount 1
+  ] ;
+
+  sh:property [
+    sh:path omc:hasRecordingFPS ;
+    sh:name "Recording FPS"@en ;
+    sh:datatype xsd:int ;
+    sh:maxCount 1
+  ] ;
+
+  sh:property [
+    sh:path omc:hasCameraMetadata ;
+    sh:name "Has Camera Metadata"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path omc:hasDirector ;
+    sh:name "Has Director"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path omc:hasCameraUnit ;
+    sh:name "Has Camera Unit"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path omc:hasCameraRoll ;
+    sh:name "Camera Roll"@en ;
+    sh:datatype xsd:string ;
+    sh:maxCount 1
+  ] ;
+
+  sh:property [
+    sh:path omc:hasSoundRoll ;
+    sh:name "Sound Roll"@en ;
+    sh:datatype xsd:string ;
+    sh:maxCount 1
+  ] ;
+
+  sh:property [
+    sh:path omc:isSlateFor ;
+    sh:name "Is Slate For"@en ;
+    sh:nodeKind sh:IRI
+  ] .
+
+lynmio:CameraMetadataShape a sh:NodeShape ;
+  sh:targetClass omc:CameraMetadata ;
+  rdfs:label "Camera Metadata"@en ;
+  sh:closed false ;
+
+  sh:property [
+    sh:path omc:hasPlaybackRate ;
+    sh:name "Playback Rate"@en ;
+    sh:datatype xsd:string ;
+    sh:maxCount 1
+  ] ;
+
+  sh:property [
+    sh:path omc:isCameraMetadataFor ;
+    sh:name "Is Camera Metadata For"@en ;
+    sh:nodeKind sh:IRI
   ] .
 
 lynmio:DigitalDocumentShape a sh:NodeShape ;
@@ -303,20 +1377,50 @@ lynmio:DigitalDocumentShape a sh:NodeShape ;
   ] ;
 
   sh:property [
-    sh:path lynmio:documents ;
-    sh:name "Documents"@en ;
+    sh:path omc:hasAuthor ;
+    sh:name "Author"@en ;
     sh:nodeKind sh:IRI
   ] ;
 
   sh:property [
-    sh:path lynmio:references ;
+    sh:path omc:hasContext ;
+    sh:name "Context"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path omc:hasFileDetails ;
+    sh:name "File Details"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path omc:hasSoftware ;
+    sh:name "Software"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path omc:hasProvenance ;
+    sh:name "Provenance"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path omc:hasSupportingMaterial ;
+    sh:name "Supporting Material"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path dct:subject ;
+    sh:name "Subject"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path dct:references ;
     sh:name "References"@en ;
-    sh:nodeKind sh:IRI
-  ] ;
-
-  sh:property [
-    sh:path lynmio:inContext ;
-    sh:name "In Context"@en ;
     sh:nodeKind sh:IRI
   ] ;
 
@@ -324,26 +1428,98 @@ lynmio:DigitalDocumentShape a sh:NodeShape ;
     sh:path prov:wasGeneratedBy ;
     sh:name "Generated By"@en ;
     sh:nodeKind sh:IRI
-  ] ;
-
-  sh:property [
-    sh:path lynmio:deliveredTo ;
-    sh:name "Delivered To"@en ;
-    sh:nodeKind sh:IRI
   ] .
 
-lynmio:DistributionChannelShape a sh:NodeShape ;
-  sh:targetClass omd:DistributionChannel ;
-  rdfs:label "Distribution Channel"@en ;
+lynmio:DigitalStructuredDocumentShape a sh:NodeShape ;
+  sh:targetClass omc:DigitalStructuredDocument ;
+  rdfs:label "Digital Structured Document"@en ;
   sh:closed false ;
 
   sh:property [
     sh:path rdfs:label ;
-    sh:name "Channel Name"@en ;
+    sh:name "Title"@en ;
     sh:datatype xsd:string ;
     sh:minCount 1 ;
     sh:maxCount 1 ;
     sh:minLength 1
+  ] ;
+
+  sh:property [
+    sh:path omc:hasFileDetails ;
+    sh:name "File Details"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path omc:hasSoftware ;
+    sh:name "Software"@en ;
+    sh:nodeKind sh:IRI
+  ] .
+
+lynmio:ScriptShape a sh:NodeShape ;
+  sh:targetClass omc:Script ;
+  rdfs:label "Script"@en ;
+  sh:closed false ;
+
+  sh:property [
+    sh:path rdfs:label ;
+    sh:name "Script Title"@en ;
+    sh:datatype xsd:string ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:minLength 1
+  ] ;
+
+  sh:property [
+    sh:path omc:hasAuthor ;
+    sh:name "Author"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path omc:hasContext ;
+    sh:name "Context"@en ;
+    sh:nodeKind sh:IRI
+  ] .
+
+lynmio:CreativeReferenceMaterialShape a sh:NodeShape ;
+  sh:targetClass omc:CreativeReferenceMaterial ;
+  rdfs:label "Creative Reference Material"@en ;
+  sh:closed false ;
+
+  sh:property [
+    sh:path rdfs:label ;
+    sh:name "Title"@en ;
+    sh:datatype xsd:string ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:minLength 1
+  ] ;
+
+  sh:property [
+    sh:path omc:isCreativeReferenceMaterialFor ;
+    sh:name "Creative Reference For"@en ;
+    sh:nodeKind sh:IRI
+  ] .
+
+lynmio:TechnicalReferenceMaterialShape a sh:NodeShape ;
+  sh:targetClass omc:TechnicalReferenceMaterial ;
+  rdfs:label "Technical Reference Material"@en ;
+  sh:closed false ;
+
+  sh:property [
+    sh:path rdfs:label ;
+    sh:name "Title"@en ;
+    sh:datatype xsd:string ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:minLength 1
+  ] ;
+
+  sh:property [
+    sh:path omc:isTechnicalReferenceMaterialFor ;
+    sh:name "Technical Reference For"@en ;
+    sh:nodeKind sh:IRI
   ] .
 
 lynmio:ProvActivityShape a sh:NodeShape ;
@@ -382,4 +1558,626 @@ lynmio:ProvActivityShape a sh:NodeShape ;
     sh:path prov:generated ;
     sh:name "Generated"@en ;
     sh:nodeKind sh:IRI
+  ] .
+
+lynmio:CreativeWorkShape a sh:NodeShape ;
+  sh:targetClass omc:CreativeWork ;
+  rdfs:label "Creative Work"@en ;
+  sh:closed false ;
+
+  sh:property [
+    sh:path rdfs:label ;
+    sh:name "Name"@en ;
+    sh:datatype xsd:string ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:minLength 1
+  ] ;
+
+  sh:property [
+    sh:path omc:hasTitle ;
+    sh:name "Title"@en ;
+    sh:datatype xsd:string ;
+    sh:maxCount 1
+  ] ;
+
+  sh:property [
+    sh:path omc:hasCountryOfOrigin ;
+    sh:name "Country Of Origin"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path omc:hasContext ;
+    sh:name "Context"@en ;
+    sh:nodeKind sh:IRI
+  ] .
+
+lynmio:ConceptShape a sh:NodeShape ;
+  sh:targetClass omc:Concept ;
+  rdfs:label "Concept"@en ;
+  sh:closed false ;
+
+  sh:property [
+    sh:path rdfs:label ;
+    sh:name "Concept Name"@en ;
+    sh:datatype xsd:string ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:minLength 1
+  ] ;
+
+  sh:property [
+    sh:path omc:hasSubject ;
+    sh:name "Subject"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path omc:hasIdea ;
+    sh:name "Idea Asset"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path omc:hasContext ;
+    sh:name "Context"@en ;
+    sh:nodeKind sh:IRI
+  ] .
+
+lynmio:CharacterShape a sh:NodeShape ;
+  sh:targetClass omc:Character ;
+  rdfs:label "Character"@en ;
+  sh:closed false ;
+
+  sh:property [
+    sh:path rdfs:label ;
+    sh:name "Character Name"@en ;
+    sh:datatype xsd:string ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:minLength 1
+  ] ;
+
+  sh:property [
+    sh:path omc:hasCharacterName ;
+    sh:name "Canonical Name"@en ;
+    sh:datatype xsd:string ;
+    sh:maxCount 1
+  ] ;
+
+  sh:property [
+    sh:path omc:hasFullName ;
+    sh:name "Full Name"@en ;
+    sh:datatype xsd:string ;
+    sh:maxCount 1
+  ] ;
+
+  sh:property [
+    sh:path omc:hasFirstName ;
+    sh:name "First Name"@en ;
+    sh:datatype xsd:string ;
+    sh:maxCount 1
+  ] ;
+
+  sh:property [
+    sh:path omc:hasLastName ;
+    sh:name "Last Name"@en ;
+    sh:datatype xsd:string ;
+    sh:maxCount 1
+  ] ;
+
+  sh:property [
+    sh:path omc:hasSpecies ;
+    sh:name "Species"@en ;
+    sh:datatype xsd:string ;
+    sh:maxCount 1
+  ] ;
+
+  sh:property [
+    sh:path omc:interactsWithCharacter ;
+    sh:name "Interacts With"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path omc:isSubjectOf ;
+    sh:name "Concept"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path omc:isPortrayedBy ;
+    sh:name "Portrayal"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path omc:hasConceptArt ;
+    sh:name "Concept Art"@en ;
+    sh:nodeKind sh:IRI
+  ] .
+
+lynmio:NarrativePropShape a sh:NodeShape ;
+  sh:targetClass omc:NarrativeProp ;
+  rdfs:label "Narrative Prop"@en ;
+  sh:closed false ;
+
+  sh:property [
+    sh:path rdfs:label ;
+    sh:name "Prop Name"@en ;
+    sh:datatype xsd:string ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:minLength 1
+  ] ;
+
+  sh:property [
+    sh:path omc:isUsedIn ;
+    sh:name "Used In Scene"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path omc:isSubjectOf ;
+    sh:name "Concept"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path omc:hasConceptArt ;
+    sh:name "Concept Art"@en ;
+    sh:nodeKind sh:IRI
+  ] .
+
+lynmio:NarrativeLocationShape a sh:NodeShape ;
+  sh:targetClass omc:NarrativeLocation ;
+  rdfs:label "Narrative Location"@en ;
+  sh:closed false ;
+
+  sh:property [
+    sh:path rdfs:label ;
+    sh:name "Location Name"@en ;
+    sh:datatype xsd:string ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:minLength 1
+  ] ;
+
+  sh:property [
+    sh:path omc:isSubjectOf ;
+    sh:name "Concept"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path omc:hasConceptArt ;
+    sh:name "Concept Art"@en ;
+    sh:nodeKind sh:IRI
+  ] .
+
+lynmio:NarrativeWardrobeShape a sh:NodeShape ;
+  sh:targetClass omc:NarrativeWardrobe ;
+  rdfs:label "Narrative Wardrobe"@en ;
+  sh:closed false ;
+
+  sh:property [
+    sh:path rdfs:label ;
+    sh:name "Wardrobe Name"@en ;
+    sh:datatype xsd:string ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:minLength 1
+  ] ;
+
+  sh:property [
+    sh:path omc:isWardrobeFor ;
+    sh:name "Wardrobe For Character"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path omc:isSubjectOf ;
+    sh:name "Concept"@en ;
+    sh:nodeKind sh:IRI
+  ] .
+
+lynmio:ConceptArtShape a sh:NodeShape ;
+  sh:targetClass omc:ConceptArt ;
+  rdfs:label "Concept Art"@en ;
+  sh:closed false ;
+
+  sh:property [
+    sh:path rdfs:label ;
+    sh:name "Title"@en ;
+    sh:datatype xsd:string ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:minLength 1
+  ] ;
+
+  sh:property [
+    sh:path omc:isConceptArtFor ;
+    sh:name "Concept Art For"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path omc:isIdeaFor ;
+    sh:name "Idea For Concept"@en ;
+    sh:nodeKind sh:IRI
+  ] .
+
+lynmio:StoryboardShape a sh:NodeShape ;
+  sh:targetClass omc:Storyboard ;
+  rdfs:label "Storyboard"@en ;
+  sh:closed false ;
+
+  sh:property [
+    sh:path rdfs:label ;
+    sh:name "Title"@en ;
+    sh:datatype xsd:string ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:minLength 1
+  ] ;
+
+  sh:property [
+    sh:path omc:isStoryboardFor ;
+    sh:name "Storyboard For"@en ;
+    sh:nodeKind sh:IRI
+  ] .
+
+lynmio:AnimatedStoryboardShape a sh:NodeShape ;
+  sh:targetClass omc:AnimatedStoryboard ;
+  rdfs:label "Animated Storyboard"@en ;
+  sh:closed false ;
+
+  sh:property [
+    sh:path rdfs:label ;
+    sh:name "Title"@en ;
+    sh:datatype xsd:string ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:minLength 1
+  ] ;
+
+  sh:property [
+    sh:path omc:hasContext ;
+    sh:name "Context"@en ;
+    sh:nodeKind sh:IRI
+  ] .
+
+lynmio:DepictionShape a sh:NodeShape ;
+  sh:targetClass omc:Depiction ;
+  rdfs:label "Depiction"@en ;
+  sh:closed false ;
+
+  sh:property [
+    sh:path omc:depicts ;
+    sh:name "Depicts"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path omc:isDepictedBy ;
+    sh:name "Depicted By"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path omc:hasDepictionType ;
+    sh:name "Depiction Type"@en ;
+    sh:datatype xsd:string ;
+    sh:maxCount 1
+  ] .
+
+lynmio:PortrayalShape a sh:NodeShape ;
+  sh:targetClass omc:Portrayal ;
+  rdfs:label "Portrayal"@en ;
+  sh:closed false ;
+
+  sh:property [
+    sh:path omc:portrays ;
+    sh:name "Portrays Character"@en ;
+    sh:nodeKind sh:IRI ;
+    sh:minCount 1
+  ] ;
+
+  sh:property [
+    sh:path omc:hasPortrayer ;
+    sh:name "Portrayer"@en ;
+    sh:nodeKind sh:IRI ;
+    sh:minCount 1
+  ] ;
+
+  sh:property [
+    sh:path omc:usesCostume ;
+    sh:name "Costume"@en ;
+    sh:nodeKind sh:IRI
+  ] .
+
+lynmio:CGModelShape a sh:NodeShape ;
+  sh:targetClass omc:CGModel ;
+  rdfs:label "CG Model"@en ;
+  sh:closed false ;
+
+  sh:property [
+    sh:path rdfs:label ;
+    sh:name "CG Model Name"@en ;
+    sh:datatype xsd:string ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:minLength 1
+  ] ;
+
+  sh:property [
+    sh:path omc:hasVersion ;
+    sh:name "Version"@en ;
+    sh:nodeKind sh:IRI
+  ] .
+
+lynmio:GeometryAssemblyShape a sh:NodeShape ;
+  sh:targetClass omc:GeometryAssembly ;
+  rdfs:label "Geometry Assembly"@en ;
+  sh:closed false ;
+
+  sh:property [
+    sh:path rdfs:label ;
+    sh:name "Name"@en ;
+    sh:datatype xsd:string ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:minLength 1
+  ] ;
+
+  sh:property [
+    sh:path omc:includesGeometry ;
+    sh:name "Includes Geometry"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path omc:includesGeometryAssembly ;
+    sh:name "Includes Geometry Assembly"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path omc:hasPurpose ;
+    sh:name "Purpose"@en ;
+    sh:nodeKind sh:IRI
+  ] .
+
+lynmio:CompositeMaterialShape a sh:NodeShape ;
+  sh:targetClass omc:CompositeMaterial ;
+  rdfs:label "Composite Material"@en ;
+  sh:closed false ;
+
+  sh:property [
+    sh:path rdfs:label ;
+    sh:name "Name"@en ;
+    sh:datatype xsd:string ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:minLength 1
+  ] ;
+
+  sh:property [
+    sh:path omc:includesMaterial ;
+    sh:name "Includes Material"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path omc:includesMap ;
+    sh:name "Includes Map"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path omc:includesCompositeMaterial ;
+    sh:name "Includes Composite Material"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path omc:hasPurpose ;
+    sh:name "Purpose"@en ;
+    sh:nodeKind sh:IRI
+  ] .
+
+lynmio:SimpleMaterialShape a sh:NodeShape ;
+  sh:targetClass omc:SimpleMaterial ;
+  rdfs:label "Simple Material"@en ;
+  sh:closed false ;
+
+  sh:property [
+    sh:path rdfs:label ;
+    sh:name "Name"@en ;
+    sh:datatype xsd:string ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:minLength 1
+  ] ;
+
+  sh:property [
+    sh:path omc:hasMaterialType ;
+    sh:name "Material Type"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path omc:hasPurpose ;
+    sh:name "Purpose"@en ;
+    sh:nodeKind sh:IRI
+  ] .
+
+lynmio:ShaderShape a sh:NodeShape ;
+  sh:targetClass omc:Shader ;
+  rdfs:label "Shader"@en ;
+  sh:closed false ;
+
+  sh:property [
+    sh:path rdfs:label ;
+    sh:name "Shader Name"@en ;
+    sh:datatype xsd:string ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:minLength 1
+  ] ;
+
+  sh:property [
+    sh:path omc:hasMaterialType ;
+    sh:name "Material Type"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path omc:hasPurpose ;
+    sh:name "Purpose"@en ;
+    sh:nodeKind sh:IRI
+  ] .
+
+lynmio:CGPointCloudShape a sh:NodeShape ;
+  sh:targetClass omc:CGPointCloud ;
+  rdfs:label "CG Point Cloud"@en ;
+  sh:closed false ;
+
+  sh:property [
+    sh:path rdfs:label ;
+    sh:name "Name"@en ;
+    sh:datatype xsd:string ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:minLength 1
+  ] ;
+
+  sh:property [
+    sh:path omc:hasOrientation ;
+    sh:name "Orientation"@en ;
+    sh:nodeKind sh:IRI
+  ] ;
+
+  sh:property [
+    sh:path omc:hasPurpose ;
+    sh:name "Purpose"@en ;
+    sh:nodeKind sh:IRI
+  ] .
+
+lynmio:ProceduralAssetShape a sh:NodeShape ;
+  sh:targetClass omc:ProceduralAsset ;
+  rdfs:label "Procedural Asset"@en ;
+  sh:closed false ;
+
+  sh:property [
+    sh:path rdfs:label ;
+    sh:name "Name"@en ;
+    sh:datatype xsd:string ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:minLength 1
+  ] ;
+
+  sh:property [
+    sh:path omc:hasSoftware ;
+    sh:name "Software"@en ;
+    sh:nodeKind sh:IRI
+  ] .
+
+lynmio:ColorSpaceShape a sh:NodeShape ;
+  sh:targetClass omc:ColorSpace ;
+  rdfs:label "Color Space"@en ;
+  sh:closed false ;
+
+  sh:property [
+    sh:path rdfs:label ;
+    sh:name "Name"@en ;
+    sh:datatype xsd:string ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:minLength 1
+  ] ;
+
+  sh:property [
+    sh:path omc:hasColorSpaceName ;
+    sh:name "Color Space Name"@en ;
+    sh:datatype xsd:string ;
+    sh:maxCount 1
+  ] ;
+
+  sh:property [
+    sh:path omc:hasColorSpaceConfiguration ;
+    sh:name "Color Space Configuration"@en ;
+    sh:nodeKind sh:IRI
+  ] .
+
+lynmio:ColorSpaceConfigurationShape a sh:NodeShape ;
+  sh:targetClass omc:ColorSpaceConfiguration ;
+  rdfs:label "Color Space Configuration"@en ;
+  sh:closed false ;
+
+  sh:property [
+    sh:path rdfs:label ;
+    sh:name "Name"@en ;
+    sh:datatype xsd:string ;
+    sh:minCount 1 ;
+    sh:maxCount 1 ;
+    sh:minLength 1
+  ] ;
+
+  sh:property [
+    sh:path omc:hasVersion ;
+    sh:name "Version"@en ;
+    sh:nodeKind sh:IRI
+  ] .
+
+lynmio:OrientationShape a sh:NodeShape ;
+  sh:targetClass omc:Orientation ;
+  rdfs:label "Orientation"@en ;
+  sh:closed false ;
+
+  sh:property [
+    sh:path omc:hasHandedness ;
+    sh:name "Handedness"@en ;
+    sh:datatype xsd:string ;
+    sh:maxCount 1
+  ] .
+
+lynmio:DimensionsShape a sh:NodeShape ;
+  sh:targetClass omc:Dimensions ;
+  rdfs:label "Dimensions"@en ;
+  sh:closed false ;
+
+  sh:property [
+    sh:path omc:hasWidth ;
+    sh:name "Width"@en ;
+    sh:nodeKind sh:IRI ;
+    sh:maxCount 1
+  ] ;
+
+  sh:property [
+    sh:path omc:hasHeight ;
+    sh:name "Height"@en ;
+    sh:nodeKind sh:IRI ;
+    sh:maxCount 1
+  ] ;
+
+  sh:property [
+    sh:path omc:hasDepth ;
+    sh:name "Depth"@en ;
+    sh:nodeKind sh:IRI ;
+    sh:maxCount 1
+  ] .
+
+lynmio:MeasurementShape a sh:NodeShape ;
+  sh:targetClass omc:Measurement ;
+  rdfs:label "Measurement"@en ;
+  sh:closed false ;
+
+  sh:property [
+    sh:path omc:hasUnit ;
+    sh:name "Unit"@en ;
+    sh:datatype xsd:string ;
+    sh:maxCount 1
   ] .

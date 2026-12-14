@@ -8,9 +8,6 @@ export interface SkosConceptRecord {
 }
 
 export const SKOS_SCHEME_IRIS = {
-  AssetFunctionalClassScheme: "https://lynmio.com/ontology/AssetFunctionalClassScheme",
-  AssetStructuralClassScheme: "https://lynmio.com/ontology/AssetStructuralClassScheme",
-  ContextTypeScheme: "https://lynmio.com/ontology/ContextTypeScheme",
   ServiceTaskImplementationScheme: "https://lynmio.com/ontology/ServiceTaskImplementationScheme",
   TaskFunctionalClassScheme: "https://lynmio.com/ontology/TaskFunctionalClassScheme",
   TaskStatusScheme: "https://lynmio.com/ontology/TaskStatusScheme",
@@ -83,56 +80,10 @@ export type TaskStatusNotation =
   | "suspended_reserved";
 
 export type ContextTypeNotation =
-  | "concept"
-  | "narrative.scene"
-  | "narrative"
-  | "production.editorialSequence"
-  | "production.scene"
-  | "production"
-  | "shootDay";
+  never;
 
 export type AssetFunctionalClassNotation =
-  | "artwork.animatedStoryboard"
-  | "artwork.conceptArt"
-  | "artwork.storyboard"
-  | "artwork"
-  | "audio.mix"
-  | "audio.track"
-  | "capture"
-  | "cgModel"
-  | "cgPointCloud"
-  | "cgRig"
-  | "cgVolume"
-  | "color.cdl"
-  | "color.lut"
-  | "costume"
-  | "creativeReferenceMaterial"
-  | "map"
-  | "material.shader"
-  | "material"
-  | "productionCharacter"
-  | "productionProp"
-  | "productionSetDressing"
-  | "proxy"
-  | "script"
-  | "shot.animation"
-  | "shot.editorial"
-  | "shot.vfx"
-  | "shot"
-  | "technicalReferenceMaterial"
-  | "udimTile";
+  never;
 
 export type AssetStructuralClassNotation =
-  | "assetGroup"
-  | "digital.audio"
-  | "digital.audioVisual"
-  | "digital.data"
-  | "digital.document"
-  | "digital.image"
-  | "digital.imageSequence"
-  | "digital.movingImage"
-  | "digital.pointCloud"
-  | "digital.procedural"
-  | "digital.structuredDocument"
-  | "digital.volume"
-  | "geometry";
+  never;
