@@ -60,11 +60,11 @@ def db_conn():
 def clean_db_state(db_conn):
     """Ensures clean state across tests by removing leftover rows from omc_core tables."""
     with db_conn.cursor() as cur:
-        cur.execute("DELETE FROM omc_core.workflow_events_outbox")
-        cur.execute("DELETE FROM omc_core.workflow_async_jobs")
-        cur.execute("DELETE FROM omc_core.workflow_timers")
-        cur.execute("DELETE FROM omc_core.workflow_task_bindings")
-        cur.execute("DELETE FROM omc_core.workflow_instances")
+        cur.execute("DELETE FROM workflow.workflow_events_outbox")
+        cur.execute("DELETE FROM workflow.workflow_async_jobs")
+        cur.execute("DELETE FROM workflow.workflow_timers")
+        cur.execute("DELETE FROM workflow.workflow_task_bindings")
+        cur.execute("DELETE FROM workflow.workflow_instances")
         cur.execute("DELETE FROM omc_core.tasks")
         cur.execute("DELETE FROM omc_core.entities WHERE entity_kind = 'task'")
     db_conn.commit()
@@ -79,7 +79,7 @@ def avatar_autofit_def_id(db_conn) -> str:
         # Create or update published definition
         cur.execute(
             """
-            INSERT INTO omc_core.workflow_definitions (
+            INSERT INTO workflow.workflow_definitions (
               id, key, version, name, description, bpmn_xml, status, created_by
             )
             VALUES (
@@ -127,7 +127,7 @@ def error_handling_def_id(db_conn) -> str:
     with db_conn.cursor() as cur:
         cur.execute(
             """
-            INSERT INTO omc_core.workflow_definitions (
+            INSERT INTO workflow.workflow_definitions (
               id, key, version, name, description, bpmn_xml, status, created_by
             )
             VALUES (
@@ -183,7 +183,7 @@ def test_parallel_advance_instance_monotonic_lock_version(avatar_autofit_def_id)
     with get_connection(TEST_DB_URL) as conn:
         with conn.cursor() as cur:
             cur.execute(
-                "SELECT lock_version, status FROM omc_core.workflow_instances WHERE id = %s",
+                "SELECT lock_version, status FROM workflow.workflow_instances WHERE id = %s",
                 (inst_id,),
             )
             final_row = cur.fetchone()
@@ -277,7 +277,7 @@ def test_timer_cleanup_sla_wakeup_non_interrupting(avatar_autofit_def_id):
         with conn.cursor() as cur:
             cur.execute(
                 """
-                SELECT realm_task_id, spiff_task_id FROM omc_core.workflow_task_bindings
+                SELECT realm_task_id, spiff_task_id FROM workflow.workflow_task_bindings
                 WHERE instance_id = %s AND bpmn_element_id = 'User_CheckGeometryIssues' AND binding_status = 'active'
                 """,
                 (inst_id,),
@@ -304,7 +304,7 @@ def test_timer_cleanup_sla_wakeup_non_interrupting(avatar_autofit_def_id):
             # Emit human task completed event
             cur.execute(
                 """
-                INSERT INTO omc_core.workflow_events_outbox (
+                INSERT INTO workflow.workflow_events_outbox (
                   instance_id, event_type, realm_task_id, spiff_task_id, payload
                 )
                 VALUES (%s, 'human_task_completed', %s, %s, %s::jsonb)
@@ -328,7 +328,7 @@ def test_timer_cleanup_sla_wakeup_non_interrupting(avatar_autofit_def_id):
         with conn.cursor() as cur:
             cur.execute(
                 """
-                SELECT bpmn_element_id, binding_status FROM omc_core.workflow_task_bindings
+                SELECT bpmn_element_id, binding_status FROM workflow.workflow_task_bindings
                 WHERE instance_id = %s AND bpmn_element_id = 'User_CleanUpAndSimplify'
                 """,
                 (inst_id,),
@@ -339,7 +339,7 @@ def test_timer_cleanup_sla_wakeup_non_interrupting(avatar_autofit_def_id):
 
             cur.execute(
                 """
-                SELECT id, bpmn_element_id, status FROM omc_core.workflow_timers
+                SELECT id, bpmn_element_id, status FROM workflow.workflow_timers
                 WHERE instance_id = %s AND bpmn_element_id = 'Timer_CleanUpSLA'
                 """,
                 (inst_id,),
@@ -350,7 +350,7 @@ def test_timer_cleanup_sla_wakeup_non_interrupting(avatar_autofit_def_id):
 
             # Fast-forward timer to past
             cur.execute(
-                "UPDATE omc_core.workflow_timers SET fire_at = now() - interval '10 seconds' WHERE id = %s",
+                "UPDATE workflow.workflow_timers SET fire_at = now() - interval '10 seconds' WHERE id = %s",
                 (timer_row["id"],),
             )
         conn.commit()
@@ -361,7 +361,7 @@ def test_timer_cleanup_sla_wakeup_non_interrupting(avatar_autofit_def_id):
                 """
                 WITH due AS (
                   SELECT id, instance_id
-                  FROM omc_core.workflow_timers
+                  FROM workflow.workflow_timers
                   WHERE status = 'pending'
                     AND fire_at <= now()
                     AND (leased_until IS NULL OR leased_until < now())
@@ -369,7 +369,7 @@ def test_timer_cleanup_sla_wakeup_non_interrupting(avatar_autofit_def_id):
                   LIMIT 1
                   FOR UPDATE SKIP LOCKED
                 )
-                UPDATE omc_core.workflow_timers t
+                UPDATE workflow.workflow_timers t
                 SET leased_until = now() + interval '60 seconds'
                 FROM due
                 WHERE t.id = due.id
@@ -387,7 +387,7 @@ def test_timer_cleanup_sla_wakeup_non_interrupting(avatar_autofit_def_id):
 
         with conn.cursor() as cur:
             cur.execute(
-                "SELECT status, leased_until FROM omc_core.workflow_timers WHERE id = %s",
+                "SELECT status, leased_until FROM workflow.workflow_timers WHERE id = %s",
                 (timer_row["id"],),
             )
             fired_timer = cur.fetchone()
@@ -398,7 +398,7 @@ def test_timer_cleanup_sla_wakeup_non_interrupting(avatar_autofit_def_id):
         with conn.cursor() as cur:
             cur.execute(
                 """
-                SELECT execution_summary FROM omc_core.workflow_instances WHERE id = %s
+                SELECT execution_summary FROM workflow.workflow_instances WHERE id = %s
                 """,
                 (inst_id,),
             )
@@ -415,7 +415,7 @@ def test_timer_cleanup_sla_wakeup_non_interrupting(avatar_autofit_def_id):
         # SLA branch reached End_SLANotified; User_CleanUpAndSimplify is still active!
         with conn.cursor() as cur:
             cur.execute(
-                "SELECT execution_summary FROM omc_core.workflow_instances WHERE id = %s",
+                "SELECT execution_summary FROM workflow.workflow_instances WHERE id = %s",
                 (inst_id,),
             )
             summary = cur.fetchone()["execution_summary"]
@@ -426,7 +426,7 @@ def test_timer_cleanup_sla_wakeup_non_interrupting(avatar_autofit_def_id):
         with conn.cursor() as cur:
             cur.execute(
                 """
-                SELECT realm_task_id, spiff_task_id FROM omc_core.workflow_task_bindings
+                SELECT realm_task_id, spiff_task_id FROM workflow.workflow_task_bindings
                 WHERE instance_id = %s AND bpmn_element_id = 'User_CleanUpAndSimplify' AND binding_status = 'active'
                 """,
                 (inst_id,),
@@ -434,7 +434,7 @@ def test_timer_cleanup_sla_wakeup_non_interrupting(avatar_autofit_def_id):
             cleanup_b = cur.fetchone()
             cur.execute(
                 """
-                INSERT INTO omc_core.workflow_events_outbox (
+                INSERT INTO workflow.workflow_events_outbox (
                   instance_id, event_type, realm_task_id, spiff_task_id, payload
                 )
                 VALUES (%s, 'human_task_completed', %s, %s, %s::jsonb)
@@ -452,7 +452,7 @@ def test_timer_cleanup_sla_wakeup_non_interrupting(avatar_autofit_def_id):
         # Instance must now be completed at End_Done
         with conn.cursor() as cur:
             cur.execute(
-                "SELECT status, execution_summary FROM omc_core.workflow_instances WHERE id = %s",
+                "SELECT status, execution_summary FROM workflow.workflow_instances WHERE id = %s",
                 (inst_id,),
             )
             final_row = cur.fetchone()
@@ -470,7 +470,7 @@ def _complete_active_user_task(conn: Any, inst_id: str, bpmn_id: str, output_dat
     with conn.cursor() as cur:
         cur.execute(
             """
-            SELECT realm_task_id, spiff_task_id FROM omc_core.workflow_task_bindings
+            SELECT realm_task_id, spiff_task_id FROM workflow.workflow_task_bindings
             WHERE instance_id = %s AND bpmn_element_id = %s AND binding_status = 'active'
             """,
             (inst_id, bpmn_id),
@@ -479,7 +479,7 @@ def _complete_active_user_task(conn: Any, inst_id: str, bpmn_id: str, output_dat
         assert b is not None, f"No active binding found for {bpmn_id} in instance {inst_id}"
         cur.execute(
             """
-            INSERT INTO omc_core.workflow_events_outbox (
+            INSERT INTO workflow.workflow_events_outbox (
               instance_id, event_type, realm_task_id, spiff_task_id, payload
             )
             VALUES (%s, 'human_task_completed', %s, %s, %s::jsonb)
@@ -524,7 +524,7 @@ def test_path_1_clean_mesh_happy_path(avatar_autofit_def_id):
 
         # Verify completed at End_Done
         with conn.cursor() as cur:
-            cur.execute("SELECT status, execution_summary FROM omc_core.workflow_instances WHERE id = %s", (inst_id,))
+            cur.execute("SELECT status, execution_summary FROM workflow.workflow_instances WHERE id = %s", (inst_id,))
             row = cur.fetchone()
             assert row["status"] == "completed"
             assert "End_Done" in row["execution_summary"]["completedElementIds"]
@@ -548,7 +548,7 @@ def test_path_3_humanoid_false_manual_fallback(avatar_autofit_def_id):
         _complete_active_user_task(conn, inst_id, "User_ManualFallback", {"fallback_notes": "Quadruped avatar"})
 
         with conn.cursor() as cur:
-            cur.execute("SELECT status, execution_summary FROM omc_core.workflow_instances WHERE id = %s", (inst_id,))
+            cur.execute("SELECT status, execution_summary FROM workflow.workflow_instances WHERE id = %s", (inst_id,))
             row = cur.fetchone()
             assert row["status"] == "completed"
             assert "End_ManualFallback" in row["execution_summary"]["completedElementIds"]
@@ -575,7 +575,7 @@ def test_path_5_geometry_loop_limit_escalation(avatar_autofit_def_id):
 
         # Loop limit reached (1 >= 1) -> Service_EscalateSupport
         with conn.cursor() as cur:
-            cur.execute("SELECT execution_summary FROM omc_core.workflow_instances WHERE id = %s", (inst_id,))
+            cur.execute("SELECT execution_summary FROM workflow.workflow_instances WHERE id = %s", (inst_id,))
             summary = cur.fetchone()["execution_summary"]
             assert summary["loopCounts"]["geometry"] == 1
             assert "Service_EscalateSupport" in summary["activeElementIds"]
@@ -585,7 +585,7 @@ def test_path_5_geometry_loop_limit_escalation(avatar_autofit_def_id):
         process_outbox_once(conn)
 
         with conn.cursor() as cur:
-            cur.execute("SELECT status, execution_summary FROM omc_core.workflow_instances WHERE id = %s", (inst_id,))
+            cur.execute("SELECT status, execution_summary FROM workflow.workflow_instances WHERE id = %s", (inst_id,))
             row = cur.fetchone()
             assert row["status"] == "completed"
             assert "End_ContactSupport" in row["execution_summary"]["completedElementIds"]
@@ -608,7 +608,7 @@ def test_path_7_human_task_skipped(avatar_autofit_def_id):
         with conn.cursor() as cur:
             cur.execute(
                 """
-                SELECT realm_task_id, spiff_task_id FROM omc_core.workflow_task_bindings
+                SELECT realm_task_id, spiff_task_id FROM workflow.workflow_task_bindings
                 WHERE instance_id = %s AND bpmn_element_id = 'User_CheckGeometryIssues' AND binding_status = 'active'
                 """,
                 (inst_id,),
@@ -616,7 +616,7 @@ def test_path_7_human_task_skipped(avatar_autofit_def_id):
             b = cur.fetchone()
             cur.execute(
                 """
-                INSERT INTO omc_core.workflow_events_outbox (
+                INSERT INTO workflow.workflow_events_outbox (
                   instance_id, event_type, realm_task_id, spiff_task_id, payload
                 )
                 VALUES (%s, 'human_task_skipped', %s, %s, %s::jsonb)
@@ -636,7 +636,7 @@ def test_path_7_human_task_skipped(avatar_autofit_def_id):
 
         # Task advanced past CheckGeometryIssues
         with conn.cursor() as cur:
-            cur.execute("SELECT execution_summary FROM omc_core.workflow_instances WHERE id = %s", (inst_id,))
+            cur.execute("SELECT execution_summary FROM workflow.workflow_instances WHERE id = %s", (inst_id,))
             summary = cur.fetchone()["execution_summary"]
             assert "User_CheckGeometryIssues" in summary["completedElementIds"]
 
@@ -654,7 +654,7 @@ def test_path_8_uncaught_error_fails_instance(avatar_autofit_def_id):
         with conn.cursor() as cur:
             cur.execute(
                 """
-                SELECT realm_task_id, spiff_task_id FROM omc_core.workflow_task_bindings
+                SELECT realm_task_id, spiff_task_id FROM workflow.workflow_task_bindings
                 WHERE instance_id = %s AND bpmn_element_id = 'User_CheckGeometryIssues'
                 """,
                 (inst_id,),
@@ -662,7 +662,7 @@ def test_path_8_uncaught_error_fails_instance(avatar_autofit_def_id):
             b = cur.fetchone()
             cur.execute(
                 """
-                INSERT INTO omc_core.workflow_events_outbox (
+                INSERT INTO workflow.workflow_events_outbox (
                   instance_id, event_type, realm_task_id, spiff_task_id, payload
                 )
                 VALUES (%s, 'human_task_failed', %s, %s, %s::jsonb)
@@ -678,7 +678,7 @@ def test_path_8_uncaught_error_fails_instance(avatar_autofit_def_id):
         process_outbox_once(conn)
 
         with conn.cursor() as cur:
-            cur.execute("SELECT status, error_detail FROM omc_core.workflow_instances WHERE id = %s", (inst_id,))
+            cur.execute("SELECT status, error_detail FROM workflow.workflow_instances WHERE id = %s", (inst_id,))
             row = cur.fetchone()
             assert row["status"] == "failed"
             assert row["error_detail"]["fault_name"] == "FATAL_MESH_CORRUPTION"
@@ -694,7 +694,7 @@ def test_path_9_caught_error_boundary_event(error_handling_def_id):
         with conn.cursor() as cur:
             cur.execute(
                 """
-                SELECT spiff_task_id FROM omc_core.workflow_async_jobs
+                SELECT spiff_task_id FROM workflow.workflow_async_jobs
                 WHERE instance_id = %s AND bpmn_element_id = 'Service_Inspect'
                 """,
                 (inst_id,),
@@ -705,7 +705,7 @@ def test_path_9_caught_error_boundary_event(error_handling_def_id):
             # Emit service job failed with catchable error TopologyError (code: ERR_NON_MANIFOLD)
             cur.execute(
                 """
-                INSERT INTO omc_core.workflow_events_outbox (
+                INSERT INTO workflow.workflow_events_outbox (
                   instance_id, event_type, spiff_task_id, payload
                 )
                 VALUES (%s, 'service_job_failed', %s, %s::jsonb)
@@ -721,7 +721,7 @@ def test_path_9_caught_error_boundary_event(error_handling_def_id):
 
         # Boundary caught the error! User_ManualRemesh must now be active
         with conn.cursor() as cur:
-            cur.execute("SELECT status, execution_summary FROM omc_core.workflow_instances WHERE id = %s", (inst_id,))
+            cur.execute("SELECT status, execution_summary FROM workflow.workflow_instances WHERE id = %s", (inst_id,))
             row = cur.fetchone()
             assert row["status"] == "waiting"
             assert "User_ManualRemesh" in row["execution_summary"]["activeElementIds"]
@@ -730,7 +730,7 @@ def test_path_9_caught_error_boundary_event(error_handling_def_id):
         _complete_active_user_task(conn, inst_id, "User_ManualRemesh", {"remesh_done": True})
 
         with conn.cursor() as cur:
-            cur.execute("SELECT status, execution_summary FROM omc_core.workflow_instances WHERE id = %s", (inst_id,))
+            cur.execute("SELECT status, execution_summary FROM workflow.workflow_instances WHERE id = %s", (inst_id,))
             row = cur.fetchone()
             assert row["status"] == "completed"
             assert "End_ErrorHandled" in row["execution_summary"]["completedElementIds"]
@@ -749,7 +749,7 @@ def test_path_10_cancel_instance(avatar_autofit_def_id):
         with conn.cursor() as cur:
             cur.execute(
                 """
-                SELECT realm_task_id FROM omc_core.workflow_task_bindings
+                SELECT realm_task_id FROM workflow.workflow_task_bindings
                 WHERE instance_id = %s AND bpmn_element_id = 'User_CheckGeometryIssues'
                 """,
                 (inst_id,),
@@ -766,7 +766,7 @@ def test_path_10_cancel_instance(avatar_autofit_def_id):
             cur.execute("SELECT has_task_status FROM omc_core.tasks WHERE entity_id = %s", (realm_task_id,))
             assert cur.fetchone()["has_task_status"] == "https://lynmio.com/ontology/task_status_exited"
 
-            cur.execute("SELECT binding_status FROM omc_core.workflow_task_bindings WHERE realm_task_id = %s", (realm_task_id,))
+            cur.execute("SELECT binding_status FROM workflow.workflow_task_bindings WHERE realm_task_id = %s", (realm_task_id,))
             assert cur.fetchone()["binding_status"] == "cancelled"
 
 
@@ -851,7 +851,7 @@ def test_advance_instance_enforces_restricted_python_script_engine(avatar_autofi
         with conn.cursor() as cur:
             cur.execute(
                 """
-                SELECT realm_task_id, spiff_task_id FROM omc_core.workflow_task_bindings
+                SELECT realm_task_id, spiff_task_id FROM workflow.workflow_task_bindings
                 WHERE instance_id = %s AND bpmn_element_id = 'User_CheckGeometryIssues' AND binding_status = 'active'
                 """,
                 (inst_id,),
@@ -876,7 +876,7 @@ def test_advance_instance_enforces_restricted_python_script_engine(avatar_autofi
 
             cur.execute(
                 """
-                INSERT INTO omc_core.workflow_events_outbox (
+                INSERT INTO workflow.workflow_events_outbox (
                   instance_id, event_type, realm_task_id, spiff_task_id, payload
                 )
                 VALUES (%s, 'human_task_completed', %s, %s, %s::jsonb)
@@ -927,7 +927,7 @@ def test_timer_crash_safe_leasing_and_firing_atomic_phase_b(avatar_autofit_def_i
         with conn.cursor() as cur:
             cur.execute(
                 """
-                SELECT realm_task_id, spiff_task_id FROM omc_core.workflow_task_bindings
+                SELECT realm_task_id, spiff_task_id FROM workflow.workflow_task_bindings
                 WHERE instance_id = %s AND bpmn_element_id = 'User_CheckGeometryIssues' AND binding_status = 'active'
                 """,
                 (inst_id,),
@@ -952,7 +952,7 @@ def test_timer_crash_safe_leasing_and_firing_atomic_phase_b(avatar_autofit_def_i
 
             cur.execute(
                 """
-                INSERT INTO omc_core.workflow_events_outbox (
+                INSERT INTO workflow.workflow_events_outbox (
                   instance_id, event_type, realm_task_id, spiff_task_id, payload
                 )
                 VALUES (%s, 'human_task_completed', %s, %s, %s::jsonb)
@@ -976,7 +976,7 @@ def test_timer_crash_safe_leasing_and_firing_atomic_phase_b(avatar_autofit_def_i
         with conn.cursor() as cur:
             cur.execute(
                 """
-                UPDATE omc_core.workflow_timers
+                UPDATE workflow.workflow_timers
                 SET fire_at = now() - interval '10 seconds'
                 WHERE instance_id = %s AND bpmn_element_id = 'Timer_CleanUpSLA'
                 RETURNING id, status
@@ -996,7 +996,7 @@ def test_timer_crash_safe_leasing_and_firing_atomic_phase_b(avatar_autofit_def_i
         # In DB, timer is now 'fired' with leased_until NULL
         with conn.cursor() as cur:
             cur.execute(
-                "SELECT status, leased_until FROM omc_core.workflow_timers WHERE id = %s",
+                "SELECT status, leased_until FROM workflow.workflow_timers WHERE id = %s",
                 (timer_id,),
             )
             final_row = cur.fetchone()
@@ -1047,7 +1047,7 @@ class TestPhase4BSSOTGuardAndSystemExit:
             )
             cur.execute(
                 """
-                INSERT INTO omc_core.workflow_task_bindings (
+                INSERT INTO workflow.workflow_task_bindings (
                   instance_id, spiff_task_id, bpmn_element_id, realm_task_id, binding_status
                 )
                 VALUES (%s, %s, 'User_Active', %s, 'active')
@@ -1115,7 +1115,7 @@ class TestPhase4BSSOTGuardAndSystemExit:
             )
             cur.execute(
                 """
-                INSERT INTO omc_core.workflow_task_bindings (
+                INSERT INTO workflow.workflow_task_bindings (
                   instance_id, spiff_task_id, bpmn_element_id, realm_task_id, binding_status
                 )
                 VALUES (%s, %s, 'User_Err', %s, 'active')
@@ -1155,7 +1155,7 @@ class TestPhase4BSSOTGuardAndSystemExit:
             cur.execute(
                 """
                 SELECT payload->>'operation' AS op
-                FROM omc_core.prov_activities
+                FROM app.prov_activities
                 WHERE entity_id = %s AND activity_type = 'status_transition'
                 ORDER BY started_at DESC, id DESC
                 LIMIT 1

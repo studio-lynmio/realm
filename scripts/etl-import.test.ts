@@ -185,7 +185,7 @@ class InMemoryEtlDbExecutor implements DbExecutor {
       return { rows: [], rowCount: 1 };
     }
 
-    if (trimmed.startsWith("INSERT INTO omc_core.prov_activities")) {
+    if (trimmed.startsWith("INSERT INTO app.prov_activities")) {
       this.provActivities.push({
         id: params[0],
         activity_type: "legacy_import",

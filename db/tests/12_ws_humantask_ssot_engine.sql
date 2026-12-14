@@ -182,7 +182,7 @@ SELECT is(
 SELECT ok(
   (SELECT replace(has_task_status, 'https://lynmio.com/ontology/task_status_', '') FROM api.v1_tasks WHERE code = 'TSK-SSOT-GC1') = 'ready'
   AND (SELECT (payload->>'cascaded_subtask_count')::int
-       FROM omc_core.prov_activities
+       FROM app.prov_activities
        WHERE entity_id = (SELECT id FROM api.v1_tasks WHERE code = 'TSK-SSOT-1')
          AND payload->>'operation' = 'resume'
        LIMIT 1) = 2,
@@ -213,11 +213,11 @@ SELECT ok(
 
 -- Bind review task to dummy workflow instance and approve -> emits workflow_events_outbox
 RESET ROLE;
-INSERT INTO omc_core.workflow_definitions (id, key, name, bpmn_xml, version, status, created_by)
+INSERT INTO workflow.workflow_definitions (id, key, name, bpmn_xml, version, status, created_by)
 VALUES ('cccccccc-0000-4000-8000-000000000001', 'WF-SSOT-REV', 'SSOT Review WF', '<definitions/>', 1, 'published', 'ssot-dir');
-INSERT INTO omc_core.workflow_instances (id, definition_id, status, state_json, started_by)
+INSERT INTO workflow.workflow_instances (id, definition_id, status, state_json, started_by)
 VALUES ('dddddddd-0000-4000-8000-000000000001', 'cccccccc-0000-4000-8000-000000000001', 'running', '{}'::jsonb, 'ssot-dir');
-INSERT INTO omc_core.workflow_task_bindings (instance_id, spiff_task_id, bpmn_element_id, realm_task_id, binding_status)
+INSERT INTO workflow.workflow_task_bindings (instance_id, spiff_task_id, bpmn_element_id, realm_task_id, binding_status)
 VALUES (
   'dddddddd-0000-4000-8000-000000000001',
   'eeeeeeee-0000-4000-8000-000000000001',
@@ -254,7 +254,7 @@ SELECT is(
 
 RESET ROLE;
 SELECT is(
-  (SELECT count(*)::int FROM omc_core.workflow_events_outbox
+  (SELECT count(*)::int FROM workflow.workflow_events_outbox
    WHERE instance_id = 'dddddddd-0000-4000-8000-000000000001'
      AND event_type = 'human_task_completed'),
   1,

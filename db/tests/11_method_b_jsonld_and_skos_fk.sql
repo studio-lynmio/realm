@@ -278,7 +278,7 @@ SELECT ok(
 
 SELECT is(
   (SELECT payload->>'operation'
-   FROM omc_core.prov_activities
+   FROM app.prov_activities
    WHERE entity_id = (SELECT id FROM api.v1_tasks WHERE code = 'TSK-MB-RPC-1')
      AND activity_type = 'status_transition'
      AND payload->>'to_status' = 'exited'

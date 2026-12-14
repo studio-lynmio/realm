@@ -41,13 +41,13 @@ export async function dispatchPendingWebhooks(
 
   const claimResult = (await pool.query(
     `WITH claimed AS (
-       SELECT id FROM omc_core.webhook_outbox
+       SELECT id FROM workflow.webhook_outbox
        WHERE status = 'pending' AND next_attempt_at <= now()
        ORDER BY next_attempt_at ASC, id ASC
        LIMIT 20
        FOR UPDATE SKIP LOCKED
      )
-     UPDATE omc_core.webhook_outbox
+     UPDATE workflow.webhook_outbox
      SET status = 'processing', attempts = attempts + 1
      WHERE id IN (SELECT id FROM claimed)
      RETURNING id, event_type, entity_id, payload, attempts, created_at;`,
@@ -107,7 +107,7 @@ export async function dispatchPendingWebhooks(
 
     if (ok) {
       await pool.query(
-        `UPDATE omc_core.webhook_outbox
+        `UPDATE workflow.webhook_outbox
          SET status = 'delivered', delivered_at = now()
          WHERE id = $1;`,
         [row.id],
@@ -117,14 +117,14 @@ export async function dispatchPendingWebhooks(
       failed++;
       if (row.attempts >= 5) {
         await pool.query(
-          `UPDATE omc_core.webhook_outbox
+          `UPDATE workflow.webhook_outbox
            SET status = 'failed', last_error = $2
            WHERE id = $1;`,
           [row.id, errorMsg],
         );
       } else {
         await pool.query(
-          `UPDATE omc_core.webhook_outbox
+          `UPDATE workflow.webhook_outbox
            SET status = 'pending',
                next_attempt_at = now() + (interval '1 second' * (power(2, $2::int) * 10)),
                last_error = $3
@@ -166,7 +166,7 @@ export function createWebhookRoutes(deps: WebhookRouterDeps): Hono<AppHonoEnv> {
          count(*) FILTER (WHERE status = 'processing')::int AS processing_count,
          count(*) FILTER (WHERE status = 'failed')::int AS failed_count,
          count(*) FILTER (WHERE status = 'delivered')::int AS delivered_count
-       FROM omc_core.webhook_outbox;`,
+       FROM workflow.webhook_outbox;`,
     )) as {
       rows?: {
         pending_count?: string | number;

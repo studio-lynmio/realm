@@ -99,7 +99,7 @@ def start_instance(
         cur.execute(
             """
             SELECT id, key, version, name, bpmn_xml, status
-            FROM omc_core.workflow_definitions
+            FROM workflow.workflow_definitions
             WHERE id = %s
             """,
             (def_uuid,),
@@ -136,7 +136,7 @@ def start_instance(
         instance_id = uuid.uuid4()
         cur.execute(
             """
-            INSERT INTO omc_core.workflow_instances (
+            INSERT INTO workflow.workflow_instances (
               id, definition_id, context_id, subject_entity_id,
               status, state_json, execution_summary, started_by
             )
@@ -173,7 +173,7 @@ def advance_instance(conn: Any, instance_id: uuid.UUID | str) -> dict[str, Any] 
             """
             SELECT id, definition_id, context_id, subject_entity_id, status,
                    state_json, execution_summary, lock_version, error_detail
-            FROM omc_core.workflow_instances
+            FROM workflow.workflow_instances
             WHERE id = %s
             FOR UPDATE
             """,
@@ -199,7 +199,7 @@ def advance_instance(conn: Any, instance_id: uuid.UUID | str) -> dict[str, Any] 
         cur.execute(
             """
             SELECT id, spiff_task_id, bpmn_element_id
-            FROM omc_core.workflow_timers
+            FROM workflow.workflow_timers
             WHERE instance_id = %s AND status = 'pending' AND fire_at <= now()
             FOR UPDATE
             """,
@@ -219,7 +219,7 @@ def advance_instance(conn: Any, instance_id: uuid.UUID | str) -> dict[str, Any] 
         if due_timer_ids:
             cur.execute(
                 """
-                UPDATE omc_core.workflow_timers
+                UPDATE workflow.workflow_timers
                 SET status = 'fired',
                     leased_until = NULL
                 WHERE id = ANY(%s)
@@ -231,7 +231,7 @@ def advance_instance(conn: Any, instance_id: uuid.UUID | str) -> dict[str, Any] 
         cur.execute(
             """
             SELECT id, event_type, realm_task_id, spiff_task_id, payload
-            FROM omc_core.workflow_events_outbox
+            FROM workflow.workflow_events_outbox
             WHERE instance_id = %s
               AND (status = 'pending' OR (status = 'pending' AND leased_until IS NOT NULL))
             ORDER BY id ASC
@@ -357,7 +357,7 @@ def advance_instance(conn: Any, instance_id: uuid.UUID | str) -> dict[str, Any] 
         if processed_event_ids:
             cur.execute(
                 """
-                UPDATE omc_core.workflow_events_outbox
+                UPDATE workflow.workflow_events_outbox
                 SET status = 'processed',
                     processed_at = now(),
                     leased_until = NULL
@@ -372,7 +372,7 @@ def advance_instance(conn: Any, instance_id: uuid.UUID | str) -> dict[str, Any] 
 
         cur.execute(
             """
-            UPDATE omc_core.workflow_instances
+            UPDATE workflow.workflow_instances
             SET status = %s,
                 state_json = %s,
                 execution_summary = %s::jsonb,
@@ -406,7 +406,7 @@ def cancel_instance(conn: Any, instance_id: uuid.UUID | str) -> dict[str, Any] |
         cur.execute(
             """
             SELECT id, status, lock_version
-            FROM omc_core.workflow_instances
+            FROM workflow.workflow_instances
             WHERE id = %s
             FOR UPDATE
             """,
@@ -421,7 +421,7 @@ def cancel_instance(conn: Any, instance_id: uuid.UUID | str) -> dict[str, Any] |
         # Cancel active task bindings and bound tasks
         cur.execute(
             """
-            UPDATE omc_core.workflow_task_bindings
+            UPDATE workflow.workflow_task_bindings
             SET binding_status = 'cancelled'
             WHERE instance_id = %s AND binding_status = 'active'
             RETURNING realm_task_id
@@ -439,7 +439,7 @@ def cancel_instance(conn: Any, instance_id: uuid.UUID | str) -> dict[str, Any] |
         # Cancel pending timers
         cur.execute(
             """
-            UPDATE omc_core.workflow_timers
+            UPDATE workflow.workflow_timers
             SET status = 'cancelled'
             WHERE instance_id = %s AND status = 'pending'
             """,
@@ -449,7 +449,7 @@ def cancel_instance(conn: Any, instance_id: uuid.UUID | str) -> dict[str, Any] |
         # Cancel pending/running async jobs
         cur.execute(
             """
-            UPDATE omc_core.workflow_async_jobs
+            UPDATE workflow.workflow_async_jobs
             SET status = 'cancelled'
             WHERE instance_id = %s AND status IN ('pending', 'running')
             """,
@@ -459,7 +459,7 @@ def cancel_instance(conn: Any, instance_id: uuid.UUID | str) -> dict[str, Any] |
         # Update instance status
         cur.execute(
             """
-            UPDATE omc_core.workflow_instances
+            UPDATE workflow.workflow_instances
             SET status = 'cancelled',
                 completed_at = now(),
                 lock_version = lock_version + 1
@@ -487,7 +487,7 @@ def signal_instance(
     with conn.cursor() as cur:
         cur.execute(
             """
-            INSERT INTO omc_core.workflow_events_outbox (
+            INSERT INTO workflow.workflow_events_outbox (
               instance_id, event_type, payload
             )
             VALUES (%s, 'signal_received', %s::jsonb)
@@ -521,7 +521,7 @@ def _project_workflow_state(
         spiff_task_id = str(t.id)
         cur.execute(
             """
-            SELECT id FROM omc_core.workflow_task_bindings
+            SELECT id FROM workflow.workflow_task_bindings
             WHERE instance_id = %s AND spiff_task_id = %s
             """,
             (inst_uuid, spiff_task_id),
@@ -630,7 +630,7 @@ def _project_workflow_state(
         # Insert binding
         cur.execute(
             """
-            INSERT INTO omc_core.workflow_task_bindings (
+            INSERT INTO workflow.workflow_task_bindings (
               instance_id, spiff_task_id, bpmn_element_id, realm_task_id,
               form_schema, binding_status
             )
@@ -649,7 +649,7 @@ def _project_workflow_state(
     cur.execute(
         """
         SELECT id, spiff_task_id, realm_task_id
-        FROM omc_core.workflow_task_bindings
+        FROM workflow.workflow_task_bindings
         WHERE instance_id = %s AND binding_status = 'active'
         """,
         (inst_uuid,),
@@ -669,7 +669,7 @@ def _project_workflow_state(
         if spiff_task is None or spiff_task.state == TaskState.CANCELLED:
             cur.execute(
                 """
-                UPDATE omc_core.workflow_task_bindings
+                UPDATE workflow.workflow_task_bindings
                 SET binding_status = 'cancelled'
                 WHERE id = %s
                 """,
@@ -692,7 +692,7 @@ def _project_workflow_state(
         spiff_task_id = str(t.id)
         cur.execute(
             """
-            SELECT id FROM omc_core.workflow_timers
+            SELECT id FROM workflow.workflow_timers
             WHERE instance_id = %s AND spiff_task_id = %s
             """,
             (inst_uuid, spiff_task_id),
@@ -712,7 +712,7 @@ def _project_workflow_state(
         bpmn_id = getattr(t.task_spec, "bpmn_id", "TimerEvent")
         cur.execute(
             """
-            INSERT INTO omc_core.workflow_timers (
+            INSERT INTO workflow.workflow_timers (
               instance_id, spiff_task_id, bpmn_element_id, fire_at, status
             )
             VALUES (%s, %s, %s, %s, 'pending')
@@ -724,7 +724,7 @@ def _project_workflow_state(
     cur.execute(
         """
         SELECT id, spiff_task_id
-        FROM omc_core.workflow_timers
+        FROM workflow.workflow_timers
         WHERE instance_id = %s AND status = 'pending'
         """,
         (inst_uuid,),
@@ -736,7 +736,7 @@ def _project_workflow_state(
         if spiff_task is None or spiff_task.state != TaskState.WAITING:
             cur.execute(
                 """
-                UPDATE omc_core.workflow_timers
+                UPDATE workflow.workflow_timers
                 SET status = 'cancelled'
                 WHERE id = %s
                 """,
@@ -755,7 +755,7 @@ def _project_workflow_state(
         spiff_task_id = str(t.id)
         cur.execute(
             """
-            SELECT id FROM omc_core.workflow_async_jobs
+            SELECT id FROM workflow.workflow_async_jobs
             WHERE instance_id = %s AND spiff_task_id = %s
             """,
             (inst_uuid, spiff_task_id),
@@ -776,7 +776,7 @@ def _project_workflow_state(
 
         cur.execute(
             """
-            INSERT INTO omc_core.workflow_async_jobs (
+            INSERT INTO workflow.workflow_async_jobs (
               instance_id, spiff_task_id, bpmn_element_id,
               service_connector_type, action_key, input_payload,
               max_attempts, status

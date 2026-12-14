@@ -1,6 +1,6 @@
 -- Minimal closed-loop PL/pgSQL RPCs exposed in api schema for PostGraphile v5.
 -- All mutating RPCs enforce role/RLS-equivalent authorization, validate JSON-LD via triggers,
--- and record W3C PROV-O provenance in omc_core.prov_activities.
+-- and record W3C PROV-O provenance in app.prov_activities.
 
 -- Drop retired/changed-signature functions cleanly
 DROP FUNCTION IF EXISTS api.transition_entity_status(uuid, text, text);
@@ -112,7 +112,7 @@ BEGIN
     ON CONFLICT (source_id, target_id, predicate_iri) DO NOTHING;
   END IF;
 
-  INSERT INTO omc_core.prov_activities (
+  INSERT INTO app.prov_activities (
     activity_type, entity_id, actor_id, actor_sub, generated_entity_ids, payload
   )
   VALUES (
@@ -240,7 +240,7 @@ BEGIN
   END IF;
 
   IF v_changes <> '{}'::jsonb THEN
-    INSERT INTO omc_core.prov_activities (
+    INSERT INTO app.prov_activities (
       activity_type, entity_id, actor_id, actor_sub, used_entity_ids, payload
     )
     VALUES (
@@ -310,7 +310,7 @@ BEGIN
     ON CONFLICT (source_id, target_id, predicate_iri) DO NOTHING;
   END IF;
 
-  INSERT INTO omc_core.prov_activities (
+  INSERT INTO app.prov_activities (
     activity_type, entity_id, actor_id, actor_sub, generated_entity_ids, payload
   )
   VALUES (
@@ -394,7 +394,7 @@ BEGIN
   END IF;
 
   IF v_changes <> '{}'::jsonb THEN
-    INSERT INTO omc_core.prov_activities (
+    INSERT INTO app.prov_activities (
       activity_type, entity_id, actor_id, actor_sub, used_entity_ids, payload
     )
     VALUES (
@@ -496,17 +496,25 @@ BEGIN
 
   INSERT INTO omc_core.tasks (
     entity_id, entity_kind, priority, actual_owner_id,
-    start_at, due_at, estimated_hours, frame_range, defer_until, planned_at,
+    start_at, due_at, estimated_hours, frame_range,
     is_skipable,
     has_task_type, has_task_status, has_task_functional_class, has_service_task_implementation
   )
   VALUES (
     v_id, 'task', p_priority,
     p_actual_owner_id, p_start_at, p_due_at, p_estimated_hours, p_frame_range,
-    p_defer_until, p_planned_at,
     COALESCE(p_is_skipable, false),
     v_has_task_type, v_has_task_status, p_has_task_functional_class, p_has_service_task_implementation
   );
+
+  IF p_defer_until IS NOT NULL OR p_planned_at IS NOT NULL THEN
+    INSERT INTO app.task_personal_schedule (task_id, defer_until, planned_at)
+    VALUES (v_id, p_defer_until, p_planned_at)
+    ON CONFLICT (task_id) DO UPDATE SET
+      defer_until = EXCLUDED.defer_until,
+      planned_at = EXCLUDED.planned_at,
+      updated_at = now();
+  END IF;
 
   IF p_context_id IS NOT NULL THEN
     INSERT INTO omc_core.relationships (source_id, target_id, predicate_iri, metadata, created_by)
@@ -514,7 +522,7 @@ BEGIN
     ON CONFLICT (source_id, target_id, predicate_iri) DO NOTHING;
   END IF;
 
-  INSERT INTO omc_core.prov_activities (
+  INSERT INTO app.prov_activities (
     activity_type, entity_id, actor_id, actor_sub, generated_entity_ids, payload
   )
   VALUES (
@@ -542,7 +550,7 @@ BEGIN
     )
     RETURNING id INTO v_rel_id;
 
-    INSERT INTO omc_core.prov_activities (
+    INSERT INTO app.prov_activities (
       activity_type, entity_id, actor_id, actor_sub, used_entity_ids, payload
     )
     VALUES (
@@ -608,8 +616,12 @@ DECLARE
   v_actor_id uuid;
   v_old_e omc_core.entities%ROWTYPE;
   v_old_t omc_core.tasks%ROWTYPE;
+  v_old_ps app.task_personal_schedule%ROWTYPE;
   v_new_e omc_core.entities%ROWTYPE;
   v_new_t omc_core.tasks%ROWTYPE;
+  v_new_ps app.task_personal_schedule%ROWTYPE;
+  v_next_defer timestamptz;
+  v_next_planned timestamptz;
   v_allowed boolean := false;
   v_changes jsonb := '{}'::jsonb;
   v_row api.v1_tasks;
@@ -630,6 +642,10 @@ BEGIN
   SELECT * INTO v_old_t
   FROM omc_core.tasks
   WHERE entity_id = p_id;
+
+  SELECT * INTO v_old_ps
+  FROM app.task_personal_schedule
+  WHERE task_id = p_id;
 
   IF p_actual_owner_id IS NOT NULL AND p_actual_owner_id IS DISTINCT FROM v_old_t.actual_owner_id THEN
     RAISE EXCEPTION 'Task owner cannot be updated directly; use WS-HumanTask claim/release/delegate/nominate RPCs'
@@ -680,8 +696,6 @@ BEGIN
     estimated_hours = CASE WHEN p_clear_estimated_hours THEN NULL ELSE COALESCE(p_estimated_hours, estimated_hours) END,
     actual_hours = COALESCE(p_actual_hours, actual_hours),
     frame_range = COALESCE(p_frame_range, frame_range),
-    defer_until = CASE WHEN p_clear_defer_until THEN NULL ELSE COALESCE(p_defer_until, defer_until) END,
-    planned_at = CASE WHEN p_clear_planned_at THEN NULL ELSE COALESCE(p_planned_at, planned_at) END,
     is_skipable = COALESCE(p_is_skipable, is_skipable),
     has_task_type = COALESCE(p_has_task_type, has_task_type),
     has_task_status = COALESCE(p_has_task_status, has_task_status),
@@ -693,6 +707,25 @@ BEGIN
     END
   WHERE entity_id = p_id
   RETURNING * INTO v_new_t;
+
+  v_next_defer := CASE WHEN p_clear_defer_until THEN NULL ELSE COALESCE(p_defer_until, v_old_ps.defer_until) END;
+  v_next_planned := CASE WHEN p_clear_planned_at THEN NULL ELSE COALESCE(p_planned_at, v_old_ps.planned_at) END;
+
+  IF v_next_defer IS NOT NULL AND v_new_t.due_at IS NOT NULL AND v_next_defer > v_new_t.due_at THEN
+    RAISE EXCEPTION 'defer_until (%) cannot be after due_at (%) (chk_tasks_defer_before_due)',
+      v_next_defer, v_new_t.due_at
+      USING ERRCODE = '23514';
+  END IF;
+
+  IF v_old_ps.task_id IS NOT NULL OR v_next_defer IS NOT NULL OR v_next_planned IS NOT NULL THEN
+    INSERT INTO app.task_personal_schedule (task_id, defer_until, planned_at, updated_at)
+    VALUES (p_id, v_next_defer, v_next_planned, now())
+    ON CONFLICT (task_id) DO UPDATE SET
+      defer_until = EXCLUDED.defer_until,
+      planned_at = EXCLUDED.planned_at,
+      updated_at = now()
+    RETURNING * INTO v_new_ps;
+  END IF;
 
   IF p_clear_context_id THEN
     DELETE FROM omc_core.relationships
@@ -724,11 +757,11 @@ BEGIN
   IF v_new_t.has_service_task_implementation IS DISTINCT FROM v_old_t.has_service_task_implementation THEN
     v_changes := v_changes || jsonb_build_object('has_service_task_implementation', jsonb_build_object('from', v_old_t.has_service_task_implementation, 'to', v_new_t.has_service_task_implementation));
   END IF;
-  IF v_new_t.defer_until IS DISTINCT FROM v_old_t.defer_until THEN
-    v_changes := v_changes || jsonb_build_object('defer_until', jsonb_build_object('from', v_old_t.defer_until, 'to', v_new_t.defer_until));
+  IF v_new_ps.defer_until IS DISTINCT FROM v_old_ps.defer_until THEN
+    v_changes := v_changes || jsonb_build_object('defer_until', jsonb_build_object('from', v_old_ps.defer_until, 'to', v_new_ps.defer_until));
   END IF;
-  IF v_new_t.planned_at IS DISTINCT FROM v_old_t.planned_at THEN
-    v_changes := v_changes || jsonb_build_object('planned_at', jsonb_build_object('from', v_old_t.planned_at, 'to', v_new_t.planned_at));
+  IF v_new_ps.planned_at IS DISTINCT FROM v_old_ps.planned_at THEN
+    v_changes := v_changes || jsonb_build_object('planned_at', jsonb_build_object('from', v_old_ps.planned_at, 'to', v_new_ps.planned_at));
   END IF;
   IF v_new_t.due_at IS DISTINCT FROM v_old_t.due_at THEN
     v_changes := v_changes || jsonb_build_object('due_at', jsonb_build_object('from', v_old_t.due_at, 'to', v_new_t.due_at));
@@ -741,7 +774,7 @@ BEGIN
   END IF;
 
   IF v_changes <> '{}'::jsonb THEN
-    INSERT INTO omc_core.prov_activities (
+    INSERT INTO app.prov_activities (
       activity_type, entity_id, actor_id, actor_sub, used_entity_ids, payload
     )
     VALUES (
@@ -811,7 +844,7 @@ BEGIN
     ON CONFLICT (source_id, target_id, predicate_iri) DO NOTHING;
   END IF;
 
-  INSERT INTO omc_core.prov_activities (
+  INSERT INTO app.prov_activities (
     activity_type, entity_id, actor_id, actor_sub, generated_entity_ids, payload
   )
   VALUES (
@@ -899,7 +932,7 @@ BEGIN
   END IF;
 
   IF v_changes <> '{}'::jsonb THEN
-    INSERT INTO omc_core.prov_activities (
+    INSERT INTO app.prov_activities (
       activity_type, entity_id, actor_id, actor_sub, used_entity_ids, payload
     )
     VALUES (
@@ -1010,9 +1043,11 @@ BEGIN
   END IF;
 
   IF p_sort_order IS NOT NULL THEN
-    UPDATE omc_core.contexts
-    SET sort_order = p_sort_order
-    WHERE entity_id = p_context_id;
+    INSERT INTO app.entity_ui_state (entity_id, sort_order, updated_at)
+    VALUES (p_context_id, p_sort_order, now())
+    ON CONFLICT (entity_id) DO UPDATE SET
+      sort_order = EXCLUDED.sort_order,
+      updated_at = now();
   END IF;
 
   DELETE FROM omc_core.relationships
@@ -1028,7 +1063,7 @@ BEGIN
     );
   END IF;
 
-  INSERT INTO omc_core.prov_activities (
+  INSERT INTO app.prov_activities (
     activity_type, entity_id, actor_id, actor_sub, used_entity_ids, payload
   )
   VALUES (
@@ -1099,7 +1134,7 @@ BEGIN
   )
   RETURNING id INTO v_rel_id;
 
-  INSERT INTO omc_core.prov_activities (
+  INSERT INTO app.prov_activities (
     activity_type, entity_id, actor_id, actor_sub, used_entity_ids, payload
   )
   VALUES (
@@ -1173,7 +1208,7 @@ BEGIN
 
   DELETE FROM omc_core.relationships WHERE id = p_relationship_id;
 
-  INSERT INTO omc_core.prov_activities (
+  INSERT INTO app.prov_activities (
     activity_type, entity_id, actor_id, actor_sub, used_entity_ids, payload
   )
   VALUES (
@@ -1370,9 +1405,11 @@ BEGIN
   END IF;
 
   IF p_sort_order IS NOT NULL THEN
-    UPDATE omc_core.tasks
-    SET sort_order = p_sort_order
-    WHERE entity_id = p_task_id;
+    INSERT INTO app.entity_ui_state (entity_id, sort_order, updated_at)
+    VALUES (p_task_id, p_sort_order, now())
+    ON CONFLICT (entity_id) DO UPDATE SET
+      sort_order = EXCLUDED.sort_order,
+      updated_at = now();
   END IF;
 
   DELETE FROM omc_core.relationships
@@ -1388,7 +1425,7 @@ BEGIN
     );
   END IF;
 
-  INSERT INTO omc_core.prov_activities (
+  INSERT INTO app.prov_activities (
     activity_type, entity_id, actor_id, actor_sub, used_entity_ids, payload
   )
   VALUES (
@@ -1489,7 +1526,7 @@ BEGIN
   SET archived_at = CASE WHEN p_archived THEN now() ELSE NULL END
   WHERE id = p_entity_id;
 
-  INSERT INTO omc_core.prov_activities (
+  INSERT INTO app.prov_activities (
     activity_type, entity_id, actor_id, actor_sub, used_entity_ids, payload
   )
   VALUES (
@@ -1603,7 +1640,7 @@ BEGIN
     INTO v_deleted_ids, v_deleted_count
   FROM updated;
 
-  INSERT INTO omc_core.prov_activities (
+  INSERT INTO app.prov_activities (
     activity_type, entity_id, actor_id, actor_sub, used_entity_ids, payload
   )
   VALUES (
@@ -1657,9 +1694,10 @@ BEGIN
       USING ERRCODE = '22023';
   END IF;
 
-  SELECT e.entity_kind, e.created_by, COALESCE(e.external_links, '[]'::jsonb)
+  SELECT e.entity_kind, e.created_by, COALESCE(ui.external_links, '[]'::jsonb)
     INTO v_kind, v_created_by, v_old_links
   FROM omc_core.entities e
+  LEFT JOIN app.entity_ui_state ui ON ui.entity_id = e.id
   WHERE e.id = p_entity_id AND e.deleted_at IS NULL;
 
   IF NOT FOUND THEN
@@ -1702,9 +1740,11 @@ BEGIN
       USING ERRCODE = '42501';
   END IF;
 
-  UPDATE omc_core.entities
-  SET external_links = v_links
-  WHERE id = p_entity_id;
+  INSERT INTO app.entity_ui_state (entity_id, external_links, updated_at)
+  VALUES (p_entity_id, v_links, now())
+  ON CONFLICT (entity_id) DO UPDATE SET
+    external_links = EXCLUDED.external_links,
+    updated_at = now();
 
   SELECT COALESCE(jsonb_agg(new_item->>'url'), '[]'::jsonb)
     INTO v_added_urls
@@ -1725,7 +1765,7 @@ BEGIN
   );
 
   IF jsonb_array_length(v_added_urls) > 0 OR jsonb_array_length(v_removed_urls) > 0 THEN
-    INSERT INTO omc_core.prov_activities (
+    INSERT INTO app.prov_activities (
       activity_type, entity_id, actor_id, actor_sub, used_entity_ids, payload
     )
     VALUES (

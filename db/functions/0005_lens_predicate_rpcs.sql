@@ -103,7 +103,7 @@ BEGIN
     SELECT COALESCE(array_agg(DISTINCT ld.lens_key ORDER BY ld.lens_key), ARRAY[]::text[])
     INTO v_infra_lenses
     FROM ctx_tree ct
-    JOIN omc_core.lens_definitions ld ON ld.is_enabled = true
+    JOIN app.lens_definitions ld ON ld.is_enabled = true
                                      AND ld.context_types @> ARRAY[ct.ctx_type]
                                      AND (ld.group_kind = 'extensible' OR ld.lens_key LIKE 'infra:%');
   END IF;
@@ -338,7 +338,7 @@ SELECT
   context_types,
   sort_order,
   is_enabled
-FROM omc_core.lens_definitions
+FROM app.lens_definitions
 WHERE is_enabled = true
 ORDER BY sort_order ASC;
 
@@ -364,7 +364,7 @@ SELECT
   e.updated_at,
   e.deleted_at,
   e.archived_at,
-  e.external_links,
+  COALESCE(ui.external_links, '[]'::jsonb) AS external_links,
   omc_core.compute_entity_lenses(e.id) AS lens_keys,
   e.entity_iri,
   e.entity_type,
@@ -373,7 +373,8 @@ SELECT
   e.custom_data,
   omc_core.creative_work_to_jsonld(cw) AS as_jsonld
 FROM omc_core.entities e
-JOIN omc_core.creative_works cw ON cw.entity_id = e.id;
+JOIN omc_core.creative_works cw ON cw.entity_id = e.id
+LEFT JOIN app.entity_ui_state ui ON ui.entity_id = e.id;
 
 COMMENT ON VIEW api.v1_creative_works IS E'@primaryKey id';
 GRANT SELECT ON api.v1_creative_works TO studio_anon, studio_artist, studio_director, studio_admin;
@@ -391,8 +392,8 @@ SELECT
   e.updated_at,
   e.deleted_at,
   e.archived_at,
-  e.external_links,
-  c.sort_order,
+  COALESCE(ui.external_links, '[]'::jsonb) AS external_links,
+  COALESCE(ui.sort_order, 1000::double precision) AS sort_order,
   omc_core.compute_entity_lenses(e.id) AS lens_keys,
   e.entity_iri,
   e.entity_type,
@@ -401,7 +402,8 @@ SELECT
   e.custom_data,
   omc_core.context_to_jsonld(c) AS as_jsonld
 FROM omc_core.entities e
-JOIN omc_core.contexts c ON c.entity_id = e.id;
+JOIN omc_core.contexts c ON c.entity_id = e.id
+LEFT JOIN app.entity_ui_state ui ON ui.entity_id = e.id;
 
 COMMENT ON VIEW api.v1_contexts IS E'@primaryKey id';
 GRANT SELECT ON api.v1_contexts TO studio_anon, studio_artist, studio_director, studio_admin;
@@ -420,7 +422,7 @@ SELECT
   e.deleted_at,
   a.r2_object_key,
   e.archived_at,
-  e.external_links,
+  COALESCE(ui.external_links, '[]'::jsonb) AS external_links,
   omc_core.compute_entity_lenses(e.id) AS lens_keys,
   e.entity_iri,
   e.entity_type,
@@ -429,7 +431,8 @@ SELECT
   e.custom_data,
   omc_core.asset_to_jsonld(a) AS as_jsonld
 FROM omc_core.entities e
-JOIN omc_core.assets a ON a.entity_id = e.id;
+JOIN omc_core.assets a ON a.entity_id = e.id
+LEFT JOIN app.entity_ui_state ui ON ui.entity_id = e.id;
 
 COMMENT ON VIEW api.v1_assets IS E'@primaryKey id';
 GRANT SELECT ON api.v1_assets TO studio_anon, studio_artist, studio_director, studio_admin;
@@ -453,11 +456,11 @@ SELECT
   t.estimated_hours,
   t.actual_hours,
   t.frame_range,
-  t.sort_order,
+  COALESCE(ui.sort_order, 1000::double precision) AS sort_order,
   e.archived_at,
-  t.defer_until,
-  t.planned_at,
-  e.external_links,
+  ps.defer_until,
+  ps.planned_at,
+  COALESCE(ui.external_links, '[]'::jsonb) AS external_links,
   t.completed_at,
   t.is_skipable,
   t.suspend_until,
@@ -476,7 +479,9 @@ SELECT
   t.has_service_task_implementation,
   omc_core.task_to_jsonld(t) AS as_jsonld
 FROM omc_core.entities e
-JOIN omc_core.tasks t ON t.entity_id = e.id;
+JOIN omc_core.tasks t ON t.entity_id = e.id
+LEFT JOIN app.entity_ui_state ui ON ui.entity_id = e.id
+LEFT JOIN app.task_personal_schedule ps ON ps.task_id = t.entity_id;
 
 COMMENT ON VIEW api.v1_tasks IS E'@primaryKey id\n@foreignKey (actual_owner_id) references api.v1_participants (id)';
 GRANT SELECT ON api.v1_tasks TO studio_anon, studio_artist, studio_director, studio_admin;
@@ -497,7 +502,7 @@ SELECT
   d.content_json,
   d.content_md,
   e.archived_at,
-  e.external_links,
+  COALESCE(ui.external_links, '[]'::jsonb) AS external_links,
   omc_core.compute_entity_lenses(e.id) AS lens_keys,
   e.entity_iri,
   e.entity_type,
@@ -514,7 +519,8 @@ SELECT
   ) AS as_jsonld
 FROM omc_core.documents d
 JOIN omc_core.assets a ON a.entity_id = d.entity_id
-JOIN omc_core.entities e ON e.id = a.entity_id;
+JOIN omc_core.entities e ON e.id = a.entity_id
+LEFT JOIN app.entity_ui_state ui ON ui.entity_id = e.id;
 
 COMMENT ON VIEW api.v1_documents IS E'@primaryKey id';
 GRANT SELECT ON api.v1_documents TO studio_anon, studio_artist, studio_director, studio_admin;

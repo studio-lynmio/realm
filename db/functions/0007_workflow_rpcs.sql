@@ -43,10 +43,10 @@ BEGIN
   END IF;
 
   SELECT COALESCE(MAX(version), 0) + 1 INTO v_version
-  FROM omc_core.workflow_definitions
+  FROM workflow.workflow_definitions
   WHERE key = p_key;
 
-  INSERT INTO omc_core.workflow_definitions (
+  INSERT INTO workflow.workflow_definitions (
     key, name, description, version, bpmn_xml, status, created_by
   )
   VALUES (
@@ -75,7 +75,7 @@ SET search_path = api, omc_core, public, pg_temp
 AS $$
 DECLARE
   v_role text := omc_core.current_caller_role();
-  v_def omc_core.workflow_definitions%ROWTYPE;
+  v_def workflow.workflow_definitions%ROWTYPE;
   v_row api.v1_workflow_definitions;
 BEGIN
   IF NOT pg_has_role(v_role, 'studio_director', 'MEMBER') THEN
@@ -84,7 +84,7 @@ BEGIN
   END IF;
 
   SELECT * INTO v_def
-  FROM omc_core.workflow_definitions
+  FROM workflow.workflow_definitions
   WHERE id = p_id
   FOR UPDATE;
 
@@ -105,7 +105,7 @@ BEGIN
     RAISE EXCEPTION 'BPMN XML cannot be empty' USING ERRCODE = '22023';
   END IF;
 
-  UPDATE omc_core.workflow_definitions
+  UPDATE workflow.workflow_definitions
   SET
     name = COALESCE(p_name, name),
     bpmn_xml = COALESCE(p_bpmn_xml, bpmn_xml),
@@ -131,7 +131,7 @@ SET search_path = api, omc_core, public, pg_temp
 AS $$
 DECLARE
   v_role text := omc_core.current_caller_role();
-  v_def omc_core.workflow_definitions%ROWTYPE;
+  v_def workflow.workflow_definitions%ROWTYPE;
   v_row api.v1_workflow_definitions;
 BEGIN
   IF NOT pg_has_role(v_role, 'studio_director', 'MEMBER') THEN
@@ -140,7 +140,7 @@ BEGIN
   END IF;
 
   SELECT * INTO v_def
-  FROM omc_core.workflow_definitions
+  FROM workflow.workflow_definitions
   WHERE id = p_id
   FOR UPDATE;
 
@@ -153,7 +153,7 @@ BEGIN
       USING ERRCODE = '22023';
   END IF;
 
-  UPDATE omc_core.workflow_definitions
+  UPDATE workflow.workflow_definitions
   SET
     status = 'published',
     updated_at = now()
@@ -177,7 +177,7 @@ SET search_path = api, omc_core, public, pg_temp
 AS $$
 DECLARE
   v_role text := omc_core.current_caller_role();
-  v_def omc_core.workflow_definitions%ROWTYPE;
+  v_def workflow.workflow_definitions%ROWTYPE;
   v_row api.v1_workflow_definitions;
 BEGIN
   IF NOT pg_has_role(v_role, 'studio_director', 'MEMBER') THEN
@@ -186,7 +186,7 @@ BEGIN
   END IF;
 
   SELECT * INTO v_def
-  FROM omc_core.workflow_definitions
+  FROM workflow.workflow_definitions
   WHERE id = p_id
   FOR UPDATE;
 
@@ -199,7 +199,7 @@ BEGIN
       USING ERRCODE = '22023';
   END IF;
 
-  UPDATE omc_core.workflow_definitions
+  UPDATE workflow.workflow_definitions
   SET
     status = 'archived',
     updated_at = now()

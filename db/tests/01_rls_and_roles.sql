@@ -240,7 +240,7 @@ SELECT lives_ok(
 
 SELECT is(
   (SELECT count(*)::int
-   FROM omc_core.prov_activities
+   FROM app.prov_activities
    WHERE entity_id = (SELECT id FROM api.v1_tasks WHERE code = 'TSK-OMNI-1')
      AND activity_type = 'status_transition'
      AND payload->>'operation' = 'suspend'),
@@ -329,7 +329,7 @@ SELECT is(
 
 SELECT is(
   (SELECT (payload->'changes'->'priority'->>'to')::int
-   FROM omc_core.prov_activities
+   FROM app.prov_activities
    WHERE entity_id = (SELECT id FROM api.v1_tasks WHERE code = 'TSK-OMNI-1')
      AND activity_type = 'update'
      AND payload->'changes' ? 'priority'

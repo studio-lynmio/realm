@@ -27,7 +27,7 @@ def process_outbox_once(conn: Any, limit: int = 20) -> int:
             """
             WITH leased AS (
               SELECT id, instance_id
-              FROM omc_core.workflow_events_outbox
+              FROM workflow.workflow_events_outbox
               WHERE status = 'pending'
                 AND available_at <= now()
                 AND (leased_until IS NULL OR leased_until < now())
@@ -35,7 +35,7 @@ def process_outbox_once(conn: Any, limit: int = 20) -> int:
               LIMIT %s
               FOR UPDATE SKIP LOCKED
             )
-            UPDATE omc_core.workflow_events_outbox o
+            UPDATE workflow.workflow_events_outbox o
             SET leased_until = now() + interval '60 seconds',
                 attempts = o.attempts + 1
             FROM leased
@@ -72,7 +72,7 @@ def tick_timers_once(conn: Any, limit: int = 20) -> int:
             """
             WITH due AS (
               SELECT id, instance_id
-              FROM omc_core.workflow_timers
+              FROM workflow.workflow_timers
               WHERE status = 'pending'
                 AND fire_at <= now()
                 AND (leased_until IS NULL OR leased_until < now())
@@ -80,7 +80,7 @@ def tick_timers_once(conn: Any, limit: int = 20) -> int:
               LIMIT %s
               FOR UPDATE SKIP LOCKED
             )
-            UPDATE omc_core.workflow_timers t
+            UPDATE workflow.workflow_timers t
             SET leased_until = now() + interval '60 seconds'
             FROM due
             WHERE t.id = due.id
@@ -125,14 +125,14 @@ def process_async_jobs_once(
               SELECT id, instance_id, spiff_task_id, bpmn_element_id,
                      service_connector_type, action_key, input_payload,
                      attempts, max_attempts
-              FROM omc_core.workflow_async_jobs
+              FROM workflow.workflow_async_jobs
               WHERE status = 'pending'
                 AND (leased_until IS NULL OR leased_until < now())
               ORDER BY created_at ASC
               LIMIT %s
               FOR UPDATE SKIP LOCKED
             )
-            UPDATE omc_core.workflow_async_jobs j
+            UPDATE workflow.workflow_async_jobs j
             SET status = 'running',
                 leased_until = now() + interval '120 seconds',
                 attempts = j.attempts + 1
@@ -185,7 +185,7 @@ def process_async_jobs_once(
             if success:
                 cur.execute(
                     """
-                    UPDATE omc_core.workflow_async_jobs
+                    UPDATE workflow.workflow_async_jobs
                     SET status = 'completed',
                         completed_at = now(),
                         leased_until = NULL
@@ -195,7 +195,7 @@ def process_async_jobs_once(
                 )
                 cur.execute(
                     """
-                    INSERT INTO omc_core.workflow_events_outbox (
+                    INSERT INTO workflow.workflow_events_outbox (
                       instance_id, event_type, spiff_task_id, payload
                     )
                     VALUES (%s, 'service_job_completed', %s, %s::jsonb)
@@ -211,7 +211,7 @@ def process_async_jobs_once(
                 if job["attempts"] >= job["max_attempts"]:
                     cur.execute(
                         """
-                        UPDATE omc_core.workflow_async_jobs
+                        UPDATE workflow.workflow_async_jobs
                         SET status = 'failed',
                             last_error = %s,
                             leased_until = NULL
@@ -221,7 +221,7 @@ def process_async_jobs_once(
                     )
                     cur.execute(
                         """
-                        INSERT INTO omc_core.workflow_events_outbox (
+                        INSERT INTO workflow.workflow_events_outbox (
                           instance_id, event_type, spiff_task_id, payload
                         )
                         VALUES (%s, 'service_job_failed', %s, %s::jsonb)
@@ -239,7 +239,7 @@ def process_async_jobs_once(
                 else:
                     cur.execute(
                         """
-                        UPDATE omc_core.workflow_async_jobs
+                        UPDATE workflow.workflow_async_jobs
                         SET status = 'pending',
                             last_error = %s,
                             leased_until = NULL

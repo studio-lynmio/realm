@@ -79,7 +79,7 @@ async function ensureEntity(
 
   await client.query(
     `
-      INSERT INTO omc_core.prov_activities (
+      INSERT INTO app.prov_activities (
         activity_type, entity_id, actor_sub, generated_entity_ids, payload
       )
       SELECT
@@ -90,7 +90,7 @@ async function ensureEntity(
         jsonb_build_object('entity_kind', $3::text, 'code', $4::text, 'seeded', true)
       WHERE NOT EXISTS (
         SELECT 1
-        FROM omc_core.prov_activities
+        FROM app.prov_activities
         WHERE entity_id = $1::uuid AND activity_type = 'create'
       )
     `,
@@ -508,9 +508,9 @@ async function main(): Promise<void> {
       await client.query(
         `
           INSERT INTO omc_core.tasks (
-            entity_id, entity_kind, has_task_functional_class, has_task_type, has_task_status, priority, actual_owner_id, estimated_hours, frame_range, sort_order
+            entity_id, entity_kind, has_task_functional_class, has_task_type, has_task_status, priority, actual_owner_id, estimated_hours, frame_range
           )
-          VALUES ($1, 'task', omc_core.task_functional_class_to_iri($2), 'https://lynmio.com/ontology/abstract_task', omc_core.task_status_to_iri($8), $3, $4, $5, $6, $7)
+          VALUES ($1, 'task', omc_core.task_functional_class_to_iri($2), 'https://lynmio.com/ontology/abstract_task', omc_core.task_status_to_iri($7), $3, $4, $5, $6)
           ON CONFLICT (entity_id) DO NOTHING
         `,
         [
@@ -520,9 +520,16 @@ async function main(): Promise<void> {
           t.assigneeId,
           t.estimatedHours,
           t.frameRange,
-          t.sortOrder,
           t.status,
         ],
+      );
+      await client.query(
+        `
+          INSERT INTO app.entity_ui_state (entity_id, sort_order)
+          VALUES ($1, $2)
+          ON CONFLICT (entity_id) DO UPDATE SET sort_order = EXCLUDED.sort_order
+        `,
+        [entity.id, t.sortOrder],
       );
     }
 

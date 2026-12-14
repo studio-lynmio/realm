@@ -2650,7 +2650,7 @@ export async function runEtlImport(
       };
 
       await dbExecutor.query(
-        `INSERT INTO omc_core.prov_activities (
+        `INSERT INTO app.prov_activities (
            id, activity_type, entity_id, actor_id, actor_sub,
            used_entity_ids, generated_entity_ids, payload, started_at, ended_at
          )

@@ -98,11 +98,11 @@ describe.runIf(Boolean(testDatabaseUrl))(
     afterAll(async () => {
       if (pool && createdTaskIds.length > 0) {
         await pool.query(
-          "DELETE FROM omc_core.prov_activities WHERE entity_id = ANY($1::uuid[])",
+          "DELETE FROM app.prov_activities WHERE entity_id = ANY($1::uuid[])",
           [createdTaskIds],
         );
         await pool.query(
-          "DELETE FROM omc_core.webhook_outbox WHERE entity_id = ANY($1::uuid[])",
+          "DELETE FROM workflow.webhook_outbox WHERE entity_id = ANY($1::uuid[])",
           [createdTaskIds],
         );
         await pool.query(

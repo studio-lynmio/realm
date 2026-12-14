@@ -93,7 +93,7 @@ BEGIN
     ON CONFLICT (source_id, target_id, predicate_iri) DO NOTHING;
   END IF;
 
-  INSERT INTO omc_core.prov_activities (
+  INSERT INTO app.prov_activities (
     activity_type, entity_id, actor_id, actor_sub, generated_entity_ids, payload
   )
   VALUES (
@@ -269,7 +269,7 @@ BEGIN
     END
   WHERE id = p_entity_id;
 
-  INSERT INTO omc_core.prov_activities (
+  INSERT INTO app.prov_activities (
     activity_type, entity_id, actor_id, actor_sub, used_entity_ids, payload
   )
   VALUES (

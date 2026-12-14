@@ -79,7 +79,7 @@ async function ensureEntity(
 
   await client.query(
     `
-      INSERT INTO omc_core.prov_activities (
+      INSERT INTO app.prov_activities (
         activity_type, entity_id, actor_sub, generated_entity_ids, payload
       )
       SELECT
@@ -90,7 +90,7 @@ async function ensureEntity(
         jsonb_build_object('entity_kind', $3::text, 'code', $4::text, 'seeded', true)
       WHERE NOT EXISTS (
         SELECT 1
-        FROM omc_core.prov_activities
+        FROM app.prov_activities
         WHERE entity_id = $1::uuid AND activity_type = 'create'
       )
     `,
@@ -164,10 +164,18 @@ async function ensureContext(
   await client.query(
     `
       INSERT INTO omc_core.contexts (
-        entity_id, entity_kind, sort_order
+        entity_id, entity_kind
       )
-      VALUES ($1, 'context', $2)
+      VALUES ($1, 'context')
       ON CONFLICT (entity_id) DO NOTHING
+    `,
+    [res.id],
+  );
+  await client.query(
+    `
+      INSERT INTO app.entity_ui_state (entity_id, sort_order)
+      VALUES ($1, $2)
+      ON CONFLICT (entity_id) DO UPDATE SET sort_order = EXCLUDED.sort_order
     `,
     [res.id, params.sortOrder],
   );
@@ -256,9 +264,9 @@ async function ensureTask(
   await client.query(
     `
       INSERT INTO omc_core.tasks (
-        entity_id, entity_kind, has_task_functional_class, has_task_type, has_task_status, priority, estimated_hours, sort_order
+        entity_id, entity_kind, has_task_functional_class, has_task_type, has_task_status, priority, estimated_hours
       )
-      VALUES ($1, 'task', omc_core.task_functional_class_to_iri($2), 'https://lynmio.com/ontology/abstract_task', omc_core.task_status_to_iri($6), $3, $4, $5)
+      VALUES ($1, 'task', omc_core.task_functional_class_to_iri($2), 'https://lynmio.com/ontology/abstract_task', omc_core.task_status_to_iri($5), $3, $4)
       ON CONFLICT (entity_id) DO NOTHING
     `,
     [
@@ -266,9 +274,16 @@ async function ensureTask(
       params.taskType,
       params.priority,
       params.estimatedHours,
-      params.sortOrder,
       params.status,
     ],
+  );
+  await client.query(
+    `
+      INSERT INTO app.entity_ui_state (entity_id, sort_order)
+      VALUES ($1, $2)
+      ON CONFLICT (entity_id) DO UPDATE SET sort_order = EXCLUDED.sort_order
+    `,
+    [res.id, params.sortOrder],
   );
 
   await ensureRelationship(

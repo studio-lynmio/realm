@@ -273,7 +273,7 @@ BEGIN
 
     PERFORM omc_core.emit_workflow_task_event(v_descendant_id, 'cancelled', NULL, NULL);
 
-    INSERT INTO omc_core.prov_activities (
+    INSERT INTO app.prov_activities (
       activity_type, entity_id, actor_id, actor_sub, used_entity_ids, payload
     )
     VALUES (
@@ -370,7 +370,7 @@ BEGIN
       has_task_status = omc_core.task_status_to_iri(v_new_status)
     WHERE entity_id = v_descendant_id;
 
-    INSERT INTO omc_core.prov_activities (
+    INSERT INTO app.prov_activities (
       activity_type, entity_id, actor_id, actor_sub, used_entity_ids, payload
     )
     VALUES (
@@ -463,7 +463,7 @@ BEGIN
       has_task_status = omc_core.task_status_to_iri(v_new_status)
     WHERE entity_id = v_descendant_id;
 
-    INSERT INTO omc_core.prov_activities (
+    INSERT INTO app.prov_activities (
       activity_type, entity_id, actor_id, actor_sub, used_entity_ids, payload
     )
     VALUES (
@@ -549,7 +549,7 @@ BEGIN
 
     PERFORM omc_core.emit_workflow_task_event(v_descendant_id, 'cancelled', NULL, NULL);
 
-    INSERT INTO omc_core.prov_activities (
+    INSERT INTO app.prov_activities (
       activity_type, entity_id, actor_id, actor_sub, used_entity_ids, payload
     )
     VALUES (
@@ -597,10 +597,10 @@ SECURITY DEFINER
 SET search_path = omc_core, public, pg_temp
 AS $$
 DECLARE
-  v_b omc_core.workflow_task_bindings%ROWTYPE;
+  v_b workflow.workflow_task_bindings%ROWTYPE;
 BEGIN
   SELECT * INTO v_b
-  FROM omc_core.workflow_task_bindings
+  FROM workflow.workflow_task_bindings
   WHERE realm_task_id = p_realm_task_id
     AND binding_status = 'active'
   FOR UPDATE;
@@ -609,12 +609,12 @@ BEGIN
     RETURN;
   END IF;
 
-  UPDATE omc_core.workflow_task_bindings
+  UPDATE workflow.workflow_task_bindings
   SET binding_status = p_binding_status
   WHERE id = v_b.id;
 
   IF p_event_type IS NOT NULL THEN
-    INSERT INTO omc_core.workflow_events_outbox (
+    INSERT INTO workflow.workflow_events_outbox (
       instance_id,
       event_type,
       realm_task_id,
@@ -1224,7 +1224,7 @@ BEGIN
       AND r.predicate_iri = 'https://movielabs.com/omc/rdf/schema/v2.8#hasContext'
     ON CONFLICT (source_id, target_id, predicate_iri) DO NOTHING;
 
-    INSERT INTO omc_core.prov_activities (
+    INSERT INTO app.prov_activities (
       activity_type, entity_id, actor_id, actor_sub, generated_entity_ids, used_entity_ids, payload
     )
     VALUES (
@@ -1354,7 +1354,7 @@ BEGIN
         AND r.predicate_iri = 'https://movielabs.com/omc/rdf/schema/v2.8#hasContext'
       ON CONFLICT (source_id, target_id, predicate_iri) DO NOTHING;
 
-      INSERT INTO omc_core.prov_activities (
+      INSERT INTO app.prov_activities (
         activity_type, entity_id, actor_id, actor_sub, generated_entity_ids, used_entity_ids, payload
       )
       VALUES (
@@ -1404,7 +1404,7 @@ BEGIN
   END IF;
 
   -- Record PROV-O status_transition
-  INSERT INTO omc_core.prov_activities (
+  INSERT INTO app.prov_activities (
     activity_type, entity_id, actor_id, actor_sub, used_entity_ids, payload
   )
   VALUES (

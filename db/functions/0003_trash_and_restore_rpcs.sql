@@ -142,7 +142,7 @@ BEGIN
     FROM root_descendants rd
     WHERE rd.id = ANY(v_deleted_ids);
 
-    INSERT INTO omc_core.prov_activities (
+    INSERT INTO app.prov_activities (
       activity_type, entity_id, actor_id, actor_sub, used_entity_ids, payload
     )
     VALUES (
@@ -240,7 +240,7 @@ BEGIN
           AND p.oidc_sub = v_sub
       )
       OR EXISTS (
-        SELECT 1 FROM omc_core.prov_activities pa
+        SELECT 1 FROM app.prov_activities pa
         WHERE pa.entity_id = p_entity_id
           AND pa.payload->>'action' = 'soft_delete'
           AND pa.actor_sub = v_actor_sub
@@ -258,7 +258,7 @@ BEGIN
   -- Precise batch identification
   SELECT pa.used_entity_ids
     INTO v_target_ids
-  FROM omc_core.prov_activities pa
+  FROM app.prov_activities pa
   WHERE pa.entity_id = p_entity_id
     AND pa.payload->>'action' = 'soft_delete'
   ORDER BY pa.started_at DESC
@@ -346,7 +346,7 @@ BEGIN
     INTO v_restored_ids, v_restored_count
   FROM updated;
 
-  INSERT INTO omc_core.prov_activities (
+  INSERT INTO app.prov_activities (
     activity_type, entity_id, actor_id, actor_sub, used_entity_ids, payload
   )
   VALUES (
@@ -508,7 +508,7 @@ BEGIN
       pa.actor_sub AS deleted_by,
       pa.used_entity_ids,
       pa.started_at
-    FROM omc_core.prov_activities pa
+    FROM app.prov_activities pa
     WHERE pa.payload->>'action' = 'soft_delete'
     ORDER BY pa.entity_id, pa.started_at DESC
   ),
@@ -639,7 +639,7 @@ BEGIN
     INTO v_purged_ids, v_purged_count
   FROM purged;
 
-  INSERT INTO omc_core.prov_activities (
+  INSERT INTO app.prov_activities (
     activity_type, entity_id, actor_id, actor_sub, used_entity_ids, payload
   )
   VALUES (

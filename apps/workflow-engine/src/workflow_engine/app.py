@@ -115,7 +115,7 @@ def validate_definition(
         dsn = get_db_url()
         with get_connection(dsn) as conn, conn.cursor() as cur:
             cur.execute(
-                "SELECT bpmn_xml FROM omc_core.workflow_definitions WHERE id = %s",
+                "SELECT bpmn_xml FROM workflow.workflow_definitions WHERE id = %s",
                 (str(definition_id),),
             )
             row = cur.fetchone()

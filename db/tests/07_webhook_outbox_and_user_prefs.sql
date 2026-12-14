@@ -46,13 +46,13 @@ SELECT lives_ok(
 RESET ROLE;
 
 SELECT is(
-  (SELECT count(*)::int FROM omc_core.webhook_outbox WHERE event_type = 'task.completed' AND (payload->>'code') = 'TSK-OUTBOX-1'),
+  (SELECT count(*)::int FROM workflow.webhook_outbox WHERE event_type = 'task.completed' AND (payload->>'code') = 'TSK-OUTBOX-1'),
   1,
   'task.completed event enqueued in webhook_outbox'
 );
 
 SELECT is(
-  (SELECT status FROM omc_core.webhook_outbox WHERE event_type = 'task.completed' AND (payload->>'code') = 'TSK-OUTBOX-1' LIMIT 1),
+  (SELECT status FROM workflow.webhook_outbox WHERE event_type = 'task.completed' AND (payload->>'code') = 'TSK-OUTBOX-1' LIMIT 1),
   'pending',
   'enqueued webhook event has pending status'
 );
@@ -69,7 +69,7 @@ SELECT api.task_fail((SELECT id FROM api.v1_tasks WHERE code = 'TSK-OUTBOX-RB'),
 RESET ROLE;
 
 SELECT is(
-  (SELECT count(*)::int FROM omc_core.webhook_outbox WHERE event_type = 'task.failed' AND (payload->>'code') = 'TSK-OUTBOX-RB'),
+  (SELECT count(*)::int FROM workflow.webhook_outbox WHERE event_type = 'task.failed' AND (payload->>'code') = 'TSK-OUTBOX-RB'),
   1,
   'task.failed event present before rollback'
 );
@@ -77,7 +77,7 @@ SELECT is(
 ROLLBACK TO SAVEPOINT test_outbox_rollback;
 
 SELECT is(
-  (SELECT count(*)::int FROM omc_core.webhook_outbox WHERE (payload->>'code') = 'TSK-OUTBOX-RB'),
+  (SELECT count(*)::int FROM workflow.webhook_outbox WHERE (payload->>'code') = 'TSK-OUTBOX-RB'),
   0,
   'rolled back task operation also rolls back webhook outbox entry'
 );
@@ -120,9 +120,9 @@ SELECT is(
   'wb-art2 preferences are empty and isolated from wb-art1'
 );
 
--- Artist 2 cannot see wb-art1's row in omc_core.user_preferences via direct SELECT
+-- Artist 2 cannot see wb-art1's row in app.user_preferences via direct SELECT
 SELECT is(
-  (SELECT count(*)::int FROM omc_core.user_preferences WHERE user_sub = 'wb-art1'),
+  (SELECT count(*)::int FROM app.user_preferences WHERE user_sub = 'wb-art1'),
   0,
   'RLS prevents wb-art2 from seeing wb-art1 preferences row'
 );

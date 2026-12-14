@@ -165,7 +165,7 @@
 
 ### 7.4 非本体列 3 条硬规则
 
-1. **物理隔离**：所有新增纯前端视图、个人排程、深链快捷方式一律落入 `app` Schema，严禁再往 `omc_core.*` 加 UI 列（存量 `sort_order`、`icon`、`planned_at`、`external_links` 登记为待迁出历史债）。
+1. **物理隔离**：所有纯前端视图、个人排程、深链快捷方式（`app.entity_ui_state`、`app.task_personal_schedule`、`app.saved_views`、`app.view_configs`、`app.lens_definitions`、`app.user_preferences`、`app.prov_activities`）一律落入 `app` Schema，工作流引擎表一律落入 `workflow` Schema；历史 UI 列（`sort_order`、`external_links`、`defer_until`、`planned_at`）已通过 `0030` 迁移全量迁出 `omc_core`，`omc_core` 仅保留 8 张纯本体核心表。
 2. **字面隔离黑名单**：非本体列严禁使用 `has_*`、`is_*_of`、`omc_*`、`omd_*`、`prov_*`、`dcat_*`、`lynmio_*` 前缀；严禁新增裸 `status`、`type`、`role`、`state`、`category`。
 3. **4 种底座命名模板（PG 全小写 `snake_case`）**：
    - 外部技术/存储绑定：`<vendor/tech>_<noun>`（如 `oidc_sub`、`r2_object_key`、`yjs_state`）

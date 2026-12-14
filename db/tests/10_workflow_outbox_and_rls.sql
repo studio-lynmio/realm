@@ -16,14 +16,14 @@ VALUES
 -- 1. Schema & Column Assertions
 -- ============================================================================
 
-SELECT has_table('omc_core', 'workflow_definitions', 'omc_core.workflow_definitions table exists');
-SELECT has_table('omc_core', 'workflow_instances', 'omc_core.workflow_instances table exists');
-SELECT has_table('omc_core', 'workflow_task_bindings', 'omc_core.workflow_task_bindings table exists');
-SELECT has_table('omc_core', 'workflow_timers', 'omc_core.workflow_timers table exists');
-SELECT has_table('omc_core', 'workflow_events_outbox', 'omc_core.workflow_events_outbox table exists');
-SELECT has_table('omc_core', 'workflow_async_jobs', 'omc_core.workflow_async_jobs table exists');
+SELECT has_table('workflow', 'workflow_definitions', 'workflow.workflow_definitions table exists');
+SELECT has_table('workflow', 'workflow_instances', 'workflow.workflow_instances table exists');
+SELECT has_table('workflow', 'workflow_task_bindings', 'workflow.workflow_task_bindings table exists');
+SELECT has_table('workflow', 'workflow_timers', 'workflow.workflow_timers table exists');
+SELECT has_table('workflow', 'workflow_events_outbox', 'workflow.workflow_events_outbox table exists');
+SELECT has_table('workflow', 'workflow_async_jobs', 'workflow.workflow_async_jobs table exists');
 
-SELECT has_column('omc_core', 'workflow_instances', 'state_json', 'omc_core.workflow_instances has private state_json column');
+SELECT has_column('workflow', 'workflow_instances', 'state_json', 'workflow.workflow_instances has private state_json column');
 
 SELECT has_view('api', 'v1_workflow_definitions', 'api.v1_workflow_definitions view exists');
 SELECT has_view('api', 'v1_workflow_instances', 'api.v1_workflow_instances view exists');
@@ -40,7 +40,7 @@ SELECT has_column('api', 'v1_workflow_instances', 'error_detail', 'api.v1_workfl
 -- Test 14: workflow_async_jobs rejects invalid service_connector_type
 SELECT throws_ok(
   $$
-  INSERT INTO omc_core.workflow_async_jobs (
+  INSERT INTO workflow.workflow_async_jobs (
     instance_id, spiff_task_id, bpmn_element_id, service_connector_type, action_key
   )
   VALUES (
@@ -61,18 +61,18 @@ SELECT set_config('jwt.claims.sub', 'wf-art1', true);
 
 -- Test 15: studio_artist is strictly denied SELECT on state_json
 SELECT throws_ok(
-  $$SELECT state_json FROM omc_core.workflow_instances$$,
+  $$SELECT state_json FROM workflow.workflow_instances$$,
   '42501',
   NULL,
-  'studio_artist cannot SELECT state_json from omc_core.workflow_instances'
+  'studio_artist cannot SELECT state_json from workflow.workflow_instances'
 );
 
 -- Test 16: studio_artist is strictly denied SELECT on workflow_events_outbox
 SELECT throws_ok(
-  $$SELECT * FROM omc_core.workflow_events_outbox$$,
+  $$SELECT * FROM workflow.workflow_events_outbox$$,
   '42501',
   NULL,
-  'studio_artist cannot access omc_core.workflow_events_outbox'
+  'studio_artist cannot access workflow.workflow_events_outbox'
 );
 
 -- Test 17: studio_artist is denied create_workflow_definition
@@ -119,7 +119,7 @@ SELECT is(
   (
     WITH updated AS (
       SELECT api.update_workflow_definition(
-        (SELECT id FROM omc_core.workflow_definitions WHERE key = 'avatar-autofit' AND version = 1),
+        (SELECT id FROM workflow.workflow_definitions WHERE key = 'avatar-autofit' AND version = 1),
         'Avatar Autofit Workflow v1 Updated',
         '<definitions id="Definitions_1_Updated"/>'
       ) AS def
@@ -135,7 +135,7 @@ SELECT is(
   (
     WITH published AS (
       SELECT api.publish_workflow_definition(
-        (SELECT id FROM omc_core.workflow_definitions WHERE key = 'avatar-autofit' AND version = 1)
+        (SELECT id FROM workflow.workflow_definitions WHERE key = 'avatar-autofit' AND version = 1)
       ) AS def
     )
     SELECT (def).status FROM published
@@ -148,7 +148,7 @@ SELECT is(
 SELECT throws_ok(
   $$
   SELECT api.update_workflow_definition(
-    (SELECT id FROM omc_core.workflow_definitions WHERE key = 'avatar-autofit' AND version = 1),
+    (SELECT id FROM workflow.workflow_definitions WHERE key = 'avatar-autofit' AND version = 1),
     'Illegal Edit'
   )
   $$,
@@ -162,7 +162,7 @@ SELECT is(
   (
     WITH archived AS (
       SELECT api.archive_workflow_definition(
-        (SELECT id FROM omc_core.workflow_definitions WHERE key = 'avatar-autofit' AND version = 1)
+        (SELECT id FROM workflow.workflow_definitions WHERE key = 'avatar-autofit' AND version = 1)
       ) AS def
     )
     SELECT (def).status FROM archived
@@ -184,9 +184,9 @@ DECLARE
   v_inst_id uuid := '11111111-1111-4111-8111-111111111101';
   v_task_id uuid;
 BEGIN
-  SELECT id INTO v_def_id FROM omc_core.workflow_definitions WHERE key = 'avatar-autofit' AND version = 2;
+  SELECT id INTO v_def_id FROM workflow.workflow_definitions WHERE key = 'avatar-autofit' AND version = 2;
 
-  INSERT INTO omc_core.workflow_instances (
+  INSERT INTO workflow.workflow_instances (
     id, definition_id, status, state_json, execution_summary, started_by
   )
   VALUES (
@@ -218,7 +218,7 @@ DECLARE
 BEGIN
   SELECT id INTO v_task_id FROM omc_core.entities WHERE code = 'TSK-WF-001';
 
-  INSERT INTO omc_core.workflow_task_bindings (
+  INSERT INTO workflow.workflow_task_bindings (
     instance_id, spiff_task_id, bpmn_element_id, realm_task_id, binding_status
   )
   VALUES (
@@ -251,7 +251,7 @@ RESET ROLE;
 SELECT is(
   (
     SELECT count(*)::int
-    FROM omc_core.workflow_events_outbox o
+    FROM workflow.workflow_events_outbox o
     JOIN omc_core.entities e ON e.id = o.realm_task_id
     WHERE e.code = 'TSK-WF-001'
       AND o.event_type = 'human_task_completed'
@@ -284,7 +284,7 @@ DECLARE
 BEGIN
   SELECT id INTO v_task_id FROM omc_core.entities WHERE code = 'TSK-WF-002';
 
-  INSERT INTO omc_core.workflow_task_bindings (
+  INSERT INTO workflow.workflow_task_bindings (
     instance_id, spiff_task_id, bpmn_element_id, realm_task_id, binding_status
   )
   VALUES (
@@ -317,7 +317,7 @@ RESET ROLE;
 SELECT is(
   (
     SELECT count(*)::int
-    FROM omc_core.workflow_events_outbox o
+    FROM workflow.workflow_events_outbox o
     JOIN omc_core.entities e ON e.id = o.realm_task_id
     WHERE e.code = 'TSK-WF-002'
       AND o.event_type = 'human_task_failed'
@@ -350,7 +350,7 @@ DECLARE
 BEGIN
   SELECT id INTO v_task_id FROM omc_core.entities WHERE code = 'TSK-WF-003';
 
-  INSERT INTO omc_core.workflow_task_bindings (
+  INSERT INTO workflow.workflow_task_bindings (
     instance_id, spiff_task_id, bpmn_element_id, realm_task_id, binding_status
   )
   VALUES (
@@ -378,7 +378,7 @@ RESET ROLE;
 SELECT is(
   (
     SELECT binding_status
-    FROM omc_core.workflow_task_bindings b
+    FROM workflow.workflow_task_bindings b
     JOIN omc_core.entities e ON e.id = b.realm_task_id
     WHERE e.code = 'TSK-WF-003'
   ),
